@@ -85,6 +85,10 @@ class User extends Authenticatable
             return 'staff.classifications.index';
         }
 
+        if ($this->hasPermission(Permission::ManageFinanceSchedules)) {
+            return 'staff.finance.fee-schedules.index';
+        }
+
         return 'member.profile.show';
     }
 }

@@ -29,6 +29,7 @@ class HandleInertiaRequests extends Middleware
                     'hasMemberProfile' => $user->member_id !== null,
                     'canBrowseRoster' => $user->hasPermission(Permission::BrowseRoster),
                     'canManageClassifications' => $user->hasPermission(Permission::ManageClassifications),
+                    'canManageFinanceSchedules' => $user->hasPermission(Permission::ManageFinanceSchedules),
                 ],
             ],
             'flash' => [

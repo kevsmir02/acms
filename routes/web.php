@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\StaffBalanceDefinitionController;
+use App\Http\Controllers\StaffFeeScheduleController;
+use App\Http\Controllers\StaffFiscalYearController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
 use Illuminate\Http\RedirectResponse;
@@ -41,4 +44,34 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/staff/classifications/{classification}/deactivate', [StaffMembershipClassificationController::class, 'deactivate'])
         ->name('staff.classifications.deactivate');
+
+    Route::get('/staff/finance/fiscal-years', [StaffFiscalYearController::class, 'index'])
+        ->name('staff.finance.fiscal-years.index');
+
+    Route::post('/staff/finance/fiscal-years', [StaffFiscalYearController::class, 'store'])
+        ->name('staff.finance.fiscal-years.store');
+
+    Route::get('/staff/finance/fee-schedules', [StaffFeeScheduleController::class, 'index'])
+        ->name('staff.finance.fee-schedules.index');
+
+    Route::post('/staff/finance/fee-schedules', [StaffFeeScheduleController::class, 'store'])
+        ->name('staff.finance.fee-schedules.store');
+
+    Route::patch('/staff/finance/fee-schedules/{feeSchedule}', [StaffFeeScheduleController::class, 'update'])
+        ->name('staff.finance.fee-schedules.update');
+
+    Route::post('/staff/finance/fee-schedules/{feeSchedule}/deactivate', [StaffFeeScheduleController::class, 'deactivate'])
+        ->name('staff.finance.fee-schedules.deactivate');
+
+    Route::get('/staff/finance/balance-definitions', [StaffBalanceDefinitionController::class, 'index'])
+        ->name('staff.finance.balance-definitions.index');
+
+    Route::post('/staff/finance/balance-definitions', [StaffBalanceDefinitionController::class, 'store'])
+        ->name('staff.finance.balance-definitions.store');
+
+    Route::patch('/staff/finance/balance-definitions/{balanceDefinition}', [StaffBalanceDefinitionController::class, 'update'])
+        ->name('staff.finance.balance-definitions.update');
+
+    Route::post('/staff/finance/balance-definitions/{balanceDefinition}/deactivate', [StaffBalanceDefinitionController::class, 'deactivate'])
+        ->name('staff.finance.balance-definitions.deactivate');
 });

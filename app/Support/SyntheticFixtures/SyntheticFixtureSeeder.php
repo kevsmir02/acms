@@ -2,7 +2,13 @@
 
 namespace App\Support\SyntheticFixtures;
 
+use App\Enums\FeeScheduleComponentType;
+use App\Enums\FeeScheduleKind;
 use App\Enums\Permission;
+use App\Models\BalanceDefinition;
+use App\Models\FeeSchedule;
+use App\Models\FeeScheduleComponent;
+use App\Models\FiscalYear;
 use App\Models\LegacyIdentityCandidate;
 use App\Models\Member;
 use App\Models\MembershipClassification;
@@ -20,6 +26,8 @@ class SyntheticFixtureSeeder
     public const string STAFF_OPERATOR_EMAIL = 'staff.roster@synthetic.acms.test';
 
     public const string STAFF_CLASSIFICATIONS_EMAIL = 'staff.classifications@synthetic.acms.test';
+
+    public const string STAFF_FINANCE_SCHEDULES_EMAIL = 'staff.finance@synthetic.acms.test';
 
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
@@ -150,6 +158,74 @@ class SyntheticFixtureSeeder
             $classificationsManager->setConnection($connectionName);
             $classificationsManager->grantPermission(Permission::BrowseRoster);
             $classificationsManager->grantPermission(Permission::ManageClassifications);
+
+            $financeSchedulesManager = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_FINANCE_SCHEDULES_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $financeSchedulesManager->setConnection($connectionName);
+            $financeSchedulesManager->grantPermission(Permission::ManageFinanceSchedules);
+
+            $fiscalYear = FiscalYear::on($connectionName)->firstOrCreate(
+                ['starts_on' => '2025-06-01'],
+                [
+                    'label' => 'FY 2025-2026',
+                    'ends_on' => '2026-05-31',
+                ],
+            );
+
+            $feeSchedule = FeeSchedule::on($connectionName)->updateOrCreate(
+                [
+                    'name' => 'Synthetic Regular Annual Dues',
+                    'fiscal_year_id' => $fiscalYear->id,
+                ],
+                [
+                    'description' => 'Synthetic annual dues schedule for Regular Member fixtures.',
+                    'kind' => FeeScheduleKind::AnnualDues,
+                    'membership_classification_id' => $regularClassification->id,
+                    'nominal_total' => '2900.00',
+                    'exemption_metadata' => null,
+                    'is_active' => true,
+                    'deactivated_at' => null,
+                ],
+            );
+
+            $seedComponents = [
+                ['type' => FeeScheduleComponentType::PmaDues, 'label' => 'PMA Dues', 'amount' => '1500.00', 'sort_order' => 0],
+                ['type' => FeeScheduleComponentType::AcmsDues, 'label' => 'ACMS Dues', 'amount' => '900.00', 'sort_order' => 1],
+                ['type' => FeeScheduleComponentType::MutualAidDues, 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'sort_order' => 2],
+            ];
+
+            foreach ($seedComponents as $component) {
+                FeeScheduleComponent::on($connectionName)->updateOrCreate(
+                    [
+                        'fee_schedule_id' => $feeSchedule->id,
+                        'component_type' => $component['type']->value,
+                    ],
+                    [
+                        'label' => $component['label'],
+                        'amount' => $component['amount'],
+                        'is_exempt' => false,
+                        'sort_order' => $component['sort_order'],
+                    ],
+                );
+            }
+
+            $existingBalance = BalanceDefinition::findByCanonicalTitle('Synthetic Historical Dues Arrears', $connectionName);
+
+            if ($existingBalance === null) {
+                BalanceDefinition::on($connectionName)->create([
+                    'title' => 'Synthetic Historical Dues Arrears',
+                    'description' => 'Synthetic category for pre-cutover unpaid dues balances.',
+                    'is_active' => true,
+                    'deactivated_at' => null,
+                ]);
+            }
 
             User::on($connectionName)->updateOrCreate(
                 ['email' => self::OUTSIDER_EMAIL],
