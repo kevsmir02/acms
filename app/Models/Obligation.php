@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property Money $original_amount_owed
@@ -146,6 +147,12 @@ class Obligation extends Model
             'obligation_id',
             'payment_submission_id',
         )->withTimestamps();
+    }
+
+    /** @return HasOne<PaymentAllocation, $this> */
+    public function paymentAllocation(): HasOne
+    {
+        return $this->hasOne(PaymentAllocation::class, 'obligation_id');
     }
 
     public function isClassificationDerived(): bool

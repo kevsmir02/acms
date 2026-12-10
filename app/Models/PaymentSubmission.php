@@ -85,4 +85,10 @@ class PaymentSubmission extends Model
         return $this->hasOne(PaymentReviewAttempt::class, 'payment_submission_id')
             ->where('is_current', true);
     }
+
+    /** @return HasOne<ConfirmedPayment, $this> */
+    public function confirmedPayment(): HasOne
+    {
+        return $this->hasOne(ConfirmedPayment::class, 'payment_submission_id');
+    }
 }

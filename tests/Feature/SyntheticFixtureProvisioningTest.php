@@ -207,6 +207,16 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertFalse($assessmentsManager->hasPermission(Permission::ManageMembers));
         $this->assertNull($assessmentsManager->member_id);
 
+        $paymentVerifier = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_PAYMENT_VERIFIER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($paymentVerifier->isActivated());
+        $this->assertTrue($paymentVerifier->hasPermission(Permission::VerifyPayments));
+        $this->assertFalse($paymentVerifier->hasPermission(Permission::ManageFinanceAssessments));
+        $this->assertFalse($paymentVerifier->hasPermission(Permission::ManageFinanceSchedules));
+        $this->assertNull($paymentVerifier->member_id);
+
         $outsider = User::query()
             ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
             ->firstOrFail();
@@ -222,7 +232,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(8, User::query()->count());
+        $this->assertSame(9, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -257,7 +267,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(8, User::on('pgsql')->count());
+            $this->assertSame(9, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());

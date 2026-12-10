@@ -10,6 +10,7 @@ import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessmen
 import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/balance-definitions';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
 import { index as staffFiscalYearsIndex } from '@/routes/staff/finance/fiscal-years';
+import { index as staffVerificationsIndex } from '@/routes/staff/finance/verifications';
 import {
     create as createStaffMember,
     index as staffRosterIndex,
@@ -40,6 +41,9 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
         currentPath.startsWith(staffBalanceDefinitionsIndex.url());
     const isAssessmentsActive = currentPath.startsWith(
         staffAssessmentsIndex.url(),
+    );
+    const isVerificationsActive = currentPath.startsWith(
+        staffVerificationsIndex.url(),
     );
 
     return (
@@ -173,6 +177,23 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     }`}
                                 >
                                     Assessments & Balances
+                                </Link>
+                            ) : null}
+                            {account?.canVerifyPayments ? (
+                                <Link
+                                    href={staffVerificationsIndex.url()}
+                                    aria-current={
+                                        isVerificationsActive
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isVerificationsActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Payment Verification
                                 </Link>
                             ) : null}
                         </nav>
