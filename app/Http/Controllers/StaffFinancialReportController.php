@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\MonthlyFinancialReportRequest;
+use App\Http\Requests\MonthlyOutstandingReportRequest;
+use App\Queries\Finance\MonthlyOutstandingObligationsQuery;
 use App\Queries\Finance\MonthlyRecordedFeeActivityQuery;
 use App\Queries\Finance\MonthlyVerifiedCollectionsQuery;
 use Illuminate\Http\RedirectResponse;
@@ -50,6 +52,16 @@ class StaffFinancialReportController
         return Inertia::render(
             'staff/finance/reports/verified-collections',
             $query->execute($request->reportMonth()),
+        );
+    }
+
+    public function outstanding(
+        MonthlyOutstandingReportRequest $request,
+        MonthlyOutstandingObligationsQuery $query,
+    ): Response {
+        return Inertia::render(
+            'staff/finance/reports/outstanding',
+            $query->execute($request->reportMonth(), $request->statusFilter()),
         );
     }
 }

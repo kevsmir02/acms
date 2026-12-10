@@ -23,6 +23,7 @@ interface FinancialReportShellProps {
     reconciliation: UndatedRecordsReconciliation;
     buildReportUrl: (month: string) => string;
     printFooterTotals: string;
+    printFooterNotice?: string;
     extraFilters?: ReactNode;
     children: ReactNode;
 }
@@ -36,6 +37,7 @@ export default function FinancialReportShell({
     reconciliation,
     buildReportUrl,
     printFooterTotals,
+    printFooterNotice,
     extraFilters,
     children,
 }: FinancialReportShellProps) {
@@ -131,9 +133,17 @@ export default function FinancialReportShell({
                         </Button>
                     </form>
 
-                    {errors?.month ? (
-                        <Alert variant="destructive" className="mt-4">
-                            <AlertDescription>{errors.month}</AlertDescription>
+                    {errors?.month || errors?.status ? (
+                        <Alert
+                            variant="destructive"
+                            aria-live="polite"
+                            className="mt-4"
+                        >
+                            <AlertDescription>
+                                {[errors.month, errors.status]
+                                    .filter(Boolean)
+                                    .join(' ')}
+                            </AlertDescription>
                         </Alert>
                     ) : null}
                 </CardContent>
@@ -216,6 +226,11 @@ export default function FinancialReportShell({
                     Generated {period.generatedAtManila} (UTC:{' '}
                     {period.generatedAtUtc})
                 </div>
+                {printFooterNotice ? (
+                    <p className="mt-1.5 border-t pt-1.5 text-foreground print:border-black/30 print:text-black">
+                        {printFooterNotice}
+                    </p>
+                ) : null}
             </footer>
         </div>
     );

@@ -162,4 +162,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/finance/reports/verified-collections', [StaffFinancialReportController::class, 'verifiedCollections'])
         ->name('staff.finance.reports.verified-collections');
+
+    Route::get('/staff/finance/reports/outstanding', [StaffFinancialReportController::class, 'outstanding'])
+        ->name('staff.finance.reports.outstanding');
 });
