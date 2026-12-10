@@ -10,6 +10,7 @@ use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Illuminate\Support\Collection;
 
 class MemberObligationPresenter
@@ -282,7 +283,7 @@ class MemberObligationPresenter
             $presentedGroups[] = [
                 'groupKey' => $group['groupKey'],
                 'groupLabel' => $group['groupLabel'],
-                'totalOwed' => Money::sum($group['amounts'])->toDecimalString(),
+                'totalOwed' => MoneyTotal::sum($group['amounts'])->toDecimalString(),
                 'obligations' => $group['obligations'],
             ];
         }
@@ -311,7 +312,7 @@ class MemberObligationPresenter
                 'awaitingReviewCount' => $awaitingReviewCount,
                 'declinedCount' => $declinedCount,
                 'paidCount' => $paidCount,
-                'totalUnpaidAmount' => Money::sum($unpaidAmounts)->toDecimalString(),
+                'totalUnpaidAmount' => MoneyTotal::sum($unpaidAmounts)->toDecimalString(),
             ],
             'uploadConstraints' => [
                 'maxSizeBytes' => (int) config('acms.payment_proofs.max_size_bytes', 10 * 1024 * 1024),

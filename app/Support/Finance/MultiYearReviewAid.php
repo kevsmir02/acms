@@ -9,6 +9,7 @@ use App\Models\Obligation;
 use App\Models\PaymentAllocation;
 use App\Models\PaymentSubmission;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Illuminate\Support\Collection;
 
 class MultiYearReviewAid
@@ -22,9 +23,9 @@ class MultiYearReviewAid
      *     varianceLabel: string,
      * }
      */
-    public static function variance(Money $submittedAmount, Money $claimedTotalAmount): array
+    public static function variance(Money $submittedAmount, Money|MoneyTotal $claimedTotalAmount): array
     {
-        $variance = $submittedAmount->subtract($claimedTotalAmount);
+        $variance = MoneyTotal::fromMoney($submittedAmount)->subtract($claimedTotalAmount);
 
         if ($variance->isZero()) {
             $state = 'exact_match';
@@ -304,8 +305,8 @@ class MultiYearReviewAid
             $presentedGroups[] = [
                 'groupKey' => $group['groupKey'],
                 'groupLabel' => $group['groupLabel'],
-                'totalOwed' => Money::sum($group['amounts'])->toDecimalString(),
-                'unpaidTotal' => Money::sum($group['unpaidAmounts'])->toDecimalString(),
+                'totalOwed' => MoneyTotal::sum($group['amounts'])->toDecimalString(),
+                'unpaidTotal' => MoneyTotal::sum($group['unpaidAmounts'])->toDecimalString(),
                 'paidCount' => $group['paidCount'],
                 'unpaidCount' => $group['unpaidCount'],
                 'awaitingReviewCount' => $group['awaitingReviewCount'],
@@ -339,7 +340,7 @@ class MultiYearReviewAid
                 'hasMultipleUnpaidYears' => $hasMultipleUnpaidYears,
                 'isSingleYearSettlementAcrossMultiYearArrears' => $isSingleYearSettlementAcrossMultiYearArrears,
                 'otherUnpaidObligationsCount' => $otherUnpaidObligationsCount,
-                'otherUnpaidAmount' => Money::sum($otherUnpaidAmounts)->toDecimalString(),
+                'otherUnpaidAmount' => MoneyTotal::sum($otherUnpaidAmounts)->toDecimalString(),
             ],
         ];
     }

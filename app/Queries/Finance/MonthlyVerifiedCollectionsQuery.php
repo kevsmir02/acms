@@ -9,6 +9,7 @@ use App\Models\Obligation;
 use App\Support\Finance\ManilaReportMonth;
 use App\Support\Finance\MultiYearReviewAid;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Carbon\CarbonImmutable;
 
 class MonthlyVerifiedCollectionsQuery
@@ -110,7 +111,7 @@ class MonthlyVerifiedCollectionsQuery
         $duesAssessmentsCount = 0;
         $historicalBalancesCount = 0;
 
-        /** @var list<Money> $confirmedAmounts */
+        /** @var list<MoneyTotal> $confirmedAmounts */
         $confirmedAmounts = [];
         /** @var list<Money> $allocatedAmounts */
         $allocatedAmounts = [];
@@ -190,9 +191,11 @@ class MonthlyVerifiedCollectionsQuery
                 continue;
             }
 
-            $rowAllocatedTotal = Money::sum($rowAllocatedAmounts);
-            $rowAssessedTotal = Money::sum($rowAssessedAmounts);
-            $effectiveConfirmedAmount = $hadVoidedAllocation ? $rowAllocatedTotal : $payment->confirmed_amount;
+            $rowAllocatedTotal = MoneyTotal::sum($rowAllocatedAmounts);
+            $rowAssessedTotal = MoneyTotal::sum($rowAssessedAmounts);
+            $effectiveConfirmedAmount = $hadVoidedAllocation
+                ? $rowAllocatedTotal
+                : MoneyTotal::fromMoney($payment->confirmed_amount);
 
             $confirmedAmounts[] = $effectiveConfirmedAmount;
 
@@ -228,7 +231,7 @@ class MonthlyVerifiedCollectionsQuery
             ->get();
 
         $undatedCount = 0;
-        /** @var list<Money> $undatedAmounts */
+        /** @var list<MoneyTotal> $undatedAmounts */
         $undatedAmounts = [];
 
         foreach ($undatedPayments as $undatedPayment) {
@@ -256,11 +259,11 @@ class MonthlyVerifiedCollectionsQuery
 
             $undatedCount++;
             $undatedAmounts[] = $hadVoidedAllocation
-                ? Money::sum($activeAllocated)
-                : $undatedPayment->confirmed_amount;
+                ? MoneyTotal::sum($activeAllocated)
+                : MoneyTotal::fromMoney($undatedPayment->confirmed_amount);
         }
 
-        $undatedTotal = Money::sum($undatedAmounts);
+        $undatedTotal = MoneyTotal::sum($undatedAmounts);
 
         return [
             'reportCode' => 'FR-02',
@@ -272,13 +275,13 @@ class MonthlyVerifiedCollectionsQuery
             'summary' => [
                 'confirmedPaymentsCount' => count($rows),
                 'allocationsCount' => $allocationsCount,
-                'confirmedAmountTotal' => Money::sum($confirmedAmounts)->toDecimalString(),
-                'allocatedAmountTotal' => Money::sum($allocatedAmounts)->toDecimalString(),
-                'assessedAmountTotal' => Money::sum($assessedAmounts)->toDecimalString(),
+                'confirmedAmountTotal' => MoneyTotal::sum($confirmedAmounts)->toDecimalString(),
+                'allocatedAmountTotal' => MoneyTotal::sum($allocatedAmounts)->toDecimalString(),
+                'assessedAmountTotal' => MoneyTotal::sum($assessedAmounts)->toDecimalString(),
                 'duesAssessmentsCount' => $duesAssessmentsCount,
-                'duesAssessmentsAllocatedTotal' => Money::sum($duesAssessmentsAllocated)->toDecimalString(),
+                'duesAssessmentsAllocatedTotal' => MoneyTotal::sum($duesAssessmentsAllocated)->toDecimalString(),
                 'historicalBalancesCount' => $historicalBalancesCount,
-                'historicalBalancesAllocatedTotal' => Money::sum($historicalBalancesAllocated)->toDecimalString(),
+                'historicalBalancesAllocatedTotal' => MoneyTotal::sum($historicalBalancesAllocated)->toDecimalString(),
             ],
             'reconciliation' => [
                 'hasUndatedRecords' => $undatedCount > 0,

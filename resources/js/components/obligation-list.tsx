@@ -17,6 +17,7 @@ import {
 import { show as showStaffMember } from '@/routes/staff/members';
 import type {
     FeeScheduleComponentTypeValue,
+    FeeScheduleExemptionMetadata,
     ObligationItem,
 } from '@/types/finance';
 
@@ -37,8 +38,45 @@ interface ReviseComponentInput {
 interface ReviseFormData {
     amount_owed: string;
     components: ReviseComponentInput[];
+    exemption_rule_label: string;
+    exemption_notes: string;
     reason: string;
     external_approval_reference: string;
+}
+
+const COMPONENT_TYPE_LABELS: Record<FeeScheduleComponentTypeValue, string> = {
+    pma_dues: 'PMA Dues',
+    acms_dues: 'ACMS Dues',
+    mutual_aid_dues: 'Mutual Aid Dues',
+    additional_fee: 'Additional Fee',
+};
+
+function formatExemptionSummary(
+    basis: FeeScheduleExemptionMetadata | null,
+): string {
+    if (basis === null) {
+        return 'None';
+    }
+
+    const parts: string[] = [];
+
+    if (basis.ruleLabel) {
+        parts.push(basis.ruleLabel);
+    }
+
+    if (basis.exemptComponents.length > 0) {
+        const componentLabels = basis.exemptComponents.map(
+            (componentType) =>
+                COMPONENT_TYPE_LABELS[componentType] ?? componentType,
+        );
+        parts.push(`Exempt: ${componentLabels.join(', ')}`);
+    }
+
+    if (basis.notes) {
+        parts.push(basis.notes);
+    }
+
+    return parts.length > 0 ? parts.join(' • ') : 'None';
 }
 
 interface ReasonFormData {
@@ -79,6 +117,8 @@ function ObligationCard({
             amount: component.amount,
             is_exempt: component.isExempt,
         })),
+        exemption_rule_label: obligation.exemptionBasis?.ruleLabel ?? '',
+        exemption_notes: obligation.exemptionBasis?.notes ?? '',
         reason: '',
         external_approval_reference: '',
     });
@@ -104,6 +144,9 @@ function ObligationCard({
                         is_exempt: component.isExempt,
                     }),
                 ),
+                exemption_rule_label:
+                    obligation.exemptionBasis?.ruleLabel ?? '',
+                exemption_notes: obligation.exemptionBasis?.notes ?? '',
                 reason: '',
                 external_approval_reference: '',
             });
@@ -136,6 +179,8 @@ function ObligationCard({
             hasComponents
                 ? {
                       components: data.components,
+                      exemption_rule_label: data.exemption_rule_label,
+                      exemption_notes: data.exemption_notes,
                       reason: data.reason,
                       external_approval_reference:
                           data.external_approval_reference,
@@ -171,6 +216,9 @@ function ObligationCard({
         index: number,
         patch: Partial<ReviseComponentInput>,
     ) {
+        const hadExempt = reviseForm.data.components.some(
+            (item) => item.is_exempt,
+        );
         const next = reviseForm.data.components.map((item, itemIndex) => {
             if (itemIndex !== index) {
                 return item;
@@ -183,6 +231,29 @@ function ObligationCard({
 
             return updated;
         });
+
+        const hasExemptAfter = next.some((item) => item.is_exempt);
+
+        if (hadExempt && !hasExemptAfter) {
+            const previousRuleLabel =
+                obligation.exemptionBasis?.ruleLabel ?? '';
+            const previousNotes = obligation.exemptionBasis?.notes ?? '';
+
+            reviseForm.setData({
+                ...reviseForm.data,
+                components: next,
+                exemption_rule_label:
+                    reviseForm.data.exemption_rule_label === previousRuleLabel
+                        ? ''
+                        : reviseForm.data.exemption_rule_label,
+                exemption_notes:
+                    reviseForm.data.exemption_notes === previousNotes
+                        ? ''
+                        : reviseForm.data.exemption_notes,
+            });
+
+            return;
+        }
 
         reviseForm.setData('components', next);
     }
@@ -367,6 +438,30 @@ function ObligationCard({
                 </div>
             ) : null}
 
+            {obligation.exemptionBasis !== null ||
+            obligation.originalExemptionBasis !== null ? (
+                <div className="grid grid-cols-1 gap-4 rounded-md bg-muted/40 px-3 py-2 text-xs sm:grid-cols-2">
+                    <div className="space-y-0.5">
+                        <div className="font-medium text-foreground">
+                            Current Exemption Basis
+                        </div>
+                        <div className="text-muted-foreground">
+                            {formatExemptionSummary(obligation.exemptionBasis)}
+                        </div>
+                    </div>
+                    <div className="space-y-0.5">
+                        <div className="font-medium text-muted-foreground">
+                            Original Exemption Basis
+                        </div>
+                        <div className="text-muted-foreground">
+                            {formatExemptionSummary(
+                                obligation.originalExemptionBasis,
+                            )}
+                        </div>
+                    </div>
+                </div>
+            ) : null}
+
             {canManage && obligation.status === 'active' ? (
                 <div className="flex flex-wrap items-center gap-2">
                     {obligation.needsReview ? (
@@ -489,6 +584,8 @@ function ObligationCard({
                                 {reviseErrors.obligation ??
                                     reviseErrors.amount_owed ??
                                     reviseErrors.components ??
+                                    reviseErrors.exemption_rule_label ??
+                                    reviseErrors.exemption_notes ??
                                     reviseErrors.reason ??
                                     'Please correct the highlighted revision fields.'}
                             </AlertDescription>
@@ -576,6 +673,46 @@ function ObligationCard({
                                         ? formatPhpCurrency(derivedReviseTotal)
                                         : 'Enter exact amounts'}
                                 </span>
+                            </div>
+                            <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                    <Label
+                                        htmlFor={`revise-exemption-label-${obligation.id}`}
+                                    >
+                                        Exemption rule label (optional)
+                                    </Label>
+                                    <Input
+                                        id={`revise-exemption-label-${obligation.id}`}
+                                        value={
+                                            reviseForm.data.exemption_rule_label
+                                        }
+                                        onChange={(event) =>
+                                            reviseForm.setData(
+                                                'exemption_rule_label',
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={160}
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label
+                                        htmlFor={`revise-exemption-notes-${obligation.id}`}
+                                    >
+                                        Exemption notes (optional)
+                                    </Label>
+                                    <Input
+                                        id={`revise-exemption-notes-${obligation.id}`}
+                                        value={reviseForm.data.exemption_notes}
+                                        onChange={(event) =>
+                                            reviseForm.setData(
+                                                'exemption_notes',
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={500}
+                                    />
+                                </div>
                             </div>
                         </div>
                     ) : (

@@ -5,6 +5,7 @@ namespace App\Actions\Finance;
 use App\Enums\FeeScheduleComponentType;
 use App\Enums\FeeScheduleKind;
 use App\Models\FeeSchedule;
+use App\Support\Money\InvalidMoneyAmountException;
 use App\Support\Money\Money;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -25,12 +26,18 @@ class CreateFeeSchedule
      */
     public function execute(array $attributes): FeeSchedule
     {
-        $nominalTotal = Money::sum(
-            array_map(
-                static fn (array $component): Money => $component['amount'],
-                $attributes['components'],
-            ),
-        );
+        try {
+            $nominalTotal = Money::sum(
+                array_map(
+                    static fn (array $component): Money => $component['amount'],
+                    $attributes['components'],
+                ),
+            );
+        } catch (InvalidMoneyAmountException) {
+            throw ValidationException::withMessages([
+                'components' => 'The combined schedule total exceeds the maximum supported NUMERIC(12,2) amount.',
+            ]);
+        }
 
         try {
             return DB::transaction(static function () use ($attributes, $nominalTotal): FeeSchedule {

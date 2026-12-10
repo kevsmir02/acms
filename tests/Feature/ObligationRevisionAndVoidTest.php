@@ -414,4 +414,227 @@ class ObligationRevisionAndVoidTest extends TestCase
                 ->has('obligationManagement.provenanceSources', 3)
             );
     }
+
+    public function test_adding_component_exemption_updates_exemption_basis_preserves_original_and_records_event_snapshots(): void
+    {
+        $member = Member::factory()->create();
+        $fy = FiscalYear::factory()->forStartYear(2025)->create();
+        $schedule = FeeSchedule::factory()->create([
+            'fiscal_year_id' => $fy->id,
+            'nominal_total' => '2900.00',
+        ]);
+
+        $obligation = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy->id,
+            'fee_schedule_id' => $schedule->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+            'original_exemption_basis' => null,
+            'exemption_basis' => null,
+        ]);
+
+        $operator = User::factory()->create(['member_id' => null]);
+        $operator->grantPermission(Permission::BrowseRoster);
+        $operator->grantPermission(Permission::ManageFinanceAssessments);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->patch("/staff/finance/obligations/{$obligation->id}", [
+                'components' => [
+                    ['component_type' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'is_exempt' => false],
+                    ['component_type' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '0.00', 'is_exempt' => true],
+                    ['component_type' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'is_exempt' => false],
+                ],
+                'exemption_rule_label' => '  Board ACMS Exemption  ',
+                'exemption_notes' => '  Approved by executive board.  ',
+                'reason' => 'Applied approved ACMS component exemption.',
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHas('status', 'Obligation has been revised.');
+
+        $expectedAfterBasis = [
+            'ruleLabel' => 'Board ACMS Exemption',
+            'notes' => 'Approved by executive board.',
+            'exemptComponents' => ['acms_dues'],
+        ];
+
+        $obligation->refresh();
+        $this->assertSame('2000.00', $obligation->amount_owed->toDecimalString());
+        $this->assertSame('2900.00', $obligation->original_amount_owed->toDecimalString());
+        $this->assertNull($obligation->original_exemption_basis);
+        $this->assertEquals($expectedAfterBasis, $obligation->exemption_basis);
+
+        $event = ObligationEvent::query()
+            ->where('obligation_id', $obligation->id)
+            ->where('event_type', ObligationEventType::Revised->value)
+            ->firstOrFail();
+
+        $this->assertNull($event->before_exemption_basis);
+        $this->assertEquals($expectedAfterBasis, $event->after_exemption_basis);
+
+        $this->actingAs($operator)
+            ->get("/staff/members/{$member->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('staff/members/show')
+                ->where('obligations.0.originalExemptionBasis', null)
+                ->where('obligations.0.exemptionBasis.ruleLabel', 'Board ACMS Exemption')
+                ->where('obligations.0.exemptionBasis.notes', 'Approved by executive board.')
+                ->where('obligations.0.exemptionBasis.exemptComponents', ['acms_dues'])
+                ->where('obligations.0.events.0.beforeExemptionBasis', null)
+                ->where('obligations.0.events.0.afterExemptionBasis.ruleLabel', 'Board ACMS Exemption')
+                ->where('obligations.0.events.0.afterExemptionBasis.exemptComponents', ['acms_dues'])
+            );
+    }
+
+    public function test_removing_all_component_exemptions_clears_stale_exemption_basis_preserves_original_and_records_event_snapshots(): void
+    {
+        $member = Member::factory()->create();
+        $fy = FiscalYear::factory()->forStartYear(2025)->create();
+        $schedule = FeeSchedule::factory()->create([
+            'fiscal_year_id' => $fy->id,
+            'nominal_total' => '2000.00',
+        ]);
+
+        $initialBreakdown = [
+            ['componentType' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'isExempt' => false, 'sortOrder' => 0],
+            ['componentType' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '0.00', 'isExempt' => true, 'sortOrder' => 1],
+            ['componentType' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'isExempt' => false, 'sortOrder' => 2],
+        ];
+        $initialBasis = [
+            'ruleLabel' => 'Life Member ACMS Exemption',
+            'notes' => 'Original schedule basis.',
+            'exemptComponents' => ['acms_dues'],
+        ];
+
+        $obligation = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy->id,
+            'fee_schedule_id' => $schedule->id,
+            'original_amount_owed' => '2000.00',
+            'amount_owed' => '2000.00',
+            'original_component_breakdown' => $initialBreakdown,
+            'component_breakdown' => $initialBreakdown,
+            'original_exemption_basis' => $initialBasis,
+            'exemption_basis' => $initialBasis,
+        ]);
+
+        $operator = User::factory()->create(['member_id' => null]);
+        $operator->grantPermission(Permission::ManageFinanceAssessments);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->patch("/staff/finance/obligations/{$obligation->id}", [
+                'components' => [
+                    ['component_type' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'is_exempt' => false],
+                    ['component_type' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '900.00', 'is_exempt' => false],
+                    ['component_type' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'is_exempt' => false],
+                ],
+                'reason' => 'Removed exemption after eligibility audit.',
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHas('status', 'Obligation has been revised.');
+
+        $obligation->refresh();
+        $this->assertSame('2900.00', $obligation->amount_owed->toDecimalString());
+        $this->assertSame('2000.00', $obligation->original_amount_owed->toDecimalString());
+        $this->assertNull($obligation->exemption_basis);
+        $this->assertEquals($initialBasis, $obligation->original_exemption_basis);
+
+        $event = ObligationEvent::query()
+            ->where('obligation_id', $obligation->id)
+            ->where('event_type', ObligationEventType::Revised->value)
+            ->firstOrFail();
+
+        $this->assertEquals($initialBasis, $event->before_exemption_basis);
+        $this->assertNull($event->after_exemption_basis);
+    }
+
+    public function test_updating_exemption_label_and_notes_on_exempt_assessment_persists_and_records_event_snapshots(): void
+    {
+        $member = Member::factory()->create();
+        $fy = FiscalYear::factory()->forStartYear(2025)->create();
+        $schedule = FeeSchedule::factory()->create([
+            'fiscal_year_id' => $fy->id,
+            'nominal_total' => '2000.00',
+        ]);
+
+        $initialBreakdown = [
+            ['componentType' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'isExempt' => false, 'sortOrder' => 0],
+            ['componentType' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '0.00', 'isExempt' => true, 'sortOrder' => 1],
+            ['componentType' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'isExempt' => false, 'sortOrder' => 2],
+        ];
+        $initialBasis = [
+            'ruleLabel' => 'Life Member',
+            'notes' => 'Initial note.',
+            'exemptComponents' => ['acms_dues'],
+        ];
+
+        $obligation = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy->id,
+            'fee_schedule_id' => $schedule->id,
+            'original_amount_owed' => '2000.00',
+            'amount_owed' => '2000.00',
+            'original_component_breakdown' => $initialBreakdown,
+            'component_breakdown' => $initialBreakdown,
+            'original_exemption_basis' => $initialBasis,
+            'exemption_basis' => $initialBasis,
+        ]);
+
+        $operator = User::factory()->create(['member_id' => null]);
+        $operator->grantPermission(Permission::ManageFinanceAssessments);
+
+        $updatedBasis = [
+            'ruleLabel' => 'Senior Life Member',
+            'notes' => 'Updated per board resolution.',
+            'exemptComponents' => ['acms_dues'],
+        ];
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->patch("/staff/finance/obligations/{$obligation->id}", [
+                'components' => [
+                    ['component_type' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'is_exempt' => false],
+                    ['component_type' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '0.00', 'is_exempt' => true],
+                    ['component_type' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'is_exempt' => false],
+                ],
+                'exemption_rule_label' => 'Senior Life Member',
+                'exemption_notes' => 'Updated per board resolution.',
+                'reason' => 'Clarified exemption label and board citation.',
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHas('status', 'Obligation has been revised.');
+
+        $obligation->refresh();
+        $this->assertEquals($updatedBasis, $obligation->exemption_basis);
+        $this->assertEquals($initialBasis, $obligation->original_exemption_basis);
+
+        $event = ObligationEvent::query()
+            ->where('obligation_id', $obligation->id)
+            ->where('event_type', ObligationEventType::Revised->value)
+            ->firstOrFail();
+
+        $this->assertEquals($initialBasis, $event->before_exemption_basis);
+        $this->assertEquals($updatedBasis, $event->after_exemption_basis);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->patch("/staff/finance/obligations/{$obligation->id}", [
+                'components' => [
+                    ['component_type' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'is_exempt' => false],
+                    ['component_type' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '0.00', 'is_exempt' => true],
+                    ['component_type' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'is_exempt' => false],
+                ],
+                'exemption_rule_label' => 'Senior Life Member',
+                'exemption_notes' => 'Updated per board resolution.',
+                'reason' => 'No-op retry.',
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasErrors('obligation');
+    }
 }

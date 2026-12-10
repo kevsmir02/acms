@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\FeeScheduleComponentType;
 use App\Models\Obligation;
 use App\Rules\ExactMoneyAmount;
+use App\Support\Money\InvalidMoneyAmountException;
 use App\Support\Money\Money;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,12 +22,28 @@ class ReviseObligationRequest extends FormRequest
     {
         $approvalRef = $this->input('external_approval_reference');
 
-        $this->merge([
+        $merged = [
             'reason' => is_string($this->input('reason')) ? trim($this->input('reason')) : $this->input('reason'),
             'external_approval_reference' => is_string($approvalRef) && trim($approvalRef) !== ''
                 ? trim($approvalRef)
                 : null,
-        ]);
+        ];
+
+        if ($this->exists('exemption_rule_label')) {
+            $ruleLabel = $this->input('exemption_rule_label');
+            $merged['exemption_rule_label'] = is_string($ruleLabel)
+                ? (trim($ruleLabel) !== '' ? trim($ruleLabel) : null)
+                : $ruleLabel;
+        }
+
+        if ($this->exists('exemption_notes')) {
+            $notes = $this->input('exemption_notes');
+            $merged['exemption_notes'] = is_string($notes)
+                ? (trim($notes) !== '' ? trim($notes) : null)
+                : $notes;
+        }
+
+        $this->merge($merged);
     }
 
     /** @return array<string, mixed> */
@@ -39,6 +56,8 @@ class ReviseObligationRequest extends FormRequest
             'components.*.label' => ['required_with:components', 'string', 'max:160'],
             'components.*.amount' => ['required_with:components', new ExactMoneyAmount(allowZero: true, allowNegative: false)],
             'components.*.is_exempt' => ['sometimes', 'boolean'],
+            'exemption_rule_label' => ['nullable', 'string', 'max:160'],
+            'exemption_notes' => ['nullable', 'string', 'max:500'],
             'reason' => ['required', 'string', 'max:1000'],
             'external_approval_reference' => ['nullable', 'string', 'max:255'],
         ];
@@ -52,6 +71,9 @@ class ReviseObligationRequest extends FormRequest
             if (! is_array($components)) {
                 return;
             }
+
+            $runningTotal = Money::zero();
+            $hasOverflowError = false;
 
             foreach ($components as $index => $component) {
                 if (! is_array($component)) {
@@ -76,6 +98,18 @@ class ReviseObligationRequest extends FormRequest
                         'An exempt component must have an amount of 0.00.',
                     );
                 }
+
+                if ($money !== null && ! $hasOverflowError) {
+                    try {
+                        $runningTotal = $runningTotal->add($money);
+                    } catch (InvalidMoneyAmountException) {
+                        $validator->errors()->add(
+                            'components',
+                            'The combined revised total exceeds the maximum supported NUMERIC(12,2) amount.',
+                        );
+                        $hasOverflowError = true;
+                    }
+                }
             }
         });
     }
@@ -84,6 +118,10 @@ class ReviseObligationRequest extends FormRequest
      * @return array{
      *     amount_owed: Money|null,
      *     components: list<array{componentType: string, label: string, amount: string, isExempt: bool, sortOrder: int}>|null,
+     *     has_exemption_rule_label: bool,
+     *     exemption_rule_label: string|null,
+     *     has_exemption_notes: bool,
+     *     exemption_notes: string|null,
      *     reason: string,
      *     external_approval_reference: string|null,
      * }
@@ -93,6 +131,8 @@ class ReviseObligationRequest extends FormRequest
         /** @var array{
          *     amount_owed?: string|int|null,
          *     components?: list<array{component_type: string, label: string, amount: string|int, is_exempt?: bool}>|null,
+         *     exemption_rule_label?: string|null,
+         *     exemption_notes?: string|null,
          *     reason: string,
          *     external_approval_reference?: string|null,
          * } $validated
@@ -123,6 +163,10 @@ class ReviseObligationRequest extends FormRequest
         return [
             'amount_owed' => $amountOwed,
             'components' => $components,
+            'has_exemption_rule_label' => $this->exists('exemption_rule_label'),
+            'exemption_rule_label' => $validated['exemption_rule_label'] ?? null,
+            'has_exemption_notes' => $this->exists('exemption_notes'),
+            'exemption_notes' => $validated['exemption_notes'] ?? null,
             'reason' => $validated['reason'],
             'external_approval_reference' => $validated['external_approval_reference'] ?? null,
         ];
