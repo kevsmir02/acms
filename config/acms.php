@@ -1,0 +1,30 @@
+<?php
+
+$parseList = static fn (string $value): array => array_values(array_filter(array_map(
+    static fn (string $item): string => trim($item),
+    explode(',', $value),
+), static fn (string $item): bool => $item !== ''));
+
+$parseIntList = static fn (string $value): array => array_values(array_filter(array_map(
+    static fn (string $item): int => (int) trim($item),
+    array_filter(explode(',', $value), static fn (string $item): bool => trim($item) !== '' && ctype_digit(trim($item))),
+), static fn (int $port): bool => $port > 0));
+
+return [
+    'synthetic_fixtures' => [
+        'enabled' => filter_var(env('ACMS_ALLOW_SYNTHETIC_FIXTURES', false), FILTER_VALIDATE_BOOLEAN),
+        'allowed_environments' => ['local', 'testing', 'staging'],
+        'allowed_connections' => ['pgsql'],
+        'allowed_hosts' => $parseList((string) env('ACMS_SYNTHETIC_FIXTURE_HOSTS', '127.0.0.1,localhost')),
+        'allowed_databases' => $parseList((string) env('ACMS_SYNTHETIC_FIXTURE_DATABASES', '')),
+    ],
+    'test_database' => [
+        'allow_destructive' => filter_var(env('ACMS_ALLOW_DESTRUCTIVE_TEST_DB', false), FILTER_VALIDATE_BOOLEAN),
+        'allowed_environments' => ['testing'],
+        'allowed_connections' => ['pgsql'],
+        'allowed_hosts' => $parseList((string) env('ACMS_TEST_DB_ALLOWED_HOSTS', '')),
+        'allowed_ports' => $parseIntList((string) env('ACMS_TEST_DB_ALLOWED_PORTS', '')),
+        'allowed_databases' => $parseList((string) env('ACMS_TEST_DB_ALLOWED_DATABASES', '')),
+        'allowed_usernames' => $parseList((string) env('ACMS_TEST_DB_ALLOWED_USERNAMES', '')),
+    ],
+];

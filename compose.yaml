@@ -1,0 +1,39 @@
+services:
+  postgres-dev:
+    image: docker.io/library/postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-acms_dev}
+      POSTGRES_USER: ${DB_USERNAME:-acms_dev}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-acms_dev_secret}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${ACMS_DEV_PG_PORT:-5432}:5432"
+    volumes:
+      - acms_pg_dev_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-test:
+    image: docker.io/library/postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${TEST_DB_DATABASE:-acms_test}
+      POSTGRES_USER: ${TEST_DB_USERNAME:-acms_test}
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:-acms_test_secret}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${ACMS_TEST_PG_PORT:-5433}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  acms_pg_dev_data:

@@ -1,0 +1,118 @@
+import { Form, Link, usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { logout } from '@/routes';
+import { show as showProfile } from '@/routes/member/profile';
+import { index as staffRosterIndex } from '@/routes/staff/members';
+
+interface AppLayoutProps {
+    children: ReactNode;
+    title: string;
+}
+
+export default function AppLayout({ children, title }: AppLayoutProps) {
+    const page = usePage();
+    const { auth, flash } = page.props;
+    const account = auth.account;
+    const currentPath = page.url.split('?')[0] ?? '';
+    const isProfileActive = currentPath === showProfile.url();
+    const isRosterActive = currentPath.startsWith(staffRosterIndex.url());
+
+    return (
+        <div className="min-h-svh bg-muted/30 text-foreground">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+            >
+                Skip to main content
+            </a>
+
+            <header className="border-b bg-background">
+                <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                    <div className="flex flex-wrap items-center gap-4">
+                        <span className="text-sm font-semibold tracking-tight text-foreground">
+                            ACMS
+                        </span>
+                        <nav
+                            aria-label="Primary navigation"
+                            className="flex flex-wrap items-center gap-2"
+                        >
+                            {account?.hasMemberProfile ? (
+                                <Link
+                                    href={showProfile.url()}
+                                    aria-current={
+                                        isProfileActive ? 'page' : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isProfileActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    My Profile
+                                </Link>
+                            ) : null}
+                            {account?.canBrowseRoster ? (
+                                <Link
+                                    href={staffRosterIndex.url()}
+                                    aria-current={
+                                        isRosterActive ? 'page' : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isRosterActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Member Roster
+                                </Link>
+                            ) : null}
+                        </nav>
+                    </div>
+
+                    {account ? (
+                        <div className="flex flex-wrap items-center gap-3">
+                            <span className="max-w-[200px] truncate text-xs text-muted-foreground sm:max-w-none sm:text-sm">
+                                {account.email}
+                            </span>
+                            <Form {...logout.form()}>
+                                {({ processing }) => (
+                                    <Button
+                                        type="submit"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={processing}
+                                    >
+                                        {processing
+                                            ? 'Signing out...'
+                                            : 'Sign out'}
+                                    </Button>
+                                )}
+                            </Form>
+                        </div>
+                    ) : null}
+                </div>
+            </header>
+
+            <main
+                id="main-content"
+                className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6"
+            >
+                <div className="space-y-1">
+                    <h1 className="text-2xl font-semibold tracking-tight">
+                        {title}
+                    </h1>
+                </div>
+
+                {flash.status ? (
+                    <Alert role="status">
+                        <AlertDescription>{flash.status}</AlertDescription>
+                    </Alert>
+                ) : null}
+
+                {children}
+            </main>
+        </div>
+    );
+}

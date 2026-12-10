@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Support\SyntheticFixtures;
+
+use App\Enums\Permission;
+use App\Models\LegacyIdentityCandidate;
+use App\Models\Member;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class SyntheticFixtureSeeder
+{
+    public const string DEFAULT_PASSWORD = 'AcmsSynthetic!2026';
+
+    public const string PRIMARY_MEMBER_EMAIL = 'member.santos@synthetic.acms.test';
+
+    public const string SECOND_MEMBER_EMAIL = 'member.reyes@synthetic.acms.test';
+
+    public const string STAFF_OPERATOR_EMAIL = 'staff.roster@synthetic.acms.test';
+
+    public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
+
+    public const string LEGACY_DATASET = 'synthetic-legacy-2026-12';
+
+    public const string LEGACY_COLLECTION = 'legacy_members';
+
+    public function __construct(
+        private readonly SyntheticFixtureGuard $guard,
+    ) {}
+
+    public function seed(?string $connection = null): void
+    {
+        $connectionName = $this->guard->assertSafeToSeed($connection);
+
+        DB::connection($connectionName)->transaction(function () use ($connectionName): void {
+            $primaryMember = Member::on($connectionName)->updateOrCreate(
+                [
+                    'legacy_source_dataset' => self::LEGACY_DATASET,
+                    'legacy_source_collection' => self::LEGACY_COLLECTION,
+                    'legacy_source_record_ref' => 'syn-member-1001',
+                ],
+                [
+                    'first_name' => 'Elena',
+                    'middle_name' => 'Cruz',
+                    'last_name' => 'Santos',
+                    'pma_number' => 'PMA-SYN-1001',
+                    'prc_number' => '0091001',
+                    'contact_email' => 'elena.santos.contact@synthetic.acms.test',
+                    'phone' => '+63 917 555 0101',
+                    'mailing_address' => '101 Synthetic Medical Plaza, Angeles City, Pampanga',
+                    'birth_date' => '1978-04-12',
+                    'field_of_practice' => 'Internal Medicine',
+                    'licence_expiry_date' => '2028-04-12',
+                    'membership_classification' => 'Life Member - Past President',
+                    'historical_classification' => 'Life Member - Past President',
+                    'designations' => ['Past President'],
+                ],
+            );
+
+            User::on($connectionName)->updateOrCreate(
+                ['email' => self::PRIMARY_MEMBER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => $primaryMember->id,
+                ],
+            );
+
+            $secondMember = Member::on($connectionName)->updateOrCreate(
+                [
+                    'legacy_source_dataset' => self::LEGACY_DATASET,
+                    'legacy_source_collection' => self::LEGACY_COLLECTION,
+                    'legacy_source_record_ref' => 'syn-member-1002',
+                ],
+                [
+                    'first_name' => 'Marco',
+                    'middle_name' => 'Dizon',
+                    'last_name' => 'Reyes',
+                    'pma_number' => 'PMA-SYN-1002',
+                    'prc_number' => '0091002',
+                    'contact_email' => 'marco.reyes.contact@synthetic.acms.test',
+                    'phone' => '+63 918 555 0102',
+                    'mailing_address' => '202 Synthetic Clinic Avenue, Angeles City, Pampanga',
+                    'birth_date' => '1983-09-25',
+                    'field_of_practice' => 'Pediatrics',
+                    'licence_expiry_date' => '2027-09-25',
+                    'membership_classification' => 'Regular Member',
+                    'historical_classification' => 'Regular Member',
+                    'designations' => ['Past President', 'Officer'],
+                ],
+            );
+
+            User::on($connectionName)->updateOrCreate(
+                ['email' => self::SECOND_MEMBER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => $secondMember->id,
+                ],
+            );
+
+            $staffOperator = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_OPERATOR_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $staffOperator->setConnection($connectionName);
+            $staffOperator->grantPermission(Permission::BrowseRoster);
+
+            User::on($connectionName)->updateOrCreate(
+                ['email' => self::OUTSIDER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+
+            LegacyIdentityCandidate::on($connectionName)->updateOrCreate(
+                [
+                    'legacy_source_dataset' => self::LEGACY_DATASET,
+                    'legacy_source_collection' => self::LEGACY_COLLECTION,
+                    'legacy_source_record_ref' => 'syn-ambiguous-9001',
+                ],
+                [
+                    'first_name' => 'Elena',
+                    'middle_name' => 'C.',
+                    'last_name' => 'Santos',
+                    'pma_number' => 'PMA-SYN-1001',
+                    'prc_number' => '0091001',
+                    'recorded_classification' => 'Regular Member',
+                    'resolved_member_id' => null,
+                ],
+            );
+        });
+    }
+}

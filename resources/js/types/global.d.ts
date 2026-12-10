@@ -1,0 +1,22 @@
+import '@inertiajs/core';
+
+export interface AuthAccount {
+    id: string;
+    email: string;
+    hasMemberProfile: boolean;
+    canBrowseRoster: boolean;
+}
+
+declare module '@inertiajs/core' {
+    export interface InertiaConfig {
+        sharedPageProps: {
+            name: string;
+            auth: {
+                account: AuthAccount | null;
+            };
+            flash: {
+                status: string | null;
+            };
+        };
+    }
+}
