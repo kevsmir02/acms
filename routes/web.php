@@ -1,13 +1,16 @@
 <?php
 
 use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\StaffMemberRosterController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function (Request $request): RedirectResponse {
-    if ($request->user() !== null) {
-        return redirect()->route('member.profile.show');
+    $user = $request->user();
+
+    if ($user !== null) {
+        return redirect()->route($user->defaultHomeRouteName());
     }
 
     return redirect()->route('login');
@@ -16,4 +19,10 @@ Route::get('/', function (Request $request): RedirectResponse {
 Route::middleware('auth')->group(function (): void {
     Route::get('/profile', [MemberProfileController::class, 'show'])
         ->name('member.profile.show');
+
+    Route::get('/staff/members', [StaffMemberRosterController::class, 'index'])
+        ->name('staff.members.index');
+
+    Route::get('/staff/members/{member}', [StaffMemberRosterController::class, 'show'])
+        ->name('staff.members.show');
 });

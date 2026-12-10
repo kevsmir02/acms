@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { logout } from '@/routes';
 import { show as showProfile } from '@/routes/member/profile';
+import { index as staffRosterIndex } from '@/routes/staff/members';
 
 interface AppLayoutProps {
     children: ReactNode;
@@ -11,8 +12,12 @@ interface AppLayoutProps {
 }
 
 export default function AppLayout({ children, title }: AppLayoutProps) {
-    const { auth, flash } = usePage().props;
+    const page = usePage();
+    const { auth, flash } = page.props;
     const account = auth.account;
+    const currentPath = page.url.split('?')[0] ?? '';
+    const isProfileActive = currentPath === showProfile.url();
+    const isRosterActive = currentPath.startsWith(staffRosterIndex.url());
 
     return (
         <div className="min-h-svh bg-muted/30 text-foreground">
@@ -25,20 +30,42 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
 
             <header className="border-b bg-background">
                 <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-4">
                         <span className="text-sm font-semibold tracking-tight text-foreground">
                             ACMS
                         </span>
                         <nav
                             aria-label="Primary navigation"
-                            className="flex items-center gap-2"
+                            className="flex flex-wrap items-center gap-2"
                         >
                             {account?.hasMemberProfile ? (
                                 <Link
                                     href={showProfile.url()}
-                                    className="rounded-md px-2.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    aria-current={
+                                        isProfileActive ? 'page' : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isProfileActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
                                 >
                                     My Profile
+                                </Link>
+                            ) : null}
+                            {account?.canBrowseRoster ? (
+                                <Link
+                                    href={staffRosterIndex.url()}
+                                    aria-current={
+                                        isRosterActive ? 'page' : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isRosterActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Member Roster
                                 </Link>
                             ) : null}
                         </nav>

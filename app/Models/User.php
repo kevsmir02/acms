@@ -70,4 +70,17 @@ class User extends Authenticatable
             ['granted_at' => now()],
         );
     }
+
+    public function defaultHomeRouteName(): string
+    {
+        if ($this->member_id !== null) {
+            return 'member.profile.show';
+        }
+
+        if ($this->hasPermission(Permission::BrowseRoster)) {
+            return 'staff.members.index';
+        }
+
+        return 'member.profile.show';
+    }
 }
