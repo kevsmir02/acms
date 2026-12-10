@@ -16,4 +16,6 @@ Route::get('/', function (Request $request): RedirectResponse {
 Route::middleware('auth')->group(function (): void {
     Route::get('/profile', [MemberProfileController::class, 'show'])
         ->name('member.profile.show');
+    Route::patch('/profile', [MemberProfileController::class, 'update'])
+        ->name('member.profile.update');
 });

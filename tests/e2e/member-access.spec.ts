@@ -49,13 +49,17 @@ test.describe('Member sign-in, profile view, and sign-out smoke', () => {
         await expect(
             page.getByText('Life Member - Past President').first(),
         ).toBeVisible();
-        await expect(
-            page.getByText('elena.santos.contact@synthetic.acms.test'),
-        ).toBeVisible();
-        await expect(page.getByText('+63 917 555 0101')).toBeVisible();
-        await expect(page.getByText('Internal Medicine')).toBeVisible();
-        await expect(page.getByText('1978-04-12')).toBeVisible();
-        await expect(page.getByText('2028-04-12')).toBeVisible();
+        await expect(page.getByLabel('Contact email')).toHaveValue(
+            'elena.santos.contact@synthetic.acms.test',
+        );
+        await expect(page.getByLabel('Phone')).toHaveValue('+63 917 555 0101');
+        await expect(page.getByLabel('Field of practice')).toHaveValue(
+            'Internal Medicine',
+        );
+        await expect(page.getByLabel('Birth date')).toHaveValue('1978-04-12');
+        await expect(page.getByLabel('Licence expiry date')).toHaveValue(
+            '2028-04-12',
+        );
 
         const profileOverflow = await page.evaluate(
             () => document.documentElement.scrollWidth > window.innerWidth,

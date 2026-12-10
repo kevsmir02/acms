@@ -51,6 +51,12 @@ class Member extends Model
         return $this->hasMany(LegacyIdentityCandidate::class, 'resolved_member_id');
     }
 
+    /** @return HasMany<MemberProfileEvent, $this> */
+    public function profileEvents(): HasMany
+    {
+        return $this->hasMany(MemberProfileEvent::class, 'member_id');
+    }
+
     public function fullName(): string
     {
         return implode(' ', array_filter([

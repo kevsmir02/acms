@@ -24,6 +24,9 @@ class MemberPolicyTest extends TestCase
         $this->assertTrue($policy->viewOwnProfile($accountA, $memberA));
         $this->assertFalse($policy->viewOwnProfile($accountA, $memberB));
         $this->assertFalse($policy->viewOwnProfile($unlinkedAccount, $memberA));
+        $this->assertTrue($policy->updateOwnProfile($accountA, $memberA));
+        $this->assertFalse($policy->updateOwnProfile($accountA, $memberB));
+        $this->assertFalse($policy->updateOwnProfile($unlinkedAccount, $memberA));
     }
 
     public function test_roster_policy_requires_explicit_permission_not_society_designations(): void
@@ -42,5 +45,6 @@ class MemberPolicyTest extends TestCase
         $this->assertFalse($policy->view($memberAccount, $memberWithDesignations));
         $this->assertTrue($policy->viewAny($staffOperator));
         $this->assertTrue($policy->view($staffOperator, $memberWithDesignations));
+        $this->assertFalse($policy->updateOwnProfile($staffOperator, $memberWithDesignations));
     }
 }
