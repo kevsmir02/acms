@@ -5,7 +5,10 @@ import { Button } from '@/components/ui/button';
 import { logout } from '@/routes';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
-import { index as staffRosterIndex } from '@/routes/staff/members';
+import {
+    create as createStaffMember,
+    index as staffRosterIndex,
+} from '@/routes/staff/members';
 
 interface AppLayoutProps {
     children: ReactNode;
@@ -19,6 +22,7 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
     const currentPath = page.url.split('?')[0] ?? '';
     const isProfileActive = currentPath === showProfile.url();
     const isRosterActive = currentPath.startsWith(staffRosterIndex.url());
+    const isEnrollMemberActive = currentPath === createStaffMember.url();
     const isClassificationsActive = currentPath.startsWith(
         staffClassificationsIndex.url(),
     );
@@ -70,6 +74,24 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     }`}
                                 >
                                     Member Roster
+                                </Link>
+                            ) : null}
+                            {account?.canManageMembers &&
+                            !account?.canBrowseRoster ? (
+                                <Link
+                                    href={createStaffMember.url()}
+                                    aria-current={
+                                        isEnrollMemberActive
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isEnrollMemberActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Enroll Member
                                 </Link>
                             ) : null}
                             {account?.canManageClassifications ? (

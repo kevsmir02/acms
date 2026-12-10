@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import {
+    create as createStaffMember,
     index as staffRosterIndex,
     show as showStaffMember,
 } from '@/routes/staff/members';
@@ -50,6 +51,8 @@ export default function StaffMemberRosterPage({
     filters,
     filterOptions,
 }: StaffMemberRosterPageProps) {
+    const { auth } = usePage().props;
+    const canManageMembers = auth.account?.canManageMembers ?? false;
     const [search, setSearch] = useState(filters.search);
     const [classification, setClassification] = useState(
         filters.classification ?? '',
@@ -111,12 +114,26 @@ export default function StaffMemberRosterPage({
 
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-lg">Society Members</CardTitle>
-                    <CardDescription>
-                        Member directory ordered alphabetically by last name.
-                        Search by name, PMA number, or PRC number, or filter by
-                        Membership classification or designation.
-                    </CardDescription>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1">
+                            <CardTitle className="text-lg">
+                                Society Members
+                            </CardTitle>
+                            <CardDescription>
+                                Member directory ordered alphabetically by last
+                                name. Search by name, PMA number, or PRC number,
+                                or filter by Membership classification or
+                                designation.
+                            </CardDescription>
+                        </div>
+                        {canManageMembers ? (
+                            <Button asChild size="sm">
+                                <Link href={createStaffMember.url()}>
+                                    Enroll member
+                                </Link>
+                            </Button>
+                        ) : null}
+                    </div>
                 </CardHeader>
 
                 <CardContent className="space-y-6">

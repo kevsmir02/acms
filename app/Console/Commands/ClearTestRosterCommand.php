@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Member;
+use App\Models\MemberAdminEvent;
 use App\Models\MemberProfileEvent;
 use App\Models\User;
 use App\Support\Database\DatabaseTargetGuard;
@@ -30,6 +31,7 @@ class ClearTestRosterCommand extends Command
         }
 
         DB::connection($connectionName)->transaction(static function () use ($connectionName): void {
+            MemberAdminEvent::on($connectionName)->delete();
             MemberProfileEvent::on($connectionName)->delete();
             User::on($connectionName)->update(['member_id' => null]);
             Member::on($connectionName)->delete();

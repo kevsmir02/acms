@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
+use App\Http\Controllers\StaffMemberSignInAccountController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -27,8 +29,23 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/staff/members', [StaffMemberRosterController::class, 'index'])
         ->name('staff.members.index');
 
+    Route::get('/staff/members/create', [StaffMemberManagementController::class, 'create'])
+        ->name('staff.members.create');
+
+    Route::post('/staff/members', [StaffMemberManagementController::class, 'store'])
+        ->name('staff.members.store');
+
     Route::get('/staff/members/{member}', [StaffMemberRosterController::class, 'show'])
         ->name('staff.members.show');
+
+    Route::get('/staff/members/{member}/edit', [StaffMemberManagementController::class, 'edit'])
+        ->name('staff.members.edit');
+
+    Route::patch('/staff/members/{member}', [StaffMemberManagementController::class, 'update'])
+        ->name('staff.members.update');
+
+    Route::post('/staff/members/{member}/sign-in-account', [StaffMemberSignInAccountController::class, 'store'])
+        ->name('staff.members.sign-in-account.store');
 
     Route::get('/staff/classifications', [StaffMembershipClassificationController::class, 'index'])
         ->name('staff.classifications.index');

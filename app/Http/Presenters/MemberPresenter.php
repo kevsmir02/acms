@@ -64,6 +64,7 @@ class MemberPresenter
      *     membershipClassification: string,
      *     historicalClassification: string|null,
      *     designations: list<string>,
+     *     standing: string,
      * }
      */
     public static function staffDetail(Member $member): array
@@ -71,6 +72,37 @@ class MemberPresenter
         return [
             ...self::profile($member),
             'historicalClassification' => $member->historical_classification,
+            'standing' => self::standing($member),
+        ];
+    }
+
+    /**
+     * @return array{
+     *     id: string,
+     *     firstName: string,
+     *     middleName: string|null,
+     *     lastName: string,
+     *     fullName: string,
+     *     pmaNumber: string|null,
+     *     prcNumber: string|null,
+     *     contactEmail: string|null,
+     *     phone: string|null,
+     *     mailingAddress: string|null,
+     *     birthDate: string|null,
+     *     fieldOfPractice: string|null,
+     *     licenceExpiryDate: string|null,
+     *     membershipClassificationId: string,
+     *     membershipClassification: string,
+     *     historicalClassification: string|null,
+     *     designations: list<string>,
+     *     standing: string,
+     * }
+     */
+    public static function staffEdit(Member $member): array
+    {
+        return [
+            ...self::staffDetail($member),
+            'membershipClassificationId' => (string) $member->membership_classification_id,
         ];
     }
 
@@ -105,5 +137,10 @@ class MemberPresenter
             $member->designations ?? [],
             static fn (mixed $item): bool => is_string($item),
         ));
+    }
+
+    private static function standing(Member $member): string
+    {
+        return $member->standing->value;
     }
 }

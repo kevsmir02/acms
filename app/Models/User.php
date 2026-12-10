@@ -81,6 +81,10 @@ class User extends Authenticatable
             return 'staff.members.index';
         }
 
+        if ($this->hasPermission(Permission::ManageMembers)) {
+            return 'staff.members.create';
+        }
+
         if ($this->hasPermission(Permission::ManageClassifications)) {
             return 'staff.classifications.index';
         }

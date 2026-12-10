@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MemberStanding;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,15 +31,21 @@ class Member extends Model
         'membership_classification',
         'historical_classification',
         'designations',
+        'standing',
         'legacy_source_dataset',
         'legacy_source_collection',
         'legacy_source_record_ref',
+    ];
+
+    protected $attributes = [
+        'standing' => MemberStanding::Active->value,
     ];
 
     protected $casts = [
         'birth_date' => 'date',
         'licence_expiry_date' => 'date',
         'designations' => 'array',
+        'standing' => MemberStanding::class,
     ];
 
     protected static function booted(): void
@@ -76,6 +83,12 @@ class Member extends Model
     public function profileEvents(): HasMany
     {
         return $this->hasMany(MemberProfileEvent::class, 'member_id');
+    }
+
+    /** @return HasMany<MemberAdminEvent, $this> */
+    public function adminEvents(): HasMany
+    {
+        return $this->hasMany(MemberAdminEvent::class, 'member_id');
     }
 
     public function membershipClassificationLabel(): string

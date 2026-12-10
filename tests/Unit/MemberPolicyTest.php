@@ -47,4 +47,48 @@ class MemberPolicyTest extends TestCase
         $this->assertTrue($policy->view($staffOperator, $memberWithDesignations));
         $this->assertFalse($policy->updateOwnProfile($staffOperator, $memberWithDesignations));
     }
+
+    public function test_member_management_and_account_provisioning_policies_are_independent_of_roster_classifications_and_designations(): void
+    {
+        $policy = new MemberPolicy;
+        $member = Member::factory()->create([
+            'membership_classification' => 'Life Member - Past President',
+            'designations' => ['Past President', 'Officer'],
+        ]);
+        $memberAccount = User::factory()->forMember($member)->create();
+
+        $rosterOnly = User::factory()->create(['member_id' => null]);
+        $rosterOnly->grantPermission(Permission::BrowseRoster);
+
+        $classificationsOnly = User::factory()->create(['member_id' => null]);
+        $classificationsOnly->grantPermission(Permission::ManageClassifications);
+
+        $membersManager = User::factory()->create(['member_id' => null]);
+        $membersManager->grantPermission(Permission::ManageMembers);
+
+        $accountProvisioner = User::factory()->create(['member_id' => null]);
+        $accountProvisioner->grantPermission(Permission::ProvisionAccounts);
+
+        $this->assertFalse($policy->create($memberAccount));
+        $this->assertFalse($policy->update($memberAccount, $member));
+        $this->assertFalse($policy->provisionSignInAccount($memberAccount, $member));
+
+        $this->assertFalse($policy->create($rosterOnly));
+        $this->assertFalse($policy->update($rosterOnly, $member));
+        $this->assertFalse($policy->provisionSignInAccount($rosterOnly, $member));
+
+        $this->assertFalse($policy->create($classificationsOnly));
+        $this->assertFalse($policy->update($classificationsOnly, $member));
+        $this->assertFalse($policy->provisionSignInAccount($classificationsOnly, $member));
+
+        $this->assertTrue($policy->create($membersManager));
+        $this->assertTrue($policy->update($membersManager, $member));
+        $this->assertFalse($policy->viewAny($membersManager));
+        $this->assertFalse($policy->provisionSignInAccount($membersManager, $member));
+
+        $this->assertTrue($policy->provisionSignInAccount($accountProvisioner, $member));
+        $this->assertFalse($policy->create($accountProvisioner));
+        $this->assertFalse($policy->update($accountProvisioner, $member));
+        $this->assertFalse($policy->viewAny($accountProvisioner));
+    }
 }

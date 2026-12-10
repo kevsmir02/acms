@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Permission;
 use App\Enums\SocietyDesignation;
 use App\Http\Presenters\MemberPresenter;
 use App\Http\Presenters\MembershipClassificationPresenter;
 use App\Models\Member;
 use App\Models\MembershipClassification;
+use App\Support\SyntheticFixtures\SyntheticAccountProvisioningGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -107,8 +109,11 @@ class StaffMemberRosterController
         ]);
     }
 
-    public function show(Request $request, string $member): Response
-    {
+    public function show(
+        Request $request,
+        string $member,
+        SyntheticAccountProvisioningGuard $accountProvisioningGuard,
+    ): Response {
         $user = $request->user();
 
         if ($user === null) {
@@ -142,13 +147,22 @@ class StaffMemberRosterController
                 'membership_classification',
                 'historical_classification',
                 'designations',
+                'standing',
             ])
             ->findOrFail($memberId);
 
         Gate::forUser($user)->authorize('view', $record);
 
+        $accountProvisioning = $user->hasPermission(Permission::ProvisionAccounts)
+            ? [
+                'enabled' => $accountProvisioningGuard->isAllowed(),
+                'hasSignInAccount' => $record->signInAccount()->exists(),
+            ]
+            : null;
+
         return Inertia::render('staff/members/show', [
             'member' => MemberPresenter::staffDetail($record),
+            'accountProvisioning' => $accountProvisioning,
         ]);
     }
 
