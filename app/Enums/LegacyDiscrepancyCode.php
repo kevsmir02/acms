@@ -17,6 +17,11 @@ enum LegacyDiscrepancyCode: string
     case MissingApprovalTimestamp = 'missing_approval_timestamp';
     case BundledFeeWithoutComponents = 'bundled_fee_without_components';
     case BalancePeriodBoundaryConflict = 'balance_period_boundary_conflict';
+    case CrossMemberProofReferenceReuse = 'cross_member_proof_reference_reuse';
+    case DeletedArchiveDefinitionWithAssignments = 'deleted_archive_definition_with_assignments';
+    case RepeatedVerifiedBalancePair = 'repeated_verified_balance_pair';
+    case CrossDefinitionAnnualOverlap = 'cross_definition_annual_overlap';
+    case MissingSubmissionTimestamp = 'missing_submission_timestamp';
 
     /** @return list<string> */
     public static function values(): array

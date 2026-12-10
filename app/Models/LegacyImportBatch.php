@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property array<string, int> $source_collection_counts
+ * @property list<array{collection: string, recordedStatus: string|null, recordCount: int, totalAmount: string|null}> $source_control_totals
  */
 class LegacyImportBatch extends Model
 {
@@ -30,6 +31,7 @@ class LegacyImportBatch extends Model
         'staged_record_count',
         'converted_record_count',
         'source_collection_counts',
+        'source_control_totals',
     ];
 
     protected $casts = [
@@ -76,6 +78,90 @@ class LegacyImportBatch extends Model
                 }
 
                 return json_encode($value, JSON_THROW_ON_ERROR);
+            },
+        );
+    }
+
+    /**
+     * @return Attribute<
+     *     list<array{collection: string, recordedStatus: string|null, recordCount: int, totalAmount: string|null}>,
+     *     list<array{collection: string, recordedStatus: string|null, recordCount: int, totalAmount: string|null}>
+     * >
+     */
+    protected function sourceControlTotals(): Attribute
+    {
+        return Attribute::make(
+            get: static function (mixed $value): array {
+                if (! is_string($value) || $value === '') {
+                    return [];
+                }
+
+                $decoded = json_decode($value, true);
+
+                if (! is_array($decoded)) {
+                    return [];
+                }
+
+                /** @var list<array{collection: string, recordedStatus: string|null, recordCount: int, totalAmount: string|null}> $totals */
+                $totals = [];
+
+                foreach ($decoded as $entry) {
+                    if (! is_array($entry)) {
+                        continue;
+                    }
+
+                    $collection = $entry['collection'] ?? null;
+                    $recordedStatus = $entry['recordedStatus'] ?? null;
+                    $recordCount = $entry['recordCount'] ?? null;
+                    $totalAmount = $entry['totalAmount'] ?? null;
+
+                    if (! is_string($collection) || trim($collection) === '') {
+                        continue;
+                    }
+
+                    if ($recordedStatus !== null && ! is_string($recordedStatus)) {
+                        continue;
+                    }
+
+                    if (! is_int($recordCount) || $recordCount < 0) {
+                        continue;
+                    }
+
+                    if ($totalAmount !== null) {
+                        if (! is_string($totalAmount) || preg_match('/^-?\d+\.\d{2}$/', trim($totalAmount)) !== 1) {
+                            continue;
+                        }
+
+                        $totalAmount = trim($totalAmount);
+
+                        if ($totalAmount === '-0.00') {
+                            $totalAmount = '0.00';
+                        }
+                    }
+
+                    $totals[] = [
+                        'collection' => trim($collection),
+                        'recordedStatus' => $recordedStatus === null ? null : (trim($recordedStatus) === '' ? null : trim($recordedStatus)),
+                        'recordCount' => $recordCount,
+                        'totalAmount' => $totalAmount,
+                    ];
+                }
+
+                usort($totals, static function (array $left, array $right): int {
+                    $leftKey = $left['collection'].'::'.($left['recordedStatus'] ?? '__NULL__');
+                    $rightKey = $right['collection'].'::'.($right['recordedStatus'] ?? '__NULL__');
+
+                    return strcmp($leftKey, $rightKey);
+                });
+
+                return $totals;
+            },
+            set: static function (mixed $value): string {
+                if (! is_array($value) || $value === []) {
+                    return '[]';
+                }
+
+                return json_encode(array_values($value), JSON_THROW_ON_ERROR);
             },
         );
     }

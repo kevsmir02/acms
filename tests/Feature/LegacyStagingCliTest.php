@@ -85,29 +85,127 @@ class LegacyStagingCliTest extends TestCase
         $this->assertTrue($batch->is_synthetic);
         $this->assertSame(LegacyImportBatchStatus::Staged, $batch->status);
         $this->assertNotNull($batch->staged_at);
-        $this->assertSame(28, $batch->source_record_count);
-        $this->assertSame(28, $batch->staged_record_count);
+        $this->assertSame(35, $batch->source_record_count);
+        $this->assertSame(35, $batch->staged_record_count);
         $this->assertSame(0, $batch->converted_record_count);
         $this->assertSame([
             'balance' => 2,
             'member_category' => 4,
-            'payments' => 2,
-            'payments_archive_2024' => 3,
-            'user_balance' => 2,
-            'user_payments' => 4,
-            'user_payments_archive_2024' => 2,
+            'payments' => 3,
+            'payments_archive_2024' => 4,
+            'user_balance' => 4,
+            'user_payments' => 6,
+            'user_payments_archive_2024' => 3,
             'users' => 9,
         ], $batch->source_collection_counts);
-        $this->assertSame(28, LegacyStagedRecord::query()->where('batch_id', $batch->id)->count());
+        $this->assertSame([
+            [
+                'collection' => 'balance',
+                'recordedStatus' => 'ACTIVE',
+                'recordCount' => 2,
+                'totalAmount' => '3300.00',
+            ],
+            [
+                'collection' => 'member_category',
+                'recordedStatus' => 'ACTIVE',
+                'recordCount' => 4,
+                'totalAmount' => null,
+            ],
+            [
+                'collection' => 'payments',
+                'recordedStatus' => 'ACTIVE',
+                'recordCount' => 3,
+                'totalAmount' => '7200.00',
+            ],
+            [
+                'collection' => 'payments_archive_2024',
+                'recordedStatus' => 'ARCHIVED',
+                'recordCount' => 3,
+                'totalAmount' => '1650.00',
+            ],
+            [
+                'collection' => 'payments_archive_2024',
+                'recordedStatus' => 'DELETED',
+                'recordCount' => 1,
+                'totalAmount' => '1800.00',
+            ],
+            [
+                'collection' => 'user_balance',
+                'recordedStatus' => 'PAID',
+                'recordCount' => 1,
+                'totalAmount' => '1500.00',
+            ],
+            [
+                'collection' => 'user_balance',
+                'recordedStatus' => 'UNPAID',
+                'recordCount' => 2,
+                'totalAmount' => '3300.00',
+            ],
+            [
+                'collection' => 'user_balance',
+                'recordedStatus' => 'VERIFIED',
+                'recordCount' => 1,
+                'totalAmount' => '1500.00',
+            ],
+            [
+                'collection' => 'user_payments',
+                'recordedStatus' => 'PAID',
+                'recordCount' => 4,
+                'totalAmount' => '10000.00',
+            ],
+            [
+                'collection' => 'user_payments',
+                'recordedStatus' => 'PENDING',
+                'recordCount' => 1,
+                'totalAmount' => '2200.00',
+            ],
+            [
+                'collection' => 'user_payments',
+                'recordedStatus' => 'SUBMITTED',
+                'recordCount' => 1,
+                'totalAmount' => '2500.00',
+            ],
+            [
+                'collection' => 'user_payments_archive_2024',
+                'recordedStatus' => 'APPROVED',
+                'recordCount' => 1,
+                'totalAmount' => '0.00',
+            ],
+            [
+                'collection' => 'user_payments_archive_2024',
+                'recordedStatus' => 'PAID',
+                'recordCount' => 1,
+                'totalAmount' => '-250.50',
+            ],
+            [
+                'collection' => 'user_payments_archive_2024',
+                'recordedStatus' => 'VERIFIED',
+                'recordCount' => 1,
+                'totalAmount' => '1800.00',
+            ],
+            [
+                'collection' => 'users',
+                'recordedStatus' => 'ACTIVE',
+                'recordCount' => 8,
+                'totalAmount' => null,
+            ],
+            [
+                'collection' => 'users',
+                'recordedStatus' => 'INACTIVE',
+                'recordCount' => 1,
+                'totalAmount' => null,
+            ],
+        ], $batch->source_control_totals);
+        $this->assertSame(35, LegacyStagedRecord::query()->where('batch_id', $batch->id)->count());
 
         $this->assertSame(4, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::MemberCategory)->count());
         $this->assertSame(9, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::Users)->count());
-        $this->assertSame(2, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::Payments)->count());
-        $this->assertSame(3, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::PaymentsArchive2024)->count());
-        $this->assertSame(4, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::UserPayments)->count());
-        $this->assertSame(2, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::UserPaymentsArchive2024)->count());
+        $this->assertSame(3, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::Payments)->count());
+        $this->assertSame(4, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::PaymentsArchive2024)->count());
+        $this->assertSame(6, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::UserPayments)->count());
+        $this->assertSame(3, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::UserPaymentsArchive2024)->count());
         $this->assertSame(2, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::Balance)->count());
-        $this->assertSame(2, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::UserBalance)->count());
+        $this->assertSame(4, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::UserBalance)->count());
 
         $currentPayment1001 = LegacyStagedRecord::query()
             ->where('batch_id', $batch->id)
@@ -185,8 +283,8 @@ class LegacyStagingCliTest extends TestCase
         $this->assertNotNull($existingBalanceDef->fresh());
         $this->assertNotNull($existingObligation->fresh());
 
-        $this->assertStringContainsString('Staging completeness: 28 / 28', $cliOutput);
-        $this->assertStringContainsString('Converted: 0 / 28 (Stage-only — no operational conversion executed)', $cliOutput);
+        $this->assertStringContainsString('Staging completeness: 35 / 35', $cliOutput);
+        $this->assertStringContainsString('Converted: 0 / 35 (Stage-only — no operational conversion executed)', $cliOutput);
         $this->assertStringContainsString('Production migration readiness: not_ready', $cliOutput);
         $this->assertStringContainsString($expectedSha256, $cliOutput);
         $this->assertStringContainsString('-250.50', $cliOutput);
@@ -279,10 +377,103 @@ class LegacyStagingCliTest extends TestCase
             ['balance:7002', 'user_balance:8002'],
             $byCode(LegacyDiscrepancyCode::BalancePeriodBoundaryConflict),
         );
+        $this->assertSame(
+            ['user_payments:5005', 'user_payments_archive_2024:5007'],
+            $byCode(LegacyDiscrepancyCode::CrossMemberProofReferenceReuse),
+        );
+        $this->assertSame(
+            ['payments_archive_2024:1006', 'user_payments_archive_2024:5007'],
+            $byCode(LegacyDiscrepancyCode::DeletedArchiveDefinitionWithAssignments),
+        );
+        $this->assertSame(
+            ['user_balance:8003', 'user_balance:8004'],
+            $byCode(LegacyDiscrepancyCode::RepeatedVerifiedBalancePair),
+        );
+        $this->assertSame(
+            ['user_payments:5005', 'user_payments:5006'],
+            $byCode(LegacyDiscrepancyCode::CrossDefinitionAnnualOverlap),
+        );
+        $this->assertSame(
+            ['user_payments:5006', 'user_payments_archive_2024:5002'],
+            $byCode(LegacyDiscrepancyCode::MissingSubmissionTimestamp),
+        );
+
+        $this->assertCount(18, LegacyDiscrepancyCode::cases());
 
         foreach (LegacyDiscrepancyCode::cases() as $code) {
             $this->assertNotEmpty($byCode($code), sprintf('Expected discrepancy code "%s" to be detected.', $code->value));
         }
+
+        $proofReuse = LegacyReconciliationDiscrepancy::query()
+            ->where('batch_id', $batch->id)
+            ->where('discrepancy_code', LegacyDiscrepancyCode::CrossMemberProofReferenceReuse)
+            ->where('legacy_source_collection', LegacySourceCollection::UserPayments)
+            ->where('legacy_source_record_ref', '5005')
+            ->sole();
+        $this->assertSame('shared-slip-2025.png', $proofReuse->details['normalized_proof_basename'] ?? null);
+        $this->assertSame(2, $proofReuse->details['distinct_member_count'] ?? null);
+        $this->assertFalse($proofReuse->details['ownership_inferred'] ?? true);
+        $this->assertFalse($proofReuse->details['shared_transfer_inferred'] ?? true);
+        $conflictingProofRefs = $proofReuse->details['conflicting_references'] ?? null;
+        $this->assertIsArray($conflictingProofRefs);
+        $this->assertCount(1, $conflictingProofRefs);
+        $this->assertSame('user_payments_archive_2024', $conflictingProofRefs[0]['collection'] ?? null);
+        $this->assertSame('5007', $conflictingProofRefs[0]['record_ref'] ?? null);
+        $this->assertSame('106', $conflictingProofRefs[0]['user_id'] ?? null);
+
+        $deletedArchiveDef = LegacyReconciliationDiscrepancy::query()
+            ->where('batch_id', $batch->id)
+            ->where('discrepancy_code', LegacyDiscrepancyCode::DeletedArchiveDefinitionWithAssignments)
+            ->where('legacy_source_collection', LegacySourceCollection::PaymentsArchive2024)
+            ->where('legacy_source_record_ref', '1006')
+            ->sole();
+        $this->assertSame(['5007'], $deletedArchiveDef->details['retained_assignment_refs'] ?? null);
+        $this->assertSame(1, $deletedArchiveDef->details['retained_assignment_count'] ?? null);
+
+        $deletedArchiveChild = LegacyReconciliationDiscrepancy::query()
+            ->where('batch_id', $batch->id)
+            ->where('discrepancy_code', LegacyDiscrepancyCode::DeletedArchiveDefinitionWithAssignments)
+            ->where('legacy_source_collection', LegacySourceCollection::UserPaymentsArchive2024)
+            ->where('legacy_source_record_ref', '5007')
+            ->sole();
+        $this->assertSame('1006', $deletedArchiveChild->details['deleted_definition_ref'] ?? null);
+        $this->assertSame('payments_archive_2024', $deletedArchiveChild->details['definition_collection'] ?? null);
+        $this->assertFalse($deletedArchiveChild->details['settlement_inferred'] ?? true);
+
+        $repeatedBalance = LegacyReconciliationDiscrepancy::query()
+            ->where('batch_id', $batch->id)
+            ->where('discrepancy_code', LegacyDiscrepancyCode::RepeatedVerifiedBalancePair)
+            ->where('legacy_source_record_ref', '8003')
+            ->sole();
+        $this->assertSame('101', $repeatedBalance->details['user_id'] ?? null);
+        $this->assertSame('7001', $repeatedBalance->details['balance_id'] ?? null);
+        $this->assertSame(['8004'], $repeatedBalance->details['conflicting_record_refs'] ?? null);
+        $this->assertSame(2, $repeatedBalance->details['pair_count'] ?? null);
+        $this->assertFalse($repeatedBalance->details['duplicate_intent_inferred'] ?? true);
+
+        $annualOverlap = LegacyReconciliationDiscrepancy::query()
+            ->where('batch_id', $batch->id)
+            ->where('discrepancy_code', LegacyDiscrepancyCode::CrossDefinitionAnnualOverlap)
+            ->where('legacy_source_record_ref', '5005')
+            ->sole();
+        $this->assertSame('2025-2026', $annualOverlap->details['fiscal_year_label'] ?? null);
+        $this->assertSame('1001', $annualOverlap->details['payment_id'] ?? null);
+        $this->assertSame(['1005'], $annualOverlap->details['overlapping_payment_ids'] ?? null);
+        $this->assertSame(['5006'], $annualOverlap->details['conflicting_record_refs'] ?? null);
+        $this->assertFalse($annualOverlap->details['duplicate_intent_inferred'] ?? true);
+
+        $missingSubmission = LegacyReconciliationDiscrepancy::query()
+            ->where('batch_id', $batch->id)
+            ->where('discrepancy_code', LegacyDiscrepancyCode::MissingSubmissionTimestamp)
+            ->where('legacy_source_collection', LegacySourceCollection::UserPayments)
+            ->where('legacy_source_record_ref', '5006')
+            ->sole();
+        $this->assertSame('SUBMITTED', $missingSubmission->details['recorded_status'] ?? null);
+        $this->assertArrayHasKey('raw_submitted_at', $missingSubmission->details);
+        $this->assertNull($missingSubmission->details['raw_submitted_at']);
+        $this->assertArrayHasKey('raw_paid_at', $missingSubmission->details);
+        $this->assertNull($missingSubmission->details['raw_paid_at']);
+        $this->assertFalse($missingSubmission->details['chronology_inferred'] ?? true);
 
         $candidates = LegacyIdentityCandidate::query()
             ->where('legacy_source_dataset', $batch->dataset_id)
@@ -399,7 +590,7 @@ class LegacyStagingCliTest extends TestCase
                 connection: 'pgsql',
             );
 
-            $this->assertSame(28, $result->batch->staged_record_count);
+            $this->assertSame(35, $result->batch->staged_record_count);
             $this->assertSame(0, $result->convertedRecordCount);
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));

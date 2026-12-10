@@ -3,7 +3,6 @@
 namespace App\Support\LegacyStaging;
 
 use App\Enums\LegacySourceCollection;
-use App\Support\Money\Money;
 
 final readonly class LegacyCollectionControlTotal
 {
@@ -11,6 +10,6 @@ final readonly class LegacyCollectionControlTotal
         public LegacySourceCollection $collection,
         public ?string $recordedStatus,
         public int $recordCount,
-        public ?Money $totalAmount,
+        public ?string $totalAmount,
     ) {}
 }

@@ -680,7 +680,10 @@ export default function StaffLegacyReconciliationShowPage({
                                             Staged rows
                                         </TableHead>
                                         <TableHead className="text-right">
-                                            Exact monetary total
+                                            Source total
+                                        </TableHead>
+                                        <TableHead className="text-right">
+                                            Staged total
                                         </TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -690,10 +693,15 @@ export default function StaffLegacyReconciliationShowPage({
                                             const hasCountMismatch =
                                                 row.stagedRecordCount !==
                                                 row.sourceRecordCount;
+                                            const hasAmountMismatch =
+                                                !row.amountsMatch;
 
                                             return (
                                                 <TableRow key={row.collection}>
-                                                    <TableCell className="font-mono text-xs">
+                                                    <TableCell
+                                                        className="font-mono text-xs"
+                                                        translate="no"
+                                                    >
                                                         {row.collection}
                                                     </TableCell>
                                                     <TableCell>
@@ -720,9 +728,23 @@ export default function StaffLegacyReconciliationShowPage({
                                                         }`}
                                                     >
                                                         {row.stagedRecordCount}
+                                                        {hasCountMismatch ? (
+                                                            <span className="ml-1.5 text-xs font-medium">
+                                                                (mismatch)
+                                                            </span>
+                                                        ) : null}
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-mono tabular-nums">
+                                                        {row.sourceTotalAmount ===
+                                                        null
+                                                            ? 'N/A'
+                                                            : formatPhpCurrency(
+                                                                  row.sourceTotalAmount,
+                                                              )}
                                                     </TableCell>
                                                     <TableCell
                                                         className={`text-right font-mono tabular-nums ${
+                                                            hasAmountMismatch ||
                                                             row.hasNegativeAmount
                                                                 ? 'font-semibold text-destructive'
                                                                 : ''
@@ -734,6 +756,11 @@ export default function StaffLegacyReconciliationShowPage({
                                                             : formatPhpCurrency(
                                                                   row.totalAmount,
                                                               )}
+                                                        {hasAmountMismatch ? (
+                                                            <span className="ml-1.5 text-xs font-medium">
+                                                                (mismatch)
+                                                            </span>
+                                                        ) : null}
                                                     </TableCell>
                                                 </TableRow>
                                             );
@@ -753,44 +780,93 @@ export default function StaffLegacyReconciliationShowPage({
                                         <TableHead>Source collection</TableHead>
                                         <TableHead>Recorded status</TableHead>
                                         <TableHead className="text-right">
-                                            Rows
+                                            Source rows
                                         </TableHead>
                                         <TableHead className="text-right">
-                                            Exact monetary total
+                                            Staged rows
+                                        </TableHead>
+                                        <TableHead className="text-right">
+                                            Source total
+                                        </TableHead>
+                                        <TableHead className="text-right">
+                                            Staged total
                                         </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {stagingCompleteness.controlTotalsByStatus.map(
-                                        (row) => (
-                                            <TableRow
-                                                key={`${row.collection}::${row.recordedStatus ?? 'NULL'}`}
-                                            >
-                                                <TableCell className="font-mono text-xs">
-                                                    {row.collection}
-                                                </TableCell>
-                                                <TableCell className="font-mono text-xs">
-                                                    {row.recordedStatus ??
-                                                        '(none)'}
-                                                </TableCell>
-                                                <TableCell className="text-right font-mono tabular-nums">
-                                                    {row.recordCount}
-                                                </TableCell>
-                                                <TableCell
-                                                    className={`text-right font-mono tabular-nums ${
-                                                        row.isNegative
-                                                            ? 'font-semibold text-destructive'
-                                                            : ''
-                                                    }`}
+                                        (row) => {
+                                            const hasCountMismatch =
+                                                row.recordCount !==
+                                                row.sourceRecordCount;
+                                            const hasAmountMismatch =
+                                                !row.amountsMatch;
+
+                                            return (
+                                                <TableRow
+                                                    key={`${row.collection}::${row.recordedStatus ?? 'NULL'}`}
                                                 >
-                                                    {row.totalAmount === null
-                                                        ? 'N/A'
-                                                        : formatPhpCurrency(
-                                                              row.totalAmount,
-                                                          )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ),
+                                                    <TableCell
+                                                        className="font-mono text-xs"
+                                                        translate="no"
+                                                    >
+                                                        {row.collection}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        className="font-mono text-xs"
+                                                        translate="no"
+                                                    >
+                                                        {row.recordedStatus ??
+                                                            '(none)'}
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-mono tabular-nums">
+                                                        {row.sourceRecordCount}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        className={`text-right font-mono tabular-nums ${
+                                                            hasCountMismatch
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {row.recordCount}
+                                                        {hasCountMismatch ? (
+                                                            <span className="ml-1.5 text-xs font-medium">
+                                                                (mismatch)
+                                                            </span>
+                                                        ) : null}
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-mono tabular-nums">
+                                                        {row.sourceTotalAmount ===
+                                                        null
+                                                            ? 'N/A'
+                                                            : formatPhpCurrency(
+                                                                  row.sourceTotalAmount,
+                                                              )}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        className={`text-right font-mono tabular-nums ${
+                                                            hasAmountMismatch ||
+                                                            row.isNegative
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {row.totalAmount ===
+                                                        null
+                                                            ? 'N/A'
+                                                            : formatPhpCurrency(
+                                                                  row.totalAmount,
+                                                              )}
+                                                        {hasAmountMismatch ? (
+                                                            <span className="ml-1.5 text-xs font-medium">
+                                                                (mismatch)
+                                                            </span>
+                                                        ) : null}
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        },
                                     )}
                                 </TableBody>
                             </Table>

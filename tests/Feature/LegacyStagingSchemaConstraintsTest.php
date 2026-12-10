@@ -154,4 +154,55 @@ class LegacyStagingSchemaConstraintsTest extends TestCase
             $this->assertSame('23514', (string) $exception->getCode());
         }
     }
+
+    public function test_database_constraints_reject_non_array_source_control_totals(): void
+    {
+        $batch = LegacyImportBatch::factory()->create();
+
+        try {
+            DB::statement(
+                "UPDATE legacy_import_batches SET source_control_totals = '{}'::jsonb WHERE id = ?",
+                [$batch->id],
+            );
+            $this->fail('Expected QueryException when source_control_totals is not a JSON array.');
+        } catch (QueryException $exception) {
+            $this->assertSame('23514', (string) $exception->getCode());
+        }
+    }
+
+    public function test_database_constraints_accept_all_18_discrepancy_codes_and_reject_unknown_codes(): void
+    {
+        $batch = LegacyImportBatch::factory()->create();
+        $this->assertCount(18, LegacyDiscrepancyCode::cases());
+
+        foreach (LegacyDiscrepancyCode::cases() as $index => $code) {
+            $record = LegacyReconciliationDiscrepancy::factory()->create([
+                'batch_id' => $batch->id,
+                'legacy_source_collection' => LegacySourceCollection::UserPayments,
+                'legacy_source_record_ref' => (string) (9000 + $index),
+                'discrepancy_code' => $code,
+            ]);
+            $this->assertSame($code, $record->fresh()?->discrepancy_code);
+        }
+
+        try {
+            DB::table('legacy_reconciliation_discrepancies')->insert([
+                'batch_id' => $batch->id,
+                'staged_record_id' => null,
+                'legacy_source_collection' => LegacySourceCollection::UserPayments->value,
+                'legacy_source_record_ref' => '9999',
+                'discrepancy_code' => 'unknown_unapproved_code',
+                'classification' => LegacyDiscrepancyClassification::Unclassified->value,
+                'disposition_status' => LegacyDiscrepancyDispositionStatus::Open->value,
+                'summary' => 'Invalid code check.',
+                'details' => json_encode([], JSON_FORCE_OBJECT | JSON_THROW_ON_ERROR),
+                'detected_at' => now()->utc(),
+                'created_at' => now()->utc(),
+                'updated_at' => now()->utc(),
+            ]);
+            $this->fail('Expected QueryException for unknown discrepancy_code.');
+        } catch (QueryException $exception) {
+            $this->assertSame('23514', (string) $exception->getCode());
+        }
+    }
 }
