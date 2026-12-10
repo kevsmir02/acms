@@ -6,4 +6,6 @@ enum Permission: string
 {
     case BrowseRoster = 'roster.view';
     case ManageClassifications = 'classifications.manage';
+    case ManageMembers = 'members.manage';
+    case ProvisionAccounts = 'accounts.provision';
 }

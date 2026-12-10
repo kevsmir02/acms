@@ -20,6 +20,21 @@ export interface MemberProfile {
 
 export interface StaffMemberDetail extends MemberProfile {
     historicalClassification: string | null;
+    standing: string;
+}
+
+export interface StaffMemberEdit extends StaffMemberDetail {
+    membershipClassificationId: string;
+}
+
+export interface MemberStandingOption {
+    value: string;
+    label: string;
+}
+
+export interface AccountProvisioningState {
+    enabled: boolean;
+    hasSignInAccount: boolean;
 }
 
 export interface RosterMember {

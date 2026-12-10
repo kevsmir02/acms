@@ -21,6 +21,8 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_CLASSIFICATIONS_EMAIL = 'staff.classifications@synthetic.acms.test';
 
+    public const string STAFF_MEMBERS_EMAIL = 'staff.members@synthetic.acms.test';
+
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
     public const string LEGACY_DATASET = 'synthetic-legacy-2026-12';
@@ -150,6 +152,20 @@ class SyntheticFixtureSeeder
             $classificationsManager->setConnection($connectionName);
             $classificationsManager->grantPermission(Permission::BrowseRoster);
             $classificationsManager->grantPermission(Permission::ManageClassifications);
+
+            $membersManager = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_MEMBERS_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $membersManager->setConnection($connectionName);
+            $membersManager->grantPermission(Permission::BrowseRoster);
+            $membersManager->grantPermission(Permission::ManageMembers);
+            $membersManager->grantPermission(Permission::ProvisionAccounts);
 
             User::on($connectionName)->updateOrCreate(
                 ['email' => self::OUTSIDER_EMAIL],

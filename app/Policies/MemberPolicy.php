@@ -27,4 +27,19 @@ class MemberPolicy
     {
         return $user->hasPermission(Permission::BrowseRoster);
     }
+
+    public function create(User $user): bool
+    {
+        return $user->hasPermission(Permission::ManageMembers);
+    }
+
+    public function update(User $user, ?Member $member = null): bool
+    {
+        return $user->hasPermission(Permission::ManageMembers);
+    }
+
+    public function provisionSignInAccount(User $user, ?Member $member = null): bool
+    {
+        return $user->hasPermission(Permission::ProvisionAccounts);
+    }
 }

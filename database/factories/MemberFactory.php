@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\MemberStanding;
 use App\Models\Member;
 use App\Models\MembershipClassification;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -34,6 +35,7 @@ class MemberFactory extends Factory
             'membership_classification' => 'Regular Member',
             'historical_classification' => null,
             'designations' => [],
+            'standing' => MemberStanding::Active->value,
             'legacy_source_dataset' => null,
             'legacy_source_collection' => null,
             'legacy_source_record_ref' => null,
