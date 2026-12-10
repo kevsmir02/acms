@@ -25,6 +25,8 @@ class MemberProfileController
 
         Gate::forUser($user)->authorize('viewOwnProfile', $member);
 
+        $member->loadMissing('classification:id,name');
+
         return Inertia::render('member/profile', [
             'member' => MemberPresenter::profile($member),
         ]);

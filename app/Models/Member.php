@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -25,6 +26,7 @@ class Member extends Model
         'birth_date',
         'field_of_practice',
         'licence_expiry_date',
+        'membership_classification_id',
         'membership_classification',
         'historical_classification',
         'designations',
@@ -38,6 +40,25 @@ class Member extends Model
         'licence_expiry_date' => 'date',
         'designations' => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(static function (self $member): void {
+            $member->syncClassificationAttributes();
+        });
+
+        static::updating(static function (self $member): void {
+            if ($member->isDirty('membership_classification_id') || $member->isDirty('membership_classification')) {
+                $member->syncClassificationAttributes();
+            }
+        });
+    }
+
+    /** @return BelongsTo<MembershipClassification, $this> */
+    public function classification(): BelongsTo
+    {
+        return $this->belongsTo(MembershipClassification::class, 'membership_classification_id');
+    }
 
     /** @return HasOne<User, $this> */
     public function signInAccount(): HasOne
@@ -57,6 +78,15 @@ class Member extends Model
         return $this->hasMany(MemberProfileEvent::class, 'member_id');
     }
 
+    public function membershipClassificationLabel(): string
+    {
+        if ($this->relationLoaded('classification') && $this->classification !== null) {
+            return $this->classification->name;
+        }
+
+        return $this->membership_classification;
+    }
+
     public function fullName(): string
     {
         return implode(' ', array_filter([
@@ -64,5 +94,44 @@ class Member extends Model
             $this->middle_name,
             $this->last_name,
         ], static fn (?string $part): bool => $part !== null && $part !== ''));
+    }
+
+    private function syncClassificationAttributes(): void
+    {
+        $connection = $this->getConnectionName();
+
+        if ($this->membership_classification_id !== null && (! $this->exists || $this->isDirty('membership_classification_id'))) {
+            $classification = MembershipClassification::on($connection)->find($this->membership_classification_id);
+
+            if ($classification !== null) {
+                $this->membership_classification = $classification->name;
+            }
+
+            return;
+        }
+
+        $targetName = trim((string) ($this->attributes['membership_classification'] ?? ''));
+
+        if ($targetName === '') {
+            $default = MembershipClassification::activeDefault($connection);
+            $this->membership_classification_id = $default->id;
+            $this->membership_classification = $default->name;
+
+            return;
+        }
+
+        $existing = MembershipClassification::findByCanonicalName($targetName, $connection);
+
+        if ($existing === null) {
+            $existing = MembershipClassification::on($connection)->create([
+                'name' => $targetName,
+                'description' => null,
+                'is_active' => true,
+                'is_default' => false,
+            ]);
+        }
+
+        $this->membership_classification_id = $existing->id;
+        $this->membership_classification = $existing->name;
     }
 }

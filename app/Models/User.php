@@ -81,6 +81,10 @@ class User extends Authenticatable
             return 'staff.members.index';
         }
 
+        if ($this->hasPermission(Permission::ManageClassifications)) {
+            return 'staff.classifications.index';
+        }
+
         return 'member.profile.show';
     }
 }

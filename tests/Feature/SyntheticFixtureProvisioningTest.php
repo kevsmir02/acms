@@ -156,7 +156,17 @@ class SyntheticFixtureProvisioningTest extends TestCase
 
         $this->assertTrue($staffOperator->isActivated());
         $this->assertTrue($staffOperator->hasPermission(Permission::BrowseRoster));
+        $this->assertFalse($staffOperator->hasPermission(Permission::ManageClassifications));
         $this->assertNull($staffOperator->member_id);
+
+        $classificationsManager = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_CLASSIFICATIONS_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($classificationsManager->isActivated());
+        $this->assertTrue($classificationsManager->hasPermission(Permission::BrowseRoster));
+        $this->assertTrue($classificationsManager->hasPermission(Permission::ManageClassifications));
+        $this->assertNull($classificationsManager->member_id);
 
         $outsider = User::query()
             ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
@@ -173,7 +183,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(4, User::query()->count());
+        $this->assertSame(5, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
     }
 
@@ -205,7 +215,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(4, User::on('pgsql')->count());
+            $this->assertSame(5, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
 
             $staffOperator = User::on('pgsql')

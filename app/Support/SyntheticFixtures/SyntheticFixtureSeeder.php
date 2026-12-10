@@ -5,6 +5,7 @@ namespace App\Support\SyntheticFixtures;
 use App\Enums\Permission;
 use App\Models\LegacyIdentityCandidate;
 use App\Models\Member;
+use App\Models\MembershipClassification;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +18,8 @@ class SyntheticFixtureSeeder
     public const string SECOND_MEMBER_EMAIL = 'member.reyes@synthetic.acms.test';
 
     public const string STAFF_OPERATOR_EMAIL = 'staff.roster@synthetic.acms.test';
+
+    public const string STAFF_CLASSIFICATIONS_EMAIL = 'staff.classifications@synthetic.acms.test';
 
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
@@ -33,6 +36,26 @@ class SyntheticFixtureSeeder
         $connectionName = $this->guard->assertSafeToSeed($connection);
 
         DB::connection($connectionName)->transaction(function () use ($connectionName): void {
+            $regularClassification = MembershipClassification::activeDefault($connectionName);
+
+            $lifePastPresidentClassification = $this->ensureClassification(
+                $connectionName,
+                'Life Member - Past President',
+                'Historical synthetic classification preserved for past president members.',
+            );
+
+            $this->ensureClassification(
+                $connectionName,
+                'Life Member',
+                'Society members conferred lifetime membership status.',
+            );
+
+            $this->ensureClassification(
+                $connectionName,
+                'Associate Member',
+                'Non-default synthetic classification for active associate physicians.',
+            );
+
             $primaryMember = Member::on($connectionName)->updateOrCreate(
                 [
                     'legacy_source_dataset' => self::LEGACY_DATASET,
@@ -51,7 +74,8 @@ class SyntheticFixtureSeeder
                     'birth_date' => '1978-04-12',
                     'field_of_practice' => 'Internal Medicine',
                     'licence_expiry_date' => '2028-04-12',
-                    'membership_classification' => 'Life Member - Past President',
+                    'membership_classification_id' => $lifePastPresidentClassification->id,
+                    'membership_classification' => $lifePastPresidentClassification->name,
                     'historical_classification' => 'Life Member - Past President',
                     'designations' => ['Past President'],
                 ],
@@ -85,7 +109,8 @@ class SyntheticFixtureSeeder
                     'birth_date' => '1983-09-25',
                     'field_of_practice' => 'Pediatrics',
                     'licence_expiry_date' => '2027-09-25',
-                    'membership_classification' => 'Regular Member',
+                    'membership_classification_id' => $regularClassification->id,
+                    'membership_classification' => $regularClassification->name,
                     'historical_classification' => 'Regular Member',
                     'designations' => ['Past President', 'Officer'],
                 ],
@@ -112,6 +137,19 @@ class SyntheticFixtureSeeder
             );
             $staffOperator->setConnection($connectionName);
             $staffOperator->grantPermission(Permission::BrowseRoster);
+
+            $classificationsManager = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_CLASSIFICATIONS_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $classificationsManager->setConnection($connectionName);
+            $classificationsManager->grantPermission(Permission::BrowseRoster);
+            $classificationsManager->grantPermission(Permission::ManageClassifications);
 
             User::on($connectionName)->updateOrCreate(
                 ['email' => self::OUTSIDER_EMAIL],
@@ -140,5 +178,24 @@ class SyntheticFixtureSeeder
                 ],
             );
         });
+    }
+
+    private function ensureClassification(
+        string $connectionName,
+        string $name,
+        string $description,
+    ): MembershipClassification {
+        $existing = MembershipClassification::findByCanonicalName($name, $connectionName);
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return MembershipClassification::on($connectionName)->create([
+            'name' => $name,
+            'description' => $description,
+            'is_active' => true,
+            'is_default' => false,
+        ]);
     }
 }

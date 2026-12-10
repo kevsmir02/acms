@@ -92,7 +92,7 @@ class TestDatabaseSafetyCliTest extends TestCase
 
             $this->assertTrue($process->isSuccessful(), $process->getOutput().$process->getErrorOutput());
             $this->assertSame(2, Member::query()->count());
-            $this->assertSame(4, User::query()->count());
+            $this->assertSame(5, User::query()->count());
             $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::PRIMARY_MEMBER_EMAIL]);
         } finally {
             $this->artisan('acms:prepare-test-database')->assertSuccessful();

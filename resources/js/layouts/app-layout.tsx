@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { logout } from '@/routes';
 import { show as showProfile } from '@/routes/member/profile';
+import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
 import { index as staffRosterIndex } from '@/routes/staff/members';
 
 interface AppLayoutProps {
@@ -18,6 +19,9 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
     const currentPath = page.url.split('?')[0] ?? '';
     const isProfileActive = currentPath === showProfile.url();
     const isRosterActive = currentPath.startsWith(staffRosterIndex.url());
+    const isClassificationsActive = currentPath.startsWith(
+        staffClassificationsIndex.url(),
+    );
 
     return (
         <div className="min-h-svh bg-muted/30 text-foreground">
@@ -66,6 +70,23 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     }`}
                                 >
                                     Member Roster
+                                </Link>
+                            ) : null}
+                            {account?.canManageClassifications ? (
+                                <Link
+                                    href={staffClassificationsIndex.url()}
+                                    aria-current={
+                                        isClassificationsActive
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isClassificationsActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Classifications
                                 </Link>
                             ) : null}
                         </nav>
