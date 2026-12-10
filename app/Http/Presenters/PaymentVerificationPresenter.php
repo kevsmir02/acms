@@ -224,10 +224,17 @@ class PaymentVerificationPresenter
             ];
         }
 
+        /** @var array<int, int> $attemptNumbersById */
+        $attemptNumbersById = [];
+
+        foreach ($submission->attempts as $attempt) {
+            $attemptNumbersById[$attempt->id] = $attempt->attempt_number;
+        }
+
         $attempts = [];
 
         foreach ($submission->attempts as $attempt) {
-            $attempts[] = self::attemptRow($attempt);
+            $attempts[] = self::attemptRow($attempt, $attemptNumbersById);
         }
 
         $confirmedPayment = $submission->confirmedPayment;
@@ -274,8 +281,12 @@ class PaymentVerificationPresenter
                     && $currentAttempt instanceof PaymentReviewAttempt
                     && $currentAttempt->is_current
                     && $currentAttempt->decision->value === 'pending',
-                'submittedByRole' => $submission->submitted_by_role->value,
-                'submittedByRoleLabel' => $submission->submitted_by_role->label(),
+                'submittedByRole' => $currentAttempt instanceof PaymentReviewAttempt
+                    ? $currentAttempt->submitted_by_role->value
+                    : $submission->submitted_by_role->value,
+                'submittedByRoleLabel' => $currentAttempt instanceof PaymentReviewAttempt
+                    ? $currentAttempt->submitted_by_role->label()
+                    : $submission->submitted_by_role->label(),
                 'submittedAmount' => $submittedAmount->toDecimalString(),
                 'transferDate' => $currentAttempt?->transfer_date?->toDateString()
                     ?? $submission->transfer_date?->toDateString(),
@@ -289,7 +300,7 @@ class PaymentVerificationPresenter
                     'standingLabel' => $member->standing->label(),
                 ] : null,
                 'currentAttempt' => $currentAttempt instanceof PaymentReviewAttempt
-                    ? self::attemptRow($currentAttempt)
+                    ? self::attemptRow($currentAttempt, $attemptNumbersById)
                     : null,
                 'referencedObligations' => $presentedReferencedObligations,
                 'variance' => $variance,
@@ -308,9 +319,12 @@ class PaymentVerificationPresenter
     }
 
     /**
+     * @param  array<int, int>  $attemptNumbersById
      * @return array{
      *     id: string,
      *     attemptNumber: int,
+     *     previousAttemptId: string|null,
+     *     replacesAttemptNumber: int|null,
      *     isCurrent: bool,
      *     decision: string,
      *     decisionLabel: string,
@@ -341,15 +355,21 @@ class PaymentVerificationPresenter
      *     }>,
      * }
      */
-    private static function attemptRow(PaymentReviewAttempt $attempt): array
+    private static function attemptRow(PaymentReviewAttempt $attempt, array $attemptNumbersById = []): array
     {
         $proofUrl = (! $attempt->proof_file_missing && $attempt->proof_storage_key !== null)
             ? route('payment-proofs.show', ['attempt' => $attempt->id])
             : null;
 
+        $previousAttemptId = $attempt->previous_attempt_id;
+
         return [
             'id' => (string) $attempt->id,
             'attemptNumber' => $attempt->attempt_number,
+            'previousAttemptId' => $previousAttemptId !== null ? (string) $previousAttemptId : null,
+            'replacesAttemptNumber' => $previousAttemptId !== null
+                ? ($attemptNumbersById[$previousAttemptId] ?? null)
+                : null,
             'isCurrent' => $attempt->is_current,
             'decision' => $attempt->decision->value,
             'decisionLabel' => $attempt->decision->label(),

@@ -12,6 +12,7 @@ use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
 use App\Http\Controllers\StaffMemberSignInAccountController;
 use App\Http\Controllers\StaffObligationController;
+use App\Http\Controllers\StaffPaymentSubmissionController;
 use App\Http\Controllers\StaffPaymentVerificationController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,10 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/obligations/submissions', [MemberPaymentSubmissionController::class, 'store'])
         ->name('member.payment-submissions.store');
+
+    Route::post('/obligations/submissions/{submission}/replace', [MemberPaymentSubmissionController::class, 'replace'])
+        ->whereNumber('submission')
+        ->name('member.payment-submissions.replace');
 
     Route::get('/payment-proofs/{attempt}', [PaymentProofController::class, 'show'])
         ->whereNumber('attempt')
@@ -124,6 +129,17 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/staff/finance/obligations/{obligation}/void', [StaffObligationController::class, 'void'])
         ->name('staff.finance.obligations.void');
+
+    Route::get('/staff/finance/payment-submissions', [StaffPaymentSubmissionController::class, 'index'])
+        ->name('staff.finance.payment-submissions.index');
+
+    Route::post('/staff/finance/members/{member}/payment-submissions', [StaffPaymentSubmissionController::class, 'store'])
+        ->whereNumber('member')
+        ->name('staff.finance.members.payment-submissions.store');
+
+    Route::post('/staff/finance/payment-submissions/{submission}/replace', [StaffPaymentSubmissionController::class, 'replace'])
+        ->whereNumber('submission')
+        ->name('staff.finance.payment-submissions.replace');
 
     Route::get('/staff/finance/verifications', [StaffPaymentVerificationController::class, 'index'])
         ->name('staff.finance.verifications.index');

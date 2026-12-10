@@ -62,8 +62,10 @@ class MemberObligationPresenter
      *         submissionId: string,
      *         status: string,
      *         statusLabel: string,
+     *         canReplace: bool,
      *         submittedByRole: string,
      *         submittedByRoleLabel: string,
+     *         submittedByEmail: string|null,
      *         submittedAmount: string,
      *         transferDate: string|null,
      *         submittedAt: string|null,
@@ -76,6 +78,7 @@ class MemberObligationPresenter
      *         decisionNotes: string|null,
      *         proofUrl: string|null,
      *         proofMimeType: string|null,
+     *         coveredObligationIds: list<string>,
      *         claimedObligations: list<array{
      *             obligationId: string,
      *             title: string,
@@ -83,6 +86,28 @@ class MemberObligationPresenter
      *             fiscalYearLabel: string|null,
      *             coveredPeriodLabel: string|null,
      *             amountOwed: string,
+     *         }>,
+     *         attempts: list<array{
+     *             attemptId: string,
+     *             attemptNumber: int,
+     *             previousAttemptId: string|null,
+     *             isCurrent: bool,
+     *             decision: string,
+     *             decisionLabel: string,
+     *             submittedByRole: string,
+     *             submittedByRoleLabel: string,
+     *             submittedByEmail: string|null,
+     *             submittedAmount: string,
+     *             transferDate: string|null,
+     *             submittedAt: string|null,
+     *             submittedDateUnknown: bool,
+     *             decidedByEmail: string|null,
+     *             decidedAt: string|null,
+     *             declineReason: string|null,
+     *             declineReasonLabel: string|null,
+     *             decisionNotes: string|null,
+     *             proofUrl: string|null,
+     *             proofMimeType: string|null,
      *         }>,
      *     }>,
      *     summary: array{
@@ -105,6 +130,7 @@ class MemberObligationPresenter
         Collection $activeObligations,
         Collection $submissions,
         ObligationSettlementGuard $settlementGuard,
+        bool $includeAttemptHistory = false,
     ): array {
         /** @var array<int, list<PaymentSubmission>> $submissionsByObligation */
         $submissionsByObligation = [];
@@ -264,7 +290,7 @@ class MemberObligationPresenter
         $presentedSubmissions = [];
 
         foreach ($submissions as $submission) {
-            $row = self::submissionRow($submission);
+            $row = self::submissionRow($submission, $includeAttemptHistory);
 
             if ($row !== null) {
                 $presentedSubmissions[] = $row;
@@ -399,8 +425,10 @@ class MemberObligationPresenter
      *     submissionId: string,
      *     status: string,
      *     statusLabel: string,
+     *     canReplace: bool,
      *     submittedByRole: string,
      *     submittedByRoleLabel: string,
+     *     submittedByEmail: string|null,
      *     submittedAmount: string,
      *     transferDate: string|null,
      *     submittedAt: string|null,
@@ -413,6 +441,7 @@ class MemberObligationPresenter
      *     decisionNotes: string|null,
      *     proofUrl: string|null,
      *     proofMimeType: string|null,
+     *     coveredObligationIds: list<string>,
      *     claimedObligations: list<array{
      *         obligationId: string,
      *         title: string,
@@ -421,9 +450,31 @@ class MemberObligationPresenter
      *         coveredPeriodLabel: string|null,
      *         amountOwed: string,
      *     }>,
+     *     attempts: list<array{
+     *         attemptId: string,
+     *         attemptNumber: int,
+     *         previousAttemptId: string|null,
+     *         isCurrent: bool,
+     *         decision: string,
+     *         decisionLabel: string,
+     *         submittedByRole: string,
+     *         submittedByRoleLabel: string,
+     *         submittedByEmail: string|null,
+     *         submittedAmount: string,
+     *         transferDate: string|null,
+     *         submittedAt: string|null,
+     *         submittedDateUnknown: bool,
+     *         decidedByEmail: string|null,
+     *         decidedAt: string|null,
+     *         declineReason: string|null,
+     *         declineReasonLabel: string|null,
+     *         decisionNotes: string|null,
+     *         proofUrl: string|null,
+     *         proofMimeType: string|null,
+     *     }>,
      * }|null
      */
-    private static function submissionRow(PaymentSubmission $submission): ?array
+    private static function submissionRow(PaymentSubmission $submission, bool $includeAttemptHistory = false): ?array
     {
         $attempt = $submission->currentAttempt;
 
@@ -431,12 +482,53 @@ class MemberObligationPresenter
             return null;
         }
 
+        $coveredObligationIds = [];
+
+        foreach ($submission->obligationLinks as $link) {
+            $coveredObligationIds[] = (string) $link->obligation_id;
+        }
+
+        $attempts = [];
+
+        if ($includeAttemptHistory && $submission->relationLoaded('attempts')) {
+            foreach ($submission->attempts as $historyAttempt) {
+                $attempts[] = [
+                    'attemptId' => (string) $historyAttempt->id,
+                    'attemptNumber' => $historyAttempt->attempt_number,
+                    'previousAttemptId' => $historyAttempt->previous_attempt_id !== null
+                        ? (string) $historyAttempt->previous_attempt_id
+                        : null,
+                    'isCurrent' => $historyAttempt->is_current,
+                    'decision' => $historyAttempt->decision->value,
+                    'decisionLabel' => $historyAttempt->decision->label(),
+                    'submittedByRole' => $historyAttempt->submitted_by_role->value,
+                    'submittedByRoleLabel' => $historyAttempt->submitted_by_role->label(),
+                    'submittedByEmail' => $historyAttempt->submittedBy?->email,
+                    'submittedAmount' => $historyAttempt->submitted_amount->toDecimalString(),
+                    'transferDate' => $historyAttempt->transfer_date?->toDateString(),
+                    'submittedAt' => $historyAttempt->submitted_at?->utc()->toIso8601String(),
+                    'submittedDateUnknown' => $historyAttempt->submitted_date_unknown,
+                    'decidedByEmail' => $historyAttempt->decidedBy?->email,
+                    'decidedAt' => $historyAttempt->decided_at?->utc()->toIso8601String(),
+                    'declineReason' => $historyAttempt->decline_reason?->value,
+                    'declineReasonLabel' => $historyAttempt->decline_reason?->label(),
+                    'decisionNotes' => $historyAttempt->decision_notes,
+                    'proofUrl' => self::proofUrl($historyAttempt, allowNonCurrent: true),
+                    'proofMimeType' => $historyAttempt->proof_mime_type,
+                ];
+            }
+        }
+
         return [
             'submissionId' => (string) $submission->id,
             'status' => $submission->status->value,
             'statusLabel' => $submission->status->label(),
+            'canReplace' => $submission->status === PaymentSubmissionStatus::Declined
+                && $attempt->is_current
+                && $attempt->decision->value === 'declined',
             'submittedByRole' => $attempt->submitted_by_role->value,
             'submittedByRoleLabel' => $attempt->submitted_by_role->label(),
+            'submittedByEmail' => $includeAttemptHistory ? $attempt->submittedBy?->email : null,
             'submittedAmount' => $attempt->submitted_amount->toDecimalString(),
             'transferDate' => $attempt->transfer_date?->toDateString(),
             'submittedAt' => $attempt->submitted_at?->utc()->toIso8601String(),
@@ -447,17 +539,19 @@ class MemberObligationPresenter
             'declineReason' => $attempt->decline_reason?->value,
             'declineReasonLabel' => $attempt->decline_reason?->label(),
             'decisionNotes' => $attempt->decision_notes,
-            'proofUrl' => self::proofUrl($attempt),
+            'proofUrl' => self::proofUrl($attempt, allowNonCurrent: $includeAttemptHistory),
             'proofMimeType' => $attempt->proof_mime_type,
+            'coveredObligationIds' => $coveredObligationIds,
             'claimedObligations' => $attempt->claimed_obligations_snapshot,
+            'attempts' => $attempts,
         ];
     }
 
-    private static function proofUrl(PaymentReviewAttempt $attempt): ?string
+    private static function proofUrl(PaymentReviewAttempt $attempt, bool $allowNonCurrent = false): ?string
     {
         if (
             $attempt->proof_file_missing
-            || ! $attempt->is_current
+            || (! $allowNonCurrent && ! $attempt->is_current)
             || $attempt->proof_storage_key === null
         ) {
             return null;

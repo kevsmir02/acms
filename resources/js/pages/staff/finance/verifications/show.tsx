@@ -991,6 +991,12 @@ export default function StaffPaymentVerificationShow({
                                     <span className="font-medium">
                                         Attempt #{attempt.attemptNumber}
                                     </span>
+                                    {attempt.replacesAttemptNumber !== null ? (
+                                        <Badge variant="outline">
+                                            Replaces Attempt #
+                                            {attempt.replacesAttemptNumber}
+                                        </Badge>
+                                    ) : null}
                                     {attempt.isCurrent ? (
                                         <Badge variant="outline">Current</Badge>
                                     ) : null}
@@ -1032,6 +1038,9 @@ export default function StaffPaymentVerificationShow({
                                         attempt.submittedAt,
                                         attempt.submittedDateUnknown,
                                     )}
+                                    {attempt.transferDate
+                                        ? ` · Transfer date ${attempt.transferDate}`
+                                        : ''}
                                 </div>
                                 <div>
                                     {attempt.decidedAt ? (
@@ -1049,6 +1058,17 @@ export default function StaffPaymentVerificationShow({
                                     )}
                                 </div>
                             </div>
+                            {attempt.claimedObligationsSnapshot.length > 0 ? (
+                                <div className="text-xs text-muted-foreground">
+                                    Claimed snapshot:{' '}
+                                    {attempt.claimedObligationsSnapshot
+                                        .map(
+                                            (item) =>
+                                                `${item.title} (${formatPhpCurrency(item.amountOwed)})`,
+                                        )
+                                        .join(', ')}
+                                </div>
+                            ) : null}
                             {attempt.declineReasonLabel ? (
                                 <div className="text-sm">
                                     <span className="font-medium">

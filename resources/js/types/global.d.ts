@@ -11,6 +11,7 @@ export interface AuthAccount {
     canManageFinanceSchedules: boolean;
     canManageFinanceAssessments: boolean;
     canVerifyPayments: boolean;
+    canSubmitPaymentsOnBehalf: boolean;
 }
 
 declare module '@inertiajs/core' {

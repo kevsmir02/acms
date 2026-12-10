@@ -101,6 +101,10 @@ class User extends Authenticatable
             return 'staff.finance.verifications.index';
         }
 
+        if ($this->hasPermission(Permission::SubmitPaymentsOnBehalf)) {
+            return 'staff.finance.payment-submissions.index';
+        }
+
         return 'member.profile.show';
     }
 }

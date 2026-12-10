@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
+import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
 import {
     edit as editStaffMember,
     index as staffRosterIndex,
@@ -64,6 +65,8 @@ export default function StaffMemberDetailPage({
 }: StaffMemberDetailPageProps) {
     const { auth } = usePage().props;
     const canManageMembers = auth.account?.canManageMembers ?? false;
+    const canSubmitPaymentsOnBehalf =
+        auth.account?.canSubmitPaymentsOnBehalf ?? false;
 
     const accountForm = useForm<SyntheticSignInAccountFormData>({
         email: '',
@@ -97,13 +100,27 @@ export default function StaffMemberDetailPage({
                     </Link>
                 </Button>
 
-                {canManageMembers ? (
-                    <Button asChild size="sm">
-                        <Link href={editStaffMember.url(member.id)}>
-                            Edit member
-                        </Link>
-                    </Button>
-                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                    {canSubmitPaymentsOnBehalf ? (
+                        <Button asChild variant="outline" size="sm">
+                            <Link
+                                href={staffPaymentSubmissionsIndex.url({
+                                    query: { member: member.id },
+                                })}
+                            >
+                                Submit payment proof on behalf
+                            </Link>
+                        </Button>
+                    ) : null}
+
+                    {canManageMembers ? (
+                        <Button asChild size="sm">
+                            <Link href={editStaffMember.url(member.id)}>
+                                Edit member
+                            </Link>
+                        </Button>
+                    ) : null}
+                </div>
             </div>
 
             <Card>
