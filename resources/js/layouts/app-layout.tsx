@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { logout } from '@/routes';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
+import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/balance-definitions';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
 import { index as staffFiscalYearsIndex } from '@/routes/staff/finance/fiscal-years';
@@ -33,6 +34,9 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
         currentPath.startsWith(staffFeeSchedulesIndex.url()) ||
         currentPath.startsWith(staffFiscalYearsIndex.url()) ||
         currentPath.startsWith(staffBalanceDefinitionsIndex.url());
+    const isAssessmentsActive = currentPath.startsWith(
+        staffAssessmentsIndex.url(),
+    );
 
     return (
         <div className="min-h-svh bg-muted/30 text-foreground">
@@ -133,6 +137,21 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     }`}
                                 >
                                     Finance Setup
+                                </Link>
+                            ) : null}
+                            {account?.canManageFinanceAssessments ? (
+                                <Link
+                                    href={staffAssessmentsIndex.url()}
+                                    aria-current={
+                                        isAssessmentsActive ? 'page' : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isAssessmentsActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Assessments & Balances
                                 </Link>
                             ) : null}
                         </nav>

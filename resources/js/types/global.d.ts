@@ -9,6 +9,7 @@ export interface AuthAccount {
     canManageMembers: boolean;
     canProvisionAccounts: boolean;
     canManageFinanceSchedules: boolean;
+    canManageFinanceAssessments: boolean;
 }
 
 declare module '@inertiajs/core' {

@@ -9,4 +9,5 @@ enum Permission: string
     case ManageMembers = 'members.manage';
     case ProvisionAccounts = 'accounts.provision';
     case ManageFinanceSchedules = 'finance.schedules.manage';
+    case ManageFinanceAssessments = 'finance.assessments.manage';
 }
