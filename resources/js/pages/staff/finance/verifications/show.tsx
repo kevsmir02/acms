@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
+import { formatUtcTimestamp } from '@/lib/format';
 import {
     formatMinorUnitsToDecimal,
     formatPhpCurrency,
@@ -106,17 +108,6 @@ function varianceBadgeVariant(
         case 'excess':
             return 'secondary';
     }
-}
-
-function formatUtcTimestamp(iso: string | null, unknown = false): string {
-    if (unknown || iso === null) {
-        return 'Date unknown';
-    }
-
-    return iso
-        .replace('T', ' ')
-        .replace(/\.\d+Z$/, ' UTC')
-        .replace(/Z$/, ' UTC');
 }
 
 function formatBytes(bytes: number | null): string {
@@ -416,7 +407,9 @@ export default function StaffPaymentVerificationShow({
                                     <img
                                         src={currentAttempt.proofUrl}
                                         alt={`Payment proof for submission #${submission.id} attempt #${currentAttempt.attemptNumber}`}
-                                        className="max-h-96 w-auto rounded object-contain"
+                                        width={800}
+                                        height={600}
+                                        className="h-auto max-h-96 w-auto rounded object-contain"
                                     />
                                 </div>
                             ) : null}
@@ -470,52 +463,6 @@ export default function StaffPaymentVerificationShow({
                         </div>
                     </div>
 
-                    {reviewAid.advisoryCombinations.length > 0 ? (
-                        <Alert>
-                            <AlertTitle>
-                                Read-Only Advisory: Exact-Sum Unpaid Obligation
-                                Combinations
-                            </AlertTitle>
-                            <AlertDescription className="space-y-2">
-                                <p>
-                                    The submitted amount{' '}
-                                    <strong>
-                                        {formatPhpCurrency(
-                                            submission.submittedAmount,
-                                        )}
-                                    </strong>{' '}
-                                    matches the sum of other open obligations
-                                    below. This note is{' '}
-                                    <strong>advisory only</strong> — ACMS never
-                                    auto-infers or auto-allocates unreferenced
-                                    obligations. If coverage is incorrect,
-                                    decline this submission so the member or
-                                    staff can submit with explicit coverage.
-                                </p>
-                                <ul className="list-disc space-y-1 pl-5 text-sm">
-                                    {reviewAid.advisoryCombinations.map(
-                                        (combo, index) => (
-                                            <li key={index}>
-                                                {combo.obligations
-                                                    .map(
-                                                        (item) =>
-                                                            `${item.title} (${item.fiscalYearLabel ?? item.coveredPeriodLabel ?? 'Period'} · ${formatPhpCurrency(item.amountOwed)}${item.isReferencedByCurrentSubmission ? ', claimed' : ', unreferenced'})`,
-                                                    )
-                                                    .join(' + ')}{' '}
-                                                ={' '}
-                                                <strong>
-                                                    {formatPhpCurrency(
-                                                        combo.totalAmount,
-                                                    )}
-                                                </strong>
-                                            </li>
-                                        ),
-                                    )}
-                                </ul>
-                            </AlertDescription>
-                        </Alert>
-                    ) : null}
-
                     <div className="space-y-4">
                         {reviewAid.groups.map((group) => (
                             <div
@@ -526,7 +473,7 @@ export default function StaffPaymentVerificationShow({
                                     <div className="font-medium">
                                         {group.groupLabel}
                                     </div>
-                                    <div className="text-xs text-muted-foreground">
+                                    <div className="text-xs text-muted-foreground tabular-nums">
                                         Total owed:{' '}
                                         {formatPhpCurrency(group.totalOwed)} ·
                                         Unpaid:{' '}
@@ -562,7 +509,7 @@ export default function StaffPaymentVerificationShow({
                                                             }
                                                         </div>
                                                     </TableCell>
-                                                    <TableCell className="whitespace-nowrap">
+                                                    <TableCell className="whitespace-nowrap tabular-nums">
                                                         {formatPhpCurrency(
                                                             item.amountOwed,
                                                         )}
@@ -736,7 +683,7 @@ export default function StaffPaymentVerificationShow({
                                                                 </div>
                                                             </div>
                                                         </div>
-                                                        <div className="text-sm font-semibold whitespace-nowrap">
+                                                        <div className="text-sm font-semibold whitespace-nowrap tabular-nums">
                                                             {formatPhpCurrency(
                                                                 obligation.amountOwed,
                                                             )}
@@ -748,12 +695,12 @@ export default function StaffPaymentVerificationShow({
                                     </div>
                                 </fieldset>
 
-                                <div className="space-y-1 rounded-md bg-muted/50 p-3 text-sm">
+                                <div className="space-y-1 rounded-md bg-muted/50 p-3 text-sm tabular-nums">
                                     <div className="flex justify-between">
                                         <span className="text-muted-foreground">
                                             Confirmed allocations total:
                                         </span>
-                                        <span className="font-semibold">
+                                        <span className="font-semibold tabular-nums">
                                             {formatPhpCurrency(confirmedTotal)}
                                         </span>
                                     </div>
@@ -761,7 +708,7 @@ export default function StaffPaymentVerificationShow({
                                         <span className="text-muted-foreground">
                                             Submitted amount:
                                         </span>
-                                        <span className="font-semibold">
+                                        <span className="font-semibold tabular-nums">
                                             {formatPhpCurrency(
                                                 submission.submittedAmount,
                                             )}
@@ -771,7 +718,7 @@ export default function StaffPaymentVerificationShow({
                                         <span className="text-muted-foreground">
                                             Remaining difference:
                                         </span>
-                                        <span className="font-semibold">
+                                        <span className="font-semibold tabular-nums">
                                             {selectedVarianceFormatted}
                                         </span>
                                     </div>
@@ -800,9 +747,13 @@ export default function StaffPaymentVerificationShow({
                                     disabled={confirmForm.processing}
                                     className="w-full"
                                 >
-                                    {confirmForm.processing
-                                        ? 'Confirming payment...'
-                                        : 'Confirm payment'}
+                                    {confirmForm.processing ? (
+                                        <Loader2
+                                            className="mr-1.5 size-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                    Confirm payment
                                 </Button>
                             </form>
                         </CardContent>
@@ -899,9 +850,13 @@ export default function StaffPaymentVerificationShow({
                                     disabled={declineForm.processing}
                                     className="w-full"
                                 >
-                                    {declineForm.processing
-                                        ? 'Declining submission...'
-                                        : 'Decline submission'}
+                                    {declineForm.processing ? (
+                                        <Loader2
+                                            className="mr-1.5 size-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                    Decline submission
                                 </Button>
                             </form>
                         </CardContent>
@@ -928,7 +883,7 @@ export default function StaffPaymentVerificationShow({
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="text-sm font-medium">
+                        <div className="text-sm font-medium tabular-nums">
                             Confirmed amount:{' '}
                             {formatPhpCurrency(
                                 submission.confirmedPayment.confirmedAmount,
@@ -959,7 +914,7 @@ export default function StaffPaymentVerificationShow({
                                                         allocation.coveredPeriodLabel ??
                                                         'Unassigned period'}
                                                 </TableCell>
-                                                <TableCell className="text-right font-medium">
+                                                <TableCell className="text-right font-medium tabular-nums">
                                                     {formatPhpCurrency(
                                                         allocation.allocatedAmount,
                                                     )}

@@ -17,6 +17,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { formatUtcTimestamp } from '@/lib/format';
 import { formatPhpCurrency } from '@/lib/money';
 import {
     index as verificationsIndex,
@@ -64,17 +65,6 @@ function varianceBadgeVariant(
         case 'excess':
             return 'secondary';
     }
-}
-
-function formatUtcTimestamp(iso: string | null, unknown: boolean): string {
-    if (unknown || iso === null) {
-        return 'Date unknown';
-    }
-
-    return iso
-        .replace('T', ' ')
-        .replace(/\.\d+Z$/, ' UTC')
-        .replace(/Z$/, ' UTC');
 }
 
 export default function StaffPaymentVerificationsIndex({
@@ -268,7 +258,7 @@ export default function StaffPaymentVerificationsIndex({
                                                                         obligation.title
                                                                     }
                                                                 </span>{' '}
-                                                                <span className="text-xs text-muted-foreground">
+                                                                <span className="text-xs text-muted-foreground tabular-nums">
                                                                     (
                                                                     {obligation.fiscalYearLabel ??
                                                                         obligation.coveredPeriodLabel ??
@@ -285,13 +275,13 @@ export default function StaffPaymentVerificationsIndex({
                                                 </div>
                                             </TableCell>
 
-                                            <TableCell className="align-top whitespace-nowrap">
-                                                <div className="text-sm font-semibold">
+                                            <TableCell className="align-top whitespace-nowrap tabular-nums">
+                                                <div className="text-sm font-semibold tabular-nums">
                                                     {formatPhpCurrency(
                                                         item.submittedAmount,
                                                     )}
                                                 </div>
-                                                <div className="text-xs text-muted-foreground">
+                                                <div className="text-xs text-muted-foreground tabular-nums">
                                                     Claimed:{' '}
                                                     {formatPhpCurrency(
                                                         item.claimedTotalAmount,
@@ -302,6 +292,7 @@ export default function StaffPaymentVerificationsIndex({
                                                         variant={varianceBadgeVariant(
                                                             item.varianceState,
                                                         )}
+                                                        className="tabular-nums"
                                                     >
                                                         {item.varianceLabel}
                                                         {item.varianceState !==

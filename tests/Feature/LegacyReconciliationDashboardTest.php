@@ -117,15 +117,30 @@ class LegacyReconciliationDashboardTest extends TestCase
                 $collectionTotalsByName[$row['collection']] = $row;
             }
 
+            $this->assertSame(9, $collectionTotalsByName['users']['sourceRecordCount']);
             $this->assertSame(9, $collectionTotalsByName['users']['stagedRecordCount']);
             $this->assertNull($collectionTotalsByName['users']['totalAmount']);
+            $this->assertSame(4, $collectionTotalsByName['member_category']['sourceRecordCount']);
+            $this->assertSame(4, $collectionTotalsByName['member_category']['stagedRecordCount']);
+            $this->assertSame(2, $collectionTotalsByName['payments']['sourceRecordCount']);
+            $this->assertSame(2, $collectionTotalsByName['payments']['stagedRecordCount']);
             $this->assertSame('4700.00', $collectionTotalsByName['payments']['totalAmount']);
+            $this->assertSame(3, $collectionTotalsByName['payments_archive_2024']['sourceRecordCount']);
+            $this->assertSame(3, $collectionTotalsByName['payments_archive_2024']['stagedRecordCount']);
             $this->assertSame('1650.00', $collectionTotalsByName['payments_archive_2024']['totalAmount']);
             $this->assertTrue($collectionTotalsByName['payments_archive_2024']['hasNegativeAmount']);
+            $this->assertSame(4, $collectionTotalsByName['user_payments']['sourceRecordCount']);
+            $this->assertSame(4, $collectionTotalsByName['user_payments']['stagedRecordCount']);
             $this->assertSame('9700.00', $collectionTotalsByName['user_payments']['totalAmount']);
+            $this->assertSame(2, $collectionTotalsByName['user_payments_archive_2024']['sourceRecordCount']);
+            $this->assertSame(2, $collectionTotalsByName['user_payments_archive_2024']['stagedRecordCount']);
             $this->assertSame('-250.50', $collectionTotalsByName['user_payments_archive_2024']['totalAmount']);
             $this->assertTrue($collectionTotalsByName['user_payments_archive_2024']['hasNegativeAmount']);
+            $this->assertSame(2, $collectionTotalsByName['balance']['sourceRecordCount']);
+            $this->assertSame(2, $collectionTotalsByName['balance']['stagedRecordCount']);
             $this->assertSame('3300.00', $collectionTotalsByName['balance']['totalAmount']);
+            $this->assertSame(2, $collectionTotalsByName['user_balance']['sourceRecordCount']);
+            $this->assertSame(2, $collectionTotalsByName['user_balance']['stagedRecordCount']);
             $this->assertSame('3300.00', $collectionTotalsByName['user_balance']['totalAmount']);
 
             $statusTotalsByKey = [];
@@ -220,6 +235,11 @@ class LegacyReconciliationDashboardTest extends TestCase
             'source_record_count' => 4,
             'staged_record_count' => 4,
             'converted_record_count' => 0,
+            'source_collection_counts' => [
+                'users' => 1,
+                'user_balance' => 1,
+                'user_payments' => 2,
+            ],
         ]);
 
         LegacyStagedRecord::factory()->create([
@@ -323,6 +343,9 @@ class LegacyReconciliationDashboardTest extends TestCase
             'source_record_count' => 1,
             'staged_record_count' => 1,
             'converted_record_count' => 0,
+            'source_collection_counts' => [
+                'users' => 1,
+            ],
         ]);
 
         $staged = LegacyStagedRecord::factory()->create([
@@ -374,6 +397,64 @@ class LegacyReconciliationDashboardTest extends TestCase
                 $this->assertContains('conversion_not_executed', $blockerCodes);
                 $this->assertContains('external_gates_unsigned', $blockerCodes);
                 $this->assertSame(0, $props['productionMigrationReadiness']['discrepancySummary']['unresolvedConversionDefects']);
+            });
+    }
+
+    public function test_per_collection_source_vs_staged_mismatch_marks_staging_incomplete_even_when_batch_aggregates_match(): void
+    {
+        $batch = LegacyImportBatch::factory()->create([
+            'dataset_id' => 'synthetic-collection-mismatch',
+            'is_synthetic' => true,
+            'status' => LegacyImportBatchStatus::Staged,
+            'source_record_count' => 2,
+            'staged_record_count' => 2,
+            'converted_record_count' => 0,
+            'source_collection_counts' => [
+                'users' => 1,
+                'payments' => 1,
+            ],
+        ]);
+
+        LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::Users,
+            'legacy_source_record_ref' => '101',
+            'recorded_amount' => null,
+        ]);
+
+        LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::Users,
+            'legacy_source_record_ref' => '102',
+            'recorded_amount' => null,
+        ]);
+
+        $viewer = User::factory()->create();
+        $viewer->grantPermission(Permission::ViewMigrationReconciliation);
+
+        $this->actingAs($viewer)
+            ->get('/staff/migration/reconciliation/'.$batch->id)
+            ->assertOk()
+            ->assertInertia(function (Assert $page): void {
+                $props = $page->toArray()['props'];
+
+                $this->assertFalse($props['stagingCompleteness']['isComplete']);
+                $this->assertStringContainsString('(incomplete)', $props['stagingCompleteness']['summaryLabel']);
+
+                $collectionTotalsByName = [];
+                foreach ($props['stagingCompleteness']['collectionTotals'] as $row) {
+                    $collectionTotalsByName[$row['collection']] = $row;
+                }
+
+                $this->assertSame(1, $collectionTotalsByName['users']['sourceRecordCount']);
+                $this->assertSame(2, $collectionTotalsByName['users']['stagedRecordCount']);
+                $this->assertSame(1, $collectionTotalsByName['payments']['sourceRecordCount']);
+                $this->assertSame(0, $collectionTotalsByName['payments']['stagedRecordCount']);
+
+                $blockerCodes = array_column($props['productionMigrationReadiness']['blockingReasons'], 'code');
+                $this->assertContains('staging_incomplete', $blockerCodes);
             });
     }
 }

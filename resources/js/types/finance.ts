@@ -496,20 +496,6 @@ export interface ReviewAidGroup {
     obligations: ReviewAidObligationItem[];
 }
 
-export interface ReviewAidAdvisoryCombination {
-    totalAmount: string;
-    coversMultipleGroups: boolean;
-    includesUnreferencedObligations: boolean;
-    obligations: Array<{
-        id: string;
-        title: string;
-        fiscalYearLabel: string | null;
-        coveredPeriodLabel: string | null;
-        amountOwed: string;
-        isReferencedByCurrentSubmission: boolean;
-    }>;
-}
-
 export interface MultiYearReviewAidData {
     groups: ReviewAidGroup[];
     summary: {
@@ -524,7 +510,6 @@ export interface MultiYearReviewAidData {
         otherUnpaidObligationsCount: number;
         otherUnpaidAmount: string;
     };
-    advisoryCombinations: ReviewAidAdvisoryCombination[];
 }
 
 export interface ReportPeriodMetadata {

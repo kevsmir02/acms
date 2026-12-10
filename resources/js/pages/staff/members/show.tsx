@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { ObligationList } from '@/components/obligation-list';
@@ -392,9 +392,13 @@ export default function StaffMemberDetailPage({
                                     size="sm"
                                     disabled={accountForm.processing}
                                 >
-                                    {accountForm.processing
-                                        ? 'Linking Sign-in account...'
-                                        : 'Link synthetic Sign-in account'}
+                                    {accountForm.processing ? (
+                                        <Loader2
+                                            className="mr-1.5 size-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                    Link synthetic Sign-in account
                                 </Button>
                             </form>
                         )}

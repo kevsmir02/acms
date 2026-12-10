@@ -1,9 +1,11 @@
 import { useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatMaxFileSize } from '@/lib/format';
 import { formatPhpCurrency, sumMoneyStrings } from '@/lib/money';
 import type {
     MemberObligationItem,
@@ -26,18 +28,6 @@ interface ReplacementFormData {
     submitted_amount: string;
     transfer_date: string;
     proof_file: File | null;
-}
-
-function formatMaxFileSize(bytes: number): string {
-    if (bytes >= 1024 * 1024 && bytes % (1024 * 1024) === 0) {
-        return `${bytes / (1024 * 1024)} MB`;
-    }
-
-    if (bytes >= 1024) {
-        return `${Math.round(bytes / 1024)} KB`;
-    }
-
-    return `${bytes} bytes`;
 }
 
 export function ReplacementProofForm({
@@ -177,7 +167,7 @@ export function ReplacementProofForm({
                                             </span>
                                         </span>
                                     </span>
-                                    <span className="shrink-0 font-semibold text-foreground">
+                                    <span className="shrink-0 font-semibold text-foreground tabular-nums">
                                         {formatPhpCurrency(
                                             obligation.amountOwed,
                                         )}
@@ -191,7 +181,7 @@ export function ReplacementProofForm({
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background px-3 py-2 text-xs">
                             <span>
                                 Selected obligations total:{' '}
-                                <strong className="font-semibold text-foreground">
+                                <strong className="font-semibold text-foreground tabular-nums">
                                     {formatPhpCurrency(selectedTotal)}
                                 </strong>
                             </span>
@@ -295,7 +285,13 @@ export function ReplacementProofForm({
 
             <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" size="sm" disabled={form.processing}>
-                    {form.processing ? 'Uploading replacement...' : submitLabel}
+                    {form.processing ? (
+                        <Loader2
+                            className="mr-1.5 size-4 animate-spin"
+                            aria-hidden="true"
+                        />
+                    ) : null}
+                    {submitLabel}
                 </Button>
                 <Button
                     type="button"

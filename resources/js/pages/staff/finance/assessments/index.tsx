@@ -1,4 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { ObligationList } from '@/components/obligation-list';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -446,14 +447,15 @@ export default function StaffFinanceAssessmentsPage({
 
                             <Button
                                 type="submit"
-                                disabled={
-                                    assessmentForm.processing ||
-                                    feeScheduleOptions.length === 0
-                                }
+                                disabled={assessmentForm.processing}
                             >
-                                {assessmentForm.processing
-                                    ? 'Assigning...'
-                                    : 'Assign dues assessment'}
+                                {assessmentForm.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Assign dues assessment
                             </Button>
                         </form>
                     </CardContent>
@@ -681,14 +683,15 @@ export default function StaffFinanceAssessmentsPage({
 
                             <Button
                                 type="submit"
-                                disabled={
-                                    balanceForm.processing ||
-                                    balanceDefinitionOptions.length === 0
-                                }
+                                disabled={balanceForm.processing}
                             >
-                                {balanceForm.processing
-                                    ? 'Recording...'
-                                    : 'Record historical balance'}
+                                {balanceForm.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Record historical balance
                             </Button>
                         </form>
                     </CardContent>

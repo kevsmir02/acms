@@ -1,4 +1,5 @@
 import { Form, Link, usePage } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -16,15 +17,35 @@ import {
     verifiedCollections as staffVerifiedCollectionsReport,
 } from '@/routes/staff/finance/reports';
 import { index as staffVerificationsIndex } from '@/routes/staff/finance/verifications';
-import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migration/reconciliation';
 import {
     create as createStaffMember,
     index as staffRosterIndex,
 } from '@/routes/staff/members';
+import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migration/reconciliation';
 
 interface AppLayoutProps {
     children: ReactNode;
     title: string;
+}
+
+interface NavLinkProps {
+    href: string;
+    active: boolean;
+    children: ReactNode;
+}
+
+function NavLink({ href, active, children }: NavLinkProps) {
+    return (
+        <Link
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                active ? 'bg-accent text-accent-foreground' : 'text-foreground'
+            }`}
+        >
+            {children}
+        </Link>
+    );
 }
 
 export default function AppLayout({ children, title }: AppLayoutProps) {
@@ -82,185 +103,92 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                         >
                             {account?.hasMemberProfile ? (
                                 <>
-                                    <Link
+                                    <NavLink
                                         href={showProfile.url()}
-                                        aria-current={
-                                            isProfileActive ? 'page' : undefined
-                                        }
-                                        className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                            isProfileActive
-                                                ? 'bg-accent text-accent-foreground'
-                                                : 'text-foreground'
-                                        }`}
+                                        active={isProfileActive}
                                     >
                                         My Profile
-                                    </Link>
-                                    <Link
+                                    </NavLink>
+                                    <NavLink
                                         href={memberObligationsIndex.url()}
-                                        aria-current={
-                                            isObligationsActive
-                                                ? 'page'
-                                                : undefined
-                                        }
-                                        className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                            isObligationsActive
-                                                ? 'bg-accent text-accent-foreground'
-                                                : 'text-foreground'
-                                        }`}
+                                        active={isObligationsActive}
                                     >
                                         My Obligations
-                                    </Link>
+                                    </NavLink>
                                 </>
                             ) : null}
                             {account?.canBrowseRoster ? (
-                                <Link
+                                <NavLink
                                     href={staffRosterIndex.url()}
-                                    aria-current={
-                                        isRosterActive ? 'page' : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isRosterActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isRosterActive}
                                 >
                                     Member Roster
-                                </Link>
+                                </NavLink>
                             ) : null}
                             {account?.canManageMembers &&
                             !account?.canBrowseRoster ? (
-                                <Link
+                                <NavLink
                                     href={createStaffMember.url()}
-                                    aria-current={
-                                        isEnrollMemberActive
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isEnrollMemberActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isEnrollMemberActive}
                                 >
                                     Enroll Member
-                                </Link>
+                                </NavLink>
                             ) : null}
                             {account?.canManageClassifications ? (
-                                <Link
+                                <NavLink
                                     href={staffClassificationsIndex.url()}
-                                    aria-current={
-                                        isClassificationsActive
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isClassificationsActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isClassificationsActive}
                                 >
                                     Classifications
-                                </Link>
+                                </NavLink>
                             ) : null}
                             {account?.canManageFinanceSchedules ? (
-                                <Link
+                                <NavLink
                                     href={staffFeeSchedulesIndex.url()}
-                                    aria-current={
-                                        isFinanceSetupActive
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isFinanceSetupActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isFinanceSetupActive}
                                 >
                                     Finance Setup
-                                </Link>
+                                </NavLink>
                             ) : null}
                             {account?.canManageFinanceAssessments ? (
-                                <Link
+                                <NavLink
                                     href={staffAssessmentsIndex.url()}
-                                    aria-current={
-                                        isAssessmentsActive ? 'page' : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isAssessmentsActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isAssessmentsActive}
                                 >
                                     Assessments & Balances
-                                </Link>
+                                </NavLink>
                             ) : null}
                             {account?.canSubmitPaymentsOnBehalf ? (
-                                <Link
+                                <NavLink
                                     href={staffPaymentSubmissionsIndex.url()}
-                                    aria-current={
-                                        isPaymentEntryActive
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isPaymentEntryActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isPaymentEntryActive}
                                 >
                                     Payment Entry
-                                </Link>
+                                </NavLink>
                             ) : null}
                             {account?.canVerifyPayments ? (
-                                <Link
+                                <NavLink
                                     href={staffVerificationsIndex.url()}
-                                    aria-current={
-                                        isVerificationsActive
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isVerificationsActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isVerificationsActive}
                                 >
                                     Payment Verification
-                                </Link>
+                                </NavLink>
                             ) : null}
                             {account?.canViewFinancialReports ? (
-                                <Link
+                                <NavLink
                                     href={staffVerifiedCollectionsReport.url()}
-                                    aria-current={
-                                        isFinancialReportsActive
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isFinancialReportsActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isFinancialReportsActive}
                                 >
                                     Financial Reports
-                                </Link>
+                                </NavLink>
                             ) : null}
                             {account?.canViewMigrationReconciliation ? (
-                                <Link
+                                <NavLink
                                     href={staffMigrationReconciliationIndex.url()}
-                                    aria-current={
-                                        isMigrationReconciliationActive
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isMigrationReconciliationActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
+                                    active={isMigrationReconciliationActive}
                                 >
                                     Reconciliation
-                                </Link>
+                                </NavLink>
                             ) : null}
                         </nav>
                     </div>
@@ -278,9 +206,13 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                         size="sm"
                                         disabled={processing}
                                     >
-                                        {processing
-                                            ? 'Signing out...'
-                                            : 'Sign out'}
+                                        {processing ? (
+                                            <Loader2
+                                                className="mr-1.5 size-4 animate-spin"
+                                                aria-hidden="true"
+                                            />
+                                        ) : null}
+                                        Sign out
                                     </Button>
                                 )}
                             </Form>

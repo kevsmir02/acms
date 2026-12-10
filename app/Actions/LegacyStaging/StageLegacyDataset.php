@@ -49,7 +49,8 @@ class StageLegacyDataset
         $now = CarbonImmutable::now('UTC');
 
         return DB::connection($connectionName)->transaction(function () use ($connectionName, $manifest, $initiatedByUserId, $now): LegacyStagingResult {
-            $batch = $this->resolveOrCreateBatch($connectionName, $manifest, $initiatedByUserId);
+            $sourceCollectionCounts = $this->computeSourceCollectionCounts($manifest);
+            $batch = $this->resolveOrCreateBatch($connectionName, $manifest, $sourceCollectionCounts, $initiatedByUserId);
 
             foreach (LegacySourceCollection::cases() as $collection) {
                 $rows = $manifest->collections[$collection->value] ?? [];
@@ -152,6 +153,7 @@ class StageLegacyDataset
                 'source_record_count' => $manifest->totalSourceRecords,
                 'staged_record_count' => $stagedRecordCount,
                 'converted_record_count' => $convertedRecordCount,
+                'source_collection_counts' => $sourceCollectionCounts,
             ]);
             $batch->setConnection($connectionName);
             $batch->save();
@@ -286,9 +288,13 @@ class StageLegacyDataset
         $record->save();
     }
 
+    /**
+     * @param  array<string, int>  $sourceCollectionCounts
+     */
     private function resolveOrCreateBatch(
         string $connectionName,
         ValidatedLegacyManifest $manifest,
+        array $sourceCollectionCounts,
         ?int $initiatedByUserId,
     ): LegacyImportBatch {
         $existing = LegacyImportBatch::on($connectionName)
@@ -302,6 +308,7 @@ class StageLegacyDataset
                 'source_label' => $manifest->sourceLabel,
                 'status' => LegacyImportBatchStatus::Staging,
                 'source_record_count' => $manifest->totalSourceRecords,
+                'source_collection_counts' => $sourceCollectionCounts,
             ]);
             $existing->setConnection($connectionName);
             $existing->save();
@@ -320,11 +327,26 @@ class StageLegacyDataset
             'source_record_count' => $manifest->totalSourceRecords,
             'staged_record_count' => 0,
             'converted_record_count' => 0,
+            'source_collection_counts' => $sourceCollectionCounts,
         ]);
         $batch->setConnection($connectionName);
         $batch->save();
 
         return $batch;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function computeSourceCollectionCounts(ValidatedLegacyManifest $manifest): array
+    {
+        $counts = [];
+
+        foreach (LegacySourceCollection::cases() as $collection) {
+            $counts[$collection->value] = count($manifest->collections[$collection->value] ?? []);
+        }
+
+        return $counts;
     }
 
     /**

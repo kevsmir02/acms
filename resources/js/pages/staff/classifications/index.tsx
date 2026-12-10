@@ -1,4 +1,5 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -140,7 +141,13 @@ function EditClassificationForm({
 
                     <div className="flex flex-wrap items-center gap-2">
                         <Button type="submit" disabled={form.processing}>
-                            {form.processing ? 'Saving...' : 'Save changes'}
+                            {form.processing ? (
+                                <Loader2
+                                    className="mr-1.5 size-4 animate-spin"
+                                    aria-hidden="true"
+                                />
+                            ) : null}
+                            Save changes
                         </Button>
                         <Button
                             type="button"
@@ -316,9 +323,13 @@ export default function StaffClassificationsPage({
                                 type="submit"
                                 disabled={createForm.processing}
                             >
-                                {createForm.processing
-                                    ? 'Adding...'
-                                    : 'Add classification'}
+                                {createForm.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Add classification
                             </Button>
                         </div>
                     </form>
@@ -451,9 +462,14 @@ export default function StaffClassificationsPage({
                                                                         )
                                                                     }
                                                                 >
-                                                                    {deactivateForm.processing
-                                                                        ? 'Deactivating...'
-                                                                        : 'Confirm deactivate'}
+                                                                    {deactivateForm.processing ? (
+                                                                        <Loader2
+                                                                            className="mr-1.5 size-4 animate-spin"
+                                                                            aria-hidden="true"
+                                                                        />
+                                                                    ) : null}
+                                                                    Confirm
+                                                                    deactivate
                                                                 </Button>
                                                                 <Button
                                                                     type="button"

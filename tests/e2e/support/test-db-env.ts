@@ -27,8 +27,12 @@ export function buildTestDatabaseEnv(
         ACMS_ALLOW_SYNTHETIC_FIXTURES: 'true',
         ACMS_SYNTHETIC_FIXTURE_HOSTS:
             process.env.ACMS_SYNTHETIC_FIXTURE_HOSTS ?? '127.0.0.1,localhost',
+        ACMS_SYNTHETIC_FIXTURE_PORTS:
+            process.env.ACMS_SYNTHETIC_FIXTURE_PORTS ?? '5433',
         ACMS_SYNTHETIC_FIXTURE_DATABASES:
             process.env.ACMS_SYNTHETIC_FIXTURE_DATABASES ?? 'acms_test',
+        ACMS_SYNTHETIC_FIXTURE_USERNAMES:
+            process.env.ACMS_SYNTHETIC_FIXTURE_USERNAMES ?? 'acms_test',
         ...extra,
     };
 }

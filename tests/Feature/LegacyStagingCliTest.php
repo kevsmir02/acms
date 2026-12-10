@@ -88,6 +88,16 @@ class LegacyStagingCliTest extends TestCase
         $this->assertSame(28, $batch->source_record_count);
         $this->assertSame(28, $batch->staged_record_count);
         $this->assertSame(0, $batch->converted_record_count);
+        $this->assertSame([
+            'balance' => 2,
+            'member_category' => 4,
+            'payments' => 2,
+            'payments_archive_2024' => 3,
+            'user_balance' => 2,
+            'user_payments' => 4,
+            'user_payments_archive_2024' => 2,
+            'users' => 9,
+        ], $batch->source_collection_counts);
         $this->assertSame(28, LegacyStagedRecord::query()->where('batch_id', $batch->id)->count());
 
         $this->assertSame(4, LegacyStagedRecord::query()->where('batch_id', $batch->id)->where('legacy_source_collection', LegacySourceCollection::MemberCategory)->count());

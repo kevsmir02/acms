@@ -256,6 +256,14 @@ test.describe('Monthly financial reports FR-01, FR-02, and FR-03 smoke', () => {
         await expect(fr02Reconciliation).toBeVisible();
         await expect(fr02Reconciliation).toContainText('PHP 1,450.75');
         await expect(fr02Reconciliation).toContainText('approved_at');
+        await expect(fr02Reconciliation).toContainText(
+            'Legacy Migration Reconciliation',
+        );
+        await expect(
+            fr02Reconciliation.getByRole('link', {
+                name: 'Open Legacy Migration Reconciliation',
+            }),
+        ).toHaveCount(0);
 
         await page
             .getByRole('navigation', { name: 'Operational financial reports' })
@@ -328,6 +336,34 @@ test.describe('Monthly financial reports FR-01, FR-02, and FR-03 smoke', () => {
         await expect(
             page.getByText('Monthly Verified Collections Totals (June 2026)'),
         ).toBeVisible();
+
+        await page.emulateMedia({ media: 'screen' });
+        execFileSync(
+            'php',
+            [
+                'artisan',
+                'tinker',
+                "--execute=App\\Models\\User::query()->where('email', 'staff.reports@synthetic.acms.test')->firstOrFail()->grantPermission(App\\Enums\\Permission::ViewMigrationReconciliation);",
+            ],
+            {
+                env: testDbEnv,
+                stdio: 'pipe',
+            },
+        );
+        await page.reload();
+
+        const fr02ReconciliationWithLink = page.getByRole('region', {
+            name: 'Undated Historical Records Reconciliation Callout',
+        });
+        const reconciliationLink = fr02ReconciliationWithLink.getByRole(
+            'link',
+            {
+                name: 'Open Legacy Migration Reconciliation',
+            },
+        );
+        await expect(reconciliationLink).toBeVisible();
+        await reconciliationLink.click();
+        await expect(page).toHaveURL(/\/staff\/migration\/reconciliation$/);
     });
 
     test('renders FR-03 Outstanding and Proof Awaiting Review with status sub-filtering, anti-leakage across months, reconciliation callout, and current-state print framing', async ({

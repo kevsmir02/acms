@@ -38,6 +38,8 @@
         <env name="ACMS_TEST_DB_ALLOWED_USERNAMES" value="acms_test"/>
         <env name="ACMS_ALLOW_SYNTHETIC_FIXTURES" value="true"/>
         <env name="ACMS_SYNTHETIC_FIXTURE_HOSTS" value="127.0.0.1,localhost"/>
+        <env name="ACMS_SYNTHETIC_FIXTURE_PORTS" value="5433"/>
         <env name="ACMS_SYNTHETIC_FIXTURE_DATABASES" value="acms_test"/>
+        <env name="ACMS_SYNTHETIC_FIXTURE_USERNAMES" value="acms_test"/>
     </php>
 </phpunit>

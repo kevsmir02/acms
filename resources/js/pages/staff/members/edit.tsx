@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
+import { type FormEvent, useEffect } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -77,6 +77,22 @@ export default function StaffMemberEditPage({
         external_approval_reference: '',
     });
 
+    useEffect(() => {
+        if (!form.isDirty || form.processing) {
+            return;
+        }
+
+        const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+        };
+
+        window.addEventListener('beforeunload', handleBeforeUnload);
+
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+        };
+    }, [form.isDirty, form.processing]);
+
     function toggleDesignation(value: string) {
         const exists = form.data.designations.includes(value);
         form.setData(
@@ -89,7 +105,11 @@ export default function StaffMemberEditPage({
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        form.patch(updateStaffMember.url(member.id));
+        form.patch(updateStaffMember.url(member.id), {
+            onSuccess: () => {
+                form.setDefaults();
+            },
+        });
     }
 
     const errors = form.errors as Record<string, string | undefined>;
@@ -158,6 +178,7 @@ export default function StaffMemberEditPage({
                                     <Input
                                         id="first_name"
                                         name="first_name"
+                                        autoComplete="given-name"
                                         value={form.data.first_name}
                                         onChange={(event) =>
                                             form.setData(
@@ -184,6 +205,7 @@ export default function StaffMemberEditPage({
                                     <Input
                                         id="middle_name"
                                         name="middle_name"
+                                        autoComplete="additional-name"
                                         value={form.data.middle_name}
                                         onChange={(event) =>
                                             form.setData(
@@ -207,6 +229,7 @@ export default function StaffMemberEditPage({
                                     <Input
                                         id="last_name"
                                         name="last_name"
+                                        autoComplete="family-name"
                                         value={form.data.last_name}
                                         onChange={(event) =>
                                             form.setData(
@@ -451,6 +474,7 @@ export default function StaffMemberEditPage({
                                         id="contact_email"
                                         name="contact_email"
                                         type="email"
+                                        autoComplete="email"
                                         value={form.data.contact_email}
                                         onChange={(event) =>
                                             form.setData(
@@ -479,6 +503,7 @@ export default function StaffMemberEditPage({
                                         id="phone"
                                         name="phone"
                                         type="tel"
+                                        autoComplete="tel"
                                         value={form.data.phone}
                                         onChange={(event) =>
                                             form.setData(
@@ -502,6 +527,7 @@ export default function StaffMemberEditPage({
                                     <Textarea
                                         id="mailing_address"
                                         name="mailing_address"
+                                        autoComplete="street-address"
                                         rows={2}
                                         value={form.data.mailing_address}
                                         onChange={(event) =>
@@ -529,6 +555,7 @@ export default function StaffMemberEditPage({
                                         id="birth_date"
                                         name="birth_date"
                                         type="date"
+                                        autoComplete="bday"
                                         value={form.data.birth_date}
                                         onChange={(event) =>
                                             form.setData(
@@ -654,9 +681,13 @@ export default function StaffMemberEditPage({
 
                         <div className="flex flex-wrap items-center gap-3 pt-2">
                             <Button type="submit" disabled={form.processing}>
-                                {form.processing
-                                    ? 'Saving changes...'
-                                    : 'Save changes'}
+                                {form.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Save changes
                             </Button>
                             {canBrowseRoster ? (
                                 <Button asChild variant="outline">

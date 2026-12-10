@@ -1,4 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import FinanceSetupNav from '@/components/finance-setup-nav';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -207,9 +208,13 @@ export default function StaffFiscalYearsPage({
                                 type="submit"
                                 disabled={createForm.processing}
                             >
-                                {createForm.processing
-                                    ? 'Adding...'
-                                    : 'Add fiscal year'}
+                                {createForm.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Add fiscal year
                             </Button>
                         </div>
                     </form>

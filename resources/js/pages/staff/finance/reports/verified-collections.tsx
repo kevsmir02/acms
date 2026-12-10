@@ -60,7 +60,7 @@ export default function StaffVerifiedCollectionsReport({
                             <CardDescription>
                                 Verified Collections Total
                             </CardDescription>
-                            <CardTitle className="text-xl">
+                            <CardTitle className="text-xl tabular-nums">
                                 {formatPhpCurrency(
                                     summary.confirmedAmountTotal,
                                 )}
@@ -80,13 +80,13 @@ export default function StaffVerifiedCollectionsReport({
                             <CardDescription>
                                 Verified Allocations Total
                             </CardDescription>
-                            <CardTitle className="text-xl">
+                            <CardTitle className="text-xl tabular-nums">
                                 {formatPhpCurrency(
                                     summary.allocatedAmountTotal,
                                 )}
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
+                        <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
                             {summary.allocationsCount}{' '}
                             {summary.allocationsCount === 1
                                 ? 'allocation'
@@ -101,7 +101,7 @@ export default function StaffVerifiedCollectionsReport({
                             <CardDescription>
                                 Dues Assessments Collected
                             </CardDescription>
-                            <CardTitle className="text-xl">
+                            <CardTitle className="text-xl tabular-nums">
                                 {formatPhpCurrency(
                                     summary.duesAssessmentsAllocatedTotal,
                                 )}
@@ -120,7 +120,7 @@ export default function StaffVerifiedCollectionsReport({
                             <CardDescription>
                                 Historical Balances Collected
                             </CardDescription>
-                            <CardTitle className="text-xl">
+                            <CardTitle className="text-xl tabular-nums">
                                 {formatPhpCurrency(
                                     summary.historicalBalancesAllocatedTotal,
                                 )}
@@ -281,7 +281,7 @@ export default function StaffVerifiedCollectionsReport({
                                                     )}
                                                 </TableCell>
 
-                                                <TableCell className="text-right align-top font-mono text-xs whitespace-nowrap">
+                                                <TableCell className="text-right align-top font-mono text-xs whitespace-nowrap tabular-nums">
                                                     {row.allocations.length >
                                                     1 ? (
                                                         <div className="space-y-2">
@@ -308,7 +308,7 @@ export default function StaffVerifiedCollectionsReport({
                                                     )}
                                                 </TableCell>
 
-                                                <TableCell className="text-right align-top font-mono text-xs whitespace-nowrap">
+                                                <TableCell className="text-right align-top font-mono text-xs whitespace-nowrap tabular-nums">
                                                     {row.allocations.length >
                                                     1 ? (
                                                         <div className="space-y-2">
@@ -335,7 +335,7 @@ export default function StaffVerifiedCollectionsReport({
                                                     )}
                                                 </TableCell>
 
-                                                <TableCell className="text-right align-top font-mono font-semibold whitespace-nowrap">
+                                                <TableCell className="text-right align-top font-mono font-semibold whitespace-nowrap tabular-nums">
                                                     {formatPhpCurrency(
                                                         row.confirmedAmount,
                                                     )}
@@ -352,17 +352,17 @@ export default function StaffVerifiedCollectionsReport({
                                                 Monthly Verified Collections
                                                 Totals ({period.label})
                                             </TableCell>
-                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap">
+                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
                                                 {formatPhpCurrency(
                                                     summary.assessedAmountTotal,
                                                 )}
                                             </TableCell>
-                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap">
+                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
                                                 {formatPhpCurrency(
                                                     summary.allocatedAmountTotal,
                                                 )}
                                             </TableCell>
-                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap">
+                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
                                                 {formatPhpCurrency(
                                                     summary.confirmedAmountTotal,
                                                 )}
