@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\Permission;
+use App\Models\BalanceDefinition;
+use App\Models\FeeSchedule;
+use App\Models\FiscalYear;
 use App\Models\LegacyIdentityCandidate;
 use App\Models\Member;
 use App\Models\User;
@@ -166,6 +169,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($classificationsManager->isActivated());
         $this->assertTrue($classificationsManager->hasPermission(Permission::BrowseRoster));
         $this->assertTrue($classificationsManager->hasPermission(Permission::ManageClassifications));
+        $this->assertFalse($classificationsManager->hasPermission(Permission::ManageFinanceSchedules));
         $this->assertNull($classificationsManager->member_id);
 
         $membersManager = User::query()
@@ -176,7 +180,20 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($membersManager->hasPermission(Permission::BrowseRoster));
         $this->assertTrue($membersManager->hasPermission(Permission::ManageMembers));
         $this->assertTrue($membersManager->hasPermission(Permission::ProvisionAccounts));
+        $this->assertFalse($membersManager->hasPermission(Permission::ManageFinanceSchedules));
         $this->assertNull($membersManager->member_id);
+
+        $financeManager = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_FINANCE_SCHEDULES_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($financeManager->isActivated());
+        $this->assertTrue($financeManager->hasPermission(Permission::ManageFinanceSchedules));
+        $this->assertFalse($financeManager->hasPermission(Permission::BrowseRoster));
+        $this->assertFalse($financeManager->hasPermission(Permission::ManageClassifications));
+        $this->assertFalse($financeManager->hasPermission(Permission::ManageMembers));
+        $this->assertFalse($financeManager->hasPermission(Permission::ProvisionAccounts));
+        $this->assertNull($financeManager->member_id);
 
         $outsider = User::query()
             ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
@@ -193,8 +210,11 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(6, User::query()->count());
+        $this->assertSame(7, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
+        $this->assertSame(1, FiscalYear::query()->count());
+        $this->assertSame(1, FeeSchedule::query()->count());
+        $this->assertSame(1, BalanceDefinition::query()->count());
     }
 
     public function test_seeder_writes_exclusively_to_guarded_explicit_connection_and_never_touches_default_connection(): void
@@ -225,8 +245,11 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(6, User::on('pgsql')->count());
+            $this->assertSame(7, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
+            $this->assertSame(1, FiscalYear::on('pgsql')->count());
+            $this->assertSame(1, FeeSchedule::on('pgsql')->count());
+            $this->assertSame(1, BalanceDefinition::on('pgsql')->count());
 
             $staffOperator = User::on('pgsql')
                 ->where('email', SyntheticFixtureSeeder::STAFF_OPERATOR_EMAIL)

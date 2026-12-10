@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button';
 import { logout } from '@/routes';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
+import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/balance-definitions';
+import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
+import { index as staffFiscalYearsIndex } from '@/routes/staff/finance/fiscal-years';
 import {
     create as createStaffMember,
     index as staffRosterIndex,
@@ -26,6 +29,10 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
     const isClassificationsActive = currentPath.startsWith(
         staffClassificationsIndex.url(),
     );
+    const isFinanceSetupActive =
+        currentPath.startsWith(staffFeeSchedulesIndex.url()) ||
+        currentPath.startsWith(staffFiscalYearsIndex.url()) ||
+        currentPath.startsWith(staffBalanceDefinitionsIndex.url());
 
     return (
         <div className="min-h-svh bg-muted/30 text-foreground">
@@ -109,6 +116,23 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     }`}
                                 >
                                     Classifications
+                                </Link>
+                            ) : null}
+                            {account?.canManageFinanceSchedules ? (
+                                <Link
+                                    href={staffFeeSchedulesIndex.url()}
+                                    aria-current={
+                                        isFinanceSetupActive
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isFinanceSetupActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Finance Setup
                                 </Link>
                             ) : null}
                         </nav>
