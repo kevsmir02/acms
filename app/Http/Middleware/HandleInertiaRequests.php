@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Enums\Permission;
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    protected $rootView = 'app';
+
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    public function share(Request $request): array
+    {
+        $user = $request->user();
+
+        return [
+            ...parent::share($request),
+            'name' => config('app.name'),
+            'auth' => [
+                'account' => $user === null ? null : [
+                    'id' => (string) $user->id,
+                    'email' => $user->email,
+                    'hasMemberProfile' => $user->member_id !== null,
+                    'canBrowseRoster' => $user->hasPermission(Permission::BrowseRoster),
+                ],
+            ],
+            'flash' => [
+                'status' => fn (): ?string => is_string($status = $request->session()->get('status')) ? $status : null,
+            ],
+        ];
+    }
+}

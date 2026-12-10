@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'slice-*', 'ticket/*']
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: acms_test
+          POSTGRES_USER: acms_test
+          POSTGRES_PASSWORD: acms_test_secret
+          TZ: UTC
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U acms_test -d acms_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5433
+      DB_DATABASE: acms_test
+      DB_USERNAME: acms_test
+      DB_PASSWORD: acms_test_secret
+      SESSION_DRIVER: database
+      SESSION_SECURE_COOKIE: 'false'
+      ACMS_ALLOW_SYNTHETIC_FIXTURES: 'true'
+      ACMS_SYNTHETIC_FIXTURE_DATABASES: acms_test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, pgsql, mbstring, xml, ctype, curl, fileinfo, bcmath, intl
+          coverage: none
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: 'pnpm'
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install pnpm dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify runtime versions and Vite alias
+        run: |
+          php -v
+          pnpm -v
+          pnpm exec node -v
+          pnpm exec tsc --version
+          pnpm why vite
+
+      - name: Run PostgreSQL migrations and seed synthetic fixtures
+        run: |
+          php artisan migrate --force
+          php artisan acms:seed-synthetic-fixtures
+
+      - name: Generate Wayfinder routes and form helpers
+        run: php artisan wayfinder:generate --with-form
+
+      - name: Check PHP formatting (Pint)
+        run: composer run lint:check
+
+      - name: Run PHP static analysis (Larastan)
+        run: composer run types:check
+
+      - name: Run Vite+ lint and format checks
+        run: pnpm run check
+
+      - name: Run TypeScript type check
+        run: pnpm run types:check
+
+      - name: Run PHPUnit test suite against PostgreSQL 18
+        run: php artisan test
+
+      - name: Build production assets
+        run: pnpm run build
