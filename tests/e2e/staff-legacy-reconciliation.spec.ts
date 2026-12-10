@@ -67,7 +67,7 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
         ).toBeVisible();
         await expect(
             page.getByText(
-                'Converted: 0 / 28 (Stage-only — no operational conversion executed)',
+                'Converted: 0 / 35 (Stage-only — no operational conversion executed)',
             ),
         ).toBeVisible();
 
@@ -105,16 +105,18 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
         const stage1 = page.getByTestId('stage-1-staging-completeness');
         await expect(stage1).toContainText('Stage 1 — Staging Completeness');
         await expect(stage1).toContainText(
-            '28 / 28 staged (100% — zero silent drops)',
+            '35 / 35 staged (100% — zero silent drops)',
         );
         await expect(stage1).toContainText('Source rows');
         await expect(stage1).toContainText('Staged rows');
+        await expect(stage1).toContainText('Source total');
+        await expect(stage1).toContainText('Staged total');
         await expect(stage1).toContainText('-PHP 250.50');
 
         const stage2 = page.getByTestId('stage-2-conversion-completeness');
         await expect(stage2).toContainText('Stage 2 — Conversion Completeness');
         await expect(stage2).toContainText(
-            'Converted: 0 / 28 (Stage-only — no operational conversion executed)',
+            'Converted: 0 / 35 (Stage-only — no operational conversion executed)',
         );
 
         const stage3 = page.getByTestId('stage-3-production-readiness');
@@ -134,6 +136,9 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
         expect(pageContent).not.toContain('SYNTHETIC_TOKEN_ALPHA_DO_NOT_LEAK');
 
         const filterForm = page.getByTestId('discrepancy-filter-form');
+        await expect(
+            filterForm.getByLabel('Anomaly code').locator('option'),
+        ).toHaveCount(19);
         await filterForm
             .getByLabel('Collection')
             .selectOption('user_payments_archive_2024');

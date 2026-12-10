@@ -266,11 +266,11 @@ test.describe('Batch 2 integrated cross-slice smoke', () => {
 
         await expect(
             page.getByTestId('stage-1-staging-completeness'),
-        ).toContainText('28 / 28 staged (100% — zero silent drops)');
+        ).toContainText('35 / 35 staged (100% — zero silent drops)');
         await expect(
             page.getByTestId('stage-2-conversion-completeness'),
         ).toContainText(
-            'Converted: 0 / 28 (Stage-only — no operational conversion executed)',
+            'Converted: 0 / 35 (Stage-only — no operational conversion executed)',
         );
         await expect(
             page.getByTestId('stage-3-production-readiness'),

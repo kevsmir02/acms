@@ -63,7 +63,7 @@ class StageLegacyDatasetCommand extends Command
                 $controlTotal->collection->value,
                 $controlTotal->recordedStatus ?? 'NONE',
                 $controlTotal->recordCount,
-                $controlTotal->totalAmount?->toDecimalString() ?? 'N/A',
+                $controlTotal->totalAmount ?? 'N/A',
             ));
         }
 

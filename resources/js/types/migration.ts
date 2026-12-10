@@ -46,21 +46,27 @@ export interface LegacyCollectionTotalRow {
     isArchiveCollection: boolean;
     sourceRecordCount: number;
     stagedRecordCount: number;
+    sourceTotalAmount: string | null;
     totalAmount: string | null;
+    amountsMatch: boolean;
     hasNegativeAmount: boolean;
 }
 
 export interface LegacyControlTotalByStatusRow {
     collection: string;
     recordedStatus: string | null;
+    sourceRecordCount: number;
     recordCount: number;
+    sourceTotalAmount: string | null;
     totalAmount: string | null;
+    amountsMatch: boolean;
     isNegative: boolean;
 }
 
 export interface LegacyStagingCompletenessReport {
     status: string;
     isComplete: boolean;
+    allMonetaryTotalsMatch: boolean;
     sourceRecordCount: number;
     stagedRecordCount: number;
     sourceSha256: string;

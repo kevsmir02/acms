@@ -27,6 +27,7 @@ class LegacyImportBatchFactory extends Factory
             'staged_record_count' => 0,
             'converted_record_count' => 0,
             'source_collection_counts' => [],
+            'source_control_totals' => [],
         ];
     }
 }

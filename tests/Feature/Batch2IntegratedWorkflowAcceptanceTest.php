@@ -729,16 +729,16 @@ class Batch2IntegratedWorkflowAcceptanceTest extends TestCase
         $operationalSnapshotBeforeStaging = $this->operationalTableCounts();
 
         $this->artisan('acms:stage-legacy-dataset', ['--synthetic' => true])
-            ->expectsOutputToContain('Staging completeness: 28 / 28')
-            ->expectsOutputToContain('Converted: 0 / 28 (Stage-only — no operational conversion executed)')
+            ->expectsOutputToContain('Staging completeness: 35 / 35')
+            ->expectsOutputToContain('Converted: 0 / 35 (Stage-only — no operational conversion executed)')
             ->expectsOutputToContain('Production migration readiness: not_ready')
             ->assertSuccessful();
 
         $this->assertSame($operationalSnapshotBeforeStaging, $this->operationalTableCounts());
 
         $batch = LegacyImportBatch::query()->sole();
-        $this->assertSame(28, $batch->source_record_count);
-        $this->assertSame(28, $batch->staged_record_count);
+        $this->assertSame(35, $batch->source_record_count);
+        $this->assertSame(35, $batch->staged_record_count);
         $this->assertSame(0, $batch->converted_record_count);
         $this->assertSame(
             0,
@@ -756,8 +756,9 @@ class Batch2IntegratedWorkflowAcceptanceTest extends TestCase
                 ->where('batch.id', (string) $batch->id)
                 ->where('batch.isSynthetic', true)
                 ->where('stagingCompleteness.isComplete', true)
-                ->where('stagingCompleteness.sourceRecordCount', 28)
-                ->where('stagingCompleteness.stagedRecordCount', 28)
+                ->where('stagingCompleteness.allMonetaryTotalsMatch', true)
+                ->where('stagingCompleteness.sourceRecordCount', 35)
+                ->where('stagingCompleteness.stagedRecordCount', 35)
                 ->where('conversionCompleteness.isStageOnly', true)
                 ->where('conversionCompleteness.convertedCount', 0)
                 ->where('conversionCompleteness.operationalProvenance.totalMatchedOperationalRows', 0)

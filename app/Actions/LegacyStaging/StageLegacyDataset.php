@@ -50,7 +50,8 @@ class StageLegacyDataset
 
         return DB::connection($connectionName)->transaction(function () use ($connectionName, $manifest, $initiatedByUserId, $now): LegacyStagingResult {
             $sourceCollectionCounts = $this->computeSourceCollectionCounts($manifest);
-            $batch = $this->resolveOrCreateBatch($connectionName, $manifest, $sourceCollectionCounts, $initiatedByUserId);
+            $sourceControlTotals = $this->computeSourceControlTotals($manifest);
+            $batch = $this->resolveOrCreateBatch($connectionName, $manifest, $sourceCollectionCounts, $sourceControlTotals, $initiatedByUserId);
 
             foreach (LegacySourceCollection::cases() as $collection) {
                 $rows = $manifest->collections[$collection->value] ?? [];
@@ -154,6 +155,7 @@ class StageLegacyDataset
                 'staged_record_count' => $stagedRecordCount,
                 'converted_record_count' => $convertedRecordCount,
                 'source_collection_counts' => $sourceCollectionCounts,
+                'source_control_totals' => $sourceControlTotals,
             ]);
             $batch->setConnection($connectionName);
             $batch->save();
@@ -290,11 +292,13 @@ class StageLegacyDataset
 
     /**
      * @param  array<string, int>  $sourceCollectionCounts
+     * @param  list<array{collection: string, recordedStatus: string|null, recordCount: int, totalAmount: string|null}>  $sourceControlTotals
      */
     private function resolveOrCreateBatch(
         string $connectionName,
         ValidatedLegacyManifest $manifest,
         array $sourceCollectionCounts,
+        array $sourceControlTotals,
         ?int $initiatedByUserId,
     ): LegacyImportBatch {
         $existing = LegacyImportBatch::on($connectionName)
@@ -309,6 +313,7 @@ class StageLegacyDataset
                 'status' => LegacyImportBatchStatus::Staging,
                 'source_record_count' => $manifest->totalSourceRecords,
                 'source_collection_counts' => $sourceCollectionCounts,
+                'source_control_totals' => $sourceControlTotals,
             ]);
             $existing->setConnection($connectionName);
             $existing->save();
@@ -328,6 +333,7 @@ class StageLegacyDataset
             'staged_record_count' => 0,
             'converted_record_count' => 0,
             'source_collection_counts' => $sourceCollectionCounts,
+            'source_control_totals' => $sourceControlTotals,
         ]);
         $batch->setConnection($connectionName);
         $batch->save();
@@ -347,6 +353,48 @@ class StageLegacyDataset
         }
 
         return $counts;
+    }
+
+    /**
+     * @return list<array{collection: string, recordedStatus: string|null, recordCount: int, totalAmount: string|null}>
+     */
+    private function computeSourceControlTotals(ValidatedLegacyManifest $manifest): array
+    {
+        /** @var array<string, array{collection: string, recordedStatus: ?string, recordCount: int, totalAmount: ?string}> $grouped */
+        $grouped = [];
+
+        foreach (LegacySourceCollection::cases() as $collection) {
+            $rows = $manifest->collections[$collection->value] ?? [];
+
+            foreach ($rows as $rowIndex => $row) {
+                $recordRef = $this->extractRecordReference($collection, $row, $rowIndex);
+                $recordedStatus = $this->extractRecordedStatus($row);
+                $recordedAmount = $this->extractRecordedAmount($collection, $row, $recordRef);
+                $key = $collection->value.'::'.($recordedStatus ?? '__NULL__');
+
+                if (! isset($grouped[$key])) {
+                    $grouped[$key] = [
+                        'collection' => $collection->value,
+                        'recordedStatus' => $recordedStatus,
+                        'recordCount' => 0,
+                        'totalAmount' => null,
+                    ];
+                }
+
+                $grouped[$key]['recordCount']++;
+
+                if ($recordedAmount !== null) {
+                    $grouped[$key]['totalAmount'] = $this->addDecimalStrings(
+                        $grouped[$key]['totalAmount'] ?? '0.00',
+                        $recordedAmount->toDecimalString(),
+                    );
+                }
+            }
+        }
+
+        ksort($grouped);
+
+        return array_values($grouped);
     }
 
     /**
@@ -443,7 +491,7 @@ class StageLegacyDataset
      */
     private function computeControlTotals(iterable $stagedRecords): array
     {
-        /** @var array<string, array{collection: LegacySourceCollection, status: ?string, count: int, amount: ?Money}> $grouped */
+        /** @var array<string, array{collection: LegacySourceCollection, status: ?string, count: int, amount: ?string}> $grouped */
         $grouped = [];
 
         foreach ($stagedRecords as $record) {
@@ -463,8 +511,10 @@ class StageLegacyDataset
             $grouped[$key]['count']++;
 
             if ($record->recorded_amount !== null) {
-                $existingTotal = $grouped[$key]['amount'] ?? Money::zero();
-                $grouped[$key]['amount'] = $existingTotal->add($record->recorded_amount);
+                $grouped[$key]['amount'] = $this->addDecimalStrings(
+                    $grouped[$key]['amount'] ?? '0.00',
+                    $record->recorded_amount->toDecimalString(),
+                );
             }
         }
 
@@ -482,5 +532,14 @@ class StageLegacyDataset
         }
 
         return $totals;
+    }
+
+    private function addDecimalStrings(string $left, string $right): string
+    {
+        /** @var numeric-string $left */
+        /** @var numeric-string $right */
+        $sum = bcadd($left, $right, 2);
+
+        return $sum === '-0.00' ? '0.00' : $sum;
     }
 }

@@ -14,7 +14,6 @@ use App\Models\LegacyReconciliationDiscrepancy;
 use App\Models\LegacyStagedRecord;
 use App\Models\Member;
 use App\Models\Obligation;
-use App\Support\Money\Money;
 
 class LegacyReconciliationReportBuilder
 {
@@ -23,6 +22,7 @@ class LegacyReconciliationReportBuilder
      *     stagingCompleteness: array{
      *         status: string,
      *         isComplete: bool,
+     *         allMonetaryTotalsMatch: bool,
      *         sourceRecordCount: int,
      *         stagedRecordCount: int,
      *         sourceSha256: string,
@@ -33,14 +33,19 @@ class LegacyReconciliationReportBuilder
      *             isArchiveCollection: bool,
      *             sourceRecordCount: int,
      *             stagedRecordCount: int,
+     *             sourceTotalAmount: string|null,
      *             totalAmount: string|null,
+     *             amountsMatch: bool,
      *             hasNegativeAmount: bool,
      *         }>,
      *         controlTotalsByStatus: list<array{
      *             collection: string,
      *             recordedStatus: string|null,
+     *             sourceRecordCount: int,
      *             recordCount: int,
+     *             sourceTotalAmount: string|null,
      *             totalAmount: string|null,
+     *             amountsMatch: bool,
      *             isNegative: bool,
      *         }>,
      *     },
@@ -120,6 +125,7 @@ class LegacyReconciliationReportBuilder
         $productionMigrationReadiness = $this->buildProductionMigrationReadiness(
             $batch,
             $stagingCompleteness['isComplete'],
+            $stagingCompleteness['allMonetaryTotalsMatch'],
             $conversionCompleteness,
             $discrepancies,
         );
@@ -136,6 +142,7 @@ class LegacyReconciliationReportBuilder
      * @return array{
      *     status: string,
      *     isComplete: bool,
+     *     allMonetaryTotalsMatch: bool,
      *     sourceRecordCount: int,
      *     stagedRecordCount: int,
      *     sourceSha256: string,
@@ -146,24 +153,29 @@ class LegacyReconciliationReportBuilder
      *         isArchiveCollection: bool,
      *         sourceRecordCount: int,
      *         stagedRecordCount: int,
+     *         sourceTotalAmount: string|null,
      *         totalAmount: string|null,
+     *         amountsMatch: bool,
      *         hasNegativeAmount: bool,
      *     }>,
      *     controlTotalsByStatus: list<array{
      *         collection: string,
      *         recordedStatus: string|null,
+     *         sourceRecordCount: int,
      *         recordCount: int,
+     *         sourceTotalAmount: string|null,
      *         totalAmount: string|null,
+     *         amountsMatch: bool,
      *         isNegative: bool,
      *     }>,
      * }
      */
     private function buildStagingCompleteness(LegacyImportBatch $batch, iterable $stagedRecords): array
     {
-        /** @var array<string, array{collection: LegacySourceCollection, count: int, amount: ?Money, hasNegative: bool}> $byCollection */
+        /** @var array<string, array{collection: LegacySourceCollection, count: int, amount: ?string, hasNegative: bool}> $byCollection */
         $byCollection = [];
 
-        /** @var array<string, array{collection: LegacySourceCollection, status: ?string, count: int, amount: ?Money}> $byCollectionStatus */
+        /** @var array<string, array{collection: string, status: ?string, count: int, amount: ?string}> $byCollectionStatus */
         $byCollectionStatus = [];
 
         $actualStagedCount = 0;
@@ -185,8 +197,11 @@ class LegacyReconciliationReportBuilder
             $byCollection[$collectionKey]['count']++;
 
             if ($record->recorded_amount !== null) {
-                $existingTotal = $byCollection[$collectionKey]['amount'] ?? Money::zero();
-                $byCollection[$collectionKey]['amount'] = $existingTotal->add($record->recorded_amount);
+                $amountString = $record->recorded_amount->toDecimalString();
+                $byCollection[$collectionKey]['amount'] = $this->addDecimalStrings(
+                    $byCollection[$collectionKey]['amount'] ?? '0.00',
+                    $amountString,
+                );
 
                 if ($record->recorded_amount->isNegative()) {
                     $byCollection[$collectionKey]['hasNegative'] = true;
@@ -198,7 +213,7 @@ class LegacyReconciliationReportBuilder
 
             if (! isset($byCollectionStatus[$statusKey])) {
                 $byCollectionStatus[$statusKey] = [
-                    'collection' => $collection,
+                    'collection' => $collectionKey,
                     'status' => $status,
                     'count' => 0,
                     'amount' => null,
@@ -208,65 +223,161 @@ class LegacyReconciliationReportBuilder
             $byCollectionStatus[$statusKey]['count']++;
 
             if ($record->recorded_amount !== null) {
-                $existingStatusTotal = $byCollectionStatus[$statusKey]['amount'] ?? Money::zero();
-                $byCollectionStatus[$statusKey]['amount'] = $existingStatusTotal->add($record->recorded_amount);
+                $byCollectionStatus[$statusKey]['amount'] = $this->addDecimalStrings(
+                    $byCollectionStatus[$statusKey]['amount'] ?? '0.00',
+                    $record->recorded_amount->toDecimalString(),
+                );
+            }
+        }
+
+        /** @var array<string, array{count: int, amount: ?string}> $sourceByCollection */
+        $sourceByCollection = [];
+
+        /** @var array<string, array{collection: string, status: ?string, count: int, amount: ?string}> $sourceByCollectionStatus */
+        $sourceByCollectionStatus = [];
+
+        foreach ($batch->source_control_totals as $entry) {
+            $collectionKey = $entry['collection'];
+            $status = $entry['recordedStatus'];
+            $statusKey = $collectionKey.'::'.($status ?? '__NULL__');
+
+            if (! isset($sourceByCollection[$collectionKey])) {
+                $sourceByCollection[$collectionKey] = [
+                    'count' => 0,
+                    'amount' => null,
+                ];
+            }
+
+            $sourceByCollection[$collectionKey]['count'] += $entry['recordCount'];
+
+            if ($entry['totalAmount'] !== null) {
+                $sourceByCollection[$collectionKey]['amount'] = $this->addDecimalStrings(
+                    $sourceByCollection[$collectionKey]['amount'] ?? '0.00',
+                    $entry['totalAmount'],
+                );
+            }
+
+            if (! isset($sourceByCollectionStatus[$statusKey])) {
+                $sourceByCollectionStatus[$statusKey] = [
+                    'collection' => $collectionKey,
+                    'status' => $status,
+                    'count' => 0,
+                    'amount' => null,
+                ];
+            }
+
+            $sourceByCollectionStatus[$statusKey]['count'] += $entry['recordCount'];
+
+            if ($entry['totalAmount'] !== null) {
+                $sourceByCollectionStatus[$statusKey]['amount'] = $this->addDecimalStrings(
+                    $sourceByCollectionStatus[$statusKey]['amount'] ?? '0.00',
+                    $entry['totalAmount'],
+                );
             }
         }
 
         $sourceCollectionCounts = $batch->source_collection_counts;
         $collectionTotals = [];
         $allCollectionsMatch = true;
+        $allMonetaryTotalsMatch = true;
 
         foreach (LegacySourceCollection::cases() as $collection) {
             $collectionKey = $collection->value;
             $sourceCount = $sourceCollectionCounts[$collectionKey] ?? 0;
-            $group = $byCollection[$collectionKey] ?? null;
-            $stagedCount = $group !== null ? $group['count'] : 0;
+            $sourceGroup = $sourceByCollection[$collectionKey] ?? null;
+            $stagedGroup = $byCollection[$collectionKey] ?? null;
+            $stagedCount = $stagedGroup !== null ? $stagedGroup['count'] : 0;
+            $sourceTotalAmount = $sourceGroup !== null ? $sourceGroup['amount'] : null;
+            $stagedTotalAmount = $stagedGroup !== null ? $stagedGroup['amount'] : null;
 
             if ($sourceCount !== $stagedCount) {
                 $allCollectionsMatch = false;
             }
 
-            if ($sourceCount === 0 && $stagedCount === 0) {
-                continue;
+            $amountsMatch = $sourceTotalAmount === $stagedTotalAmount;
+
+            if (! $amountsMatch) {
+                $allMonetaryTotalsMatch = false;
             }
 
-            $amount = $group !== null ? $group['amount'] : null;
+            if ($sourceCount === 0 && $stagedCount === 0 && $sourceTotalAmount === null && $stagedTotalAmount === null) {
+                continue;
+            }
 
             $collectionTotals[] = [
                 'collection' => $collectionKey,
                 'isArchiveCollection' => $collection->isArchiveFinanceCollection(),
                 'sourceRecordCount' => $sourceCount,
                 'stagedRecordCount' => $stagedCount,
-                'totalAmount' => $amount?->toDecimalString(),
-                'hasNegativeAmount' => $group !== null && ($group['hasNegative'] || ($amount !== null && $amount->isNegative())),
+                'sourceTotalAmount' => $sourceTotalAmount,
+                'totalAmount' => $stagedTotalAmount,
+                'amountsMatch' => $amountsMatch,
+                'hasNegativeAmount' => ($stagedGroup !== null && $stagedGroup['hasNegative'])
+                    || ($stagedTotalAmount !== null && $this->isNegativeDecimalString($stagedTotalAmount)),
             ];
         }
 
-        ksort($byCollectionStatus);
+        $allStatusKeys = array_values(array_unique(array_merge(
+            array_keys($sourceByCollectionStatus),
+            array_keys($byCollectionStatus),
+        )));
+        sort($allStatusKeys);
 
         $controlTotalsByStatus = [];
+        $allStatusCountsMatch = true;
 
-        foreach ($byCollectionStatus as $group) {
-            $amount = $group['amount'];
+        foreach ($allStatusKeys as $statusKey) {
+            $sourceGroup = $sourceByCollectionStatus[$statusKey] ?? null;
+            $stagedGroup = $byCollectionStatus[$statusKey] ?? null;
+
+            $collectionName = $stagedGroup['collection'] ?? $sourceGroup['collection'] ?? '';
+            $recordedStatus = $stagedGroup !== null ? $stagedGroup['status'] : ($sourceGroup['status'] ?? null);
+            $sourceGroupCount = $sourceGroup !== null ? $sourceGroup['count'] : 0;
+            $stagedGroupCount = $stagedGroup !== null ? $stagedGroup['count'] : 0;
+            $sourceGroupAmount = $sourceGroup !== null ? $sourceGroup['amount'] : null;
+            $stagedGroupAmount = $stagedGroup !== null ? $stagedGroup['amount'] : null;
+
+            if ($sourceGroupCount !== $stagedGroupCount) {
+                $allStatusCountsMatch = false;
+            }
+
+            $amountsMatch = $sourceGroupAmount === $stagedGroupAmount;
+
+            if (! $amountsMatch) {
+                $allMonetaryTotalsMatch = false;
+            }
 
             $controlTotalsByStatus[] = [
-                'collection' => $group['collection']->value,
-                'recordedStatus' => $group['status'],
-                'recordCount' => $group['count'],
-                'totalAmount' => $amount?->toDecimalString(),
-                'isNegative' => $amount !== null && $amount->isNegative(),
+                'collection' => $collectionName,
+                'recordedStatus' => $recordedStatus,
+                'sourceRecordCount' => $sourceGroupCount,
+                'recordCount' => $stagedGroupCount,
+                'sourceTotalAmount' => $sourceGroupAmount,
+                'totalAmount' => $stagedGroupAmount,
+                'amountsMatch' => $amountsMatch,
+                'isNegative' => $stagedGroupAmount !== null && $this->isNegativeDecimalString($stagedGroupAmount),
             ];
         }
 
-        $isComplete = $batch->status === LegacyImportBatchStatus::Staged
+        $allRowCountsMatch = $batch->status === LegacyImportBatchStatus::Staged
             && $actualStagedCount === $batch->source_record_count
             && $batch->staged_record_count === $batch->source_record_count
-            && $allCollectionsMatch;
+            && $allCollectionsMatch
+            && $allStatusCountsMatch;
+
+        $isComplete = $allRowCountsMatch && $allMonetaryTotalsMatch;
+
+        $completenessSuffix = match (true) {
+            $isComplete => ' (100% — zero silent drops)',
+            $allRowCountsMatch && ! $allMonetaryTotalsMatch => ' (incomplete — monetary control mismatch)',
+            ! $allMonetaryTotalsMatch => ' (incomplete — count and monetary control mismatch)',
+            default => ' (incomplete)',
+        };
 
         return [
             'status' => $batch->status->value,
             'isComplete' => $isComplete,
+            'allMonetaryTotalsMatch' => $allMonetaryTotalsMatch,
             'sourceRecordCount' => $batch->source_record_count,
             'stagedRecordCount' => $actualStagedCount,
             'sourceSha256' => $batch->source_sha256,
@@ -275,7 +386,7 @@ class LegacyReconciliationReportBuilder
                 '%d / %d staged%s',
                 $actualStagedCount,
                 $batch->source_record_count,
-                $isComplete ? ' (100% — zero silent drops)' : ' (incomplete)',
+                $completenessSuffix,
             ),
             'collectionTotals' => $collectionTotals,
             'controlTotalsByStatus' => $controlTotalsByStatus,
@@ -335,24 +446,24 @@ class LegacyReconciliationReportBuilder
 
         /** @var array<string, true> $obligationProvenanceKeys */
         $obligationProvenanceKeys = [];
-        $obligationsTotal = Money::zero();
+        $obligationsTotal = '0.00';
         foreach ($matchedObligations as $obligation) {
             if (is_string($obligation->legacy_source_collection) && is_string($obligation->legacy_source_record_ref)) {
                 $obligationProvenanceKeys[$obligation->legacy_source_collection.'::'.$obligation->legacy_source_record_ref] = true;
             }
 
-            $obligationsTotal = $obligationsTotal->add($obligation->amount_owed);
+            $obligationsTotal = $this->addDecimalStrings($obligationsTotal, $obligation->amount_owed->toDecimalString());
         }
 
         /** @var array<string, true> $confirmedPaymentProvenanceKeys */
         $confirmedPaymentProvenanceKeys = [];
-        $confirmedPaymentsTotal = Money::zero();
+        $confirmedPaymentsTotal = '0.00';
         foreach ($matchedConfirmedPayments as $confirmedPayment) {
             if (is_string($confirmedPayment->legacy_source_collection) && is_string($confirmedPayment->legacy_source_record_ref)) {
                 $confirmedPaymentProvenanceKeys[$confirmedPayment->legacy_source_collection.'::'.$confirmedPayment->legacy_source_record_ref] = true;
             }
 
-            $confirmedPaymentsTotal = $confirmedPaymentsTotal->add($confirmedPayment->confirmed_amount);
+            $confirmedPaymentsTotal = $this->addDecimalStrings($confirmedPaymentsTotal, $confirmedPayment->confirmed_amount->toDecimalString());
         }
 
         $stagedTotalCount = 0;
@@ -361,9 +472,9 @@ class LegacyReconciliationReportBuilder
         $unconvertedCount = 0;
         $blockedByDiscrepancyCount = 0;
 
-        $convertedAmount = Money::zero();
-        $unconvertedAmount = Money::zero();
-        $blockedAmount = Money::zero();
+        $convertedAmount = '0.00';
+        $unconvertedAmount = '0.00';
+        $blockedAmount = '0.00';
 
         foreach ($stagedRecords as $record) {
             $stagedTotalCount++;
@@ -381,7 +492,7 @@ class LegacyReconciliationReportBuilder
                 $convertedCount++;
 
                 if ($record->recorded_amount !== null) {
-                    $convertedAmount = $convertedAmount->add($record->recorded_amount);
+                    $convertedAmount = $this->addDecimalStrings($convertedAmount, $record->recorded_amount->toDecimalString());
                 }
 
                 continue;
@@ -391,7 +502,7 @@ class LegacyReconciliationReportBuilder
                 $blockedByDiscrepancyCount++;
 
                 if ($record->recorded_amount !== null) {
-                    $blockedAmount = $blockedAmount->add($record->recorded_amount);
+                    $blockedAmount = $this->addDecimalStrings($blockedAmount, $record->recorded_amount->toDecimalString());
                 }
 
                 continue;
@@ -400,7 +511,7 @@ class LegacyReconciliationReportBuilder
             $unconvertedCount++;
 
             if ($record->recorded_amount !== null) {
-                $unconvertedAmount = $unconvertedAmount->add($record->recorded_amount);
+                $unconvertedAmount = $this->addDecimalStrings($unconvertedAmount, $record->recorded_amount->toDecimalString());
             }
         }
 
@@ -432,17 +543,17 @@ class LegacyReconciliationReportBuilder
             'convertedCount' => $convertedCount,
             'unconvertedCount' => $unconvertedCount,
             'blockedByDiscrepancyCount' => $blockedByDiscrepancyCount,
-            'convertedAmount' => $convertedAmount->toDecimalString(),
-            'unconvertedAmount' => $unconvertedAmount->toDecimalString(),
-            'blockedAmount' => $blockedAmount->toDecimalString(),
+            'convertedAmount' => $convertedAmount,
+            'unconvertedAmount' => $unconvertedAmount,
+            'blockedAmount' => $blockedAmount,
             'summaryBanner' => $summaryBanner,
             'operationalProvenance' => [
                 'membersCount' => $membersCount,
                 'obligationsCount' => $obligationsCount,
                 'confirmedPaymentsCount' => $confirmedPaymentsCount,
                 'totalMatchedOperationalRows' => $membersCount + $obligationsCount + $confirmedPaymentsCount,
-                'obligationsTotalAmount' => $obligationsTotal->toDecimalString(),
-                'confirmedPaymentsTotalAmount' => $confirmedPaymentsTotal->toDecimalString(),
+                'obligationsTotalAmount' => $obligationsTotal,
+                'confirmedPaymentsTotalAmount' => $confirmedPaymentsTotal,
             ],
         ];
     }
@@ -499,6 +610,7 @@ class LegacyReconciliationReportBuilder
     private function buildProductionMigrationReadiness(
         LegacyImportBatch $batch,
         bool $stagingComplete,
+        bool $allMonetaryTotalsMatch,
         array $conversionCompleteness,
         iterable $discrepancies,
     ): array {
@@ -550,7 +662,9 @@ class LegacyReconciliationReportBuilder
             $blockingReasons[] = [
                 'code' => 'staging_incomplete',
                 'label' => 'Staging incomplete',
-                'detail' => 'Source and staged record counts do not match or batch staging did not complete cleanly.',
+                'detail' => ! $allMonetaryTotalsMatch
+                    ? 'Source and staged monetary control totals do not match; batch staging cannot be treated as complete.'
+                    : 'Source and staged record counts do not match or batch staging did not complete cleanly.',
             ];
         }
 
@@ -661,5 +775,20 @@ class LegacyReconciliationReportBuilder
                 'unresolvedConversionDefects' => $unresolvedConversionDefects,
             ],
         ];
+    }
+
+    private function addDecimalStrings(string $left, string $right): string
+    {
+        /** @var numeric-string $left */
+        /** @var numeric-string $right */
+        $sum = bcadd($left, $right, 2);
+
+        return $sum === '-0.00' ? '0.00' : $sum;
+    }
+
+    private function isNegativeDecimalString(string $value): bool
+    {
+        /** @var numeric-string $value */
+        return bccomp($value, '0.00', 2) < 0;
     }
 }
