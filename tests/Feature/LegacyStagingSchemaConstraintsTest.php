@@ -1,0 +1,141 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\LegacyConversionState;
+use App\Enums\LegacyDiscrepancyClassification;
+use App\Enums\LegacyDiscrepancyCode;
+use App\Enums\LegacyDiscrepancyDispositionStatus;
+use App\Enums\LegacyImportBatchStatus;
+use App\Enums\LegacySourceCollection;
+use App\Models\LegacyImportBatch;
+use App\Models\LegacyReconciliationDiscrepancy;
+use App\Models\LegacyStagedRecord;
+use App\Support\Money\Money;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class LegacyStagingSchemaConstraintsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_staged_records_separate_collection_namespaces_and_preserve_signed_exact_amounts(): void
+    {
+        $batch = LegacyImportBatch::factory()->create([
+            'dataset_id' => 'synthetic-schema-check',
+            'status' => LegacyImportBatchStatus::Staged,
+            'source_record_count' => 3,
+            'staged_record_count' => 3,
+            'converted_record_count' => 0,
+        ]);
+
+        $current = LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::Payments,
+            'legacy_source_record_ref' => '1001',
+            'recorded_amount' => Money::fromDecimalString('2500.00'),
+        ]);
+
+        $archiveNegative = LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::PaymentsArchive2024,
+            'legacy_source_record_ref' => '1001',
+            'recorded_amount' => Money::fromDecimalString('-350.25'),
+        ]);
+
+        $archiveZero = LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::PaymentsArchive2024,
+            'legacy_source_record_ref' => '1002',
+            'recorded_amount' => Money::fromDecimalString('0.00'),
+        ]);
+
+        $this->assertSame('2500.00', $current->fresh()->recorded_amount?->toDecimalString());
+        $this->assertSame('-350.25', $archiveNegative->fresh()->recorded_amount?->toDecimalString());
+        $this->assertSame('0.00', $archiveZero->fresh()->recorded_amount?->toDecimalString());
+
+        $this->expectException(UniqueConstraintViolationException::class);
+
+        LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::Payments,
+            'legacy_source_record_ref' => '1001',
+        ]);
+    }
+
+    public function test_discrepancies_enforce_nulls_not_distinct_uniqueness_for_nullable_record_refs(): void
+    {
+        $batch = LegacyImportBatch::factory()->create();
+
+        LegacyReconciliationDiscrepancy::factory()->create([
+            'batch_id' => $batch->id,
+            'staged_record_id' => null,
+            'legacy_source_collection' => LegacySourceCollection::PaymentsArchive2024,
+            'legacy_source_record_ref' => null,
+            'discrepancy_code' => LegacyDiscrepancyCode::ArchiveIdNamespaceCollision,
+        ]);
+
+        $this->expectException(UniqueConstraintViolationException::class);
+
+        LegacyReconciliationDiscrepancy::factory()->create([
+            'batch_id' => $batch->id,
+            'staged_record_id' => null,
+            'legacy_source_collection' => LegacySourceCollection::PaymentsArchive2024,
+            'legacy_source_record_ref' => null,
+            'discrepancy_code' => LegacyDiscrepancyCode::ArchiveIdNamespaceCollision,
+        ]);
+    }
+
+    public function test_database_constraints_reject_conversion_defect_as_accepted_source_gap(): void
+    {
+        $batch = LegacyImportBatch::factory()->create();
+
+        try {
+            LegacyReconciliationDiscrepancy::factory()->create([
+                'batch_id' => $batch->id,
+                'classification' => LegacyDiscrepancyClassification::ConversionDefect,
+                'disposition_status' => LegacyDiscrepancyDispositionStatus::AcceptedSourceGap,
+            ]);
+            $this->fail('Expected QueryException when marking conversion_defect as accepted_source_gap.');
+        } catch (QueryException $exception) {
+            $this->assertSame('23514', (string) $exception->getCode());
+        }
+    }
+
+    public function test_database_constraints_reject_unconverted_staged_record_with_conversion_target(): void
+    {
+        $batch = LegacyImportBatch::factory()->create();
+
+        try {
+            LegacyStagedRecord::factory()->create([
+                'batch_id' => $batch->id,
+                'conversion_state' => LegacyConversionState::Unconverted,
+                'converted_target_type' => 'member',
+                'converted_target_id' => 42,
+            ]);
+            $this->fail('Expected QueryException when unconverted staged record has conversion target.');
+        } catch (QueryException $exception) {
+            $this->assertSame('23514', (string) $exception->getCode());
+        }
+    }
+
+    public function test_database_constraints_reject_converted_count_exceeding_staged_count(): void
+    {
+        try {
+            LegacyImportBatch::factory()->create([
+                'source_record_count' => 2,
+                'staged_record_count' => 2,
+                'converted_record_count' => 3,
+            ]);
+            $this->fail('Expected QueryException when converted_record_count exceeds staged_record_count.');
+        } catch (QueryException $exception) {
+            $this->assertSame('23514', (string) $exception->getCode());
+        }
+    }
+}

@@ -34,6 +34,7 @@ class DatabaseTargetGuard
             configPrefix: 'acms.test_database',
             enabledKey: 'allow_destructive',
             requirePortAndUsernameAllowlists: true,
+            fallbackPortAndUsernamePrefix: null,
             connection: $connection,
             exceptionClass: DatabaseTargetGuardException::class,
         );
@@ -51,6 +52,30 @@ class DatabaseTargetGuard
             configPrefix: 'acms.synthetic_fixtures',
             enabledKey: 'enabled',
             requirePortAndUsernameAllowlists: false,
+            fallbackPortAndUsernamePrefix: null,
+            connection: $connection,
+            exceptionClass: $exceptionClass,
+        );
+    }
+
+    /**
+     * @param  class-string<DatabaseTargetGuardException>  $exceptionClass
+     */
+    public function assertSafeForSyntheticLegacyStaging(
+        ?string $connection = null,
+        string $exceptionClass = DatabaseTargetGuardException::class,
+    ): string {
+        $isTestingEnvironment = $this->app->environment('testing')
+            || (string) config('app.env', 'production') === 'testing';
+        $hasExplicitPortOrUserAllowlist = $this->intList('acms.synthetic_fixtures.allowed_ports') !== []
+            || $this->stringList('acms.synthetic_fixtures.allowed_usernames') !== [];
+
+        return $this->assertTarget(
+            operationLabel: 'Synthetic legacy staging',
+            configPrefix: 'acms.synthetic_fixtures',
+            enabledKey: 'enabled',
+            requirePortAndUsernameAllowlists: $isTestingEnvironment || $hasExplicitPortOrUserAllowlist,
+            fallbackPortAndUsernamePrefix: $isTestingEnvironment ? 'acms.test_database' : null,
             connection: $connection,
             exceptionClass: $exceptionClass,
         );
@@ -64,6 +89,7 @@ class DatabaseTargetGuard
         string $configPrefix,
         string $enabledKey,
         bool $requirePortAndUsernameAllowlists,
+        ?string $fallbackPortAndUsernamePrefix,
         ?string $connection,
         string $exceptionClass,
     ): string {
@@ -143,6 +169,14 @@ class DatabaseTargetGuard
         $resolvedUsername = is_string($resolvedConfig['username'] ?? null) ? trim($resolvedConfig['username']) : '';
         $allowedPorts = $this->intList("{$configPrefix}.allowed_ports");
         $allowedUsernames = $this->stringList("{$configPrefix}.allowed_usernames");
+
+        if ($allowedPorts === [] && $fallbackPortAndUsernamePrefix !== null) {
+            $allowedPorts = $this->intList("{$fallbackPortAndUsernamePrefix}.allowed_ports");
+        }
+
+        if ($allowedUsernames === [] && $fallbackPortAndUsernamePrefix !== null) {
+            $allowedUsernames = $this->stringList("{$fallbackPortAndUsernamePrefix}.allowed_usernames");
+        }
 
         if ($requirePortAndUsernameAllowlists) {
             if ($resolvedPort === null || ! in_array($resolvedPort, $allowedPorts, true)) {
