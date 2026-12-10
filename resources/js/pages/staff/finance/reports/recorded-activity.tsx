@@ -102,7 +102,7 @@ export default function StaffRecordedFeeActivityReport({
                             <CardDescription>
                                 Distinct Submissions
                             </CardDescription>
-                            <CardTitle className="text-2xl">
+                            <CardTitle className="text-2xl tabular-nums">
                                 {summary.distinctSubmissionsCount}
                             </CardTitle>
                         </CardHeader>
@@ -117,7 +117,7 @@ export default function StaffRecordedFeeActivityReport({
                             <CardDescription>
                                 Total Review Attempts
                             </CardDescription>
-                            <CardTitle className="text-2xl">
+                            <CardTitle className="text-2xl tabular-nums">
                                 {summary.totalAttemptsCount}
                             </CardTitle>
                         </CardHeader>
@@ -133,7 +133,7 @@ export default function StaffRecordedFeeActivityReport({
                     <Card className="print:shadow-none">
                         <CardHeader className="pb-2">
                             <CardDescription>Attempt Decisions</CardDescription>
-                            <CardTitle className="text-base">
+                            <CardTitle className="text-base tabular-nums">
                                 {summary.approvedAttemptsCount} Approved ·{' '}
                                 {summary.pendingAttemptsCount} Pending ·{' '}
                                 {summary.declinedAttemptsCount} Declined
@@ -149,7 +149,7 @@ export default function StaffRecordedFeeActivityReport({
                             <CardDescription>
                                 Recorded Attempt Activity Total
                             </CardDescription>
-                            <CardTitle className="text-xl">
+                            <CardTitle className="text-xl tabular-nums">
                                 {formatPhpCurrency(
                                     summary.recordedAttemptAmountTotal,
                                 )}
@@ -283,7 +283,7 @@ export default function StaffRecordedFeeActivityReport({
                                                                             obligation.title
                                                                         }
                                                                     </span>{' '}
-                                                                    <span className="text-muted-foreground print:text-black">
+                                                                    <span className="text-muted-foreground tabular-nums print:text-black">
                                                                         (
                                                                         {obligation.fiscalYearLabel ??
                                                                             obligation.coveredPeriodLabel ??
@@ -300,7 +300,7 @@ export default function StaffRecordedFeeActivityReport({
                                                     </div>
                                                 </TableCell>
 
-                                                <TableCell className="text-right align-top font-mono font-semibold whitespace-nowrap">
+                                                <TableCell className="text-right align-top font-mono font-semibold whitespace-nowrap tabular-nums">
                                                     {formatPhpCurrency(
                                                         row.submittedAmount,
                                                     )}

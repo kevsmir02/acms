@@ -1,4 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { ReplacementProofForm } from '@/components/replacement-proof-form';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -16,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
+import { formatMaxFileSize, formatUtcTimestamp } from '@/lib/format';
 import { formatPhpCurrency, sumMoneyStrings } from '@/lib/money';
 import { store as storeStaffPaymentSubmission } from '@/routes/staff/finance/members/payment-submissions';
 import {
@@ -61,29 +63,6 @@ function statusBadgeVariant(
         case 'unpaid':
             return 'outline';
     }
-}
-
-function formatUtcTimestamp(iso: string | null, unknown = false): string {
-    if (unknown || iso === null) {
-        return 'Date unknown';
-    }
-
-    return iso
-        .replace('T', ' ')
-        .replace(/\.\d+Z$/, ' UTC')
-        .replace(/Z$/, ' UTC');
-}
-
-function formatMaxFileSize(bytes: number): string {
-    if (bytes >= 1024 * 1024 && bytes % (1024 * 1024) === 0) {
-        return `${bytes / (1024 * 1024)} MB`;
-    }
-
-    if (bytes >= 1024) {
-        return `${Math.round(bytes / 1024)} KB`;
-    }
-
-    return `${bytes} bytes`;
 }
 
 export default function StaffPaymentSubmissionsPage({
@@ -245,7 +224,7 @@ export default function StaffPaymentSubmissionsPage({
                                     <dt className="text-xs text-muted-foreground">
                                         Unpaid Total
                                     </dt>
-                                    <dd className="mt-1 text-base font-semibold">
+                                    <dd className="mt-1 text-base font-semibold tabular-nums">
                                         {formatPhpCurrency(
                                             selectedMember.summary
                                                 .totalUnpaidAmount,
@@ -380,7 +359,7 @@ export default function StaffPaymentSubmissionsPage({
                                                                     </span>
                                                                 </span>
                                                             </span>
-                                                            <span className="shrink-0 font-semibold text-foreground">
+                                                            <span className="shrink-0 font-semibold text-foreground tabular-nums">
                                                                 {formatPhpCurrency(
                                                                     obligation.amountOwed,
                                                                 )}
@@ -395,7 +374,7 @@ export default function StaffPaymentSubmissionsPage({
                                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs">
                                                 <span>
                                                     Selected obligations total:{' '}
-                                                    <strong className="font-semibold text-foreground">
+                                                    <strong className="font-semibold text-foreground tabular-nums">
                                                         {formatPhpCurrency(
                                                             selectedTotal,
                                                         )}
@@ -549,9 +528,13 @@ export default function StaffPaymentSubmissionsPage({
                                             className="w-full sm:w-auto"
                                             disabled={form.processing}
                                         >
-                                            {form.processing
-                                                ? 'Submitting on behalf...'
-                                                : 'Submit payment proof on behalf'}
+                                            {form.processing ? (
+                                                <Loader2
+                                                    className="mr-1.5 size-4 animate-spin"
+                                                    aria-hidden="true"
+                                                />
+                                            ) : null}
+                                            Submit payment proof on behalf
                                         </Button>
                                     </div>
                                 </form>
@@ -577,7 +560,7 @@ export default function StaffPaymentSubmissionsPage({
                                             <CardTitle className="text-base">
                                                 {group.groupLabel}
                                             </CardTitle>
-                                            <span className="text-sm font-medium text-muted-foreground">
+                                            <span className="text-sm font-medium text-muted-foreground tabular-nums">
                                                 Group total:{' '}
                                                 {formatPhpCurrency(
                                                     group.totalOwed,
@@ -615,7 +598,7 @@ export default function StaffPaymentSubmissionsPage({
                                                         ) : null}
                                                     </div>
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="text-sm font-semibold">
+                                                        <span className="text-sm font-semibold tabular-nums">
                                                             {formatPhpCurrency(
                                                                 obligation.amountOwed,
                                                             )}
@@ -675,7 +658,7 @@ export default function StaffPaymentSubmissionsPage({
                                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                                         <div className="space-y-1">
                                                             <div className="flex flex-wrap items-center gap-2">
-                                                                <span className="text-sm font-semibold">
+                                                                <span className="text-sm font-semibold tabular-nums">
                                                                     Submission #
                                                                     {
                                                                         submission.submissionId

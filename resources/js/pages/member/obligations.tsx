@@ -1,4 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { ReplacementProofForm } from '@/components/replacement-proof-form';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -15,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
+import { formatMaxFileSize } from '@/lib/format';
 import { formatPhpCurrency, sumMoneyStrings } from '@/lib/money';
 import {
     replace as replacePaymentSubmission,
@@ -61,18 +63,6 @@ function statusBadgeVariant(
         case 'unpaid':
             return 'outline';
     }
-}
-
-function formatMaxFileSize(bytes: number): string {
-    if (bytes >= 1024 * 1024 && bytes % (1024 * 1024) === 0) {
-        return `${bytes / (1024 * 1024)} MB`;
-    }
-
-    if (bytes >= 1024) {
-        return `${Math.round(bytes / 1024)} KB`;
-    }
-
-    return `${bytes} bytes`;
 }
 
 export default function MemberObligationsPage({
@@ -165,7 +155,7 @@ export default function MemberObligationsPage({
                             <dt className="text-xs text-muted-foreground">
                                 Unpaid Total
                             </dt>
-                            <dd className="mt-1 text-base font-semibold">
+                            <dd className="mt-1 text-base font-semibold tabular-nums">
                                 {formatPhpCurrency(summary.totalUnpaidAmount)}
                             </dd>
                         </div>
@@ -272,7 +262,7 @@ export default function MemberObligationsPage({
                                                         </span>
                                                     </span>
                                                 </span>
-                                                <span className="shrink-0 font-semibold text-foreground">
+                                                <span className="shrink-0 font-semibold text-foreground tabular-nums">
                                                     {formatPhpCurrency(
                                                         obligation.amountOwed,
                                                     )}
@@ -286,7 +276,7 @@ export default function MemberObligationsPage({
                                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs">
                                         <span>
                                             Selected obligations total:{' '}
-                                            <strong className="font-semibold text-foreground">
+                                            <strong className="font-semibold text-foreground tabular-nums">
                                                 {formatPhpCurrency(
                                                     selectedTotal,
                                                 )}
@@ -456,9 +446,13 @@ export default function MemberObligationsPage({
                                     className="w-full sm:w-auto"
                                     disabled={form.processing}
                                 >
-                                    {form.processing
-                                        ? 'Submitting payment proof...'
-                                        : 'Submit payment proof'}
+                                    {form.processing ? (
+                                        <Loader2
+                                            className="mr-1.5 size-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                    Submit payment proof
                                 </Button>
                             </div>
                         </form>
@@ -492,7 +486,7 @@ export default function MemberObligationsPage({
                                     <CardTitle className="text-base">
                                         {group.groupLabel}
                                     </CardTitle>
-                                    <span className="text-sm font-medium text-muted-foreground">
+                                    <span className="text-sm font-medium text-muted-foreground tabular-nums">
                                         Group total:{' '}
                                         {formatPhpCurrency(group.totalOwed)}
                                     </span>
@@ -526,7 +520,7 @@ export default function MemberObligationsPage({
                                                 ) : null}
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className="text-sm font-semibold">
+                                                <span className="text-sm font-semibold tabular-nums">
                                                     {formatPhpCurrency(
                                                         obligation.amountOwed,
                                                     )}
@@ -546,7 +540,7 @@ export default function MemberObligationsPage({
                                         {obligation.latestSubmission ? (
                                             <div className="mt-3 space-y-1 border-t pt-3 text-xs text-muted-foreground">
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <span>
+                                                    <span className="tabular-nums">
                                                         Latest submission:{' '}
                                                         {formatPhpCurrency(
                                                             obligation
@@ -630,7 +624,7 @@ export default function MemberObligationsPage({
                                         <div className="flex flex-wrap items-start justify-between gap-2">
                                             <div className="space-y-1">
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="text-sm font-semibold">
+                                                    <span className="text-sm font-semibold tabular-nums">
                                                         {formatPhpCurrency(
                                                             submission.submittedAmount,
                                                         )}

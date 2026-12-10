@@ -48,7 +48,9 @@ jobs:
       ACMS_TEST_DB_ALLOWED_USERNAMES: acms_test
       ACMS_ALLOW_SYNTHETIC_FIXTURES: 'true'
       ACMS_SYNTHETIC_FIXTURE_HOSTS: 127.0.0.1,localhost
+      ACMS_SYNTHETIC_FIXTURE_PORTS: '5433'
       ACMS_SYNTHETIC_FIXTURE_DATABASES: acms_test
+      ACMS_SYNTHETIC_FIXTURE_USERNAMES: acms_test
 
     steps:
       - name: Checkout repository

@@ -44,6 +44,7 @@ export interface LegacyReconciliationBatchSummary {
 export interface LegacyCollectionTotalRow {
     collection: string;
     isArchiveCollection: boolean;
+    sourceRecordCount: number;
     stagedRecordCount: number;
     totalAmount: string | null;
     hasNegativeAmount: boolean;

@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -94,7 +95,13 @@ export default function Login({ status }: LoginProps) {
                                     className="w-full"
                                     disabled={processing}
                                 >
-                                    {processing ? 'Signing in...' : 'Sign in'}
+                                    {processing ? (
+                                        <Loader2
+                                            className="mr-1.5 size-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                    Sign in
                                 </Button>
                             </>
                         )}

@@ -88,9 +88,6 @@ class PaymentVerificationPresenter
             $memberActiveObligations,
             $memberSubmissions,
             $referencedIds,
-            $attempt->submitted_amount,
-            $variance['varianceState'],
-            $submission->id,
         );
 
         $referencedSummary = [];
@@ -178,9 +175,6 @@ class PaymentVerificationPresenter
             $memberActiveObligations,
             $memberSubmissions,
             $referencedIds,
-            $submittedAmount,
-            $variance['varianceState'],
-            $submission->id,
         );
 
         /** @var array<int, list<PaymentSubmission>> $submissionsByObligation */

@@ -1,4 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import FinanceSetupNav from '@/components/finance-setup-nav';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -668,7 +669,7 @@ function FeeScheduleFormCard({
                             </span>
                             <span
                                 data-testid={`${idPrefix}-derived-total`}
-                                className="font-mono text-base font-semibold text-foreground"
+                                className="font-mono text-base font-semibold text-foreground tabular-nums"
                             >
                                 {derivedTotal !== null
                                     ? formatPhpCurrency(derivedTotal)
@@ -741,13 +742,15 @@ function FeeScheduleFormCard({
 
                     <div className="flex flex-wrap items-center gap-2">
                         <Button type="submit" disabled={form.processing}>
+                            {form.processing ? (
+                                <Loader2
+                                    className="mr-1.5 size-4 animate-spin"
+                                    aria-hidden="true"
+                                />
+                            ) : null}
                             {mode === 'create'
-                                ? form.processing
-                                    ? 'Adding...'
-                                    : 'Add fee schedule'
-                                : form.processing
-                                  ? 'Saving...'
-                                  : 'Save changes'}
+                                ? 'Add fee schedule'
+                                : 'Save changes'}
                         </Button>
                         {mode === 'edit' && onCancel ? (
                             <Button
@@ -924,7 +927,7 @@ export default function StaffFeeSchedulesPage({
                                                                         ? ' (Exempt)'
                                                                         : ''}
                                                                 </span>
-                                                                <span className="font-mono text-foreground">
+                                                                <span className="font-mono text-foreground tabular-nums">
                                                                     {formatPhpCurrency(
                                                                         component.amount,
                                                                     )}
@@ -934,7 +937,7 @@ export default function StaffFeeSchedulesPage({
                                                     )}
                                                 </ul>
                                             </TableCell>
-                                            <TableCell className="align-top font-mono font-medium text-foreground">
+                                            <TableCell className="align-top font-mono font-medium text-foreground tabular-nums">
                                                 {formatPhpCurrency(
                                                     schedule.nominalTotal,
                                                 )}
@@ -986,9 +989,14 @@ export default function StaffFeeSchedulesPage({
                                                                         )
                                                                     }
                                                                 >
-                                                                    {deactivateForm.processing
-                                                                        ? 'Deactivating...'
-                                                                        : 'Confirm deactivate'}
+                                                                    {deactivateForm.processing ? (
+                                                                        <Loader2
+                                                                            className="mr-1.5 size-4 animate-spin"
+                                                                            aria-hidden="true"
+                                                                        />
+                                                                    ) : null}
+                                                                    Confirm
+                                                                    deactivate
                                                                 </Button>
                                                                 <Button
                                                                     type="button"

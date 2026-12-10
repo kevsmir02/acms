@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
+import { formatPhpCurrency } from '@/lib/money';
 import { index, show } from '@/routes/staff/migration/reconciliation';
 import { store as storeDisposition } from '@/routes/staff/migration/reconciliation/dispositions';
 import type {
@@ -54,14 +56,6 @@ interface ReconciliationShowPageProps {
         statuses: LegacyDispositionOption[];
     };
     canRecordDispositions: boolean;
-}
-
-function formatPhpAmount(amount: string | null): string {
-    if (amount === null) {
-        return 'N/A';
-    }
-
-    return `PHP ${amount}`;
 }
 
 function formatClassificationLabel(value: string): string {
@@ -233,9 +227,15 @@ function DiscrepancyCard({
                                     {discrepancy.stagedRecord.recordedStatus ??
                                         '(none)'}{' '}
                                     · Recorded amount:{' '}
-                                    {formatPhpAmount(
-                                        discrepancy.stagedRecord.recordedAmount,
-                                    )}{' '}
+                                    <span className="tabular-nums">
+                                        {discrepancy.stagedRecord
+                                            .recordedAmount === null
+                                            ? 'N/A'
+                                            : formatPhpCurrency(
+                                                  discrepancy.stagedRecord
+                                                      .recordedAmount,
+                                              )}
+                                    </span>{' '}
                                     · Conversion state:{' '}
                                     {discrepancy.stagedRecord.conversionState}
                                 </p>
@@ -472,9 +472,13 @@ function DiscrepancyCard({
                                 size="sm"
                                 disabled={form.processing}
                             >
-                                {form.processing
-                                    ? 'Recording…'
-                                    : 'Record disposition'}
+                                {form.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Record disposition
                             </Button>
                         </div>
                     </form>
@@ -670,6 +674,9 @@ export default function StaffLegacyReconciliationShowPage({
                                         <TableHead>Source collection</TableHead>
                                         <TableHead>Namespace</TableHead>
                                         <TableHead className="text-right">
+                                            Source rows
+                                        </TableHead>
+                                        <TableHead className="text-right">
                                             Staged rows
                                         </TableHead>
                                         <TableHead className="text-right">
@@ -679,40 +686,58 @@ export default function StaffLegacyReconciliationShowPage({
                                 </TableHeader>
                                 <TableBody>
                                     {stagingCompleteness.collectionTotals.map(
-                                        (row) => (
-                                            <TableRow key={row.collection}>
-                                                <TableCell className="font-mono text-xs">
-                                                    {row.collection}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge
-                                                        variant={
-                                                            row.isArchiveCollection
-                                                                ? 'secondary'
-                                                                : 'outline'
-                                                        }
+                                        (row) => {
+                                            const hasCountMismatch =
+                                                row.stagedRecordCount !==
+                                                row.sourceRecordCount;
+
+                                            return (
+                                                <TableRow key={row.collection}>
+                                                    <TableCell className="font-mono text-xs">
+                                                        {row.collection}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge
+                                                            variant={
+                                                                row.isArchiveCollection
+                                                                    ? 'secondary'
+                                                                    : 'outline'
+                                                            }
+                                                        >
+                                                            {row.isArchiveCollection
+                                                                ? 'Archive 2024'
+                                                                : 'Current / Identity'}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-mono tabular-nums">
+                                                        {row.sourceRecordCount}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        className={`text-right font-mono tabular-nums ${
+                                                            hasCountMismatch
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
                                                     >
-                                                        {row.isArchiveCollection
-                                                            ? 'Archive 2024'
-                                                            : 'Current / Identity'}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell className="text-right font-mono tabular-nums">
-                                                    {row.stagedRecordCount}
-                                                </TableCell>
-                                                <TableCell
-                                                    className={`text-right font-mono tabular-nums ${
-                                                        row.hasNegativeAmount
-                                                            ? 'font-semibold text-destructive'
-                                                            : ''
-                                                    }`}
-                                                >
-                                                    {formatPhpAmount(
-                                                        row.totalAmount,
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ),
+                                                        {row.stagedRecordCount}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        className={`text-right font-mono tabular-nums ${
+                                                            row.hasNegativeAmount
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {row.totalAmount ===
+                                                        null
+                                                            ? 'N/A'
+                                                            : formatPhpCurrency(
+                                                                  row.totalAmount,
+                                                              )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        },
                                     )}
                                 </TableBody>
                             </Table>
@@ -758,9 +783,11 @@ export default function StaffLegacyReconciliationShowPage({
                                                             : ''
                                                     }`}
                                                 >
-                                                    {formatPhpAmount(
-                                                        row.totalAmount,
-                                                    )}
+                                                    {row.totalAmount === null
+                                                        ? 'N/A'
+                                                        : formatPhpCurrency(
+                                                              row.totalAmount,
+                                                          )}
                                                 </TableCell>
                                             </TableRow>
                                         ),
@@ -824,36 +851,41 @@ export default function StaffLegacyReconciliationShowPage({
                                 <p className="text-xs text-muted-foreground">
                                     Converted rows
                                 </p>
-                                <p className="text-xl font-semibold">
+                                <p className="text-xl font-semibold tabular-nums">
                                     {conversionCompleteness.convertedCount}
                                 </p>
-                                <p className="font-mono text-xs text-muted-foreground">
-                                    PHP {conversionCompleteness.convertedAmount}
+                                <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                                    {formatPhpCurrency(
+                                        conversionCompleteness.convertedAmount,
+                                    )}
                                 </p>
                             </div>
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
                                     Unconverted rows
                                 </p>
-                                <p className="text-xl font-semibold">
+                                <p className="text-xl font-semibold tabular-nums">
                                     {conversionCompleteness.unconvertedCount}
                                 </p>
-                                <p className="font-mono text-xs text-muted-foreground">
-                                    PHP{' '}
-                                    {conversionCompleteness.unconvertedAmount}
+                                <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                                    {formatPhpCurrency(
+                                        conversionCompleteness.unconvertedAmount,
+                                    )}
                                 </p>
                             </div>
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
                                     Blocked by discrepancy
                                 </p>
-                                <p className="text-xl font-semibold">
+                                <p className="text-xl font-semibold tabular-nums">
                                     {
                                         conversionCompleteness.blockedByDiscrepancyCount
                                     }
                                 </p>
-                                <p className="font-mono text-xs text-muted-foreground">
-                                    PHP {conversionCompleteness.blockedAmount}
+                                <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                                    {formatPhpCurrency(
+                                        conversionCompleteness.blockedAmount,
+                                    )}
                                 </p>
                             </div>
                         </div>
@@ -875,14 +907,14 @@ export default function StaffLegacyReconciliationShowPage({
                                     <TableCell className="font-mono text-xs">
                                         members
                                     </TableCell>
-                                    <TableCell className="text-right font-mono">
+                                    <TableCell className="text-right font-mono tabular-nums">
                                         {
                                             conversionCompleteness
                                                 .operationalProvenance
                                                 .membersCount
                                         }
                                     </TableCell>
-                                    <TableCell className="text-right font-mono">
+                                    <TableCell className="text-right font-mono tabular-nums">
                                         N/A
                                     </TableCell>
                                 </TableRow>
@@ -890,40 +922,38 @@ export default function StaffLegacyReconciliationShowPage({
                                     <TableCell className="font-mono text-xs">
                                         obligations
                                     </TableCell>
-                                    <TableCell className="text-right font-mono">
+                                    <TableCell className="text-right font-mono tabular-nums">
                                         {
                                             conversionCompleteness
                                                 .operationalProvenance
                                                 .obligationsCount
                                         }
                                     </TableCell>
-                                    <TableCell className="text-right font-mono">
-                                        PHP{' '}
-                                        {
+                                    <TableCell className="text-right font-mono tabular-nums">
+                                        {formatPhpCurrency(
                                             conversionCompleteness
                                                 .operationalProvenance
-                                                .obligationsTotalAmount
-                                        }
+                                                .obligationsTotalAmount,
+                                        )}
                                     </TableCell>
                                 </TableRow>
                                 <TableRow>
                                     <TableCell className="font-mono text-xs">
                                         confirmed_payments
                                     </TableCell>
-                                    <TableCell className="text-right font-mono">
+                                    <TableCell className="text-right font-mono tabular-nums">
                                         {
                                             conversionCompleteness
                                                 .operationalProvenance
                                                 .confirmedPaymentsCount
                                         }
                                     </TableCell>
-                                    <TableCell className="text-right font-mono">
-                                        PHP{' '}
-                                        {
+                                    <TableCell className="text-right font-mono tabular-nums">
+                                        {formatPhpCurrency(
                                             conversionCompleteness
                                                 .operationalProvenance
-                                                .confirmedPaymentsTotalAmount
-                                        }
+                                                .confirmedPaymentsTotalAmount,
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             </TableBody>

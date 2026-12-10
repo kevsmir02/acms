@@ -31,6 +31,7 @@ class LegacyReconciliationReportBuilder
      *         collectionTotals: list<array{
      *             collection: string,
      *             isArchiveCollection: bool,
+     *             sourceRecordCount: int,
      *             stagedRecordCount: int,
      *             totalAmount: string|null,
      *             hasNegativeAmount: bool,
@@ -143,6 +144,7 @@ class LegacyReconciliationReportBuilder
      *     collectionTotals: list<array{
      *         collection: string,
      *         isArchiveCollection: bool,
+     *         sourceRecordCount: int,
      *         stagedRecordCount: int,
      *         totalAmount: string|null,
      *         hasNegativeAmount: bool,
@@ -211,22 +213,33 @@ class LegacyReconciliationReportBuilder
             }
         }
 
+        $sourceCollectionCounts = $batch->source_collection_counts;
         $collectionTotals = [];
+        $allCollectionsMatch = true;
 
         foreach (LegacySourceCollection::cases() as $collection) {
-            if (! isset($byCollection[$collection->value])) {
+            $collectionKey = $collection->value;
+            $sourceCount = $sourceCollectionCounts[$collectionKey] ?? 0;
+            $group = $byCollection[$collectionKey] ?? null;
+            $stagedCount = $group !== null ? $group['count'] : 0;
+
+            if ($sourceCount !== $stagedCount) {
+                $allCollectionsMatch = false;
+            }
+
+            if ($sourceCount === 0 && $stagedCount === 0) {
                 continue;
             }
 
-            $group = $byCollection[$collection->value];
-            $amount = $group['amount'];
+            $amount = $group !== null ? $group['amount'] : null;
 
             $collectionTotals[] = [
-                'collection' => $collection->value,
+                'collection' => $collectionKey,
                 'isArchiveCollection' => $collection->isArchiveFinanceCollection(),
-                'stagedRecordCount' => $group['count'],
+                'sourceRecordCount' => $sourceCount,
+                'stagedRecordCount' => $stagedCount,
                 'totalAmount' => $amount?->toDecimalString(),
-                'hasNegativeAmount' => $group['hasNegative'] || ($amount !== null && $amount->isNegative()),
+                'hasNegativeAmount' => $group !== null && ($group['hasNegative'] || ($amount !== null && $amount->isNegative())),
             ];
         }
 
@@ -248,7 +261,8 @@ class LegacyReconciliationReportBuilder
 
         $isComplete = $batch->status === LegacyImportBatchStatus::Staged
             && $actualStagedCount === $batch->source_record_count
-            && $batch->staged_record_count === $batch->source_record_count;
+            && $batch->staged_record_count === $batch->source_record_count
+            && $allCollectionsMatch;
 
         return [
             'status' => $batch->status->value,

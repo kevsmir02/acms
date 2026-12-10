@@ -153,7 +153,7 @@ class PaymentVerificationQueueAndReviewAidTest extends TestCase
             );
     }
 
-    public function test_detail_view_exposes_q13_multi_year_review_aid_authorized_proof_and_read_only_advisory_combinations(): void
+    public function test_detail_view_exposes_q13_multi_year_review_aid_and_authorized_proof_without_subset_sum_guessing(): void
     {
         Storage::fake('payment_proofs');
 
@@ -292,11 +292,7 @@ class PaymentVerificationQueueAndReviewAidTest extends TestCase
                 ->where('reviewAid.groups.2.obligations.0.paymentState', 'paid')
                 ->where('reviewAid.groups.3.groupLabel', 'Pre-2023 Ledger')
                 ->where('reviewAid.groups.3.obligations.0.id', (string) $historicalBalance->id)
-                ->has('reviewAid.advisoryCombinations', 1)
-                ->where('reviewAid.advisoryCombinations.0.totalAmount', '5400.00')
-                ->where('reviewAid.advisoryCombinations.0.coversMultipleGroups', true)
-                ->where('reviewAid.advisoryCombinations.0.includesUnreferencedObligations', true)
-                ->has('reviewAid.advisoryCombinations.0.obligations', 2)
+                ->missing('reviewAid.advisoryCombinations')
             );
 
         $this->assertSame(1, PaymentAllocation::query()->count());

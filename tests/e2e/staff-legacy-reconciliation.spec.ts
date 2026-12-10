@@ -107,7 +107,9 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
         await expect(stage1).toContainText(
             '28 / 28 staged (100% — zero silent drops)',
         );
-        await expect(stage1).toContainText('PHP -250.50');
+        await expect(stage1).toContainText('Source rows');
+        await expect(stage1).toContainText('Staged rows');
+        await expect(stage1).toContainText('-PHP 250.50');
 
         const stage2 = page.getByTestId('stage-2-conversion-completeness');
         await expect(stage2).toContainText('Stage 2 — Conversion Completeness');

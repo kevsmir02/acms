@@ -1,4 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -453,6 +454,12 @@ function ObligationCard({
                             size="sm"
                             disabled={dismissForm.processing}
                         >
+                            {dismissForm.processing ? (
+                                <Loader2
+                                    className="mr-1.5 size-4 animate-spin"
+                                    aria-hidden="true"
+                                />
+                            ) : null}
                             Confirm dismiss review
                         </Button>
                         <Button
@@ -625,6 +632,12 @@ function ObligationCard({
                             size="sm"
                             disabled={reviseForm.processing}
                         >
+                            {reviseForm.processing ? (
+                                <Loader2
+                                    className="mr-1.5 size-4 animate-spin"
+                                    aria-hidden="true"
+                                />
+                            ) : null}
                             Save revision
                         </Button>
                         <Button
@@ -693,6 +706,12 @@ function ObligationCard({
                             variant="destructive"
                             disabled={voidForm.processing}
                         >
+                            {voidForm.processing ? (
+                                <Loader2
+                                    className="mr-1.5 size-4 animate-spin"
+                                    aria-hidden="true"
+                                />
+                            ) : null}
                             Confirm void obligation
                         </Button>
                         <Button
@@ -731,7 +750,7 @@ function ObligationCard({
                                                 : ''}
                                         </span>
                                     </div>
-                                    <div className="text-muted-foreground">
+                                    <div className="text-muted-foreground tabular-nums">
                                         {formatPhpCurrency(
                                             eventItem.beforeAmountOwed,
                                         )}{' '}

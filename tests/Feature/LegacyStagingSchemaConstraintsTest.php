@@ -15,6 +15,7 @@ use App\Support\Money\Money;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class LegacyStagingSchemaConstraintsTest extends TestCase
@@ -134,6 +135,21 @@ class LegacyStagingSchemaConstraintsTest extends TestCase
                 'converted_record_count' => 3,
             ]);
             $this->fail('Expected QueryException when converted_record_count exceeds staged_record_count.');
+        } catch (QueryException $exception) {
+            $this->assertSame('23514', (string) $exception->getCode());
+        }
+    }
+
+    public function test_database_constraints_reject_non_object_source_collection_counts(): void
+    {
+        $batch = LegacyImportBatch::factory()->create();
+
+        try {
+            DB::statement(
+                "UPDATE legacy_import_batches SET source_collection_counts = '[]'::jsonb WHERE id = ?",
+                [$batch->id],
+            );
+            $this->fail('Expected QueryException when source_collection_counts is not a JSON object.');
         } catch (QueryException $exception) {
             $this->assertSame('23514', (string) $exception->getCode());
         }

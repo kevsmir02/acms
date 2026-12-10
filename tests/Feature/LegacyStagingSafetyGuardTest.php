@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\LegacyImportBatch;
 use App\Models\LegacyReconciliationDiscrepancy;
 use App\Models\LegacyStagedRecord;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -250,6 +252,82 @@ class LegacyStagingSafetyGuardTest extends TestCase
         }
     }
 
+    public function test_staging_command_refuses_empty_or_unapproved_port_and_username_allowlists_in_local_staging_and_testing_before_db_access(): void
+    {
+        $originalConnection = (array) config('database.connections.pgsql');
+        $originalAppEnv = (string) config('app.env');
+        $originalPorts = config('acms.synthetic_fixtures.allowed_ports');
+        $originalUsernames = config('acms.synthetic_fixtures.allowed_usernames');
+
+        try {
+            foreach (['local', 'staging', 'testing'] as $environment) {
+                $this->app->detectEnvironment(static fn (): string => $environment);
+                config()->set('app.env', $environment);
+                config()->set('acms.synthetic_fixtures.enabled', true);
+                config()->set('acms.synthetic_fixtures.allowed_databases', [
+                    (string) ($originalConnection['database'] ?? 'acms_test'),
+                ]);
+
+                $cases = [
+                    [
+                        'ports' => [],
+                        'usernames' => [],
+                        'expectedOutput' => 'port',
+                    ],
+                    [
+                        'ports' => [],
+                        'usernames' => [(string) ($originalConnection['username'] ?? 'acms_test')],
+                        'expectedOutput' => 'port',
+                    ],
+                    [
+                        'ports' => [(int) ($originalConnection['port'] ?? 5433)],
+                        'usernames' => [],
+                        'expectedOutput' => 'username',
+                    ],
+                    [
+                        'ports' => [5432],
+                        'usernames' => [(string) ($originalConnection['username'] ?? 'acms_test')],
+                        'expectedOutput' => 'port',
+                    ],
+                    [
+                        'ports' => [(int) ($originalConnection['port'] ?? 5433)],
+                        'usernames' => ['acms_prod_role'],
+                        'expectedOutput' => 'username',
+                    ],
+                ];
+
+                foreach ($cases as $case) {
+                    config()->set('acms.synthetic_fixtures.allowed_ports', $case['ports']);
+                    config()->set('acms.synthetic_fixtures.allowed_usernames', $case['usernames']);
+
+                    $queriesExecuted = 0;
+                    DB::listen(static function (QueryExecuted $query) use (&$queriesExecuted): void {
+                        $queriesExecuted++;
+                    });
+
+                    $queriesBefore = $queriesExecuted;
+
+                    $this->artisan('acms:stage-legacy-dataset', ['--synthetic' => true])
+                        ->expectsOutputToContain($case['expectedOutput'])
+                        ->assertFailed();
+
+                    $this->assertSame(
+                        $queriesBefore,
+                        $queriesExecuted,
+                        sprintf('Expected zero DB queries when staging guard refused %s in %s.', $case['expectedOutput'], $environment),
+                    );
+                }
+            }
+        } finally {
+            $this->app->detectEnvironment(static fn (): string => $originalAppEnv);
+            config()->set('app.env', $originalAppEnv);
+            config()->set('acms.synthetic_fixtures.allowed_ports', $originalPorts);
+            config()->set('acms.synthetic_fixtures.allowed_usernames', $originalUsernames);
+            config()->set('database.connections.pgsql', $originalConnection);
+            $this->assertNoStagingRowsExist();
+        }
+    }
+
     private function assertNoStagingRowsExist(): void
     {
         $this->assertSame(0, LegacyImportBatch::query()->count());
@@ -293,7 +371,9 @@ class LegacyStagingSafetyGuardTest extends TestCase
             'ACMS_TEST_DB_ALLOWED_USERNAMES' => implode(',', (array) config('acms.test_database.allowed_usernames')),
             'ACMS_ALLOW_SYNTHETIC_FIXTURES' => 'true',
             'ACMS_SYNTHETIC_FIXTURE_HOSTS' => implode(',', (array) config('acms.synthetic_fixtures.allowed_hosts')),
+            'ACMS_SYNTHETIC_FIXTURE_PORTS' => implode(',', array_map('strval', (array) config('acms.synthetic_fixtures.allowed_ports'))),
             'ACMS_SYNTHETIC_FIXTURE_DATABASES' => implode(',', (array) config('acms.synthetic_fixtures.allowed_databases')),
+            'ACMS_SYNTHETIC_FIXTURE_USERNAMES' => implode(',', (array) config('acms.synthetic_fixtures.allowed_usernames')),
         ];
     }
 }
