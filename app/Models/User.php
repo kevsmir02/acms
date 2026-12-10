@@ -81,6 +81,38 @@ class User extends Authenticatable
             return 'staff.members.index';
         }
 
+        if ($this->hasPermission(Permission::ManageMembers)) {
+            return 'staff.members.create';
+        }
+
+        if ($this->hasPermission(Permission::ManageClassifications)) {
+            return 'staff.classifications.index';
+        }
+
+        if ($this->hasPermission(Permission::ManageFinanceSchedules)) {
+            return 'staff.finance.fee-schedules.index';
+        }
+
+        if ($this->hasPermission(Permission::ManageFinanceAssessments)) {
+            return 'staff.finance.assessments.index';
+        }
+
+        if ($this->hasPermission(Permission::VerifyPayments)) {
+            return 'staff.finance.verifications.index';
+        }
+
+        if ($this->hasPermission(Permission::SubmitPaymentsOnBehalf)) {
+            return 'staff.finance.payment-submissions.index';
+        }
+
+        if ($this->hasPermission(Permission::ViewFinancialReports)) {
+            return 'staff.finance.reports.verified-collections';
+        }
+
+        if ($this->hasPermission(Permission::ViewMigrationReconciliation)) {
+            return 'staff.migration.reconciliation.index';
+        }
+
         return 'member.profile.show';
     }
 }

@@ -1,3 +1,5 @@
+import type { MembershipClassificationOption } from '@/types/classification';
+
 export interface MemberProfile {
     id: string;
     firstName: string;
@@ -18,6 +20,21 @@ export interface MemberProfile {
 
 export interface StaffMemberDetail extends MemberProfile {
     historicalClassification: string | null;
+    standing: string;
+}
+
+export interface StaffMemberEdit extends StaffMemberDetail {
+    membershipClassificationId: string;
+}
+
+export interface MemberStandingOption {
+    value: string;
+    label: string;
+}
+
+export interface AccountProvisioningState {
+    enabled: boolean;
+    hasSignInAccount: boolean;
 }
 
 export interface RosterMember {
@@ -27,4 +44,15 @@ export interface RosterMember {
     lastName: string;
     pmaNumber: string | null;
     membershipClassification: string;
+}
+
+export interface RosterFilters {
+    search: string;
+    classification: string | null;
+    designation: string | null;
+}
+
+export interface RosterFilterOptions {
+    classifications: MembershipClassificationOption[];
+    designations: string[];
 }

@@ -1,7 +1,21 @@
 <?php
 
+use App\Http\Controllers\MemberObligationController;
+use App\Http\Controllers\MemberPaymentSubmissionController;
 use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\PaymentProofController;
+use App\Http\Controllers\StaffBalanceDefinitionController;
+use App\Http\Controllers\StaffFeeScheduleController;
+use App\Http\Controllers\StaffFinancialReportController;
+use App\Http\Controllers\StaffFiscalYearController;
+use App\Http\Controllers\StaffLegacyReconciliationController;
+use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
+use App\Http\Controllers\StaffMembershipClassificationController;
+use App\Http\Controllers\StaffMemberSignInAccountController;
+use App\Http\Controllers\StaffObligationController;
+use App\Http\Controllers\StaffPaymentSubmissionController;
+use App\Http\Controllers\StaffPaymentVerificationController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -23,9 +37,145 @@ Route::middleware('auth')->group(function (): void {
     Route::patch('/profile', [MemberProfileController::class, 'update'])
         ->name('member.profile.update');
 
+    Route::get('/obligations', [MemberObligationController::class, 'index'])
+        ->name('member.obligations.index');
+
+    Route::post('/obligations/submissions', [MemberPaymentSubmissionController::class, 'store'])
+        ->name('member.payment-submissions.store');
+
+    Route::post('/obligations/submissions/{submission}/replace', [MemberPaymentSubmissionController::class, 'replace'])
+        ->whereNumber('submission')
+        ->name('member.payment-submissions.replace');
+
+    Route::get('/payment-proofs/{attempt}', [PaymentProofController::class, 'show'])
+        ->whereNumber('attempt')
+        ->name('payment-proofs.show');
+
     Route::get('/staff/members', [StaffMemberRosterController::class, 'index'])
         ->name('staff.members.index');
 
+    Route::get('/staff/members/create', [StaffMemberManagementController::class, 'create'])
+        ->name('staff.members.create');
+
+    Route::post('/staff/members', [StaffMemberManagementController::class, 'store'])
+        ->name('staff.members.store');
+
     Route::get('/staff/members/{member}', [StaffMemberRosterController::class, 'show'])
         ->name('staff.members.show');
+
+    Route::get('/staff/members/{member}/edit', [StaffMemberManagementController::class, 'edit'])
+        ->name('staff.members.edit');
+
+    Route::patch('/staff/members/{member}', [StaffMemberManagementController::class, 'update'])
+        ->name('staff.members.update');
+
+    Route::post('/staff/members/{member}/sign-in-account', [StaffMemberSignInAccountController::class, 'store'])
+        ->name('staff.members.sign-in-account.store');
+
+    Route::get('/staff/classifications', [StaffMembershipClassificationController::class, 'index'])
+        ->name('staff.classifications.index');
+
+    Route::post('/staff/classifications', [StaffMembershipClassificationController::class, 'store'])
+        ->name('staff.classifications.store');
+
+    Route::patch('/staff/classifications/{classification}', [StaffMembershipClassificationController::class, 'update'])
+        ->name('staff.classifications.update');
+
+    Route::post('/staff/classifications/{classification}/deactivate', [StaffMembershipClassificationController::class, 'deactivate'])
+        ->name('staff.classifications.deactivate');
+
+    Route::get('/staff/finance/fiscal-years', [StaffFiscalYearController::class, 'index'])
+        ->name('staff.finance.fiscal-years.index');
+
+    Route::post('/staff/finance/fiscal-years', [StaffFiscalYearController::class, 'store'])
+        ->name('staff.finance.fiscal-years.store');
+
+    Route::get('/staff/finance/fee-schedules', [StaffFeeScheduleController::class, 'index'])
+        ->name('staff.finance.fee-schedules.index');
+
+    Route::post('/staff/finance/fee-schedules', [StaffFeeScheduleController::class, 'store'])
+        ->name('staff.finance.fee-schedules.store');
+
+    Route::patch('/staff/finance/fee-schedules/{feeSchedule}', [StaffFeeScheduleController::class, 'update'])
+        ->name('staff.finance.fee-schedules.update');
+
+    Route::post('/staff/finance/fee-schedules/{feeSchedule}/deactivate', [StaffFeeScheduleController::class, 'deactivate'])
+        ->name('staff.finance.fee-schedules.deactivate');
+
+    Route::get('/staff/finance/balance-definitions', [StaffBalanceDefinitionController::class, 'index'])
+        ->name('staff.finance.balance-definitions.index');
+
+    Route::post('/staff/finance/balance-definitions', [StaffBalanceDefinitionController::class, 'store'])
+        ->name('staff.finance.balance-definitions.store');
+
+    Route::patch('/staff/finance/balance-definitions/{balanceDefinition}', [StaffBalanceDefinitionController::class, 'update'])
+        ->name('staff.finance.balance-definitions.update');
+
+    Route::post('/staff/finance/balance-definitions/{balanceDefinition}/deactivate', [StaffBalanceDefinitionController::class, 'deactivate'])
+        ->name('staff.finance.balance-definitions.deactivate');
+
+    Route::get('/staff/finance/assessments', [StaffObligationController::class, 'index'])
+        ->name('staff.finance.assessments.index');
+
+    Route::post('/staff/finance/assessments', [StaffObligationController::class, 'assignDues'])
+        ->name('staff.finance.assessments.store');
+
+    Route::post('/staff/finance/balances', [StaffObligationController::class, 'encodeBalance'])
+        ->name('staff.finance.balances.store');
+
+    Route::post('/staff/finance/obligations/{obligation}/dismiss-review', [StaffObligationController::class, 'dismissReview'])
+        ->name('staff.finance.obligations.dismiss-review');
+
+    Route::patch('/staff/finance/obligations/{obligation}', [StaffObligationController::class, 'revise'])
+        ->name('staff.finance.obligations.revise');
+
+    Route::post('/staff/finance/obligations/{obligation}/void', [StaffObligationController::class, 'void'])
+        ->name('staff.finance.obligations.void');
+
+    Route::get('/staff/finance/payment-submissions', [StaffPaymentSubmissionController::class, 'index'])
+        ->name('staff.finance.payment-submissions.index');
+
+    Route::post('/staff/finance/members/{member}/payment-submissions', [StaffPaymentSubmissionController::class, 'store'])
+        ->whereNumber('member')
+        ->name('staff.finance.members.payment-submissions.store');
+
+    Route::post('/staff/finance/payment-submissions/{submission}/replace', [StaffPaymentSubmissionController::class, 'replace'])
+        ->whereNumber('submission')
+        ->name('staff.finance.payment-submissions.replace');
+
+    Route::get('/staff/finance/verifications', [StaffPaymentVerificationController::class, 'index'])
+        ->name('staff.finance.verifications.index');
+
+    Route::get('/staff/finance/verifications/{submission}', [StaffPaymentVerificationController::class, 'show'])
+        ->name('staff.finance.verifications.show');
+
+    Route::post('/staff/finance/verifications/{submission}/confirm', [StaffPaymentVerificationController::class, 'confirm'])
+        ->name('staff.finance.verifications.confirm');
+
+    Route::post('/staff/finance/verifications/{submission}/decline', [StaffPaymentVerificationController::class, 'decline'])
+        ->name('staff.finance.verifications.decline');
+
+    Route::get('/staff/finance/reports', [StaffFinancialReportController::class, 'index'])
+        ->name('staff.finance.reports.index');
+
+    Route::get('/staff/finance/reports/recorded-activity', [StaffFinancialReportController::class, 'recordedActivity'])
+        ->name('staff.finance.reports.recorded-activity');
+
+    Route::get('/staff/finance/reports/verified-collections', [StaffFinancialReportController::class, 'verifiedCollections'])
+        ->name('staff.finance.reports.verified-collections');
+
+    Route::get('/staff/finance/reports/outstanding', [StaffFinancialReportController::class, 'outstanding'])
+        ->name('staff.finance.reports.outstanding');
+
+    Route::get('/staff/migration/reconciliation', [StaffLegacyReconciliationController::class, 'index'])
+        ->name('staff.migration.reconciliation.index');
+
+    Route::get('/staff/migration/reconciliation/{batch}', [StaffLegacyReconciliationController::class, 'show'])
+        ->whereNumber('batch')
+        ->name('staff.migration.reconciliation.show');
+
+    Route::post('/staff/migration/reconciliation/{batch}/discrepancies/{discrepancy}/dispositions', [StaffLegacyReconciliationController::class, 'recordDisposition'])
+        ->whereNumber('batch')
+        ->whereNumber('discrepancy')
+        ->name('staff.migration.reconciliation.dispositions.store');
 });

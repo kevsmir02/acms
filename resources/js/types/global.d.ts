@@ -5,6 +5,16 @@ export interface AuthAccount {
     email: string;
     hasMemberProfile: boolean;
     canBrowseRoster: boolean;
+    canManageClassifications: boolean;
+    canManageMembers: boolean;
+    canProvisionAccounts: boolean;
+    canManageFinanceSchedules: boolean;
+    canManageFinanceAssessments: boolean;
+    canVerifyPayments: boolean;
+    canSubmitPaymentsOnBehalf: boolean;
+    canViewFinancialReports: boolean;
+    canViewMigrationReconciliation: boolean;
+    canRecordMigrationDispositions: boolean;
 }
 
 declare module '@inertiajs/core' {

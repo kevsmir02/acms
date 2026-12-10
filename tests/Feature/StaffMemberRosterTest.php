@@ -371,7 +371,9 @@ class StaffMemberRosterTest extends TestCase
                     'membershipClassification' => 'Life Member',
                     'historicalClassification' => 'Regular Member - Past President',
                     'designations' => ['Past President', 'Officer'],
+                    'standing' => 'active',
                 ])
+                ->where('accountProvisioning', null)
                 ->missing('member.signInAccount')
                 ->missing('member.email')
                 ->missing('member.password')
@@ -407,7 +409,7 @@ class StaffMemberRosterTest extends TestCase
 
         $this->actingAs($staffOperator)
             ->patch("/staff/members/{$targetMember->id}", ['contact_email' => 'changed@synthetic.acms.test'])
-            ->assertStatus(405);
+            ->assertForbidden();
         $this->actingAs($staffOperator)
             ->put("/staff/members/{$targetMember->id}", ['contact_email' => 'changed@synthetic.acms.test'])
             ->assertStatus(405);

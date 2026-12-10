@@ -65,4 +65,46 @@
     body {
         @apply bg-background text-foreground;
     }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        scroll-margin-top: 4rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+@media print {
+    @page {
+        size: landscape;
+        margin: 12mm;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    thead {
+        display: table-header-group;
+    }
+
+    tr,
+    [data-print-avoid-break] {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
 }

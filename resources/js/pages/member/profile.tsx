@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { DetailField } from '@/components/detail-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -333,9 +334,13 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                             className="w-full sm:w-auto"
                                             disabled={processing}
                                         >
-                                            {processing
-                                                ? 'Saving changes...'
-                                                : 'Save changes'}
+                                            {processing ? (
+                                                <Loader2
+                                                    className="mr-1.5 size-4 animate-spin"
+                                                    aria-hidden="true"
+                                                />
+                                            ) : null}
+                                            Save changes
                                         </Button>
                                     </div>
                                 </>

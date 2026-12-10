@@ -59,6 +59,23 @@ class DatabaseTargetGuard
     /**
      * @param  class-string<DatabaseTargetGuardException>  $exceptionClass
      */
+    public function assertSafeForSyntheticLegacyStaging(
+        ?string $connection = null,
+        string $exceptionClass = DatabaseTargetGuardException::class,
+    ): string {
+        return $this->assertTarget(
+            operationLabel: 'Synthetic legacy staging',
+            configPrefix: 'acms.synthetic_fixtures',
+            enabledKey: 'enabled',
+            requirePortAndUsernameAllowlists: true,
+            connection: $connection,
+            exceptionClass: $exceptionClass,
+        );
+    }
+
+    /**
+     * @param  class-string<DatabaseTargetGuardException>  $exceptionClass
+     */
     private function assertTarget(
         string $operationLabel,
         string $configPrefix,

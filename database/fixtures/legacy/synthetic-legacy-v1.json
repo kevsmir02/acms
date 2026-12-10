@@ -1,0 +1,423 @@
+{
+    "dataset_id": "synthetic-legacy-rehearsal-v1",
+    "source_label": "Synthetic Legacy Rehearsal Fixture v1 (D-03 to D-07 Coverage)",
+    "is_synthetic": true,
+    "collections": {
+        "member_category": [
+            {
+                "id": 1,
+                "name": "Regular Member",
+                "status": "ACTIVE"
+            },
+            {
+                "id": 2,
+                "name": "Life Member",
+                "status": "ACTIVE"
+            },
+            {
+                "id": 3,
+                "name": "Life Member - Past President",
+                "status": "ACTIVE"
+            },
+            {
+                "id": 4,
+                "name": "Regular Member / Officer",
+                "status": "ACTIVE"
+            }
+        ],
+        "users": [
+            {
+                "id": 101,
+                "username": "syn_alpha_101",
+                "first_name": "Sample",
+                "middle_name": "A",
+                "last_name": "Alpha",
+                "pma_number": "SYN-PMA-0101",
+                "prc_number": "SYN-PRC-0101",
+                "member_category_id": 1,
+                "category_name": "Regular Member",
+                "date_of_birth": "1980-04-15",
+                "status": "ACTIVE",
+                "password": "SYNTHETIC_LEGACY_SECRET_ALPHA_DO_NOT_LEAK",
+                "remember_token": "SYNTHETIC_TOKEN_ALPHA_DO_NOT_LEAK"
+            },
+            {
+                "id": 102,
+                "username": "syn_dup_user",
+                "first_name": "Sample",
+                "middle_name": null,
+                "last_name": "Beta",
+                "pma_number": "SYN-PMA-0102",
+                "prc_number": "SYN-PRC-0102",
+                "member_category_id": 2,
+                "category_name": "Life Member",
+                "date_of_birth": "0000-00-00",
+                "status": "ACTIVE",
+                "password": "SYNTHETIC_LEGACY_SECRET_BETA_DO_NOT_LEAK"
+            },
+            {
+                "id": 103,
+                "username": "SYN_DUP_USER",
+                "first_name": "Sample",
+                "middle_name": "C",
+                "last_name": "Gamma",
+                "pma_number": "SYN-PMA-0103",
+                "prc_number": "SYN-PRC-0103",
+                "member_category_id": 3,
+                "category_name": "Life Member - Past President",
+                "date_of_birth": "1975-09-20",
+                "status": "ACTIVE",
+                "password_hash": "SYNTHETIC_HASH_GAMMA_DO_NOT_LEAK"
+            },
+            {
+                "id": 104,
+                "username": "syn_delta_104",
+                "first_name": "Sample",
+                "middle_name": null,
+                "last_name": "Delta",
+                "pma_number": "SYN-PMA-DUP-500",
+                "prc_number": "SYN-PRC-0104",
+                "member_category_id": 1,
+                "category_name": "Regular Member",
+                "date_of_birth": "1982-02-10",
+                "status": "ACTIVE"
+            },
+            {
+                "id": 105,
+                "username": "syn_epsilon_105",
+                "first_name": "Sample",
+                "middle_name": "E",
+                "last_name": "Epsilon",
+                "pma_number": " syn-pma-dup-500 ",
+                "prc_number": "SYN-PRC-0105",
+                "member_category_id": 1,
+                "category_name": "Regular Member",
+                "date_of_birth": "1983-06-11",
+                "status": "ACTIVE"
+            },
+            {
+                "id": 106,
+                "username": "syn_zeta_106",
+                "first_name": "Sample",
+                "middle_name": null,
+                "last_name": "Zeta",
+                "pma_number": "",
+                "prc_number": "SYN-PRC-0106",
+                "member_category_id": 1,
+                "category_name": "Regular Member",
+                "date_of_birth": "1986-03-01",
+                "status": "ACTIVE"
+            },
+            {
+                "id": 107,
+                "username": "syn_eta_107",
+                "first_name": "Sample",
+                "middle_name": null,
+                "last_name": "Eta",
+                "pma_number": null,
+                "prc_number": "SYN-PRC-0107",
+                "member_category_id": 2,
+                "category_name": "Life Member",
+                "date_of_birth": "1987-07-19",
+                "status": "ACTIVE"
+            },
+            {
+                "id": 108,
+                "username": "syn_theta_108",
+                "first_name": "Sample",
+                "middle_name": null,
+                "last_name": "Theta",
+                "pma_number": "",
+                "prc_number": "",
+                "member_category_id": 1,
+                "category_name": "Regular Member",
+                "date_of_birth": "1984-11-05",
+                "status": "ACTIVE"
+            },
+            {
+                "id": 109,
+                "username": "syn_theta_109",
+                "first_name": "Sample",
+                "middle_name": null,
+                "last_name": "Theta",
+                "pma_number": null,
+                "prc_number": null,
+                "member_category_id": 1,
+                "category_name": "Regular Member",
+                "date_of_birth": "1984-11-05",
+                "status": "INACTIVE"
+            }
+        ],
+        "payments": [
+            {
+                "id": 1001,
+                "title": "FY 2025-2026 Annual Dues",
+                "amount": "2500.00",
+                "status": "ACTIVE",
+                "is_bundled": false,
+                "components": [
+                    {
+                        "type": "pma_dues",
+                        "amount": "1500.00"
+                    },
+                    {
+                        "type": "acms_dues",
+                        "amount": "700.00"
+                    },
+                    {
+                        "type": "mutual_aid",
+                        "amount": "300.00"
+                    }
+                ]
+            },
+            {
+                "id": 1002,
+                "title": "FY 2024-2025 Combined Annual Dues Package",
+                "amount": "2200.00",
+                "status": "ACTIVE",
+                "is_bundled": true,
+                "components": null
+            },
+            {
+                "id": 1005,
+                "title": "FY 2025-26 Supplemental Annual Dues",
+                "amount": "2500.00",
+                "status": "ACTIVE",
+                "is_bundled": false,
+                "components": [
+                    {
+                        "type": "pma_dues",
+                        "amount": "1500.00"
+                    },
+                    {
+                        "type": "acms_dues",
+                        "amount": "700.00"
+                    },
+                    {
+                        "type": "mutual_aid",
+                        "amount": "300.00"
+                    }
+                ]
+            }
+        ],
+        "payments_archive_2024": [
+            {
+                "id": 1001,
+                "title": "Archived 2024 Annual Dues Bundle",
+                "amount": "2000.00",
+                "status": "ARCHIVED",
+                "is_bundled": true,
+                "components": []
+            },
+            {
+                "id": 1003,
+                "title": "Archived Zero Adjustment Fee",
+                "amount": "0.00",
+                "status": "ARCHIVED",
+                "is_bundled": false,
+                "components": []
+            },
+            {
+                "id": 1004,
+                "title": "Archived Credit Reversal",
+                "amount": "-350.00",
+                "status": "ARCHIVED",
+                "is_bundled": false,
+                "components": []
+            },
+            {
+                "id": 1006,
+                "title": "Archived Deleted 2024 Dues Schedule",
+                "amount": "1800.00",
+                "status": "DELETED",
+                "deleted_at": "2024-11-15 10:00:00",
+                "is_bundled": false,
+                "components": [
+                    {
+                        "type": "pma_dues",
+                        "amount": "1800.00"
+                    }
+                ]
+            }
+        ],
+        "user_payments": [
+            {
+                "id": 5001,
+                "user_id": 101,
+                "payment_id": 1001,
+                "amount_due": "2500.00",
+                "amount_paid": "2500.00",
+                "status": "PAID",
+                "proof_file": "synthetic/proofs/5001.png",
+                "proof_binary_present": true,
+                "paid_at": "2025-07-10 08:30:00",
+                "approved_at": "2025-07-11 09:00:00"
+            },
+            {
+                "id": 5002,
+                "user_id": 101,
+                "payment_id": 1002,
+                "amount_due": "2200.00",
+                "amount_paid": "2200.00",
+                "status": "PENDING",
+                "proof_file": null,
+                "proof_binary_present": false,
+                "paid_at": null,
+                "approved_at": null
+            },
+            {
+                "id": 5003,
+                "user_id": 106,
+                "payment_id": 1001,
+                "amount_due": "2500.00",
+                "amount_paid": "2500.00",
+                "status": "PAID",
+                "proof_file": "synthetic/missing/5003.jpg",
+                "proof_binary_present": false,
+                "paid_at": "2025-08-01 10:00:00",
+                "approved_at": null
+            },
+            {
+                "id": 5004,
+                "user_id": 99901,
+                "payment_id": 1001,
+                "amount_due": "2500.00",
+                "amount_paid": "2500.00",
+                "status": "PAID",
+                "proof_file": "synthetic/proofs/5004.png",
+                "proof_binary_present": true,
+                "paid_at": "2025-08-05 11:00:00",
+                "approved_at": "2025-08-06 12:00:00"
+            },
+            {
+                "id": 5005,
+                "user_id": 107,
+                "payment_id": 1001,
+                "amount_due": "2500.00",
+                "amount_paid": "2500.00",
+                "status": "PAID",
+                "proof_file": "synthetic/proofs/shared-slip-2025.png",
+                "proof_binary_present": true,
+                "submitted_at": "2025-09-01 08:00:00",
+                "paid_at": "2025-09-01 08:00:00",
+                "approved_at": "2025-09-02 09:00:00"
+            },
+            {
+                "id": 5006,
+                "user_id": 107,
+                "payment_id": 1005,
+                "amount_due": "2500.00",
+                "amount_paid": "2500.00",
+                "status": "SUBMITTED",
+                "proof_file": "synthetic/proofs/5006.png",
+                "proof_binary_present": true,
+                "submitted_at": null,
+                "paid_at": null,
+                "approved_at": null,
+                "submission_date_unknown": true
+            }
+        ],
+        "user_payments_archive_2024": [
+            {
+                "id": 5001,
+                "user_id": 101,
+                "payment_id": 1001,
+                "amount_due": "2000.00",
+                "amount_paid": "-250.50",
+                "status": "PAID",
+                "proof_file": "synthetic/archive/5001.png",
+                "proof_binary_present": true,
+                "paid_at": "2024-06-15 09:00:00",
+                "approved_at": "2024-06-16 09:00:00"
+            },
+            {
+                "id": 5002,
+                "user_id": 99902,
+                "payment_id": 1003,
+                "amount_due": "0.00",
+                "amount_paid": "0.00",
+                "status": "APPROVED",
+                "proof_file": null,
+                "proof_binary_present": false,
+                "paid_at": "0000-00-00",
+                "approved_at": null
+            },
+            {
+                "id": 5007,
+                "user_id": 106,
+                "payment_id": 1006,
+                "amount_due": "1800.00",
+                "amount_paid": "1800.00",
+                "status": "VERIFIED",
+                "proof_file": "synthetic\\archive\\Shared-Slip-2025.PNG",
+                "proof_binary_present": true,
+                "paid_at": "2024-10-10 10:00:00",
+                "approved_at": "2024-10-11 10:00:00"
+            }
+        ],
+        "balance": [
+            {
+                "id": 7001,
+                "label": "FY 2023-2024 Arrears",
+                "period_start": "2023-06-01",
+                "period_end": "2024-05-31",
+                "amount": "1500.00",
+                "status": "ACTIVE",
+                "fiscal_boundary_ambiguous": false
+            },
+            {
+                "id": 7002,
+                "label": "2024-2025 Unsplit Calendar Balance",
+                "period_start": "2024-01-01",
+                "period_end": "2024-12-31",
+                "amount": "1800.00",
+                "status": "ACTIVE",
+                "fiscal_boundary_ambiguous": true
+            }
+        ],
+        "user_balance": [
+            {
+                "id": 8001,
+                "user_id": 107,
+                "balance_id": 7001,
+                "covered_period": "2023-06-01..2024-05-31",
+                "period_start": "2023-06-01",
+                "period_end": "2024-05-31",
+                "amount": "1500.00",
+                "status": "UNPAID"
+            },
+            {
+                "id": 8002,
+                "user_id": 99903,
+                "balance_id": 7002,
+                "covered_period": "2024-2025",
+                "period_start": "2024-01-01",
+                "period_end": "2025-05-31",
+                "amount": "1800.00",
+                "status": "UNPAID"
+            },
+            {
+                "id": 8003,
+                "user_id": 101,
+                "balance_id": 7001,
+                "covered_period": "2023-06-01..2024-05-31",
+                "period_start": "2023-06-01",
+                "period_end": "2024-05-31",
+                "amount": "1500.00",
+                "status": "VERIFIED",
+                "proof_file": "synthetic/balance/8003.png"
+            },
+            {
+                "id": 8004,
+                "user_id": 101,
+                "balance_id": 7001,
+                "covered_period": "2023-06-01..2024-05-31",
+                "period_start": "2023-06-01",
+                "period_end": "2024-05-31",
+                "amount": "1500.00",
+                "status": "PAID",
+                "proof_file": "synthetic/balance/8004.png"
+            }
+        ]
+    }
+}
