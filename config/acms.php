@@ -16,7 +16,13 @@ return [
         'allowed_environments' => ['local', 'testing', 'staging'],
         'allowed_connections' => ['pgsql'],
         'allowed_hosts' => $parseList((string) env('ACMS_SYNTHETIC_FIXTURE_HOSTS', '127.0.0.1,localhost')),
+        'allowed_ports' => $parseIntList((string) env('ACMS_SYNTHETIC_FIXTURE_PORTS', '')),
         'allowed_databases' => $parseList((string) env('ACMS_SYNTHETIC_FIXTURE_DATABASES', '')),
+        'allowed_usernames' => $parseList((string) env('ACMS_SYNTHETIC_FIXTURE_USERNAMES', '')),
+    ],
+    'legacy_staging' => [
+        'approved_synthetic_root' => database_path('fixtures/legacy'),
+        'default_synthetic_manifest' => database_path('fixtures/legacy/synthetic-legacy-v1.json'),
     ],
     'test_database' => [
         'allow_destructive' => filter_var(env('ACMS_ALLOW_DESTRUCTIVE_TEST_DB', false), FILTER_VALIDATE_BOOLEAN),
