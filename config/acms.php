@@ -27,4 +27,8 @@ return [
         'allowed_databases' => $parseList((string) env('ACMS_TEST_DB_ALLOWED_DATABASES', '')),
         'allowed_usernames' => $parseList((string) env('ACMS_TEST_DB_ALLOWED_USERNAMES', '')),
     ],
+    'payment_proofs' => [
+        'disk' => env('ACMS_PAYMENT_PROOFS_DISK', 'payment_proofs'),
+        'max_size_bytes' => (int) env('ACMS_PAYMENT_PROOF_MAX_SIZE_BYTES', 10 * 1024 * 1024),
+    ],
 ];

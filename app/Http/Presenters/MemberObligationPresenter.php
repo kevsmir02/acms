@@ -1,0 +1,468 @@
+<?php
+
+namespace App\Http\Presenters;
+
+use App\Contracts\Finance\ObligationSettlementGuard;
+use App\Enums\MemberObligationDisplayStatus;
+use App\Enums\PaymentSubmissionStatus;
+use App\Models\Member;
+use App\Models\Obligation;
+use App\Models\PaymentReviewAttempt;
+use App\Models\PaymentSubmission;
+use App\Support\Money\Money;
+use Illuminate\Support\Collection;
+
+class MemberObligationPresenter
+{
+    /**
+     * @param  Collection<int, Obligation>  $activeObligations
+     * @param  Collection<int, PaymentSubmission>  $submissions
+     * @return array{
+     *     member: array{
+     *         id: string,
+     *         fullName: string,
+     *         membershipClassification: string,
+     *     },
+     *     groups: list<array{
+     *         groupKey: string,
+     *         groupLabel: string,
+     *         totalOwed: string,
+     *         obligations: list<array{
+     *             id: string,
+     *             title: string,
+     *             obligationKind: string,
+     *             obligationKindLabel: string,
+     *             fiscalYearLabel: string|null,
+     *             coveredPeriodLabel: string|null,
+     *             amountOwed: string,
+     *             displayStatus: string,
+     *             displayStatusLabel: string,
+     *             canSelectForSubmission: bool,
+     *             latestSubmission: array{
+     *                 submissionId: string,
+     *                 status: string,
+     *                 statusLabel: string,
+     *                 submittedAmount: string,
+     *                 transferDate: string|null,
+     *                 submittedAt: string|null,
+     *                 submittedDateUnknown: bool,
+     *                 attemptId: string,
+     *                 attemptNumber: int,
+     *                 decision: string,
+     *                 declineReason: string|null,
+     *                 declineReasonLabel: string|null,
+     *                 decisionNotes: string|null,
+     *                 proofUrl: string|null,
+     *                 proofMimeType: string|null,
+     *                 coveredObligationIds: list<string>,
+     *             }|null,
+     *         }>,
+     *     }>,
+     *     submissions: list<array{
+     *         submissionId: string,
+     *         status: string,
+     *         statusLabel: string,
+     *         submittedByRole: string,
+     *         submittedByRoleLabel: string,
+     *         submittedAmount: string,
+     *         transferDate: string|null,
+     *         submittedAt: string|null,
+     *         submittedDateUnknown: bool,
+     *         attemptId: string,
+     *         attemptNumber: int,
+     *         decision: string,
+     *         declineReason: string|null,
+     *         declineReasonLabel: string|null,
+     *         decisionNotes: string|null,
+     *         proofUrl: string|null,
+     *         proofMimeType: string|null,
+     *         claimedObligations: list<array{
+     *             obligationId: string,
+     *             title: string,
+     *             obligationKind: string,
+     *             fiscalYearLabel: string|null,
+     *             coveredPeriodLabel: string|null,
+     *             amountOwed: string,
+     *         }>,
+     *     }>,
+     *     summary: array{
+     *         totalActiveCount: int,
+     *         unpaidCount: int,
+     *         awaitingReviewCount: int,
+     *         declinedCount: int,
+     *         paidCount: int,
+     *         totalUnpaidAmount: string,
+     *     },
+     *     uploadConstraints: array{
+     *         maxSizeBytes: int,
+     *         allowedMimeTypes: list<string>,
+     *         acceptAttribute: string,
+     *     },
+     * }
+     */
+    public static function page(
+        Member $member,
+        Collection $activeObligations,
+        Collection $submissions,
+        ObligationSettlementGuard $settlementGuard,
+    ): array {
+        /** @var array<int, list<PaymentSubmission>> $submissionsByObligation */
+        $submissionsByObligation = [];
+
+        foreach ($submissions as $submission) {
+            foreach ($submission->obligationLinks as $link) {
+                $submissionsByObligation[$link->obligation_id][] = $submission;
+            }
+        }
+
+        $unpaidCount = 0;
+        $awaitingReviewCount = 0;
+        $declinedCount = 0;
+        $paidCount = 0;
+        $unpaidAmounts = [];
+
+        /** @var array<string, array{
+         *     groupKey: string,
+         *     groupLabel: string,
+         *     isFiscalYear: bool,
+         *     fiscalYearStartsOn: string|null,
+         *     amounts: list<Money>,
+         *     obligations: list<array{
+         *         id: string,
+         *         title: string,
+         *         obligationKind: string,
+         *         obligationKindLabel: string,
+         *         fiscalYearLabel: string|null,
+         *         coveredPeriodLabel: string|null,
+         *         amountOwed: string,
+         *         displayStatus: string,
+         *         displayStatusLabel: string,
+         *         canSelectForSubmission: bool,
+         *         latestSubmission: array{
+         *             submissionId: string,
+         *             status: string,
+         *             statusLabel: string,
+         *             submittedAmount: string,
+         *             transferDate: string|null,
+         *             submittedAt: string|null,
+         *             submittedDateUnknown: bool,
+         *             attemptId: string,
+         *             attemptNumber: int,
+         *             decision: string,
+         *             declineReason: string|null,
+         *             declineReasonLabel: string|null,
+         *             decisionNotes: string|null,
+         *             proofUrl: string|null,
+         *             proofMimeType: string|null,
+         *             coveredObligationIds: list<string>,
+         *         }|null,
+         *     }>,
+         * }> $grouped
+         */
+        $grouped = [];
+
+        foreach ($activeObligations as $obligation) {
+            $relatedSubmissions = $submissionsByObligation[$obligation->id] ?? [];
+            [$displayStatus, $primarySubmission] = self::deriveStatusAndSubmission(
+                $obligation,
+                $relatedSubmissions,
+                $settlementGuard,
+            );
+
+            $canSelect = $displayStatus === MemberObligationDisplayStatus::Unpaid
+                || $displayStatus === MemberObligationDisplayStatus::Declined;
+
+            match ($displayStatus) {
+                MemberObligationDisplayStatus::Unpaid => $unpaidCount++,
+                MemberObligationDisplayStatus::AwaitingReview => $awaitingReviewCount++,
+                MemberObligationDisplayStatus::Declined => $declinedCount++,
+                MemberObligationDisplayStatus::Paid => $paidCount++,
+            };
+
+            if ($canSelect) {
+                $unpaidAmounts[] = $obligation->amount_owed;
+            }
+
+            $fiscalYear = $obligation->fiscalYear;
+            $fiscalYearLabel = $fiscalYear !== null
+                ? $fiscalYear->label
+                : ($obligation->original_schedule_snapshot['fiscalYearLabel'] ?? null);
+
+            if ($fiscalYear !== null) {
+                $groupKey = 'fy-'.$fiscalYear->id;
+                $groupLabel = $fiscalYear->label;
+                $isFiscalYear = true;
+                $startsOn = $fiscalYear->starts_on->toDateString();
+            } else {
+                $period = $obligation->covered_period_label;
+                $trimmedPeriod = $period !== null && trim($period) !== '' ? trim($period) : 'Other Obligations';
+                $groupKey = 'period-'.strtolower($trimmedPeriod);
+                $groupLabel = $trimmedPeriod;
+                $isFiscalYear = false;
+                $startsOn = null;
+            }
+
+            if (! isset($grouped[$groupKey])) {
+                $grouped[$groupKey] = [
+                    'groupKey' => $groupKey,
+                    'groupLabel' => $groupLabel,
+                    'isFiscalYear' => $isFiscalYear,
+                    'fiscalYearStartsOn' => $startsOn,
+                    'amounts' => [],
+                    'obligations' => [],
+                ];
+            }
+
+            $balanceDefinition = $obligation->balanceDefinition;
+            $title = $obligation->original_schedule_snapshot['name']
+                ?? ($balanceDefinition !== null ? $balanceDefinition->title : null)
+                ?? $obligation->obligation_kind->label();
+
+            $grouped[$groupKey]['amounts'][] = $obligation->amount_owed;
+            $grouped[$groupKey]['obligations'][] = [
+                'id' => (string) $obligation->id,
+                'title' => $title,
+                'obligationKind' => $obligation->obligation_kind->value,
+                'obligationKindLabel' => $obligation->obligation_kind->label(),
+                'fiscalYearLabel' => $fiscalYearLabel,
+                'coveredPeriodLabel' => $obligation->covered_period_label,
+                'amountOwed' => $obligation->amount_owed->toDecimalString(),
+                'displayStatus' => $displayStatus->value,
+                'displayStatusLabel' => $displayStatus->label(),
+                'canSelectForSubmission' => $canSelect,
+                'latestSubmission' => $primarySubmission !== null
+                    ? self::obligationSubmissionSummary($primarySubmission)
+                    : null,
+            ];
+        }
+
+        $groupList = array_values($grouped);
+
+        usort($groupList, static function (array $left, array $right): int {
+            if ($left['isFiscalYear'] !== $right['isFiscalYear']) {
+                return $left['isFiscalYear'] ? -1 : 1;
+            }
+
+            if ($left['isFiscalYear']) {
+                return strcmp((string) $right['fiscalYearStartsOn'], (string) $left['fiscalYearStartsOn']);
+            }
+
+            return strcasecmp($left['groupLabel'], $right['groupLabel']);
+        });
+
+        $presentedGroups = [];
+
+        foreach ($groupList as $group) {
+            $presentedGroups[] = [
+                'groupKey' => $group['groupKey'],
+                'groupLabel' => $group['groupLabel'],
+                'totalOwed' => Money::sum($group['amounts'])->toDecimalString(),
+                'obligations' => $group['obligations'],
+            ];
+        }
+
+        $presentedSubmissions = [];
+
+        foreach ($submissions as $submission) {
+            $row = self::submissionRow($submission);
+
+            if ($row !== null) {
+                $presentedSubmissions[] = $row;
+            }
+        }
+
+        return [
+            'member' => [
+                'id' => (string) $member->id,
+                'fullName' => $member->fullName(),
+                'membershipClassification' => $member->membershipClassificationLabel(),
+            ],
+            'groups' => $presentedGroups,
+            'submissions' => $presentedSubmissions,
+            'summary' => [
+                'totalActiveCount' => $activeObligations->count(),
+                'unpaidCount' => $unpaidCount,
+                'awaitingReviewCount' => $awaitingReviewCount,
+                'declinedCount' => $declinedCount,
+                'paidCount' => $paidCount,
+                'totalUnpaidAmount' => Money::sum($unpaidAmounts)->toDecimalString(),
+            ],
+            'uploadConstraints' => [
+                'maxSizeBytes' => (int) config('acms.payment_proofs.max_size_bytes', 10 * 1024 * 1024),
+                'allowedMimeTypes' => ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+                'acceptAttribute' => '.jpg,.jpeg,.png,.webp,.pdf',
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<PaymentSubmission>  $relatedSubmissions
+     * @return array{0: MemberObligationDisplayStatus, 1: PaymentSubmission|null}
+     */
+    private static function deriveStatusAndSubmission(
+        Obligation $obligation,
+        array $relatedSubmissions,
+        ObligationSettlementGuard $settlementGuard,
+    ): array {
+        $confirmedSubmission = self::firstByStatus($relatedSubmissions, PaymentSubmissionStatus::Confirmed);
+        $settlementStatus = $settlementGuard->inspect($obligation);
+
+        if ($confirmedSubmission !== null || $settlementStatus->hasConfirmedSettlement()) {
+            return [MemberObligationDisplayStatus::Paid, $confirmedSubmission];
+        }
+
+        $awaitingSubmission = self::firstByStatus($relatedSubmissions, PaymentSubmissionStatus::AwaitingReview);
+
+        if ($awaitingSubmission !== null || $settlementStatus->hasActiveAwaitingReviewSubmissions) {
+            return [MemberObligationDisplayStatus::AwaitingReview, $awaitingSubmission];
+        }
+
+        $latestSubmission = $relatedSubmissions[0] ?? null;
+
+        if ($latestSubmission !== null && $latestSubmission->status === PaymentSubmissionStatus::Declined) {
+            return [MemberObligationDisplayStatus::Declined, $latestSubmission];
+        }
+
+        return [MemberObligationDisplayStatus::Unpaid, null];
+    }
+
+    /**
+     * @param  list<PaymentSubmission>  $submissions
+     */
+    private static function firstByStatus(array $submissions, PaymentSubmissionStatus $status): ?PaymentSubmission
+    {
+        foreach ($submissions as $submission) {
+            if ($submission->status === $status) {
+                return $submission;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{
+     *     submissionId: string,
+     *     status: string,
+     *     statusLabel: string,
+     *     submittedAmount: string,
+     *     transferDate: string|null,
+     *     submittedAt: string|null,
+     *     submittedDateUnknown: bool,
+     *     attemptId: string,
+     *     attemptNumber: int,
+     *     decision: string,
+     *     declineReason: string|null,
+     *     declineReasonLabel: string|null,
+     *     decisionNotes: string|null,
+     *     proofUrl: string|null,
+     *     proofMimeType: string|null,
+     *     coveredObligationIds: list<string>,
+     * }|null
+     */
+    private static function obligationSubmissionSummary(PaymentSubmission $submission): ?array
+    {
+        $attempt = $submission->currentAttempt;
+
+        if (! $attempt instanceof PaymentReviewAttempt) {
+            return null;
+        }
+
+        $coveredObligationIds = [];
+
+        foreach ($submission->obligationLinks as $link) {
+            $coveredObligationIds[] = (string) $link->obligation_id;
+        }
+
+        return [
+            'submissionId' => (string) $submission->id,
+            'status' => $submission->status->value,
+            'statusLabel' => $submission->status->label(),
+            'submittedAmount' => $attempt->submitted_amount->toDecimalString(),
+            'transferDate' => $attempt->transfer_date?->toDateString(),
+            'submittedAt' => $attempt->submitted_at?->utc()->toIso8601String(),
+            'submittedDateUnknown' => $attempt->submitted_date_unknown,
+            'attemptId' => (string) $attempt->id,
+            'attemptNumber' => $attempt->attempt_number,
+            'decision' => $attempt->decision->value,
+            'declineReason' => $attempt->decline_reason?->value,
+            'declineReasonLabel' => $attempt->decline_reason?->label(),
+            'decisionNotes' => $attempt->decision_notes,
+            'proofUrl' => self::proofUrl($attempt),
+            'proofMimeType' => $attempt->proof_mime_type,
+            'coveredObligationIds' => $coveredObligationIds,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     submissionId: string,
+     *     status: string,
+     *     statusLabel: string,
+     *     submittedByRole: string,
+     *     submittedByRoleLabel: string,
+     *     submittedAmount: string,
+     *     transferDate: string|null,
+     *     submittedAt: string|null,
+     *     submittedDateUnknown: bool,
+     *     attemptId: string,
+     *     attemptNumber: int,
+     *     decision: string,
+     *     declineReason: string|null,
+     *     declineReasonLabel: string|null,
+     *     decisionNotes: string|null,
+     *     proofUrl: string|null,
+     *     proofMimeType: string|null,
+     *     claimedObligations: list<array{
+     *         obligationId: string,
+     *         title: string,
+     *         obligationKind: string,
+     *         fiscalYearLabel: string|null,
+     *         coveredPeriodLabel: string|null,
+     *         amountOwed: string,
+     *     }>,
+     * }|null
+     */
+    private static function submissionRow(PaymentSubmission $submission): ?array
+    {
+        $attempt = $submission->currentAttempt;
+
+        if (! $attempt instanceof PaymentReviewAttempt) {
+            return null;
+        }
+
+        return [
+            'submissionId' => (string) $submission->id,
+            'status' => $submission->status->value,
+            'statusLabel' => $submission->status->label(),
+            'submittedByRole' => $attempt->submitted_by_role->value,
+            'submittedByRoleLabel' => $attempt->submitted_by_role->label(),
+            'submittedAmount' => $attempt->submitted_amount->toDecimalString(),
+            'transferDate' => $attempt->transfer_date?->toDateString(),
+            'submittedAt' => $attempt->submitted_at?->utc()->toIso8601String(),
+            'submittedDateUnknown' => $attempt->submitted_date_unknown,
+            'attemptId' => (string) $attempt->id,
+            'attemptNumber' => $attempt->attempt_number,
+            'decision' => $attempt->decision->value,
+            'declineReason' => $attempt->decline_reason?->value,
+            'declineReasonLabel' => $attempt->decline_reason?->label(),
+            'decisionNotes' => $attempt->decision_notes,
+            'proofUrl' => self::proofUrl($attempt),
+            'proofMimeType' => $attempt->proof_mime_type,
+            'claimedObligations' => $attempt->claimed_obligations_snapshot,
+        ];
+    }
+
+    private static function proofUrl(PaymentReviewAttempt $attempt): ?string
+    {
+        if (
+            $attempt->proof_file_missing
+            || ! $attempt->is_current
+            || $attempt->proof_storage_key === null
+        ) {
+            return null;
+        }
+
+        return route('payment-proofs.show', ['attempt' => $attempt->id]);
+    }
+}

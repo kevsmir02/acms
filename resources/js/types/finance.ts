@@ -175,3 +175,101 @@ export interface MemberObligationManagementProps {
     balanceDefinitionOptions: BalanceDefinitionItem[];
     provenanceSources: ProvenanceSourceOption[];
 }
+
+export type MemberObligationDisplayStatusValue =
+    | 'unpaid'
+    | 'awaiting_review'
+    | 'declined'
+    | 'paid';
+
+export type PaymentSubmissionStatusValue =
+    | 'awaiting_review'
+    | 'declined'
+    | 'confirmed';
+
+export type PaymentReviewDecisionValue = 'pending' | 'approved' | 'declined';
+
+export interface MemberObligationSubmissionSummary {
+    submissionId: string;
+    status: PaymentSubmissionStatusValue;
+    statusLabel: string;
+    submittedAmount: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    attemptId: string;
+    attemptNumber: number;
+    decision: PaymentReviewDecisionValue;
+    declineReason: string | null;
+    declineReasonLabel: string | null;
+    decisionNotes: string | null;
+    proofUrl: string | null;
+    proofMimeType: string | null;
+    coveredObligationIds: string[];
+}
+
+export interface MemberObligationItem {
+    id: string;
+    title: string;
+    obligationKind: ObligationKindValue;
+    obligationKindLabel: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    amountOwed: string;
+    displayStatus: MemberObligationDisplayStatusValue;
+    displayStatusLabel: string;
+    canSelectForSubmission: boolean;
+    latestSubmission: MemberObligationSubmissionSummary | null;
+}
+
+export interface MemberObligationGroup {
+    groupKey: string;
+    groupLabel: string;
+    totalOwed: string;
+    obligations: MemberObligationItem[];
+}
+
+export interface ClaimedObligationSnapshotItem {
+    obligationId: string;
+    title: string;
+    obligationKind: ObligationKindValue;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    amountOwed: string;
+}
+
+export interface MemberPaymentSubmissionItem {
+    submissionId: string;
+    status: PaymentSubmissionStatusValue;
+    statusLabel: string;
+    submittedByRole: 'member' | 'staff_on_behalf';
+    submittedByRoleLabel: string;
+    submittedAmount: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    attemptId: string;
+    attemptNumber: number;
+    decision: PaymentReviewDecisionValue;
+    declineReason: string | null;
+    declineReasonLabel: string | null;
+    decisionNotes: string | null;
+    proofUrl: string | null;
+    proofMimeType: string | null;
+    claimedObligations: ClaimedObligationSnapshotItem[];
+}
+
+export interface MemberObligationsSummary {
+    totalActiveCount: number;
+    unpaidCount: number;
+    awaitingReviewCount: number;
+    declinedCount: number;
+    paidCount: number;
+    totalUnpaidAmount: string;
+}
+
+export interface PaymentProofUploadConstraints {
+    maxSizeBytes: number;
+    allowedMimeTypes: string[];
+    acceptAttribute: string;
+}

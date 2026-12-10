@@ -18,6 +18,16 @@ class MemberPolicy
         return $user->member_id !== null && $user->member_id === $member->id;
     }
 
+    public function viewOwnObligations(User $user, Member $member): bool
+    {
+        return $user->member_id !== null && $user->member_id === $member->id;
+    }
+
+    public function submitOwnPaymentProof(User $user, Member $member): bool
+    {
+        return $user->member_id !== null && $user->member_id === $member->id;
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->hasPermission(Permission::BrowseRoster);

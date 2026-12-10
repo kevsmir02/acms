@@ -97,6 +97,12 @@ class Member extends Model
         return $this->hasMany(Obligation::class, 'member_id');
     }
 
+    /** @return HasMany<PaymentSubmission, $this> */
+    public function paymentSubmissions(): HasMany
+    {
+        return $this->hasMany(PaymentSubmission::class, 'member_id');
+    }
+
     public function membershipClassificationLabel(): string
     {
         if ($this->relationLoaded('classification') && $this->classification !== null) {

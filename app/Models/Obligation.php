@@ -11,6 +11,7 @@ use Database\Factories\ObligationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -128,6 +129,23 @@ class Obligation extends Model
         return $this->hasMany(ObligationEvent::class, 'obligation_id')
             ->orderByDesc('occurred_at')
             ->orderByDesc('id');
+    }
+
+    /** @return HasMany<PaymentSubmissionObligation, $this> */
+    public function paymentSubmissionLinks(): HasMany
+    {
+        return $this->hasMany(PaymentSubmissionObligation::class, 'obligation_id');
+    }
+
+    /** @return BelongsToMany<PaymentSubmission, $this> */
+    public function paymentSubmissions(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            PaymentSubmission::class,
+            'payment_submission_obligations',
+            'obligation_id',
+            'payment_submission_id',
+        )->withTimestamps();
     }
 
     public function isClassificationDerived(): bool
