@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Member;
+use App\Models\MemberProfileEvent;
+use App\Models\User;
+use App\Support\Database\DatabaseTargetGuard;
+use App\Support\Database\DatabaseTargetGuardException;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+class ClearTestRosterCommand extends Command
+{
+    protected $signature = 'acms:clear-test-roster {--connection= : Explicit database connection name to validate and clear}';
+
+    protected $description = 'Fail-closed clearing of member roster records on an explicitly approved test database.';
+
+    public function handle(DatabaseTargetGuard $guard): int
+    {
+        $connectionOption = $this->option('connection');
+        $connection = is_string($connectionOption) && $connectionOption !== '' ? $connectionOption : null;
+
+        try {
+            $connectionName = $guard->assertSafeForDestructiveTestOperation($connection);
+        } catch (DatabaseTargetGuardException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        DB::connection($connectionName)->transaction(static function () use ($connectionName): void {
+            MemberProfileEvent::on($connectionName)->delete();
+            User::on($connectionName)->update(['member_id' => null]);
+            Member::on($connectionName)->delete();
+        });
+
+        $this->info('Approved test roster cleared successfully.');
+
+        return self::SUCCESS;
+    }
+}

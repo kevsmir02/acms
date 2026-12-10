@@ -1,18 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
+import { buildTestDatabaseEnv } from './support/test-db-env';
 
 const testDbEnv: NodeJS.ProcessEnv = {
     ...process.env,
-    APP_ENV: 'testing',
-    DB_CONNECTION: 'pgsql',
-    DB_HOST: process.env.TEST_DB_HOST ?? process.env.DB_HOST ?? '127.0.0.1',
-    DB_PORT: process.env.TEST_DB_PORT ?? '5433',
-    DB_DATABASE: process.env.TEST_DB_DATABASE ?? 'acms_test',
-    DB_USERNAME: process.env.TEST_DB_USERNAME ?? 'acms_test',
-    DB_PASSWORD: process.env.TEST_DB_PASSWORD ?? 'acms_test_secret',
-    ACMS_ALLOW_SYNTHETIC_FIXTURES: 'true',
-    ACMS_SYNTHETIC_FIXTURE_DATABASES:
-        process.env.TEST_DB_DATABASE ?? 'acms_test',
+    ...buildTestDatabaseEnv(),
 };
 
 test.describe('Staff roster browsing and read-only member detail smoke', () => {
@@ -166,15 +158,10 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
     test('displays a clear empty roster state when no members exist', async ({
         page,
     }) => {
-        execFileSync(
-            'php',
-            [
-                'artisan',
-                'tinker',
-                '--execute=App\\Models\\MemberProfileEvent::query()->delete(); App\\Models\\User::query()->update(["member_id" => null]); App\\Models\\Member::query()->delete();',
-            ],
-            { env: testDbEnv, stdio: 'pipe' },
-        );
+        execFileSync('php', ['artisan', 'acms:clear-test-roster'], {
+            env: testDbEnv,
+            stdio: 'pipe',
+        });
 
         try {
             await page.goto('/login');

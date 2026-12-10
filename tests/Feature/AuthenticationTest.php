@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -198,36 +199,35 @@ class AuthenticationTest extends TestCase
         $this->assertTrue((bool) config('session.http_only'));
         $this->assertSame('lax', config('session.same_site'));
 
-        $previousAppEnv = getenv('APP_ENV');
-        $previousSecureCookie = getenv('SESSION_SECURE_COOKIE');
+        $script = <<<'PHP'
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$config = require 'config/session.php';
+echo json_encode([
+    'secure' => $config['secure'],
+    'http_only' => $config['http_only'],
+    'same_site' => $config['same_site'],
+]);
+PHP;
 
-        try {
-            putenv('APP_ENV=production');
-            putenv('SESSION_SECURE_COOKIE');
-            $_ENV['APP_ENV'] = 'production';
-            unset($_ENV['SESSION_SECURE_COOKIE'], $_SERVER['SESSION_SECURE_COOKIE']);
+        $process = new Process(
+            ['php', '-r', $script],
+            base_path(),
+            [
+                'PATH' => (string) (getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin'),
+                'APP_ENV' => 'production',
+                'SESSION_SECURE_COOKIE' => false,
+            ],
+        );
+        $process->run();
 
-            $productionSessionConfig = require base_path('config/session.php');
+        $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());
 
-            $this->assertTrue($productionSessionConfig['secure']);
-            $this->assertTrue($productionSessionConfig['http_only']);
-            $this->assertSame('lax', $productionSessionConfig['same_site']);
-        } finally {
-            if ($previousAppEnv === false) {
-                putenv('APP_ENV');
-                unset($_ENV['APP_ENV']);
-            } else {
-                putenv('APP_ENV='.$previousAppEnv);
-                $_ENV['APP_ENV'] = $previousAppEnv;
-            }
+        /** @var array{secure: bool, http_only: bool, same_site: string} $productionSessionConfig */
+        $productionSessionConfig = json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR);
 
-            if ($previousSecureCookie === false) {
-                putenv('SESSION_SECURE_COOKIE');
-                unset($_ENV['SESSION_SECURE_COOKIE']);
-            } else {
-                putenv('SESSION_SECURE_COOKIE='.$previousSecureCookie);
-                $_ENV['SESSION_SECURE_COOKIE'] = $previousSecureCookie;
-            }
-        }
+        $this->assertTrue($productionSessionConfig['secure']);
+        $this->assertTrue($productionSessionConfig['http_only']);
+        $this->assertSame('lax', $productionSessionConfig['same_site']);
     }
 }

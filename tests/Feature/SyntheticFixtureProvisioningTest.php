@@ -68,6 +68,40 @@ class SyntheticFixtureProvisioningTest extends TestCase
         }
     }
 
+    public function test_direct_invocation_refuses_when_db_url_override_or_unapproved_host_is_configured(): void
+    {
+        config()->set('acms.synthetic_fixtures.enabled', true);
+        config()->set('acms.synthetic_fixtures.allowed_databases', ['acms_test']);
+        $originalConnection = config('database.connections.pgsql');
+
+        try {
+            config()->set('database.connections.pgsql.url', 'postgres://acms_test:acms_test_secret@127.0.0.1:5433/acms_test');
+
+            try {
+                app(SyntheticFixtureSeeder::class)->seed();
+                $this->fail('Expected SyntheticFixtureGuardException for DB_URL override.');
+            } catch (SyntheticFixtureGuardException $exception) {
+                $this->assertStringContainsString('DB_URL', $exception->getMessage());
+            }
+
+            config()->set('database.connections.pgsql', array_merge((array) $originalConnection, [
+                'url' => null,
+                'host' => 'remote.db.internal',
+            ]));
+
+            try {
+                app(SyntheticFixtureSeeder::class)->seed();
+                $this->fail('Expected SyntheticFixtureGuardException for unapproved host.');
+            } catch (SyntheticFixtureGuardException $exception) {
+                $this->assertStringContainsString('host', strtolower($exception->getMessage()));
+            }
+        } finally {
+            config()->set('database.connections.pgsql', $originalConnection);
+            $this->assertSame(0, Member::query()->count());
+            $this->assertSame(0, User::query()->count());
+        }
+    }
+
     public function test_artisan_command_fails_closed_for_unapproved_database_target(): void
     {
         config()->set('acms.synthetic_fixtures.enabled', true);

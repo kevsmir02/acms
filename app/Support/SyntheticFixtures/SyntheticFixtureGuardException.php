@@ -2,6 +2,6 @@
 
 namespace App\Support\SyntheticFixtures;
 
-use RuntimeException;
+use App\Support\Database\DatabaseTargetGuardException;
 
-class SyntheticFixtureGuardException extends RuntimeException {}
+class SyntheticFixtureGuardException extends DatabaseTargetGuardException {}

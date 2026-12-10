@@ -29,7 +29,7 @@ Run PHP and Node.js natively, and run PostgreSQL 18 through Compose (`podman com
    podman compose up -d --wait
    ```
 
-   Development, test, and production databases, credentials, and connection settings remain strictly separate (`compose.yaml`, `.env.example`, and `phpunit.xml`).
+   Development, test, and production databases, credentials, and connection settings remain strictly separate (`compose.yaml`, `.env.example`, and `phpunit.xml`). Destructive test operations (`Tests\TestCase`, `acms:prepare-test-database`, `acms:clear-test-roster`) and synthetic fixture provisioning (`acms:seed-synthetic-fixtures`) pass through the shared fail-closed `DatabaseTargetGuard`, which rejects ambient `DB_URL` / `PG*` overrides and validates the resolved host, port, role, and live PostgreSQL session identity before any write or DDL runs.
 
 3. Apply database migrations on both non-production databases:
 

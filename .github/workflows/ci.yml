@@ -40,12 +40,21 @@ jobs:
       DB_PASSWORD: acms_test_secret
       SESSION_DRIVER: database
       SESSION_SECURE_COOKIE: 'false'
+      ACMS_ALLOW_DESTRUCTIVE_TEST_DB: 'true'
+      ACMS_TEST_DB_ALLOWED_HOSTS: 127.0.0.1,localhost
+      ACMS_TEST_DB_ALLOWED_PORTS: '5433'
+      ACMS_TEST_DB_ALLOWED_DATABASES: acms_test
+      ACMS_TEST_DB_ALLOWED_USERNAMES: acms_test
       ACMS_ALLOW_SYNTHETIC_FIXTURES: 'true'
+      ACMS_SYNTHETIC_FIXTURE_HOSTS: 127.0.0.1,localhost
       ACMS_SYNTHETIC_FIXTURE_DATABASES: acms_test
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Initialize empty environment file for test runtime
+        run: touch .env
 
       - name: Setup PHP 8.5
         uses: shivammathur/setup-php@v2
@@ -77,10 +86,8 @@ jobs:
           pnpm exec tsc --version
           pnpm why vite
 
-      - name: Run PostgreSQL migrations and seed synthetic fixtures
-        run: |
-          php artisan migrate --force
-          php artisan acms:seed-synthetic-fixtures
+      - name: Prepare approved PostgreSQL test database and synthetic fixtures
+        run: php artisan acms:prepare-test-database --seed-synthetic
 
       - name: Generate Wayfinder routes and form helpers
         run: php artisan wayfinder:generate --with-form
@@ -102,3 +109,9 @@ jobs:
 
       - name: Build production assets
         run: pnpm run build
+
+      - name: Install Playwright Chromium browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright browser smoke suite
+        run: pnpm run test:e2e
