@@ -39,6 +39,10 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_FINANCE_REPORTS_EMAIL = 'staff.reports@synthetic.acms.test';
 
+    public const string STAFF_RECONCILIATION_VIEWER_EMAIL = 'staff.reconciliation.viewer@synthetic.acms.test';
+
+    public const string STAFF_RECONCILIATION_REVIEWER_EMAIL = 'staff.reconciliation@synthetic.acms.test';
+
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
     public const string LEGACY_DATASET = 'synthetic-legacy-2026-12';
@@ -243,6 +247,31 @@ class SyntheticFixtureSeeder
             );
             $financeReportsOperator->setConnection($connectionName);
             $financeReportsOperator->grantPermission(Permission::ViewFinancialReports);
+
+            $reconciliationViewer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_RECONCILIATION_VIEWER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $reconciliationViewer->setConnection($connectionName);
+            $reconciliationViewer->grantPermission(Permission::ViewMigrationReconciliation);
+
+            $reconciliationReviewer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_RECONCILIATION_REVIEWER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $reconciliationReviewer->setConnection($connectionName);
+            $reconciliationReviewer->grantPermission(Permission::ViewMigrationReconciliation);
+            $reconciliationReviewer->grantPermission(Permission::RecordMigrationDispositions);
 
             $fiscalYear = FiscalYear::on($connectionName)->firstOrCreate(
                 ['starts_on' => '2025-06-01'],

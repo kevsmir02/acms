@@ -8,6 +8,7 @@ use App\Http\Controllers\StaffBalanceDefinitionController;
 use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
+use App\Http\Controllers\StaffLegacyReconciliationController;
 use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
@@ -165,4 +166,16 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/finance/reports/outstanding', [StaffFinancialReportController::class, 'outstanding'])
         ->name('staff.finance.reports.outstanding');
+
+    Route::get('/staff/migration/reconciliation', [StaffLegacyReconciliationController::class, 'index'])
+        ->name('staff.migration.reconciliation.index');
+
+    Route::get('/staff/migration/reconciliation/{batch}', [StaffLegacyReconciliationController::class, 'show'])
+        ->whereNumber('batch')
+        ->name('staff.migration.reconciliation.show');
+
+    Route::post('/staff/migration/reconciliation/{batch}/discrepancies/{discrepancy}/dispositions', [StaffLegacyReconciliationController::class, 'recordDisposition'])
+        ->whereNumber('batch')
+        ->whereNumber('discrepancy')
+        ->name('staff.migration.reconciliation.dispositions.store');
 });

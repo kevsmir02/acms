@@ -13,6 +13,8 @@ export interface AuthAccount {
     canVerifyPayments: boolean;
     canSubmitPaymentsOnBehalf: boolean;
     canViewFinancialReports: boolean;
+    canViewMigrationReconciliation: boolean;
+    canRecordMigrationDispositions: boolean;
 }
 
 declare module '@inertiajs/core' {

@@ -10,6 +10,7 @@ use Database\Factories\LegacyReconciliationDiscrepancyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property array<string, mixed> $details
@@ -51,5 +52,13 @@ class LegacyReconciliationDiscrepancy extends Model
     public function stagedRecord(): BelongsTo
     {
         return $this->belongsTo(LegacyStagedRecord::class, 'staged_record_id');
+    }
+
+    /** @return HasMany<LegacyDiscrepancyDisposition, $this> */
+    public function dispositions(): HasMany
+    {
+        return $this->hasMany(LegacyDiscrepancyDisposition::class, 'discrepancy_id')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id');
     }
 }
