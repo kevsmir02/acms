@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Presenters\MemberPresenter;
 use App\Models\Member;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -34,15 +35,7 @@ class StaffMemberRosterController
             ->orderBy('middle_name')
             ->orderBy('id')
             ->get()
-            ->map(static fn (Member $member): array => [
-                'id' => (string) $member->id,
-                'firstName' => $member->first_name,
-                'middleName' => $member->middle_name,
-                'lastName' => $member->last_name,
-                'fullName' => $member->fullName(),
-                'pmaNumber' => $member->pma_number,
-                'membershipClassification' => $member->membership_classification,
-            ])
+            ->map(static fn (Member $member): array => MemberPresenter::rosterRow($member))
             ->all();
 
         return Inertia::render('staff/members/index', [
@@ -89,27 +82,7 @@ class StaffMemberRosterController
         Gate::forUser($user)->authorize('view', $record);
 
         return Inertia::render('staff/members/show', [
-            'member' => [
-                'id' => (string) $record->id,
-                'firstName' => $record->first_name,
-                'middleName' => $record->middle_name,
-                'lastName' => $record->last_name,
-                'fullName' => $record->fullName(),
-                'pmaNumber' => $record->pma_number,
-                'prcNumber' => $record->prc_number,
-                'contactEmail' => $record->contact_email,
-                'phone' => $record->phone,
-                'mailingAddress' => $record->mailing_address,
-                'birthDate' => $record->birth_date?->format('Y-m-d'),
-                'fieldOfPractice' => $record->field_of_practice,
-                'licenceExpiryDate' => $record->licence_expiry_date?->format('Y-m-d'),
-                'membershipClassification' => $record->membership_classification,
-                'historicalClassification' => $record->historical_classification,
-                'designations' => array_values(array_filter(
-                    $record->designations ?? [],
-                    static fn (mixed $item): bool => is_string($item),
-                )),
-            ],
+            'member' => MemberPresenter::staffDetail($record),
         ]);
     }
 }

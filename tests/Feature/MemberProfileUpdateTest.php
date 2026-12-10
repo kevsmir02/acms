@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Members\UpdateOwnMemberProfile;
 use App\Enums\Permission;
 use App\Models\Member;
 use App\Models\MemberProfileEvent;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
@@ -536,5 +538,96 @@ class MemberProfileUpdateTest extends TestCase
         $this->assertStringNotContainsString('SuperSecretCred!2026', $combinedLogs);
         $this->assertStringNotContainsString($user->getRawOriginal('password'), $serializedEvent);
         $this->assertStringNotContainsString($user->getRawOriginal('password'), $combinedLogs);
+    }
+
+    public function test_profile_update_locks_row_in_transaction_and_computes_changed_fields_against_latest_committed_state(): void
+    {
+        $member = Member::factory()->create([
+            'contact_email' => 'initial.lock@synthetic.acms.test',
+            'phone' => '+63 917 555 0101',
+            'field_of_practice' => 'Internal Medicine',
+        ]);
+
+        $user = User::factory()->forMember($member)->create();
+
+        $staleMember = Member::query()->findOrFail($member->id);
+
+        Member::query()->whereKey($member->id)->update([
+            'contact_email' => 'concurrent.commit@synthetic.acms.test',
+            'phone' => '+63 917 555 0202',
+        ]);
+
+        $executedSql = [];
+        DB::listen(static function (QueryExecuted $query) use (&$executedSql): void {
+            $executedSql[] = strtolower($query->sql);
+        });
+
+        $action = app(UpdateOwnMemberProfile::class);
+        $event = $action->execute($user, $staleMember, [
+            'phone' => '+63 917 555 0202',
+            'field_of_practice' => 'Cardiology',
+        ]);
+
+        $this->assertNotNull($event);
+        $this->assertSame(['field_of_practice'], $event->changed_fields);
+        $this->assertTrue(
+            collect($executedSql)->contains(
+                static fn (string $sql): bool => str_contains($sql, 'from "members"') && str_contains($sql, 'for update'),
+            ),
+            'Expected profile update to lock the members row with FOR UPDATE.',
+        );
+
+        $this->assertSame('concurrent.commit@synthetic.acms.test', $staleMember->contact_email);
+        $this->assertSame('+63 917 555 0202', $staleMember->phone);
+        $this->assertSame('Cardiology', $staleMember->field_of_practice);
+
+        $staleRetryModel = Member::query()->findOrFail($member->id);
+
+        Member::query()->whereKey($member->id)->update([
+            'field_of_practice' => 'Neurology',
+        ]);
+
+        $retryEvent = $action->execute($user, $staleRetryModel, [
+            'field_of_practice' => 'Neurology',
+        ]);
+
+        $this->assertNull($retryEvent);
+        $this->assertSame('Neurology', $staleRetryModel->field_of_practice);
+        $this->assertSame(1, MemberProfileEvent::query()->count());
+    }
+
+    public function test_retrying_identical_http_profile_submission_is_idempotent_and_emits_no_duplicate_event(): void
+    {
+        $member = Member::factory()->create([
+            'contact_email' => 'before.retry@synthetic.acms.test',
+            'phone' => '+63 917 555 0801',
+        ]);
+
+        $user = User::factory()->forMember($member)->create();
+
+        $payload = [
+            'contact_email' => 'after.retry@synthetic.acms.test',
+            'phone' => '+63 917 555 0802',
+        ];
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', $payload)
+            ->assertRedirect('/profile')
+            ->assertSessionHas('status', 'Your profile has been updated.');
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', $payload)
+            ->assertRedirect('/profile')
+            ->assertSessionHas('status', 'No profile changes were needed.');
+
+        $member->refresh();
+        $this->assertSame('after.retry@synthetic.acms.test', $member->contact_email);
+        $this->assertSame('+63 917 555 0802', $member->phone);
+
+        $events = MemberProfileEvent::query()->get();
+        $this->assertCount(1, $events);
+        $this->assertSame(['contact_email', 'phone'], $events->firstOrFail()->changed_fields);
     }
 }

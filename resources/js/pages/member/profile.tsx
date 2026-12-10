@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { DetailField } from '@/components/detail-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,25 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
 import { update } from '@/routes/member/profile';
-
-interface MemberProfile {
-    id: string;
-    firstName: string;
-    middleName: string | null;
-    lastName: string;
-    fullName: string;
-    pmaNumber: string | null;
-    prcNumber: string | null;
-    contactEmail: string | null;
-    phone: string | null;
-    mailingAddress: string | null;
-    birthDate: string | null;
-    fieldOfPractice: string | null;
-    licenceExpiryDate: string | null;
-    membershipClassification: string;
-    historicalClassification: string | null;
-    designations: string[];
-}
+import type { MemberProfile } from '@/types/member';
 
 interface MemberProfileFormFields {
     contact_email: string;
@@ -45,25 +28,6 @@ interface MemberProfileFormFields {
 
 interface MemberProfilePageProps {
     member: MemberProfile;
-}
-
-function ReadOnlyField({
-    label,
-    value,
-}: {
-    label: string;
-    value: string | null;
-}) {
-    return (
-        <div className="space-y-1">
-            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                {label}
-            </dt>
-            <dd className="text-sm font-medium break-words text-foreground">
-                {value && value.trim() !== '' ? value : 'Not provided'}
-            </dd>
-        </div>
-    );
 }
 
 export default function MemberProfilePage({ member }: MemberProfilePageProps) {
@@ -103,27 +67,27 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                             Society Identity (Read-only)
                         </h2>
                         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <ReadOnlyField
+                            <DetailField
                                 label="First name"
                                 value={member.firstName}
                             />
-                            <ReadOnlyField
+                            <DetailField
                                 label="Middle name"
                                 value={member.middleName}
                             />
-                            <ReadOnlyField
+                            <DetailField
                                 label="Last name"
                                 value={member.lastName}
                             />
-                            <ReadOnlyField
+                            <DetailField
                                 label="PMA number"
                                 value={member.pmaNumber}
                             />
-                            <ReadOnlyField
+                            <DetailField
                                 label="PRC number"
                                 value={member.prcNumber}
                             />
-                            <ReadOnlyField
+                            <DetailField
                                 label="Membership classification"
                                 value={member.membershipClassification}
                             />

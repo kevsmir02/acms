@@ -17,16 +17,7 @@ import {
 } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { show as showStaffMember } from '@/routes/staff/members';
-
-interface RosterMember {
-    id: string;
-    firstName: string;
-    middleName: string | null;
-    lastName: string;
-    fullName: string;
-    pmaNumber: string | null;
-    membershipClassification: string;
-}
+import type { RosterMember } from '@/types/member';
 
 interface StaffMemberRosterPageProps {
     members: RosterMember[];

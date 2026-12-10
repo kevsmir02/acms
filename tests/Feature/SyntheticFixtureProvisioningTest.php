@@ -6,9 +6,12 @@ use App\Enums\Permission;
 use App\Models\LegacyIdentityCandidate;
 use App\Models\Member;
 use App\Models\User;
+use App\Models\UserPermission;
 use App\Support\SyntheticFixtures\SyntheticFixtureGuardException;
 use App\Support\SyntheticFixtures\SyntheticFixtureSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -138,6 +141,51 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertSame(2, Member::query()->count());
         $this->assertSame(4, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
+    }
+
+    public function test_seeder_writes_exclusively_to_guarded_explicit_connection_and_never_touches_default_connection(): void
+    {
+        $approvedDatabase = (string) config('database.connections.pgsql.database');
+        config()->set('acms.synthetic_fixtures.enabled', true);
+        config()->set('acms.synthetic_fixtures.allowed_databases', [$approvedDatabase]);
+        config()->set('database.connections.unapproved_default', [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => '',
+        ]);
+
+        $originalDefault = DB::getDefaultConnection();
+        $executedConnections = [];
+
+        DB::listen(static function (QueryExecuted $query) use (&$executedConnections): void {
+            $executedConnections[] = $query->connectionName;
+        });
+
+        try {
+            DB::setDefaultConnection('unapproved_default');
+
+            $seeder = app(SyntheticFixtureSeeder::class);
+            $seeder->seed('pgsql');
+            $seeder->seed('pgsql');
+
+            $this->assertNotEmpty($executedConnections);
+            $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
+            $this->assertSame(2, Member::on('pgsql')->count());
+            $this->assertSame(4, User::on('pgsql')->count());
+            $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
+
+            $staffOperator = User::on('pgsql')
+                ->where('email', SyntheticFixtureSeeder::STAFF_OPERATOR_EMAIL)
+                ->firstOrFail();
+
+            $this->assertSame(1, UserPermission::on('pgsql')
+                ->where('user_id', $staffOperator->id)
+                ->where('permission', Permission::BrowseRoster->value)
+                ->count());
+        } finally {
+            DB::setDefaultConnection($originalDefault);
+            DB::purge('unapproved_default');
+        }
     }
 
     public function test_no_public_http_route_exposes_synthetic_fixture_provisioning(): void

@@ -11,7 +11,7 @@ class SyntheticFixtureGuard
         private readonly Application $app,
     ) {}
 
-    public function assertSafeToSeed(?string $connection = null): void
+    public function assertSafeToSeed(?string $connection = null): string
     {
         $configuredEnvironment = (string) config('app.env', 'production');
         $runtimeEnvironment = (string) $this->app->environment();
@@ -69,5 +69,15 @@ class SyntheticFixtureGuard
                 sprintf('Active PostgreSQL database "%s" is not approved for synthetic fixtures.', $activeDatabase),
             );
         }
+
+        $connectionName = $dbConnection->getName();
+
+        if (! is_string($connectionName) || $connectionName === '') {
+            throw new SyntheticFixtureGuardException(
+                'Synthetic fixture provisioning requires a named database connection.',
+            );
+        }
+
+        return $connectionName;
     }
 }

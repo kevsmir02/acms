@@ -166,16 +166,15 @@ class StaffMemberRosterTest extends TestCase
                     'firstName' => 'Marco',
                     'middleName' => 'Dizon',
                     'lastName' => 'Reyes',
-                    'fullName' => 'Marco Dizon Reyes',
                     'pmaNumber' => 'PMA-SYN-3004',
                     'membershipClassification' => 'Regular Member',
                 ])
+                ->missing('members.0.fullName')
                 ->where('members.1', [
                     'id' => (string) $santosAnaMiddleA->id,
                     'firstName' => 'Ana',
                     'middleName' => 'Alvarez',
                     'lastName' => 'Santos',
-                    'fullName' => 'Ana Alvarez Santos',
                     'pmaNumber' => 'PMA-SYN-3003',
                     'membershipClassification' => 'Emeritus Member',
                 ])
@@ -184,7 +183,6 @@ class StaffMemberRosterTest extends TestCase
                     'firstName' => 'Ana',
                     'middleName' => 'Bautista',
                     'lastName' => 'Santos',
-                    'fullName' => 'Ana Bautista Santos',
                     'pmaNumber' => 'PMA-SYN-3002',
                     'membershipClassification' => 'Regular Member',
                 ])
@@ -193,7 +191,6 @@ class StaffMemberRosterTest extends TestCase
                     'firstName' => 'Elena',
                     'middleName' => 'Cruz',
                     'lastName' => 'Santos',
-                    'fullName' => 'Elena Cruz Santos',
                     'pmaNumber' => 'PMA-SYN-3001',
                     'membershipClassification' => 'Life Member - Past President',
                 ])

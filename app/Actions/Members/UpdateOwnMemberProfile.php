@@ -31,45 +31,61 @@ class UpdateOwnMemberProfile
      */
     public function execute(User $actor, Member $member, array $attributes): ?MemberProfileEvent
     {
-        $updates = [];
-        $changedFields = [];
-
-        foreach (self::EDITABLE_FIELDS as $field) {
-            if (! array_key_exists($field, $attributes)) {
-                continue;
-            }
-
-            $newValue = $attributes[$field];
-            $currentValue = $this->normalizeCurrentValue($member, $field);
-
-            if ($currentValue === $newValue) {
-                continue;
-            }
-
-            $updates[$field] = $newValue;
-            $changedFields[] = $field;
-        }
-
-        if ($changedFields === []) {
-            return null;
-        }
-
-        sort($changedFields);
-
         try {
-            $event = DB::transaction(function () use ($actor, $member, $updates, $changedFields): MemberProfileEvent {
-                foreach ($updates as $field => $value) {
-                    $member->setAttribute($field, $value);
+            /** @var array{event: ?MemberProfileEvent, changed_fields: list<string>, member: Member} $result */
+            $result = DB::transaction(function () use ($actor, $member, $attributes): array {
+                $lockedMember = Member::query()
+                    ->whereKey($member->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $updates = [];
+                $changedFields = [];
+
+                foreach (self::EDITABLE_FIELDS as $field) {
+                    if (! array_key_exists($field, $attributes)) {
+                        continue;
+                    }
+
+                    $newValue = $attributes[$field];
+                    $currentValue = $this->normalizeCurrentValue($lockedMember, $field);
+
+                    if ($currentValue === $newValue) {
+                        continue;
+                    }
+
+                    $updates[$field] = $newValue;
+                    $changedFields[] = $field;
                 }
 
-                $member->save();
+                if ($changedFields === []) {
+                    return [
+                        'event' => null,
+                        'changed_fields' => [],
+                        'member' => $lockedMember,
+                    ];
+                }
 
-                return MemberProfileEvent::query()->create([
+                sort($changedFields);
+
+                foreach ($updates as $field => $value) {
+                    $lockedMember->setAttribute($field, $value);
+                }
+
+                $lockedMember->save();
+
+                $event = MemberProfileEvent::query()->create([
                     'actor_user_id' => $actor->id,
-                    'member_id' => $member->id,
+                    'member_id' => $lockedMember->id,
                     'occurred_at' => now()->utc(),
                     'changed_fields' => $changedFields,
                 ]);
+
+                return [
+                    'event' => $event,
+                    'changed_fields' => $changedFields,
+                    'member' => $lockedMember,
+                ];
             });
         } catch (Throwable) {
             Log::error('member.profile.update_failed', [
@@ -80,13 +96,19 @@ class UpdateOwnMemberProfile
             throw new MemberProfileUpdateFailedException('Unable to save member profile changes.');
         }
 
+        $member->setRawAttributes($result['member']->getAttributes(), true);
+
+        if ($result['event'] === null) {
+            return null;
+        }
+
         Log::info('member.profile.updated', [
             'actor_user_id' => $actor->id,
             'member_id' => $member->id,
-            'changed_fields' => $changedFields,
+            'changed_fields' => $result['changed_fields'],
         ]);
 
-        return $event;
+        return $result['event'];
     }
 
     private function normalizeCurrentValue(Member $member, string $field): ?string

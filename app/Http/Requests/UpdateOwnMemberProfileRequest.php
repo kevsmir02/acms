@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\Members\UpdateOwnMemberProfile;
 use App\Models\Member;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -71,14 +72,7 @@ class UpdateOwnMemberProfileRequest extends FormRequest
 
         $attributes = [];
 
-        foreach ([
-            'contact_email',
-            'phone',
-            'mailing_address',
-            'birth_date',
-            'field_of_practice',
-            'licence_expiry_date',
-        ] as $field) {
+        foreach (UpdateOwnMemberProfile::EDITABLE_FIELDS as $field) {
             if (! array_key_exists($field, $validated)) {
                 continue;
             }

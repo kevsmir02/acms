@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import { DetailField } from '@/components/detail-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,49 +13,10 @@ import {
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
 import { index as staffRosterIndex } from '@/routes/staff/members';
-
-interface StaffMemberDetail {
-    id: string;
-    firstName: string;
-    middleName: string | null;
-    lastName: string;
-    fullName: string;
-    pmaNumber: string | null;
-    prcNumber: string | null;
-    contactEmail: string | null;
-    phone: string | null;
-    mailingAddress: string | null;
-    birthDate: string | null;
-    fieldOfPractice: string | null;
-    licenceExpiryDate: string | null;
-    membershipClassification: string;
-    historicalClassification: string | null;
-    designations: string[];
-}
+import type { StaffMemberDetail } from '@/types/member';
 
 interface StaffMemberDetailPageProps {
     member: StaffMemberDetail;
-}
-
-function DetailField({
-    label,
-    value,
-    emptyText = 'Not provided',
-}: {
-    label: string;
-    value: string | null;
-    emptyText?: string;
-}) {
-    return (
-        <div className="space-y-1">
-            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                {label}
-            </dt>
-            <dd className="text-sm font-medium break-words text-foreground">
-                {value && value.trim() !== '' ? value : emptyText}
-            </dd>
-        </div>
-    );
 }
 
 export default function StaffMemberDetailPage({

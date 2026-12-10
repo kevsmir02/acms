@@ -82,22 +82,24 @@ class MemberProfileViewTest extends TestCase
                 ->where('auth.account.canBrowseRoster', false)
                 ->missing('auth.account.password')
                 ->missing('auth.account.remember_token')
-                ->where('member.id', (string) $member->id)
-                ->where('member.firstName', 'Elena')
-                ->where('member.middleName', 'Cruz')
-                ->where('member.lastName', 'Santos')
-                ->where('member.fullName', 'Elena Cruz Santos')
-                ->where('member.pmaNumber', 'PMA-1001')
-                ->where('member.prcNumber', '0011001')
-                ->where('member.contactEmail', 'elena.contact@synthetic.acms.test')
-                ->where('member.phone', '+63 917 555 0101')
-                ->where('member.mailingAddress', '101 Medical Row, Angeles City')
-                ->where('member.birthDate', '1978-04-12')
-                ->where('member.fieldOfPractice', 'Internal Medicine')
-                ->where('member.licenceExpiryDate', '2028-04-12')
-                ->where('member.membershipClassification', 'Life Member - Past President')
-                ->where('member.historicalClassification', 'Life Member - Past President')
-                ->where('member.designations', ['Past President'])
+                ->where('member', [
+                    'id' => (string) $member->id,
+                    'firstName' => 'Elena',
+                    'middleName' => 'Cruz',
+                    'lastName' => 'Santos',
+                    'fullName' => 'Elena Cruz Santos',
+                    'pmaNumber' => 'PMA-1001',
+                    'prcNumber' => '0011001',
+                    'contactEmail' => 'elena.contact@synthetic.acms.test',
+                    'phone' => '+63 917 555 0101',
+                    'mailingAddress' => '101 Medical Row, Angeles City',
+                    'birthDate' => '1978-04-12',
+                    'fieldOfPractice' => 'Internal Medicine',
+                    'licenceExpiryDate' => '2028-04-12',
+                    'membershipClassification' => 'Life Member - Past President',
+                    'designations' => ['Past President'],
+                ])
+                ->missing('member.historicalClassification')
             );
 
         $response->assertDontSee($peerMember->pma_number);
@@ -224,7 +226,7 @@ class MemberProfileViewTest extends TestCase
                 ->where('member.pmaNumber', 'PMA-NEW-999')
                 ->where('member.prcNumber', '0099999')
                 ->where('member.membershipClassification', 'Regular Member - Past President')
-                ->where('member.historicalClassification', 'Regular Member - Past President')
+                ->missing('member.historicalClassification')
             );
 
         $originalAccount->update(['member_id' => null]);
@@ -248,7 +250,7 @@ class MemberProfileViewTest extends TestCase
                 ->where('member.pmaNumber', 'PMA-NEW-999')
                 ->where('member.prcNumber', '0099999')
                 ->where('member.membershipClassification', 'Regular Member - Past President')
-                ->where('member.historicalClassification', 'Regular Member - Past President')
+                ->missing('member.historicalClassification')
             );
 
         $member->refresh();

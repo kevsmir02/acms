@@ -30,10 +30,10 @@ class SyntheticFixtureSeeder
 
     public function seed(?string $connection = null): void
     {
-        $this->guard->assertSafeToSeed($connection);
+        $connectionName = $this->guard->assertSafeToSeed($connection);
 
-        DB::connection($connection)->transaction(function (): void {
-            $primaryMember = Member::query()->updateOrCreate(
+        DB::connection($connectionName)->transaction(function () use ($connectionName): void {
+            $primaryMember = Member::on($connectionName)->updateOrCreate(
                 [
                     'legacy_source_dataset' => self::LEGACY_DATASET,
                     'legacy_source_collection' => self::LEGACY_COLLECTION,
@@ -57,7 +57,7 @@ class SyntheticFixtureSeeder
                 ],
             );
 
-            User::query()->updateOrCreate(
+            User::on($connectionName)->updateOrCreate(
                 ['email' => self::PRIMARY_MEMBER_EMAIL],
                 [
                     'password' => self::DEFAULT_PASSWORD,
@@ -67,7 +67,7 @@ class SyntheticFixtureSeeder
                 ],
             );
 
-            $secondMember = Member::query()->updateOrCreate(
+            $secondMember = Member::on($connectionName)->updateOrCreate(
                 [
                     'legacy_source_dataset' => self::LEGACY_DATASET,
                     'legacy_source_collection' => self::LEGACY_COLLECTION,
@@ -91,7 +91,7 @@ class SyntheticFixtureSeeder
                 ],
             );
 
-            User::query()->updateOrCreate(
+            User::on($connectionName)->updateOrCreate(
                 ['email' => self::SECOND_MEMBER_EMAIL],
                 [
                     'password' => self::DEFAULT_PASSWORD,
@@ -101,7 +101,7 @@ class SyntheticFixtureSeeder
                 ],
             );
 
-            $staffOperator = User::query()->updateOrCreate(
+            $staffOperator = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_OPERATOR_EMAIL],
                 [
                     'password' => self::DEFAULT_PASSWORD,
@@ -110,9 +110,10 @@ class SyntheticFixtureSeeder
                     'member_id' => null,
                 ],
             );
+            $staffOperator->setConnection($connectionName);
             $staffOperator->grantPermission(Permission::BrowseRoster);
 
-            User::query()->updateOrCreate(
+            User::on($connectionName)->updateOrCreate(
                 ['email' => self::OUTSIDER_EMAIL],
                 [
                     'password' => self::DEFAULT_PASSWORD,
@@ -122,7 +123,7 @@ class SyntheticFixtureSeeder
                 ],
             );
 
-            LegacyIdentityCandidate::query()->updateOrCreate(
+            LegacyIdentityCandidate::on($connectionName)->updateOrCreate(
                 [
                     'legacy_source_dataset' => self::LEGACY_DATASET,
                     'legacy_source_collection' => self::LEGACY_COLLECTION,
