@@ -77,6 +77,7 @@ class FinancialReportAuthorizationTest extends TestCase
             '/staff/finance/reports',
             '/staff/finance/reports/recorded-activity?month=2026-06',
             '/staff/finance/reports/verified-collections?month=2026-06',
+            '/staff/finance/reports/outstanding?month=2026-06',
         ];
 
         foreach ($reportUrls as $url) {
@@ -128,6 +129,10 @@ class FinancialReportAuthorizationTest extends TestCase
 
         $this->actingAs($reportsOperator)
             ->get('/staff/finance/reports/verified-collections?month=2026-06')
+            ->assertOk();
+
+        $this->actingAs($reportsOperator)
+            ->get('/staff/finance/reports/outstanding?month=2026-06')
             ->assertOk();
     }
 }

@@ -665,3 +665,92 @@ export interface VerifiedCollectionsReportProps {
     summary: VerifiedCollectionsSummary;
     reconciliation: UndatedRecordsReconciliation;
 }
+
+export type OutstandingReportStatusFilterValue =
+    | 'all_unsettled'
+    | 'unpaid_or_declined'
+    | 'awaiting_review';
+
+export type OutstandingSettlementStateValue =
+    | 'unpaid'
+    | 'declined'
+    | 'awaiting_review';
+
+export interface OutstandingReportStatusOption {
+    value: OutstandingReportStatusFilterValue;
+    label: string;
+}
+
+export interface OutstandingObligationSubmissionSummary {
+    submissionId: string;
+    attemptId: string;
+    attemptNumber: number;
+    submittedAmount: string;
+    submittedAt: string | null;
+    submittedAtManila: string | null;
+    submittedDateUnknown: boolean;
+    transferDate: string | null;
+    submittedByRoleLabel: string;
+    declineReasonLabel: string | null;
+    decisionNotes: string | null;
+}
+
+export interface OutstandingObligationRow {
+    obligationId: string;
+    title: string;
+    obligationKind: string;
+    obligationKindLabel: string;
+    obligationCategoryLabel: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    assignedAt: string;
+    assignedAtManila: string;
+    assignedByEmail: string | null;
+    provenanceSourceLabel: string | null;
+    member: FinancialReportMemberSummary;
+    amountOwed: string;
+    settlementState: OutstandingSettlementStateValue;
+    settlementStateLabel: string;
+    isAwaitingReview: boolean;
+    latestSubmission: OutstandingObligationSubmissionSummary | null;
+}
+
+export interface OutstandingObligationsSummary {
+    totalUnsettledCount: number;
+    totalUnsettledAmountTotal: string;
+    unpaidCount: number;
+    declinedCount: number;
+    unpaidWithoutPendingProofCount: number;
+    unpaidWithoutPendingProofAmountTotal: string;
+    awaitingReviewCount: number;
+    awaitingReviewAmountTotal: string;
+    duesAssessmentsCount: number;
+    duesAssessmentsAmountTotal: string;
+    historicalBalancesCount: number;
+    historicalBalancesAmountTotal: string;
+    monthFilterCounts: {
+        allUnsettled: number;
+        unpaidOrDeclined: number;
+        awaitingReview: number;
+    };
+    isHistoricalMonthEndBalance: boolean;
+    isRecognizedCollections: boolean;
+}
+
+export interface OutstandingObligationsReportProps {
+    reportCode: string;
+    reportTitle: string;
+    dateBasisLabel: string;
+    scopeNotice: string;
+    currentStateNotice: string;
+    printFooterScopeNotice: string;
+    period: ReportPeriodMetadata;
+    filters: {
+        status: OutstandingReportStatusFilterValue;
+        statusLabel: string;
+        statusOptions: OutstandingReportStatusOption[];
+    };
+    rows: OutstandingObligationRow[];
+    summary: OutstandingObligationsSummary;
+    reconciliation: UndatedRecordsReconciliation;
+}

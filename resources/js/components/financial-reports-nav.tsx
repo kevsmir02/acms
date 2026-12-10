@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    outstanding,
     recordedActivity,
     verifiedCollections,
 } from '@/routes/staff/finance/reports';
@@ -28,6 +29,13 @@ export default function FinancialReportsNav({
                 query: { month: selectedMonth },
             }),
             isActive: currentPath.startsWith(recordedActivity.url()),
+        },
+        {
+            label: 'Outstanding & Awaiting Review (FR-03)',
+            href: outstanding.url({
+                query: { month: selectedMonth },
+            }),
+            isActive: currentPath.startsWith(outstanding.url()),
         },
     ];
 
