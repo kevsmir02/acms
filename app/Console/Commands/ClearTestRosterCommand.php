@@ -7,6 +7,9 @@ use App\Models\MemberAdminEvent;
 use App\Models\MemberProfileEvent;
 use App\Models\Obligation;
 use App\Models\ObligationEvent;
+use App\Models\PaymentReviewAttempt;
+use App\Models\PaymentSubmission;
+use App\Models\PaymentSubmissionObligation;
 use App\Models\User;
 use App\Support\Database\DatabaseTargetGuard;
 use App\Support\Database\DatabaseTargetGuardException;
@@ -33,6 +36,14 @@ class ClearTestRosterCommand extends Command
         }
 
         DB::connection($connectionName)->transaction(static function () use ($connectionName): void {
+            while (($maxAttemptNumber = PaymentReviewAttempt::on($connectionName)->max('attempt_number')) !== null) {
+                PaymentReviewAttempt::on($connectionName)
+                    ->where('attempt_number', $maxAttemptNumber)
+                    ->delete();
+            }
+
+            PaymentSubmissionObligation::on($connectionName)->delete();
+            PaymentSubmission::on($connectionName)->delete();
             ObligationEvent::on($connectionName)->delete();
             Obligation::on($connectionName)->delete();
             MemberAdminEvent::on($connectionName)->delete();

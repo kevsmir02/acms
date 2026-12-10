@@ -2,8 +2,8 @@
 
 namespace App\Providers;
 
+use App\Actions\Finance\DatabaseObligationSettlementGuard;
 use App\Actions\Finance\FlagMemberAssessmentsForReview;
-use App\Actions\Finance\NullObligationSettlementGuard;
 use App\Contracts\Finance\ObligationSettlementGuard;
 use App\Contracts\Members\MemberClassificationChangeHook;
 use Illuminate\Support\ServiceProvider;
@@ -14,7 +14,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bindIf(
             ObligationSettlementGuard::class,
-            NullObligationSettlementGuard::class,
+            DatabaseObligationSettlementGuard::class,
         );
 
         $this->app->bindIf(

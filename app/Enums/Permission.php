@@ -10,4 +10,6 @@ enum Permission: string
     case ProvisionAccounts = 'accounts.provision';
     case ManageFinanceSchedules = 'finance.schedules.manage';
     case ManageFinanceAssessments = 'finance.assessments.manage';
+    case VerifyPayments = 'finance.payments.verify';
+    case SubmitPaymentsOnBehalf = 'finance.payments.submit_on_behalf';
 }

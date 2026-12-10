@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\MemberObligationController;
+use App\Http\Controllers\MemberPaymentSubmissionController;
 use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\StaffBalanceDefinitionController;
 use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFiscalYearController;
@@ -29,6 +32,16 @@ Route::middleware('auth')->group(function (): void {
 
     Route::patch('/profile', [MemberProfileController::class, 'update'])
         ->name('member.profile.update');
+
+    Route::get('/obligations', [MemberObligationController::class, 'index'])
+        ->name('member.obligations.index');
+
+    Route::post('/obligations/submissions', [MemberPaymentSubmissionController::class, 'store'])
+        ->name('member.payment-submissions.store');
+
+    Route::get('/payment-proofs/{attempt}', [PaymentProofController::class, 'show'])
+        ->whereNumber('attempt')
+        ->name('payment-proofs.show');
 
     Route::get('/staff/members', [StaffMemberRosterController::class, 'index'])
         ->name('staff.members.index');

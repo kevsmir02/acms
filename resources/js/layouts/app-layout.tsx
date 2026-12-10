@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { logout } from '@/routes';
+import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
@@ -25,6 +26,9 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
     const account = auth.account;
     const currentPath = page.url.split('?')[0] ?? '';
     const isProfileActive = currentPath === showProfile.url();
+    const isObligationsActive = currentPath.startsWith(
+        memberObligationsIndex.url(),
+    );
     const isRosterActive = currentPath.startsWith(staffRosterIndex.url());
     const isEnrollMemberActive = currentPath === createStaffMember.url();
     const isClassificationsActive = currentPath.startsWith(
@@ -58,19 +62,36 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                             className="flex flex-wrap items-center gap-2"
                         >
                             {account?.hasMemberProfile ? (
-                                <Link
-                                    href={showProfile.url()}
-                                    aria-current={
-                                        isProfileActive ? 'page' : undefined
-                                    }
-                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                                        isProfileActive
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-foreground'
-                                    }`}
-                                >
-                                    My Profile
-                                </Link>
+                                <>
+                                    <Link
+                                        href={showProfile.url()}
+                                        aria-current={
+                                            isProfileActive ? 'page' : undefined
+                                        }
+                                        className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                            isProfileActive
+                                                ? 'bg-accent text-accent-foreground'
+                                                : 'text-foreground'
+                                        }`}
+                                    >
+                                        My Profile
+                                    </Link>
+                                    <Link
+                                        href={memberObligationsIndex.url()}
+                                        aria-current={
+                                            isObligationsActive
+                                                ? 'page'
+                                                : undefined
+                                        }
+                                        className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                            isObligationsActive
+                                                ? 'bg-accent text-accent-foreground'
+                                                : 'text-foreground'
+                                        }`}
+                                    >
+                                        My Obligations
+                                    </Link>
+                                </>
                             ) : null}
                             {account?.canBrowseRoster ? (
                                 <Link
