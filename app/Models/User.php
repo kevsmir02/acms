@@ -109,6 +109,10 @@ class User extends Authenticatable
             return 'staff.finance.reports.verified-collections';
         }
 
+        if ($this->hasPermission(Permission::ViewMigrationReconciliation)) {
+            return 'staff.migration.reconciliation.index';
+        }
+
         return 'member.profile.show';
     }
 }

@@ -242,7 +242,31 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertFalse($financeReportsOperator->hasPermission(Permission::BrowseRoster));
         $this->assertFalse($financeReportsOperator->hasPermission(Permission::ManageFinanceAssessments));
         $this->assertFalse($financeReportsOperator->hasPermission(Permission::ManageFinanceSchedules));
+        $this->assertFalse($financeReportsOperator->hasPermission(Permission::ViewMigrationReconciliation));
         $this->assertNull($financeReportsOperator->member_id);
+
+        $reconciliationViewer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_RECONCILIATION_VIEWER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($reconciliationViewer->isActivated());
+        $this->assertTrue($reconciliationViewer->hasPermission(Permission::ViewMigrationReconciliation));
+        $this->assertFalse($reconciliationViewer->hasPermission(Permission::RecordMigrationDispositions));
+        $this->assertFalse($reconciliationViewer->hasPermission(Permission::BrowseRoster));
+        $this->assertFalse($reconciliationViewer->hasPermission(Permission::ViewFinancialReports));
+        $this->assertNull($reconciliationViewer->member_id);
+
+        $reconciliationReviewer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_RECONCILIATION_REVIEWER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($reconciliationReviewer->isActivated());
+        $this->assertTrue($reconciliationReviewer->hasPermission(Permission::ViewMigrationReconciliation));
+        $this->assertTrue($reconciliationReviewer->hasPermission(Permission::RecordMigrationDispositions));
+        $this->assertFalse($reconciliationReviewer->hasPermission(Permission::BrowseRoster));
+        $this->assertFalse($reconciliationReviewer->hasPermission(Permission::ManageMembers));
+        $this->assertFalse($reconciliationReviewer->hasPermission(Permission::ViewFinancialReports));
+        $this->assertNull($reconciliationReviewer->member_id);
 
         $outsider = User::query()
             ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
@@ -259,7 +283,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(11, User::query()->count());
+        $this->assertSame(13, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -294,7 +318,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(11, User::on('pgsql')->count());
+            $this->assertSame(13, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());

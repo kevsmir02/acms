@@ -16,6 +16,7 @@ import {
     verifiedCollections as staffVerifiedCollectionsReport,
 } from '@/routes/staff/finance/reports';
 import { index as staffVerificationsIndex } from '@/routes/staff/finance/verifications';
+import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migration/reconciliation';
 import {
     create as createStaffMember,
     index as staffRosterIndex,
@@ -55,6 +56,9 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
     );
     const isFinancialReportsActive = currentPath.startsWith(
         staffFinancialReportsIndex.url(),
+    );
+    const isMigrationReconciliationActive = currentPath.startsWith(
+        staffMigrationReconciliationIndex.url(),
     );
 
     return (
@@ -239,6 +243,23 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     }`}
                                 >
                                     Financial Reports
+                                </Link>
+                            ) : null}
+                            {account?.canViewMigrationReconciliation ? (
+                                <Link
+                                    href={staffMigrationReconciliationIndex.url()}
+                                    aria-current={
+                                        isMigrationReconciliationActive
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isMigrationReconciliationActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Reconciliation
                                 </Link>
                             ) : null}
                         </nav>
