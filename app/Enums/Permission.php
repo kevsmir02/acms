@@ -12,4 +12,5 @@ enum Permission: string
     case ManageFinanceAssessments = 'finance.assessments.manage';
     case VerifyPayments = 'finance.payments.verify';
     case SubmitPaymentsOnBehalf = 'finance.payments.submit_on_behalf';
+    case ViewFinancialReports = 'finance.reports.view';
 }

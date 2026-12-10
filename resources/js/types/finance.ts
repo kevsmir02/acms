@@ -526,3 +526,142 @@ export interface MultiYearReviewAidData {
     };
     advisoryCombinations: ReviewAidAdvisoryCombination[];
 }
+
+export interface ReportPeriodMetadata {
+    month: string;
+    year: number;
+    monthNumber: number;
+    label: string;
+    previousMonth: string;
+    nextMonth: string;
+    timezone: string;
+    startsAtManila: string;
+    endsAtExclusiveManila: string;
+    startsAtUtc: string;
+    endsAtExclusiveUtc: string;
+    generatedAtUtc: string;
+    generatedAtManila: string;
+}
+
+export interface UndatedRecordsReconciliation {
+    hasUndatedRecords: boolean;
+    recordCount: number;
+    monetaryTotal: string;
+    dateFieldLabel: string;
+    recordKindLabel: string;
+    summaryMessage: string;
+}
+
+export interface FinancialReportMemberSummary {
+    id: string;
+    fullName: string;
+    pmaNumber: string | null;
+    prcNumber: string | null;
+    membershipClassification: string;
+}
+
+export interface RecordedFeeActivityReferencedObligation {
+    obligationId: string;
+    title: string;
+    obligationKind: string;
+    obligationKindLabel: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    amountOwed: string;
+}
+
+export interface RecordedFeeActivityRow {
+    attemptId: string;
+    submissionId: string;
+    attemptNumber: number;
+    previousAttemptId: string | null;
+    isCurrent: boolean;
+    submittedByRole: 'member' | 'staff_on_behalf';
+    submittedByRoleLabel: string;
+    member: FinancialReportMemberSummary;
+    referencedObligations: RecordedFeeActivityReferencedObligation[];
+    submittedAmount: string;
+    submittedAt: string;
+    submittedAtManila: string;
+    transferDate: string | null;
+    decision: PaymentReviewDecisionValue;
+    decisionLabel: string;
+    decidedAt: string | null;
+    decidedAtManila: string | null;
+    declineReasonLabel: string | null;
+}
+
+export interface RecordedFeeActivitySummary {
+    distinctSubmissionsCount: number;
+    totalAttemptsCount: number;
+    replacementAttemptsCount: number;
+    pendingAttemptsCount: number;
+    approvedAttemptsCount: number;
+    declinedAttemptsCount: number;
+    recordedAttemptAmountTotal: string;
+    isRecognizedCollections: boolean;
+}
+
+export interface RecordedFeeActivityReportProps {
+    reportCode: string;
+    reportTitle: string;
+    dateBasisLabel: string;
+    scopeNotice: string;
+    period: ReportPeriodMetadata;
+    rows: RecordedFeeActivityRow[];
+    summary: RecordedFeeActivitySummary;
+    reconciliation: UndatedRecordsReconciliation;
+}
+
+export interface VerifiedCollectionAllocationRow {
+    allocationId: string;
+    obligationId: string;
+    title: string;
+    obligationKind: string;
+    obligationKindLabel: string;
+    obligationCategoryLabel: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    assignedAt: string | null;
+    assignedAtManila: string | null;
+    assignedDateUnknown: boolean;
+    provenanceSourceLabel: string | null;
+    amountOwed: string;
+    allocatedAmount: string;
+}
+
+export interface VerifiedCollectionRow {
+    confirmedPaymentId: string;
+    paymentSubmissionId: string | null;
+    approvedAt: string;
+    approvedAtManila: string;
+    approvedByEmail: string | null;
+    member: FinancialReportMemberSummary;
+    confirmedAmount: string;
+    allocatedTotal: string;
+    assessedTotal: string;
+    allocations: VerifiedCollectionAllocationRow[];
+}
+
+export interface VerifiedCollectionsSummary {
+    confirmedPaymentsCount: number;
+    allocationsCount: number;
+    confirmedAmountTotal: string;
+    allocatedAmountTotal: string;
+    assessedAmountTotal: string;
+    duesAssessmentsCount: number;
+    duesAssessmentsAllocatedTotal: string;
+    historicalBalancesCount: number;
+    historicalBalancesAllocatedTotal: string;
+}
+
+export interface VerifiedCollectionsReportProps {
+    reportCode: string;
+    reportTitle: string;
+    dateBasisLabel: string;
+    scopeNotice: string;
+    period: ReportPeriodMetadata;
+    rows: VerifiedCollectionRow[];
+    summary: VerifiedCollectionsSummary;
+    reconciliation: UndatedRecordsReconciliation;
+}
