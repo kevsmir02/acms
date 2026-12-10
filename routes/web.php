@@ -20,6 +20,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/profile', [MemberProfileController::class, 'show'])
         ->name('member.profile.show');
 
+    Route::patch('/profile', [MemberProfileController::class, 'update'])
+        ->name('member.profile.update');
+
     Route::get('/staff/members', [StaffMemberRosterController::class, 'index'])
         ->name('staff.members.index');
 

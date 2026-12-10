@@ -171,7 +171,7 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
             [
                 'artisan',
                 'tinker',
-                '--execute=App\\Models\\User::query()->update(["member_id" => null]); App\\Models\\Member::query()->delete();',
+                '--execute=App\\Models\\MemberProfileEvent::query()->delete(); App\\Models\\User::query()->update(["member_id" => null]); App\\Models\\Member::query()->delete();',
             ],
             { env: testDbEnv, stdio: 'pipe' },
         );
