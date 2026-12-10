@@ -66,3 +66,27 @@
         @apply bg-background text-foreground;
     }
 }
+
+@media print {
+    @page {
+        size: landscape;
+        margin: 12mm;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    thead {
+        display: table-header-group;
+    }
+
+    tr,
+    [data-print-avoid-break] {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+}

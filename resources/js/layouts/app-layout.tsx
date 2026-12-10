@@ -11,6 +11,10 @@ import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/ba
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
 import { index as staffFiscalYearsIndex } from '@/routes/staff/finance/fiscal-years';
 import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
+import {
+    index as staffFinancialReportsIndex,
+    verifiedCollections as staffVerifiedCollectionsReport,
+} from '@/routes/staff/finance/reports';
 import { index as staffVerificationsIndex } from '@/routes/staff/finance/verifications';
 import {
     create as createStaffMember,
@@ -49,17 +53,20 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
     const isVerificationsActive = currentPath.startsWith(
         staffVerificationsIndex.url(),
     );
+    const isFinancialReportsActive = currentPath.startsWith(
+        staffFinancialReportsIndex.url(),
+    );
 
     return (
-        <div className="min-h-svh bg-muted/30 text-foreground">
+        <div className="min-h-svh bg-muted/30 text-foreground print:min-h-0 print:bg-white">
             <a
                 href="#main-content"
-                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground print:hidden"
             >
                 Skip to main content
             </a>
 
-            <header className="border-b bg-background">
+            <header className="border-b bg-background print:hidden">
                 <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
                     <div className="flex flex-wrap items-center gap-4">
                         <span className="text-sm font-semibold tracking-tight text-foreground">
@@ -217,6 +224,23 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     Payment Verification
                                 </Link>
                             ) : null}
+                            {account?.canViewFinancialReports ? (
+                                <Link
+                                    href={staffVerifiedCollectionsReport.url()}
+                                    aria-current={
+                                        isFinancialReportsActive
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isFinancialReportsActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Financial Reports
+                                </Link>
+                            ) : null}
                         </nav>
                     </div>
 
@@ -246,16 +270,16 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
 
             <main
                 id="main-content"
-                className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6"
+                className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 print:max-w-none print:space-y-4 print:px-0 print:py-0"
             >
-                <div className="space-y-1">
+                <div className="space-y-1 print:hidden">
                     <h1 className="text-2xl font-semibold tracking-tight">
                         {title}
                     </h1>
                 </div>
 
                 {flash.status ? (
-                    <Alert role="status">
+                    <Alert role="status" className="print:hidden">
                         <AlertDescription>{flash.status}</AlertDescription>
                     </Alert>
                 ) : null}

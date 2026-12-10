@@ -6,6 +6,7 @@ use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\StaffBalanceDefinitionController;
 use App\Http\Controllers\StaffFeeScheduleController;
+use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
 use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
@@ -152,4 +153,13 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/staff/finance/verifications/{submission}/decline', [StaffPaymentVerificationController::class, 'decline'])
         ->name('staff.finance.verifications.decline');
+
+    Route::get('/staff/finance/reports', [StaffFinancialReportController::class, 'index'])
+        ->name('staff.finance.reports.index');
+
+    Route::get('/staff/finance/reports/recorded-activity', [StaffFinancialReportController::class, 'recordedActivity'])
+        ->name('staff.finance.reports.recorded-activity');
+
+    Route::get('/staff/finance/reports/verified-collections', [StaffFinancialReportController::class, 'verifiedCollections'])
+        ->name('staff.finance.reports.verified-collections');
 });
