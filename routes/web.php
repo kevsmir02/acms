@@ -8,6 +8,7 @@ use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
 use App\Http\Controllers\StaffMemberSignInAccountController;
+use App\Http\Controllers\StaffObligationController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -91,4 +92,22 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/staff/finance/balance-definitions/{balanceDefinition}/deactivate', [StaffBalanceDefinitionController::class, 'deactivate'])
         ->name('staff.finance.balance-definitions.deactivate');
+
+    Route::get('/staff/finance/assessments', [StaffObligationController::class, 'index'])
+        ->name('staff.finance.assessments.index');
+
+    Route::post('/staff/finance/assessments', [StaffObligationController::class, 'assignDues'])
+        ->name('staff.finance.assessments.store');
+
+    Route::post('/staff/finance/balances', [StaffObligationController::class, 'encodeBalance'])
+        ->name('staff.finance.balances.store');
+
+    Route::post('/staff/finance/obligations/{obligation}/dismiss-review', [StaffObligationController::class, 'dismissReview'])
+        ->name('staff.finance.obligations.dismiss-review');
+
+    Route::patch('/staff/finance/obligations/{obligation}', [StaffObligationController::class, 'revise'])
+        ->name('staff.finance.obligations.revise');
+
+    Route::post('/staff/finance/obligations/{obligation}/void', [StaffObligationController::class, 'void'])
+        ->name('staff.finance.obligations.void');
 });

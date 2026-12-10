@@ -2,12 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ObligationProvenanceSource;
 use App\Enums\Permission;
 use App\Enums\SocietyDesignation;
+use App\Http\Presenters\BalanceDefinitionPresenter;
+use App\Http\Presenters\FeeSchedulePresenter;
 use App\Http\Presenters\MemberPresenter;
 use App\Http\Presenters\MembershipClassificationPresenter;
+use App\Http\Presenters\ObligationPresenter;
+use App\Models\BalanceDefinition;
+use App\Models\FeeSchedule;
 use App\Models\Member;
 use App\Models\MembershipClassification;
+use App\Models\Obligation;
 use App\Support\SyntheticFixtures\SyntheticAccountProvisioningGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -160,9 +167,44 @@ class StaffMemberRosterController
             ]
             : null;
 
+        $obligations = $record->obligations()
+            ->with([
+                'member.classification:id,name',
+                'fiscalYear:id,label',
+                'balanceDefinition:id,title',
+                'assignedBy:id,email',
+                'events.actor:id,email',
+            ])
+            ->orderByDesc('needs_review')
+            ->orderByRaw('assigned_at DESC NULLS LAST')
+            ->orderByDesc('id')
+            ->get()
+            ->map(static fn (Obligation $obligation): array => ObligationPresenter::row($obligation))
+            ->all();
+
+        $obligationManagement = $user->hasPermission(Permission::ManageFinanceAssessments)
+            ? [
+                'feeScheduleOptions' => FeeSchedule::selectableOptions()
+                    ->map(static fn (FeeSchedule $schedule): array => FeeSchedulePresenter::row($schedule))
+                    ->all(),
+                'balanceDefinitionOptions' => BalanceDefinition::selectableOptions()
+                    ->map(static fn (BalanceDefinition $definition): array => BalanceDefinitionPresenter::row($definition))
+                    ->all(),
+                'provenanceSources' => array_map(
+                    static fn (ObligationProvenanceSource $source): array => [
+                        'value' => $source->value,
+                        'label' => $source->label(),
+                    ],
+                    ObligationProvenanceSource::cases(),
+                ),
+            ]
+            : null;
+
         return Inertia::render('staff/members/show', [
             'member' => MemberPresenter::staffDetail($record),
             'accountProvisioning' => $accountProvisioning,
+            'obligations' => $obligations,
+            'obligationManagement' => $obligationManagement,
         ]);
     }
 

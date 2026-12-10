@@ -91,6 +91,12 @@ class Member extends Model
         return $this->hasMany(MemberAdminEvent::class, 'member_id');
     }
 
+    /** @return HasMany<Obligation, $this> */
+    public function obligations(): HasMany
+    {
+        return $this->hasMany(Obligation::class, 'member_id');
+    }
+
     public function membershipClassificationLabel(): string
     {
         if ($this->relationLoaded('classification') && $this->classification !== null) {

@@ -2,6 +2,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { DetailField } from '@/components/detail-field';
+import { ObligationList } from '@/components/obligation-list';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,10 @@ import {
 } from '@/routes/staff/members';
 import { store as storeMemberSignInAccount } from '@/routes/staff/members/sign-in-account';
 import type {
+    MemberObligationManagementProps,
+    ObligationItem,
+} from '@/types/finance';
+import type {
     AccountProvisioningState,
     StaffMemberDetail,
 } from '@/types/member';
@@ -29,6 +34,8 @@ import type {
 interface StaffMemberDetailPageProps {
     member: StaffMemberDetail;
     accountProvisioning: AccountProvisioningState | null;
+    obligations: ObligationItem[];
+    obligationManagement: MemberObligationManagementProps | null;
 }
 
 interface SyntheticSignInAccountFormData {
@@ -52,6 +59,8 @@ function formatStandingLabel(standing: string): string {
 export default function StaffMemberDetailPage({
     member,
     accountProvisioning,
+    obligations,
+    obligationManagement,
 }: StaffMemberDetailPageProps) {
     const { auth } = usePage().props;
     const canManageMembers = auth.account?.canManageMembers ?? false;
@@ -375,6 +384,33 @@ export default function StaffMemberDetailPage({
                     </CardContent>
                 </Card>
             ) : null}
+
+            <Card>
+                <CardHeader className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <CardTitle className="text-lg">
+                            Dues Assessments & Historical Balances
+                        </CardTitle>
+                        <Badge variant="outline">
+                            {obligations.length}{' '}
+                            {obligations.length === 1 ? 'record' : 'records'}
+                        </Badge>
+                    </div>
+                    <CardDescription>
+                        Authoritative Amount owed obligations, immutable
+                        original snapshots, Q17 review flags, provenance, and
+                        revision history.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ObligationList
+                        obligations={obligations}
+                        canManage={obligationManagement !== null}
+                        showMemberLink={false}
+                        emptyMessage="No Dues assessments or historical balances have been recorded for this member."
+                    />
+                </CardContent>
+            </Card>
         </AppLayout>
     );
 }
