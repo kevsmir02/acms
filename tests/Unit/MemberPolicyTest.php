@@ -90,5 +90,15 @@ class MemberPolicyTest extends TestCase
         $this->assertFalse($policy->create($accountProvisioner));
         $this->assertFalse($policy->update($accountProvisioner, $member));
         $this->assertFalse($policy->viewAny($accountProvisioner));
+
+        $onBehalfStaff = User::factory()->create(['member_id' => null]);
+        $onBehalfStaff->grantPermission(Permission::SubmitPaymentsOnBehalf);
+
+        $this->assertFalse($policy->submitPaymentOnBehalf($memberAccount, $member));
+        $this->assertFalse($policy->submitPaymentOnBehalf($rosterOnly, $member));
+        $this->assertFalse($policy->submitPaymentOnBehalf($membersManager, $member));
+        $this->assertTrue($policy->submitPaymentOnBehalf($onBehalfStaff, $member));
+        $this->assertFalse($policy->viewAny($onBehalfStaff));
+        $this->assertFalse($policy->update($onBehalfStaff, $member));
     }
 }

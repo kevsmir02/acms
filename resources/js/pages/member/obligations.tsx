@@ -1,5 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
-import { type FormEvent, useRef } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
+import { ReplacementProofForm } from '@/components/replacement-proof-form';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,10 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
 import { formatPhpCurrency, sumMoneyStrings } from '@/lib/money';
-import { store as storePaymentSubmission } from '@/routes/member/payment-submissions';
+import {
+    replace as replacePaymentSubmission,
+    store as storePaymentSubmission,
+} from '@/routes/member/payment-submissions';
 import type {
     MemberObligationDisplayStatusValue,
     MemberObligationGroup,
@@ -79,6 +83,9 @@ export default function MemberObligationsPage({
     uploadConstraints,
 }: MemberObligationsPageProps) {
     const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const [replacingSubmissionId, setReplacingSubmissionId] = useState<
+        string | null
+    >(null);
 
     const selectableObligations: MemberObligationItem[] = [];
     for (const group of groups) {
@@ -610,74 +617,132 @@ export default function MemberObligationsPage({
                     </h2>
                     <Card>
                         <CardContent className="space-y-3 pt-6">
-                            {submissions.map((submission) => (
-                                <article
-                                    key={submission.submissionId}
-                                    className="rounded-md border bg-background p-4"
-                                >
-                                    <div className="flex flex-wrap items-start justify-between gap-2">
-                                        <div className="space-y-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="text-sm font-semibold">
-                                                    {formatPhpCurrency(
-                                                        submission.submittedAmount,
-                                                    )}
-                                                </span>
-                                                <Badge
-                                                    variant={
-                                                        submission.status ===
-                                                        'confirmed'
-                                                            ? 'default'
-                                                            : submission.status ===
-                                                                'declined'
-                                                              ? 'destructive'
-                                                              : 'secondary'
-                                                    }
-                                                >
-                                                    {submission.statusLabel}
-                                                </Badge>
-                                                <Badge variant="outline">
-                                                    Attempt #
-                                                    {submission.attemptNumber}
-                                                </Badge>
-                                            </div>
-                                            <p className="text-xs text-muted-foreground">
-                                                Covers:{' '}
-                                                {submission.claimedObligations
-                                                    .map((item) => item.title)
-                                                    .join(', ')}
-                                            </p>
-                                            {submission.transferDate ? (
+                            {submissions.map((submission) => {
+                                const isReplacing =
+                                    replacingSubmissionId ===
+                                    submission.submissionId;
+
+                                return (
+                                    <article
+                                        key={submission.submissionId}
+                                        className="rounded-md border bg-background p-4"
+                                    >
+                                        <div className="flex flex-wrap items-start justify-between gap-2">
+                                            <div className="space-y-1">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="text-sm font-semibold">
+                                                        {formatPhpCurrency(
+                                                            submission.submittedAmount,
+                                                        )}
+                                                    </span>
+                                                    <Badge
+                                                        variant={
+                                                            submission.status ===
+                                                            'confirmed'
+                                                                ? 'default'
+                                                                : submission.status ===
+                                                                    'declined'
+                                                                  ? 'destructive'
+                                                                  : 'secondary'
+                                                        }
+                                                    >
+                                                        {submission.statusLabel}
+                                                    </Badge>
+                                                    <Badge variant="outline">
+                                                        Attempt #
+                                                        {
+                                                            submission.attemptNumber
+                                                        }
+                                                    </Badge>
+                                                </div>
                                                 <p className="text-xs text-muted-foreground">
-                                                    Transfer date:{' '}
-                                                    {submission.transferDate}
+                                                    Covers:{' '}
+                                                    {submission.claimedObligations
+                                                        .map(
+                                                            (item) =>
+                                                                item.title,
+                                                        )
+                                                        .join(', ')}
                                                 </p>
-                                            ) : null}
+                                                {submission.transferDate ? (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        Transfer date:{' '}
+                                                        {
+                                                            submission.transferDate
+                                                        }
+                                                    </p>
+                                                ) : null}
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {submission.proofUrl ? (
+                                                    <a
+                                                        href={
+                                                            submission.proofUrl
+                                                        }
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-xs font-medium text-primary underline underline-offset-4"
+                                                    >
+                                                        View proof
+                                                    </a>
+                                                ) : null}
+                                                {submission.canReplace &&
+                                                !isReplacing ? (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setReplacingSubmissionId(
+                                                                submission.submissionId,
+                                                            )
+                                                        }
+                                                    >
+                                                        Upload replacement proof
+                                                    </Button>
+                                                ) : null}
+                                            </div>
                                         </div>
 
-                                        {submission.proofUrl ? (
-                                            <a
-                                                href={submission.proofUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="text-xs font-medium text-primary underline underline-offset-4"
-                                            >
-                                                View proof
-                                            </a>
+                                        {submission.declineReasonLabel ? (
+                                            <p className="mt-2 text-xs text-destructive">
+                                                Decline reason:{' '}
+                                                {submission.declineReasonLabel}
+                                                {submission.decisionNotes
+                                                    ? ` — ${submission.decisionNotes}`
+                                                    : ''}
+                                            </p>
                                         ) : null}
-                                    </div>
 
-                                    {submission.declineReasonLabel ? (
-                                        <p className="mt-2 text-xs text-destructive">
-                                            Decline reason:{' '}
-                                            {submission.declineReasonLabel}
-                                            {submission.decisionNotes
-                                                ? ` — ${submission.decisionNotes}`
-                                                : ''}
-                                        </p>
-                                    ) : null}
-                                </article>
-                            ))}
+                                        {isReplacing ? (
+                                            <ReplacementProofForm
+                                                submission={submission}
+                                                selectableObligations={
+                                                    selectableObligations
+                                                }
+                                                uploadConstraints={
+                                                    uploadConstraints
+                                                }
+                                                actionUrl={replacePaymentSubmission.url(
+                                                    submission.submissionId,
+                                                )}
+                                                submitLabel="Submit replacement proof"
+                                                onCancel={() =>
+                                                    setReplacingSubmissionId(
+                                                        null,
+                                                    )
+                                                }
+                                                onSuccess={() =>
+                                                    setReplacingSubmissionId(
+                                                        null,
+                                                    )
+                                                }
+                                            />
+                                        ) : null}
+                                    </article>
+                                );
+                            })}
                         </CardContent>
                     </Card>
                 </section>

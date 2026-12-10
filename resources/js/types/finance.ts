@@ -238,12 +238,37 @@ export interface ClaimedObligationSnapshotItem {
     amountOwed: string;
 }
 
+export interface PaymentSubmissionAttemptSummary {
+    attemptId: string;
+    attemptNumber: number;
+    previousAttemptId: string | null;
+    isCurrent: boolean;
+    decision: PaymentReviewDecisionValue;
+    decisionLabel: string;
+    submittedByRole: 'member' | 'staff_on_behalf';
+    submittedByRoleLabel: string;
+    submittedByEmail: string | null;
+    submittedAmount: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    decidedByEmail: string | null;
+    decidedAt: string | null;
+    declineReason: string | null;
+    declineReasonLabel: string | null;
+    decisionNotes: string | null;
+    proofUrl: string | null;
+    proofMimeType: string | null;
+}
+
 export interface MemberPaymentSubmissionItem {
     submissionId: string;
     status: PaymentSubmissionStatusValue;
     statusLabel: string;
+    canReplace: boolean;
     submittedByRole: 'member' | 'staff_on_behalf';
     submittedByRoleLabel: string;
+    submittedByEmail: string | null;
     submittedAmount: string;
     transferDate: string | null;
     submittedAt: string | null;
@@ -256,7 +281,21 @@ export interface MemberPaymentSubmissionItem {
     decisionNotes: string | null;
     proofUrl: string | null;
     proofMimeType: string | null;
+    coveredObligationIds: string[];
     claimedObligations: ClaimedObligationSnapshotItem[];
+    attempts: PaymentSubmissionAttemptSummary[];
+}
+
+export interface MemberObligationsPageData {
+    member: {
+        id: string;
+        fullName: string;
+        membershipClassification: string;
+    };
+    groups: MemberObligationGroup[];
+    submissions: MemberPaymentSubmissionItem[];
+    summary: MemberObligationsSummary;
+    uploadConstraints: PaymentProofUploadConstraints;
 }
 
 export interface MemberObligationsSummary {
@@ -335,6 +374,8 @@ export interface PaymentVerificationQueueItem {
 export interface PaymentVerificationAttemptDetail {
     id: string;
     attemptNumber: number;
+    previousAttemptId: string | null;
+    replacesAttemptNumber: number | null;
     isCurrent: boolean;
     decision: PaymentReviewDecisionValue;
     decisionLabel: string;

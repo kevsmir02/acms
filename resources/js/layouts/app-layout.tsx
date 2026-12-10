@@ -10,6 +10,7 @@ import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessmen
 import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/balance-definitions';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
 import { index as staffFiscalYearsIndex } from '@/routes/staff/finance/fiscal-years';
+import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
 import { index as staffVerificationsIndex } from '@/routes/staff/finance/verifications';
 import {
     create as createStaffMember,
@@ -41,6 +42,9 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
         currentPath.startsWith(staffBalanceDefinitionsIndex.url());
     const isAssessmentsActive = currentPath.startsWith(
         staffAssessmentsIndex.url(),
+    );
+    const isPaymentEntryActive = currentPath.startsWith(
+        staffPaymentSubmissionsIndex.url(),
     );
     const isVerificationsActive = currentPath.startsWith(
         staffVerificationsIndex.url(),
@@ -177,6 +181,23 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     }`}
                                 >
                                     Assessments & Balances
+                                </Link>
+                            ) : null}
+                            {account?.canSubmitPaymentsOnBehalf ? (
+                                <Link
+                                    href={staffPaymentSubmissionsIndex.url()}
+                                    aria-current={
+                                        isPaymentEntryActive
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                                        isPaymentEntryActive
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-foreground'
+                                    }`}
+                                >
+                                    Payment Entry
                                 </Link>
                             ) : null}
                             {account?.canVerifyPayments ? (

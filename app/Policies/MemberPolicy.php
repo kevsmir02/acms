@@ -52,4 +52,9 @@ class MemberPolicy
     {
         return $user->hasPermission(Permission::ProvisionAccounts);
     }
+
+    public function submitPaymentOnBehalf(User $user, ?Member $member = null): bool
+    {
+        return $user->hasPermission(Permission::SubmitPaymentsOnBehalf);
+    }
 }
