@@ -14,6 +14,7 @@ use App\Models\PaymentSubmission;
 use App\Models\PaymentSubmissionObligation;
 use App\Models\User;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -194,11 +195,11 @@ class ConfirmPaymentSubmission
                 $confirmedAmounts[] = $allocatedAmount;
             }
 
-            $confirmedTotal = Money::sum($confirmedAmounts);
+            $confirmedTotal = MoneyTotal::sum($confirmedAmounts);
             $submittedAmount = $targetAttempt->submitted_amount;
 
             if (! $confirmedTotal->equals($submittedAmount)) {
-                $variance = $submittedAmount->subtract($confirmedTotal);
+                $variance = MoneyTotal::fromMoney($submittedAmount)->subtract($confirmedTotal);
 
                 if ($variance->isNegative()) {
                     throw ValidationException::withMessages([

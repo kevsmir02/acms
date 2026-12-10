@@ -74,16 +74,18 @@ export function sumMoneyStrings(values: readonly string[]): string | null {
 }
 
 export function formatPhpCurrency(decimalString: string): string {
-    const normalized = normalizeDecimalMoney(decimalString);
+    const trimmed = decimalString.trim();
+    const match = DECIMAL_PATTERN.exec(trimmed);
 
-    if (normalized === null) {
+    if (match === null) {
         return decimalString;
     }
 
-    const isNegative = normalized.startsWith('-');
-    const unsigned = isNegative ? normalized.slice(1) : normalized;
-    const [wholePart = '0', fractionalPart = '00'] = unsigned.split('.');
-    const groupedWhole = wholePart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const isNegative = match[1] === '-';
+    const wholeDigits = match[2].replace(/^0+/, '') || '0';
+    const fractionalPart = (match[3] ?? '').padEnd(2, '0');
+    const isZero = wholeDigits === '0' && fractionalPart === '00';
+    const groupedWhole = wholeDigits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-    return `${isNegative ? '-' : ''}PHP ${groupedWhole}.${fractionalPart}`;
+    return `${isNegative && !isZero ? '-' : ''}PHP ${groupedWhole}.${fractionalPart}`;
 }

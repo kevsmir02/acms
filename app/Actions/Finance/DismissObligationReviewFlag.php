@@ -60,6 +60,8 @@ class DismissObligationReviewFlag
                 'after_amount_owed' => $locked->amount_owed,
                 'before_component_breakdown' => $locked->component_breakdown,
                 'after_component_breakdown' => $locked->component_breakdown,
+                'before_exemption_basis' => $locked->exemption_basis,
+                'after_exemption_basis' => $locked->exemption_basis,
                 'before_status' => $locked->status,
                 'after_status' => $locked->status,
                 'reason' => $trimmedReason,

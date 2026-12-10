@@ -113,6 +113,8 @@ export interface ObligationEventItem {
     occurredAt: string;
     beforeAmountOwed: string;
     afterAmountOwed: string;
+    beforeExemptionBasis: FeeScheduleExemptionMetadata | null;
+    afterExemptionBasis: FeeScheduleExemptionMetadata | null;
     beforeStatus: ObligationStatusValue;
     afterStatus: ObligationStatusValue;
     reason: string;

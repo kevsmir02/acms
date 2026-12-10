@@ -13,6 +13,7 @@ use App\Models\PaymentSubmission;
 use App\Support\Finance\ManilaReportMonth;
 use App\Support\Finance\MultiYearReviewAid;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Carbon\CarbonImmutable;
 
 class MonthlyOutstandingObligationsQuery
@@ -301,7 +302,7 @@ class MonthlyOutstandingObligationsQuery
             $undatedAmounts[] = $undatedObligation->amount_owed;
         }
 
-        $undatedTotal = Money::sum($undatedAmounts);
+        $undatedTotal = MoneyTotal::sum($undatedAmounts);
 
         return [
             'reportCode' => 'FR-03',
@@ -319,17 +320,17 @@ class MonthlyOutstandingObligationsQuery
             'rows' => $rows,
             'summary' => [
                 'totalUnsettledCount' => count($rows),
-                'totalUnsettledAmountTotal' => Money::sum($totalUnsettledAmounts)->toDecimalString(),
+                'totalUnsettledAmountTotal' => MoneyTotal::sum($totalUnsettledAmounts)->toDecimalString(),
                 'unpaidCount' => $unpaidCount,
                 'declinedCount' => $declinedCount,
                 'unpaidWithoutPendingProofCount' => $unpaidCount + $declinedCount,
-                'unpaidWithoutPendingProofAmountTotal' => Money::sum($unpaidWithoutPendingProofAmounts)->toDecimalString(),
+                'unpaidWithoutPendingProofAmountTotal' => MoneyTotal::sum($unpaidWithoutPendingProofAmounts)->toDecimalString(),
                 'awaitingReviewCount' => $awaitingReviewCount,
-                'awaitingReviewAmountTotal' => Money::sum($awaitingReviewAmounts)->toDecimalString(),
+                'awaitingReviewAmountTotal' => MoneyTotal::sum($awaitingReviewAmounts)->toDecimalString(),
                 'duesAssessmentsCount' => $duesAssessmentsCount,
-                'duesAssessmentsAmountTotal' => Money::sum($duesAssessmentsAmounts)->toDecimalString(),
+                'duesAssessmentsAmountTotal' => MoneyTotal::sum($duesAssessmentsAmounts)->toDecimalString(),
                 'historicalBalancesCount' => $historicalBalancesCount,
-                'historicalBalancesAmountTotal' => Money::sum($historicalBalancesAmounts)->toDecimalString(),
+                'historicalBalancesAmountTotal' => MoneyTotal::sum($historicalBalancesAmounts)->toDecimalString(),
                 'monthFilterCounts' => [
                     'allUnsettled' => $monthAllUnsettledCount,
                     'unpaidOrDeclined' => $monthUnpaidOrDeclinedCount,

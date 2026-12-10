@@ -60,6 +60,8 @@ class FlagMemberAssessmentsForReview implements MemberClassificationChangeHook
                 'after_amount_owed' => $obligation->amount_owed,
                 'before_component_breakdown' => $obligation->component_breakdown,
                 'after_component_breakdown' => $obligation->component_breakdown,
+                'before_exemption_basis' => $obligation->exemption_basis,
+                'after_exemption_basis' => $obligation->exemption_basis,
                 'before_status' => $obligation->status,
                 'after_status' => $obligation->status,
                 'reason' => $reason,

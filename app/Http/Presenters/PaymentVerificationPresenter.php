@@ -12,6 +12,7 @@ use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
 use App\Support\Finance\MultiYearReviewAid;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Illuminate\Support\Collection;
 
 class PaymentVerificationPresenter
@@ -78,7 +79,7 @@ class PaymentVerificationPresenter
                 ->all(),
         );
 
-        $claimedTotal = Money::sum(
+        $claimedTotal = MoneyTotal::sum(
             $referencedObligations->map(static fn (Obligation $obligation): Money => $obligation->amount_owed),
         );
 
@@ -165,7 +166,7 @@ class PaymentVerificationPresenter
             ? $currentAttempt->submitted_amount
             : $submission->submitted_amount;
 
-        $claimedTotal = Money::sum(
+        $claimedTotal = MoneyTotal::sum(
             $referencedObligations->map(static fn (Obligation $obligation): Money => $obligation->amount_owed),
         );
 

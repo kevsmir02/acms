@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Rules\ExactMoneyAmount;
 use App\Support\Money\InvalidMoneyAmountException;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
@@ -160,5 +161,63 @@ class MoneyTest extends TestCase
             );
             $this->assertTrue($validator->fails(), sprintf('Expected validation failure for %s', var_export($badValue, true)));
         }
+
+        $overflowValidator = Validator::make(
+            ['amount' => '10000000000.00'],
+            ['amount' => ['required', new ExactMoneyAmount]],
+        );
+        $this->assertTrue($overflowValidator->fails());
+        $this->assertStringContainsString('NUMERIC(12,2)', (string) $overflowValidator->errors()->first('amount'));
+
+        $syntaxValidator = Validator::make(
+            ['amount' => '10.125'],
+            ['amount' => ['required', new ExactMoneyAmount]],
+        );
+        $this->assertTrue($syntaxValidator->fails());
+        $this->assertStringNotContainsString('NUMERIC(12,2)', (string) $syntaxValidator->errors()->first('amount'));
+    }
+
+    public function test_money_total_accumulates_arbitrary_precision_aggregates_above_numeric_12_2_ceiling(): void
+    {
+        $max = Money::fromDecimalString('9999999999.99');
+        $zero = MoneyTotal::zero();
+
+        $this->assertTrue($zero->isZero());
+        $this->assertFalse($zero->isPositive());
+        $this->assertFalse($zero->isNegative());
+        $this->assertSame('0.00', $zero->toDecimalString());
+        $this->assertTrue($zero->equals(Money::zero()));
+
+        $doubleMax = MoneyTotal::sum([$max, $max]);
+        $this->assertSame('19999999999.98', $doubleMax->toDecimalString());
+        $this->assertSame('"19999999999.98"', json_encode($doubleMax));
+        $this->assertSame('19999999999.98', (string) $doubleMax);
+        $this->assertTrue($doubleMax->isPositive());
+        $this->assertFalse($doubleMax->isZero());
+        $this->assertFalse($doubleMax->isNegative());
+
+        $triplePlusCents = $doubleMax
+            ->add($max)
+            ->add(Money::fromDecimalString('0.03'));
+        $this->assertSame('30000000000.00', $triplePlusCents->toDecimalString());
+
+        $negativeVariance = MoneyTotal::fromMoney(Money::fromDecimalString('1000.00'))
+            ->subtract($doubleMax);
+        $this->assertTrue($negativeVariance->isNegative());
+        $this->assertSame('-19999998999.98', $negativeVariance->toDecimalString());
+        $this->assertSame('19999998999.98', $negativeVariance->abs()->toDecimalString());
+
+        $cancelled = $doubleMax
+            ->subtract($max)
+            ->subtract($max);
+        $this->assertTrue($cancelled->isZero());
+        $this->assertSame('0.00', $cancelled->toDecimalString());
+        $this->assertTrue($cancelled->equals(MoneyTotal::zero()));
+        $this->assertTrue($cancelled->equals(Money::zero()));
+
+        $fromSingle = MoneyTotal::fromMoney(Money::fromDecimalString('2900.50'));
+        $this->assertTrue($fromSingle->equals(Money::fromDecimalString('2900.50')));
+        $this->assertFalse($fromSingle->equals(Money::fromDecimalString('2900.51')));
+        $this->assertTrue(MoneyTotal::sum([$fromSingle, Money::fromDecimalString('0.50')])->equals(Money::fromDecimalString('2901.00')));
     }
 }

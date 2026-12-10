@@ -11,6 +11,7 @@ use App\Models\Member;
 use App\Models\MembershipClassification;
 use App\Models\Obligation;
 use App\Models\User;
+use App\Support\Money\InvalidMoneyAmountException;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -36,14 +37,17 @@ class AssignDuesAssessments
             /** @var Collection<int, Obligation> $created */
             $created = DB::transaction(function () use ($actor, $payload): Collection {
                 $schedule = FeeSchedule::query()
-                    ->with(['fiscalYear', 'membershipClassification', 'components'])
-                    ->find($payload['fee_schedule_id']);
+                    ->whereKey($payload['fee_schedule_id'])
+                    ->sharedLock()
+                    ->first();
 
                 if ($schedule === null || ! $schedule->is_active) {
                     throw ValidationException::withMessages([
                         'fee_schedule_id' => 'Select an active fee schedule.',
                     ]);
                 }
+
+                $schedule->load(['fiscalYear', 'membershipClassification', 'components']);
 
                 $componentBreakdown = [];
                 $componentAmounts = [];
@@ -65,7 +69,13 @@ class AssignDuesAssessments
                     ]);
                 }
 
-                $totalAmount = Money::sum($componentAmounts);
+                try {
+                    $totalAmount = Money::sum($componentAmounts);
+                } catch (InvalidMoneyAmountException) {
+                    throw ValidationException::withMessages([
+                        'fee_schedule_id' => 'The combined fee schedule total exceeds the maximum supported NUMERIC(12,2) amount.',
+                    ]);
+                }
                 $exemptionBasis = $this->normalizeExemptionBasis($schedule->exemption_metadata);
 
                 $lockedMembers = $this->lockTargetMembers($schedule, $payload);

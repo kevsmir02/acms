@@ -7,6 +7,7 @@ use App\Enums\PaymentReviewDecision;
 use App\Models\PaymentReviewAttempt;
 use App\Support\Finance\ManilaReportMonth;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Carbon\CarbonImmutable;
 
 class MonthlyRecordedFeeActivityQuery
@@ -187,7 +188,7 @@ class MonthlyRecordedFeeActivityQuery
             ->get(['id', 'submitted_amount']);
 
         $undatedCount = $undatedAttempts->count();
-        $undatedTotal = Money::sum(
+        $undatedTotal = MoneyTotal::sum(
             $undatedAttempts->map(static fn (PaymentReviewAttempt $attempt): Money => $attempt->submitted_amount),
         );
 
@@ -205,7 +206,7 @@ class MonthlyRecordedFeeActivityQuery
                 'pendingAttemptsCount' => $pendingAttemptsCount,
                 'approvedAttemptsCount' => $approvedAttemptsCount,
                 'declinedAttemptsCount' => $declinedAttemptsCount,
-                'recordedAttemptAmountTotal' => Money::sum($attemptAmounts)->toDecimalString(),
+                'recordedAttemptAmountTotal' => MoneyTotal::sum($attemptAmounts)->toDecimalString(),
                 'isRecognizedCollections' => false,
             ],
             'reconciliation' => [
