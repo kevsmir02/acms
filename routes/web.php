@@ -12,6 +12,7 @@ use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
 use App\Http\Controllers\StaffMemberSignInAccountController;
 use App\Http\Controllers\StaffObligationController;
+use App\Http\Controllers\StaffPaymentVerificationController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -123,4 +124,16 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/staff/finance/obligations/{obligation}/void', [StaffObligationController::class, 'void'])
         ->name('staff.finance.obligations.void');
+
+    Route::get('/staff/finance/verifications', [StaffPaymentVerificationController::class, 'index'])
+        ->name('staff.finance.verifications.index');
+
+    Route::get('/staff/finance/verifications/{submission}', [StaffPaymentVerificationController::class, 'show'])
+        ->name('staff.finance.verifications.show');
+
+    Route::post('/staff/finance/verifications/{submission}/confirm', [StaffPaymentVerificationController::class, 'confirm'])
+        ->name('staff.finance.verifications.confirm');
+
+    Route::post('/staff/finance/verifications/{submission}/decline', [StaffPaymentVerificationController::class, 'decline'])
+        ->name('staff.finance.verifications.decline');
 });

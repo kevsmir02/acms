@@ -12,6 +12,7 @@ use Database\Factories\PaymentReviewAttemptFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property Money $submitted_amount
@@ -95,5 +96,11 @@ class PaymentReviewAttempt extends Model
     public function decidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by_user_id');
+    }
+
+    /** @return HasOne<ConfirmedPayment, $this> */
+    public function confirmedPayment(): HasOne
+    {
+        return $this->hasOne(ConfirmedPayment::class, 'payment_review_attempt_id');
     }
 }

@@ -273,3 +273,215 @@ export interface PaymentProofUploadConstraints {
     allowedMimeTypes: string[];
     acceptAttribute: string;
 }
+
+export type PaymentVarianceStateValue = 'exact_match' | 'shortfall' | 'excess';
+
+export type PaymentDeclineReasonValue =
+    | 'unreadable_or_wrong_proof'
+    | 'insufficient_amount'
+    | 'mismatch_or_other';
+
+export interface PaymentDeclineReasonOption {
+    value: PaymentDeclineReasonValue;
+    label: string;
+}
+
+export interface PaymentVerificationVariance {
+    submittedAmount: string;
+    claimedTotalAmount: string;
+    varianceAmount: string;
+    varianceState: PaymentVarianceStateValue;
+    varianceLabel: string;
+}
+
+export interface PaymentVerificationQueueReferencedObligation {
+    obligationId: string;
+    title: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    amountOwed: string;
+}
+
+export interface PaymentVerificationQueueItem {
+    id: string;
+    status: PaymentSubmissionStatusValue;
+    statusLabel: string;
+    submittedByRole: 'member' | 'staff_on_behalf';
+    submittedByRoleLabel: string;
+    member: {
+        id: string;
+        fullName: string;
+        pmaNumber: string | null;
+        membershipClassification: string;
+    };
+    attemptId: string;
+    attemptNumber: number;
+    decision: PaymentReviewDecisionValue;
+    decisionLabel: string;
+    submittedAmount: string;
+    claimedTotalAmount: string;
+    varianceAmount: string;
+    varianceState: PaymentVarianceStateValue;
+    varianceLabel: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    referencedObligationsCount: number;
+    referencedObligationsSummary: PaymentVerificationQueueReferencedObligation[];
+    isSingleYearSettlementAcrossMultiYearArrears: boolean;
+    otherUnpaidObligationsCount: number;
+}
+
+export interface PaymentVerificationAttemptDetail {
+    id: string;
+    attemptNumber: number;
+    isCurrent: boolean;
+    decision: PaymentReviewDecisionValue;
+    decisionLabel: string;
+    submittedByEmail: string | null;
+    submittedByRole: 'member' | 'staff_on_behalf';
+    submittedByRoleLabel: string;
+    submittedAmount: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    decidedByEmail: string | null;
+    decidedAt: string | null;
+    declineReason: PaymentDeclineReasonValue | null;
+    declineReasonLabel: string | null;
+    decisionNotes: string | null;
+    proofUrl: string | null;
+    proofMimeType: string | null;
+    proofSizeBytes: number | null;
+    proofSha256: string | null;
+    proofFileMissing: boolean;
+    claimedObligationsSnapshot: ClaimedObligationSnapshotItem[];
+}
+
+export interface PaymentVerificationReferencedObligation {
+    id: string;
+    title: string;
+    obligationKind: ObligationKindValue;
+    obligationKindLabel: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    amountOwed: string;
+    obligationStatus: ObligationStatusValue;
+    obligationStatusLabel: string;
+    paymentState: MemberObligationDisplayStatusValue;
+    paymentStateLabel: string;
+    isEligibleForConfirmation: boolean;
+}
+
+export interface ConfirmedPaymentAllocationDetail {
+    id: string;
+    obligationId: string;
+    title: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    allocatedAmount: string;
+}
+
+export interface ConfirmedPaymentDetail {
+    id: string;
+    confirmedAmount: string;
+    approvedByEmail: string | null;
+    approvedAt: string | null;
+    approvalDateUnknown: boolean;
+    allocations: ConfirmedPaymentAllocationDetail[];
+}
+
+export interface PaymentVerificationSubmissionDetail {
+    id: string;
+    status: PaymentSubmissionStatusValue;
+    statusLabel: string;
+    canDecide: boolean;
+    submittedByRole: 'member' | 'staff_on_behalf';
+    submittedByRoleLabel: string;
+    submittedAmount: string;
+    transferDate: string | null;
+    createdByEmail: string | null;
+    member: {
+        id: string;
+        fullName: string;
+        pmaNumber: string | null;
+        membershipClassification: string;
+        standing: string;
+        standingLabel: string;
+    } | null;
+    currentAttempt: PaymentVerificationAttemptDetail | null;
+    referencedObligations: PaymentVerificationReferencedObligation[];
+    variance: PaymentVerificationVariance;
+    confirmedPayment: ConfirmedPaymentDetail | null;
+    attempts: PaymentVerificationAttemptDetail[];
+}
+
+export interface ReviewAidObligationItem {
+    id: string;
+    title: string;
+    obligationKind: ObligationKindValue;
+    obligationKindLabel: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    amountOwed: string;
+    paymentState: MemberObligationDisplayStatusValue;
+    paymentStateLabel: string;
+    isReferencedByCurrentSubmission: boolean;
+    confirmedPayment: {
+        confirmedPaymentId: string;
+        allocatedAmount: string;
+        approvedAt: string | null;
+        approvalDateUnknown: boolean;
+    } | null;
+    latestSubmission: {
+        submissionId: string;
+        status: PaymentSubmissionStatusValue;
+        statusLabel: string;
+        submittedAmount: string;
+        attemptNumber: number;
+        declineReasonLabel: string | null;
+    } | null;
+}
+
+export interface ReviewAidGroup {
+    groupKey: string;
+    groupLabel: string;
+    totalOwed: string;
+    unpaidTotal: string;
+    paidCount: number;
+    unpaidCount: number;
+    awaitingReviewCount: number;
+    declinedCount: number;
+    obligations: ReviewAidObligationItem[];
+}
+
+export interface ReviewAidAdvisoryCombination {
+    totalAmount: string;
+    coversMultipleGroups: boolean;
+    includesUnreferencedObligations: boolean;
+    obligations: Array<{
+        id: string;
+        title: string;
+        fiscalYearLabel: string | null;
+        coveredPeriodLabel: string | null;
+        amountOwed: string;
+        isReferencedByCurrentSubmission: boolean;
+    }>;
+}
+
+export interface MultiYearReviewAidData {
+    groups: ReviewAidGroup[];
+    summary: {
+        totalActiveObligationsCount: number;
+        paidCount: number;
+        awaitingReviewCount: number;
+        declinedCount: number;
+        unpaidCount: number;
+        unpaidGroupCount: number;
+        hasMultipleUnpaidYears: boolean;
+        isSingleYearSettlementAcrossMultiYearArrears: boolean;
+        otherUnpaidObligationsCount: number;
+        otherUnpaidAmount: string;
+    };
+    advisoryCombinations: ReviewAidAdvisoryCombination[];
+}

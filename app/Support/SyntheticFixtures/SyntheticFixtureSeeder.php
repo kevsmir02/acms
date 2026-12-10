@@ -33,6 +33,8 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_FINANCE_ASSESSMENTS_EMAIL = 'staff.assessments@synthetic.acms.test';
 
+    public const string STAFF_PAYMENT_VERIFIER_EMAIL = 'staff.verifier@synthetic.acms.test';
+
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
     public const string LEGACY_DATASET = 'synthetic-legacy-2026-12';
@@ -201,6 +203,18 @@ class SyntheticFixtureSeeder
             $financeAssessmentsManager->setConnection($connectionName);
             $financeAssessmentsManager->grantPermission(Permission::BrowseRoster);
             $financeAssessmentsManager->grantPermission(Permission::ManageFinanceAssessments);
+
+            $paymentVerifier = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_PAYMENT_VERIFIER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $paymentVerifier->setConnection($connectionName);
+            $paymentVerifier->grantPermission(Permission::VerifyPayments);
 
             $fiscalYear = FiscalYear::on($connectionName)->firstOrCreate(
                 ['starts_on' => '2025-06-01'],
