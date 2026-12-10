@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Member;
+use App\Models\MembershipClassification;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<Member> */
@@ -37,6 +38,14 @@ class MemberFactory extends Factory
             'legacy_source_collection' => null,
             'legacy_source_record_ref' => null,
         ];
+    }
+
+    public function forClassification(MembershipClassification $classification): static
+    {
+        return $this->state(fn (): array => [
+            'membership_classification_id' => $classification->id,
+            'membership_classification' => $classification->name,
+        ]);
     }
 
     public function withHistoricalProvenance(

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\StaffMemberRosterController;
+use App\Http\Controllers\StaffMembershipClassificationController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -28,4 +29,16 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/members/{member}', [StaffMemberRosterController::class, 'show'])
         ->name('staff.members.show');
+
+    Route::get('/staff/classifications', [StaffMembershipClassificationController::class, 'index'])
+        ->name('staff.classifications.index');
+
+    Route::post('/staff/classifications', [StaffMembershipClassificationController::class, 'store'])
+        ->name('staff.classifications.store');
+
+    Route::patch('/staff/classifications/{classification}', [StaffMembershipClassificationController::class, 'update'])
+        ->name('staff.classifications.update');
+
+    Route::post('/staff/classifications/{classification}/deactivate', [StaffMembershipClassificationController::class, 'deactivate'])
+        ->name('staff.classifications.deactivate');
 });

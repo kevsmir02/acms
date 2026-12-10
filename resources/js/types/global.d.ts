@@ -5,6 +5,7 @@ export interface AuthAccount {
     email: string;
     hasMemberProfile: boolean;
     canBrowseRoster: boolean;
+    canManageClassifications: boolean;
 }
 
 declare module '@inertiajs/core' {

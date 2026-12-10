@@ -41,7 +41,7 @@ class MemberPresenter
             'birthDate' => $member->birth_date?->format('Y-m-d'),
             'fieldOfPractice' => $member->field_of_practice,
             'licenceExpiryDate' => $member->licence_expiry_date?->format('Y-m-d'),
-            'membershipClassification' => $member->membership_classification,
+            'membershipClassification' => $member->membershipClassificationLabel(),
             'designations' => self::designations($member),
         ];
     }
@@ -92,7 +92,7 @@ class MemberPresenter
             'middleName' => $member->middle_name,
             'lastName' => $member->last_name,
             'pmaNumber' => $member->pma_number,
-            'membershipClassification' => $member->membership_classification,
+            'membershipClassification' => $member->membershipClassificationLabel(),
         ];
     }
 
