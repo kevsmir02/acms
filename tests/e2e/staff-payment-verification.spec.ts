@@ -207,6 +207,7 @@ test.describe('Staff payment verification queue, Q13 multi-year review aid, conf
             .getByLabel('Decline notes (optional)')
             .fill('Short by PHP 250.35; please submit exact balance amount.');
         await page.getByRole('button', { name: 'Decline submission' }).click();
+        await page.getByRole('button', { name: 'Confirm decline' }).click();
         await expect(page.getByRole('status')).toContainText(
             'Payment submission has been declined',
         );
@@ -225,9 +226,7 @@ test.describe('Staff payment verification queue, Q13 multi-year review aid, conf
         await page.getByRole('link', { name: 'Review submission' }).click();
         await expect(page).toHaveURL(/\/staff\/finance\/verifications\/\d+$/);
 
-        await expect(
-            page.getByText('Q13 Multi-Year Arrears Notice'),
-        ).toBeVisible();
+        await expect(page.getByText('Multi-Year Arrears Notice')).toBeVisible();
         await expect(page.getByText('FY 2025-2026').first()).toBeVisible();
         await expect(
             page.getByText('Pre-2024 Paper Ledger').first(),

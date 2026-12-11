@@ -310,4 +310,231 @@ class PaymentVerificationQueueAndReviewAidTest extends TestCase
 
         $this->assertSame($unpaid2024->id, $unpaid2024->fresh()?->id);
     }
+
+    public function test_detail_view_exposes_sequential_queue_context_with_wrap_around_and_preserves_status_filter_on_decisions(): void
+    {
+        $verifier = User::factory()->create(['member_id' => null]);
+        $verifier->grantPermission(Permission::VerifyPayments);
+
+        $memberA = Member::factory()->create(['first_name' => 'Ana', 'last_name' => 'Cruz']);
+        $memberUserA = User::factory()->forMember($memberA)->create();
+        $obligationA = Obligation::factory()->create([
+            'member_id' => $memberA->id,
+            'original_amount_owed' => '1500.00',
+            'amount_owed' => '1500.00',
+        ]);
+
+        $memberB = Member::factory()->create(['first_name' => 'Ben', 'last_name' => 'Diaz']);
+        $memberUserB = User::factory()->forMember($memberB)->create();
+        $obligationB = Obligation::factory()->create([
+            'member_id' => $memberB->id,
+            'original_amount_owed' => '2000.00',
+            'amount_owed' => '2000.00',
+        ]);
+
+        $memberC = Member::factory()->create(['first_name' => 'Cara', 'last_name' => 'Luna']);
+        $memberUserC = User::factory()->forMember($memberC)->create();
+        $obligationC = Obligation::factory()->create([
+            'member_id' => $memberC->id,
+            'original_amount_owed' => '2500.00',
+            'amount_owed' => '2500.00',
+        ]);
+
+        $firstCreatedAt = now()->subMinutes(30);
+        $secondCreatedAt = now()->subMinutes(20);
+
+        $sub1 = PaymentSubmission::factory()->create([
+            'member_id' => $memberA->id,
+            'created_by_user_id' => $memberUserA->id,
+            'submitted_amount' => '1500.00',
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+            'created_at' => $firstCreatedAt,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $sub1->id,
+            'obligation_id' => $obligationA->id,
+        ]);
+        $attempt1 = PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $sub1->id,
+            'submitted_by_user_id' => $memberUserA->id,
+            'submitted_amount' => '1500.00',
+            'attempt_number' => 1,
+            'decision' => PaymentReviewDecision::Pending,
+        ]);
+
+        $sub2 = PaymentSubmission::factory()->create([
+            'member_id' => $memberB->id,
+            'created_by_user_id' => $memberUserB->id,
+            'submitted_amount' => '2000.00',
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+            'created_at' => $secondCreatedAt,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $sub2->id,
+            'obligation_id' => $obligationB->id,
+        ]);
+        $priorAttempt2 = PaymentReviewAttempt::factory()
+            ->declined()
+            ->create([
+                'payment_submission_id' => $sub2->id,
+                'submitted_by_user_id' => $memberUserB->id,
+                'submitted_amount' => '2000.00',
+                'attempt_number' => 1,
+                'previous_attempt_id' => null,
+                'is_current' => false,
+                'decided_by_user_id' => $verifier->id,
+            ]);
+        $attempt2 = PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $sub2->id,
+            'submitted_by_user_id' => $memberUserB->id,
+            'submitted_amount' => '2000.00',
+            'attempt_number' => 2,
+            'previous_attempt_id' => $priorAttempt2->id,
+            'is_current' => true,
+            'decision' => PaymentReviewDecision::Pending,
+        ]);
+
+        $sub3 = PaymentSubmission::factory()->create([
+            'member_id' => $memberC->id,
+            'created_by_user_id' => $memberUserC->id,
+            'submitted_amount' => '2500.00',
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+            'created_at' => $secondCreatedAt,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $sub3->id,
+            'obligation_id' => $obligationC->id,
+        ]);
+        $attempt3 = PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $sub3->id,
+            'submitted_by_user_id' => $memberUserC->id,
+            'submitted_amount' => '2500.00',
+            'attempt_number' => 1,
+            'decision' => PaymentReviewDecision::Pending,
+        ]);
+
+        $this->actingAs($verifier)
+            ->get("/staff/finance/verifications/{$sub1->id}?status=all")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('queueContext.returnStatus', 'all')
+                ->where('queueContext.remainingAwaitingReviewCount', 3)
+                ->where('queueContext.otherAwaitingReviewCount', 2)
+                ->where('queueContext.nextAwaitingReview.id', (string) $sub2->id)
+                ->where('queueContext.nextAwaitingReview.memberName', 'Ben Diaz')
+                ->where('queueContext.nextAwaitingReview.submittedAmount', '2000.00')
+                ->where('queueContext.nextAwaitingReview.attemptNumber', 2)
+            );
+
+        $this->actingAs($verifier)
+            ->get("/staff/finance/verifications/{$sub2->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('queueContext.returnStatus', 'awaiting_review')
+                ->where('queueContext.nextAwaitingReview.id', (string) $sub3->id)
+            );
+
+        $this->actingAs($verifier)
+            ->get("/staff/finance/verifications/{$sub3->id}?status=unexpected")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('queueContext.returnStatus', 'awaiting_review')
+                ->where('queueContext.nextAwaitingReview.id', (string) $sub1->id)
+            );
+
+        $this->actingAs($verifier)
+            ->from("/staff/finance/verifications/{$sub1->id}?status=all")
+            ->post("/staff/finance/verifications/{$sub1->id}/confirm?status=all", [
+                'payment_review_attempt_id' => $attempt1->id,
+                'allocations' => [
+                    [
+                        'obligation_id' => $obligationA->id,
+                        'allocated_amount' => '1500.00',
+                    ],
+                ],
+            ])
+            ->assertRedirect("/staff/finance/verifications/{$sub1->id}?status=all")
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($verifier)
+            ->from("/staff/finance/verifications/{$sub2->id}?status=all")
+            ->post("/staff/finance/verifications/{$sub2->id}/decline?status=all", [
+                'payment_review_attempt_id' => $attempt2->id,
+                'decline_reason' => PaymentDeclineReason::UnreadableOrWrongProof->value,
+            ])
+            ->assertRedirect("/staff/finance/verifications/{$sub2->id}?status=all")
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($verifier)
+            ->get("/staff/finance/verifications/{$sub3->id}?status=all")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('queueContext.returnStatus', 'all')
+                ->where('queueContext.remainingAwaitingReviewCount', 1)
+                ->where('queueContext.otherAwaitingReviewCount', 0)
+                ->where('queueContext.nextAwaitingReview', null)
+            );
+
+        $this->actingAs($verifier)
+            ->from("/staff/finance/verifications/{$sub3->id}")
+            ->post("/staff/finance/verifications/{$sub3->id}/confirm", [
+                'payment_review_attempt_id' => $attempt3->id,
+                'allocations' => [
+                    [
+                        'obligation_id' => $obligationC->id,
+                        'allocated_amount' => '2500.00',
+                    ],
+                ],
+            ])
+            ->assertRedirect("/staff/finance/verifications/{$sub3->id}")
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_verification_decision_requests_use_plain_operational_attribute_names_in_validation_errors(): void
+    {
+        $verifier = User::factory()->create(['member_id' => null]);
+        $verifier->grantPermission(Permission::VerifyPayments);
+
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+        $obligation = Obligation::factory()->create(['member_id' => $member->id]);
+
+        $submission = PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $memberUser->id,
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $submission->id,
+            'obligation_id' => $obligation->id,
+        ]);
+        PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $submission->id,
+            'submitted_by_user_id' => $memberUser->id,
+            'decision' => PaymentReviewDecision::Pending,
+        ]);
+
+        $confirmResponse = $this->actingAs($verifier)
+            ->from("/staff/finance/verifications/{$submission->id}")
+            ->post("/staff/finance/verifications/{$submission->id}/confirm", []);
+
+        $confirmResponse->assertRedirect("/staff/finance/verifications/{$submission->id}");
+        $confirmErrors = session('errors');
+        $this->assertNotNull($confirmErrors);
+        $this->assertStringContainsString('payment review attempt', $confirmErrors->first('payment_review_attempt_id'));
+        $this->assertStringNotContainsString('payment_review_attempt_id', $confirmErrors->first('payment_review_attempt_id'));
+        $this->assertStringContainsString('confirmed obligations', $confirmErrors->first('allocations'));
+
+        $declineResponse = $this->actingAs($verifier)
+            ->from("/staff/finance/verifications/{$submission->id}")
+            ->post("/staff/finance/verifications/{$submission->id}/decline", []);
+
+        $declineResponse->assertRedirect("/staff/finance/verifications/{$submission->id}");
+        $declineErrors = session('errors');
+        $this->assertNotNull($declineErrors);
+        $this->assertStringContainsString('payment review attempt', $declineErrors->first('payment_review_attempt_id'));
+        $this->assertStringNotContainsString('payment_review_attempt_id', $declineErrors->first('payment_review_attempt_id'));
+        $this->assertStringContainsString('decline reason', $declineErrors->first('decline_reason'));
+        $this->assertStringNotContainsString('decline_reason', $declineErrors->first('decline_reason'));
+    }
 }

@@ -376,6 +376,20 @@ export interface PaymentVerificationQueueReferencedObligation {
     amountOwed: string;
 }
 
+export interface PaymentVerificationQueueNextItem {
+    id: string;
+    memberName: string;
+    submittedAmount: string;
+    attemptNumber: number;
+}
+
+export interface PaymentVerificationQueueContext {
+    returnStatus: PaymentSubmissionStatusValue | 'all';
+    remainingAwaitingReviewCount: number;
+    otherAwaitingReviewCount: number;
+    nextAwaitingReview: PaymentVerificationQueueNextItem | null;
+}
+
 export interface PaymentVerificationQueueItem {
     id: string;
     status: PaymentSubmissionStatusValue;
