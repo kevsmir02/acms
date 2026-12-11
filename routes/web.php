@@ -5,6 +5,7 @@ use App\Http\Controllers\MemberPaymentSubmissionController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\StaffBalanceDefinitionController;
+use App\Http\Controllers\StaffCogsControlNumberRequestLinkController;
 use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
@@ -197,4 +198,10 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/pma/remittance-filings/{filing}/artifact', [StaffPmaRemittanceFilingController::class, 'artifact'])
         ->name('staff.pma.remittance-filings.artifact');
+
+    Route::post('/staff/pma/remittance-filings/{filing}/cogs-requests', [StaffCogsControlNumberRequestLinkController::class, 'store'])
+        ->name('staff.pma.remittance-filings.cogs-requests.store');
+
+    Route::get('/staff/pma/remittance-filings/{filing}/cogs-requests/{requestLink}', [StaffCogsControlNumberRequestLinkController::class, 'show'])
+        ->name('staff.pma.remittance-filings.cogs-requests.show');
 });

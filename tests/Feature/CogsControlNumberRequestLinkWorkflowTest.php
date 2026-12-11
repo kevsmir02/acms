@@ -1,0 +1,521 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Permission;
+use App\Enums\PmaFilingEvidenceMode;
+use App\Models\CogsControlNumberRequestLink;
+use App\Models\ConfirmedPayment;
+use App\Models\Member;
+use App\Models\Obligation;
+use App\Models\PaymentAllocation;
+use App\Models\PaymentReviewAttempt;
+use App\Models\PaymentSubmission;
+use App\Models\PaymentSubmissionObligation;
+use App\Models\PmaRemittanceFiling;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+use RuntimeException;
+use Tests\TestCase;
+
+class CogsControlNumberRequestLinkWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_authorized_operator_links_evidenced_cogs_request_and_retrieves_provenance_without_external_http_or_mutations(): void
+    {
+        Http::preventStrayRequests();
+        Storage::fake('pma_remittance_filings');
+
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        $recorder = User::factory()->create([
+            'email' => 'pma.recorder@synthetic.acms.test',
+            'member_id' => null,
+        ]);
+        $linker = User::factory()->create([
+            'email' => 'pma.linker@synthetic.acms.test',
+            'member_id' => null,
+        ]);
+        $linker->grantPermission(Permission::ViewPmaRemittanceFilings);
+        $linker->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+        $obligation = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+        ]);
+        $submission = PaymentSubmission::factory()->confirmed()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $memberUser->id,
+            'submitted_amount' => '2900.00',
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $submission->id,
+            'obligation_id' => $obligation->id,
+        ]);
+        $attempt = PaymentReviewAttempt::factory()->approved()->create([
+            'payment_submission_id' => $submission->id,
+            'submitted_by_user_id' => $memberUser->id,
+            'submitted_amount' => '2900.00',
+        ]);
+        $confirmedPayment = ConfirmedPayment::factory()->create([
+            'payment_submission_id' => $submission->id,
+            'payment_review_attempt_id' => $attempt->id,
+            'member_id' => $member->id,
+            'confirmed_amount' => '2900.00',
+        ]);
+        PaymentAllocation::factory()->create([
+            'confirmed_payment_id' => $confirmedPayment->id,
+            'obligation_id' => $obligation->id,
+            'allocated_amount' => '2900.00',
+        ]);
+
+        $pdfBytes = "%PDF-1.4\n%filed-remittance-june\n%%EOF\n";
+        $expectedSha256 = hash('sha256', $pdfBytes);
+
+        $filing = PmaRemittanceFiling::factory()->create([
+            'evidence_mode' => PmaFilingEvidenceMode::PrivateArtifact,
+            'report_reference' => 'PMA-REM-2026-06-001',
+            'remittance_date' => '2026-06-25',
+            'remittance_date_unknown' => false,
+            'filing_date' => '2026-06-28',
+            'filing_date_unknown' => false,
+            'artifact_disk' => 'pma_remittance_filings',
+            'artifact_storage_key' => '11111111-1111-4111-8111-111111111111.pdf',
+            'artifact_original_filename' => 'june-2026-remittance.pdf',
+            'artifact_mime_type' => 'application/pdf',
+            'artifact_size_bytes' => strlen($pdfBytes),
+            'artifact_sha256' => $expectedSha256,
+            'external_custody_location' => null,
+            'external_evidence_reference' => null,
+            'external_reference_attribution' => null,
+            'recorded_by_user_id' => $recorder->id,
+            'recorded_at' => CarbonImmutable::parse('2026-07-01 08:00:00', 'UTC'),
+        ]);
+        $originalFingerprint = $filing->evidence_fingerprint;
+
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-04 14:20:00', 'UTC'));
+
+        try {
+            $response = $this->actingAs($linker)
+                ->from("/staff/pma/remittance-filings/{$filing->id}")
+                ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
+                    'request_reference' => 'COGS-REQ-2026-07-001',
+                    'relationship_evidence_basis' => 'Matched PMA National acknowledgment email dated July 4, 2026 referencing PMA-REM-2026-06-001.',
+                    'external_custody_reference' => 'https://external.invalid/secretariat/cogs-req-2026-07-001',
+                    'relationship_confirmed' => true,
+                    'idempotency_key' => 'cogs-link-op-001',
+                ]);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+
+        $link = CogsControlNumberRequestLink::query()->firstOrFail();
+
+        $response
+            ->assertRedirect("/staff/pma/remittance-filings/{$filing->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($filing->id, $link->pma_remittance_filing_id);
+        $this->assertSame('COGS-REQ-2026-07-001', $link->request_reference);
+        $this->assertSame('cogs-req-2026-07-001', $link->request_reference_normalized);
+        $this->assertSame(
+            'Matched PMA National acknowledgment email dated July 4, 2026 referencing PMA-REM-2026-06-001.',
+            $link->relationship_evidence_basis,
+        );
+        $this->assertSame('https://external.invalid/secretariat/cogs-req-2026-07-001', $link->external_custody_reference);
+        $this->assertTrue($link->relationship_confirmed);
+        $this->assertSame($linker->id, $link->linked_by_user_id);
+        $this->assertSame('2026-07-04T14:20:00+00:00', $link->linked_at->utc()->toIso8601String());
+
+        $this->actingAs($linker)
+            ->get("/staff/pma/remittance-filings/{$filing->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('staff/pma/remittance-filings/show')
+                ->where('filing.id', (string) $filing->id)
+                ->where('filing.artifact.sha256', $expectedSha256)
+                ->has('cogsRequestLinks', 1)
+                ->where('cogsRequestLinks.0.id', (string) $link->id)
+                ->where('cogsRequestLinks.0.requestReference', 'COGS-REQ-2026-07-001')
+                ->where('cogsRequestLinks.0.linkedByEmail', 'pma.linker@synthetic.acms.test')
+                ->where('cogsRequestLinks.0.linkedAt', '2026-07-04T14:20:00+00:00')
+                ->where('cogsRequestLinks.0.externalCustodyReference', 'https://external.invalid/secretariat/cogs-req-2026-07-001')
+            );
+
+        $this->actingAs($linker)
+            ->get("/staff/pma/remittance-filings/{$filing->id}/cogs-requests/{$link->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('staff/pma/remittance-filings/cogs-requests/show')
+                ->where('filing.id', (string) $filing->id)
+                ->where('filing.reportReference', 'PMA-REM-2026-06-001')
+                ->where('requestLink.id', (string) $link->id)
+                ->where('requestLink.requestReference', 'COGS-REQ-2026-07-001')
+                ->where('requestLink.relationshipConfirmed', true)
+                ->where('requestLink.linkedByEmail', 'pma.linker@synthetic.acms.test')
+            );
+
+        Http::assertNothingSent();
+
+        $freshFiling = $filing->fresh();
+        $this->assertSame($expectedSha256, $freshFiling->artifact_sha256);
+        $this->assertSame($originalFingerprint, $freshFiling->evidence_fingerprint);
+        $this->assertSame('2026-07-01T08:00:00+00:00', $freshFiling->recorded_at->utc()->toIso8601String());
+        $this->assertSame($recorder->id, $freshFiling->recorded_by_user_id);
+
+        $this->assertSame('2900.00', $obligation->fresh()->amount_owed->toDecimalString());
+        $this->assertSame('2900.00', $confirmedPayment->fresh()->confirmed_amount->toDecimalString());
+        $this->assertSame(1, PaymentAllocation::query()->count());
+        $this->assertSame(1, PaymentSubmission::query()->count());
+
+        $combinedLogs = implode("\n", $loggedMessages);
+        $this->assertStringNotContainsString('COGS-REQ-2026-07-001', $combinedLogs);
+        $this->assertStringNotContainsString('Matched PMA National acknowledgment', $combinedLogs);
+        $this->assertStringNotContainsString('secretariat/cogs-req', $combinedLogs);
+    }
+
+    public function test_multiple_distinct_cogs_requests_can_be_linked_to_same_filing(): void
+    {
+        $actor = User::factory()->create(['member_id' => null]);
+        $actor->grantPermission(Permission::ViewPmaRemittanceFilings);
+        $actor->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+        $filing = PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-REM-2026-MULTI',
+            'recorded_by_user_id' => $actor->id,
+        ]);
+
+        $this->actingAs($actor)
+            ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-M1',
+                'relationship_evidence_basis' => 'Batch 1 COGS email request logged in Secretariat register.',
+                'external_custody_reference' => null,
+                'relationship_confirmed' => true,
+            ])
+            ->assertRedirect("/staff/pma/remittance-filings/{$filing->id}");
+
+        $this->actingAs($actor)
+            ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-M2',
+                'relationship_evidence_basis' => 'Batch 2 COGS supplemental email request referencing the June filing.',
+                'external_custody_reference' => 'Secretariat Binder 2026-06 Tab 9',
+                'relationship_confirmed' => true,
+            ])
+            ->assertRedirect("/staff/pma/remittance-filings/{$filing->id}");
+
+        $this->assertSame(2, CogsControlNumberRequestLink::query()->where('pma_remittance_filing_id', $filing->id)->count());
+
+        $this->actingAs($actor)
+            ->get("/staff/pma/remittance-filings/{$filing->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('staff/pma/remittance-filings/show')
+                ->has('cogsRequestLinks', 2)
+            );
+    }
+
+    public function test_invalid_missing_bare_url_repetitive_unsafe_scheme_and_unconfirmed_inputs_are_rejected(): void
+    {
+        $actor = User::factory()->create(['member_id' => null]);
+        $actor->grantPermission(Permission::ViewPmaRemittanceFilings);
+        $actor->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+        $filing = PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-REM-2026-06-001',
+            'recorded_by_user_id' => $actor->id,
+        ]);
+
+        $invalidCases = [
+            [
+                'payload' => [
+                    'request_reference' => '   ',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'request_reference',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'https://external.invalid/cogs-request/123',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'request_reference',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'www.external.invalid/cogs/123',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'request_reference',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-010',
+                    'relationship_evidence_basis' => 'Short',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_basis',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-011',
+                    'relationship_evidence_basis' => 'https://external.invalid/cogs-evidence/123',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_basis',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-012',
+                    'relationship_evidence_basis' => 'See https://external.invalid/cogs-evidence/123',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_basis',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-013',
+                    'relationship_evidence_basis' => 'COGS-REQ-2026-07-013',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_basis',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-014',
+                    'relationship_evidence_basis' => 'PMA-REM-2026-06-001',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_basis',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-015',
+                    'relationship_evidence_basis' => 'PMA-REM-2026-06-001 / COGS-REQ-2026-07-015',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_basis',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-016',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
+                    'external_custody_reference' => 'javascript:alert(1)',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'external_custody_reference',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-017',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
+                    'external_custody_reference' => 'data:text/html,<script>alert(1)</script>',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'external_custody_reference',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-018',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
+                    'external_custody_reference' => 'file:///etc/passwd',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'external_custody_reference',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-019',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
+                    'external_custody_reference' => 'ftp://archive.invalid/cogs.pdf',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'external_custody_reference',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-020',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
+                    'relationship_confirmed' => false,
+                ],
+                'errorKey' => 'relationship_confirmed',
+            ],
+        ];
+
+        foreach ($invalidCases as $case) {
+            $this->actingAs($actor)
+                ->from("/staff/pma/remittance-filings/{$filing->id}")
+                ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", $case['payload'])
+                ->assertRedirect("/staff/pma/remittance-filings/{$filing->id}")
+                ->assertSessionHasErrors($case['errorKey']);
+
+            $this->actingAs($actor)
+                ->postJson("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", $case['payload'])
+                ->assertStatus(422)
+                ->assertJsonValidationErrors($case['errorKey']);
+        }
+
+        $this->assertSame(0, CogsControlNumberRequestLink::query()->count());
+    }
+
+    public function test_sequential_replay_preserves_attribution_while_conflicting_evidence_and_cross_filing_conflicts_are_rejected(): void
+    {
+        $firstActor = User::factory()->create(['member_id' => null]);
+        $firstActor->grantPermission(Permission::ViewPmaRemittanceFilings);
+        $firstActor->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+        $secondActor = User::factory()->create(['member_id' => null]);
+        $secondActor->grantPermission(Permission::ViewPmaRemittanceFilings);
+        $secondActor->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+        $filingOne = PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-REM-2026-06-ONE',
+            'recorded_by_user_id' => $firstActor->id,
+        ]);
+
+        $filingTwo = PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-REM-2026-06-TWO',
+            'recorded_by_user_id' => $firstActor->id,
+        ]);
+
+        $originalTime = CarbonImmutable::parse('2026-07-05 09:00:00', 'UTC');
+        CarbonImmutable::setTestNow($originalTime);
+
+        try {
+            $this->actingAs($firstActor)
+                ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                    'request_reference' => 'COGS-REQ-2026-07-100',
+                    'relationship_evidence_basis' => 'Matched PMA email acknowledgment dated July 5, 2026.',
+                    'external_custody_reference' => 'Secretariat Binder 2026-07 Tab 1',
+                    'relationship_confirmed' => true,
+                    'idempotency_key' => 'cogs-idem-100',
+                ])
+                ->assertRedirect("/staff/pma/remittance-filings/{$filingOne->id}");
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+
+        $link = CogsControlNumberRequestLink::query()->firstOrFail();
+
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-05 11:30:00', 'UTC'));
+
+        try {
+            $this->actingAs($secondActor)
+                ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                    'request_reference' => 'COGS-REQ-2026-07-100',
+                    'relationship_evidence_basis' => 'Matched PMA email acknowledgment dated July 5, 2026.',
+                    'external_custody_reference' => 'Secretariat Binder 2026-07 Tab 1',
+                    'relationship_confirmed' => true,
+                    'idempotency_key' => 'cogs-idem-100',
+                ])
+                ->assertRedirect("/staff/pma/remittance-filings/{$filingOne->id}")
+                ->assertSessionHasNoErrors();
+
+            $this->actingAs($secondActor)
+                ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                    'request_reference' => 'COGS-REQ-2026-07-100',
+                    'relationship_evidence_basis' => 'Matched PMA email acknowledgment dated July 5, 2026.',
+                    'external_custody_reference' => 'Secretariat Binder 2026-07 Tab 1',
+                    'relationship_confirmed' => true,
+                    'idempotency_key' => 'cogs-idem-101',
+                ])
+                ->assertRedirect("/staff/pma/remittance-filings/{$filingOne->id}")
+                ->assertSessionHasNoErrors();
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+
+        $this->assertSame(1, CogsControlNumberRequestLink::query()->count());
+        $freshLink = $link->fresh();
+        $this->assertSame($firstActor->id, $freshLink->linked_by_user_id);
+        $this->assertSame($originalTime->toIso8601String(), $freshLink->linked_at->utc()->toIso8601String());
+
+        $this->actingAs($secondActor)
+            ->postJson("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-07-999',
+                'relationship_evidence_basis' => 'Different request sharing the prior idempotency key.',
+                'relationship_confirmed' => true,
+                'idempotency_key' => 'cogs-idem-100',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('idempotency_key');
+
+        $this->actingAs($secondActor)
+            ->postJson("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                'request_reference' => '  cogs-req-2026-07-100  ',
+                'relationship_evidence_basis' => 'Conflicting evidence basis should never overwrite the established link.',
+                'external_custody_reference' => 'Other Binder',
+                'relationship_confirmed' => true,
+                'idempotency_key' => 'cogs-idem-102',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('request_reference');
+
+        $this->actingAs($secondActor)
+            ->postJson("/staff/pma/remittance-filings/{$filingTwo->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-07-100',
+                'relationship_evidence_basis' => 'Matched PMA email acknowledgment dated July 5, 2026.',
+                'external_custody_reference' => 'Secretariat Binder 2026-07 Tab 1',
+                'relationship_confirmed' => true,
+                'idempotency_key' => 'cogs-idem-103',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('request_reference');
+
+        $this->assertSame(1, CogsControlNumberRequestLink::query()->count());
+        $freshLink = $link->fresh();
+        $this->assertSame($filingOne->id, $freshLink->pma_remittance_filing_id);
+        $this->assertSame('Matched PMA email acknowledgment dated July 5, 2026.', $freshLink->relationship_evidence_basis);
+        $this->assertSame('Secretariat Binder 2026-07 Tab 1', $freshLink->external_custody_reference);
+        $this->assertSame($firstActor->id, $freshLink->linked_by_user_id);
+    }
+
+    public function test_simulated_database_failure_leaves_zero_partial_links_and_filing_intact(): void
+    {
+        $actor = User::factory()->create(['member_id' => null]);
+        $actor->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+        $filing = PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-REM-2026-FAIL',
+            'recorded_by_user_id' => $actor->id,
+        ]);
+
+        CogsControlNumberRequestLink::creating(static function (): never {
+            throw new RuntimeException('Simulated PostgreSQL failure while linking COGS request.');
+        });
+
+        try {
+            $this->actingAs($actor)
+                ->withoutExceptionHandling()
+                ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
+                    'request_reference' => 'COGS-REQ-2026-FAIL-1',
+                    'relationship_evidence_basis' => 'Confirmed via Secretariat COGS tracking binder.',
+                    'relationship_confirmed' => true,
+                ]);
+
+            $this->fail('Expected simulated DB failure exception to propagate.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Simulated PostgreSQL failure while linking COGS request.', $exception->getMessage());
+        } finally {
+            CogsControlNumberRequestLink::flushEventListeners();
+        }
+
+        $this->assertSame(0, CogsControlNumberRequestLink::query()->count());
+        $this->assertSame('PMA-REM-2026-FAIL', $filing->fresh()->report_reference);
+    }
+}

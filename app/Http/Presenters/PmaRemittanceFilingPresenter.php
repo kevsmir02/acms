@@ -3,6 +3,7 @@
 namespace App\Http\Presenters;
 
 use App\Enums\PmaFilingEvidenceMode;
+use App\Models\CogsControlNumberRequestLink;
 use App\Models\PmaRemittanceFiling;
 
 class PmaRemittanceFilingPresenter
@@ -26,6 +27,7 @@ class PmaRemittanceFilingPresenter
             'artifactOriginalFilename' => $filing->artifact_original_filename,
             'externalCustodyLocation' => $filing->external_custody_location,
             'externalReferenceAttribution' => $filing->external_reference_attribution,
+            'cogsRequestLinksCount' => (int) ($filing->getAttribute('cogs_request_links_count') ?? 0),
         ];
     }
 
@@ -75,5 +77,26 @@ class PmaRemittanceFilingPresenter
             ],
             PmaFilingEvidenceMode::cases(),
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function cogsRequestLink(CogsControlNumberRequestLink $requestLink): array
+    {
+        return [
+            'id' => (string) $requestLink->id,
+            'filingId' => (string) $requestLink->pma_remittance_filing_id,
+            'requestReference' => $requestLink->request_reference,
+            'relationshipEvidenceBasis' => $requestLink->relationship_evidence_basis,
+            'externalCustodyReference' => $requestLink->external_custody_reference,
+            'relationshipConfirmed' => $requestLink->relationship_confirmed,
+            'linkedAt' => $requestLink->linked_at->utc()->toIso8601String(),
+            'linkedByEmail' => $requestLink->linkedBy?->email,
+            'detailUrl' => route('staff.pma.remittance-filings.cogs-requests.show', [
+                'filing' => $requestLink->pma_remittance_filing_id,
+                'requestLink' => $requestLink->id,
+            ], false),
+        ];
     }
 }
