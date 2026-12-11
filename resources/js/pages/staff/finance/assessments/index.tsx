@@ -64,10 +64,6 @@ interface HistoricalBalanceFormData {
     assigned_date_unknown: boolean;
 }
 
-function defaultAssignedAtIso(): string {
-    return new Date().toISOString().slice(0, 19) + 'Z';
-}
-
 export default function StaffFinanceAssessmentsPage({
     obligations,
     feeScheduleOptions,
@@ -95,7 +91,7 @@ export default function StaffFinanceAssessmentsPage({
         covered_period_label: '',
         provenance_source: provenanceSources[0]?.value ?? 'paper_record',
         provenance_notes: '',
-        assigned_at: defaultAssignedAtIso(),
+        assigned_at: '',
         assigned_date_unknown: false,
     });
 
@@ -159,6 +155,8 @@ export default function StaffFinanceAssessmentsPage({
                     'amount_owed',
                     'covered_period_label',
                     'provenance_notes',
+                    'assigned_at',
+                    'assigned_date_unknown',
                 );
                 balanceForm.setData({
                     ...balanceForm.data,
@@ -166,7 +164,7 @@ export default function StaffFinanceAssessmentsPage({
                     covered_period_label: '',
                     provenance_notes: '',
                     assigned_date_unknown: false,
-                    assigned_at: defaultAssignedAtIso(),
+                    assigned_at: '',
                 });
             },
         });
@@ -624,10 +622,13 @@ export default function StaffFinanceAssessmentsPage({
 
                                 <div className="space-y-1.5">
                                     <Label htmlFor="balance_assigned_at">
-                                        Assigned timestamp (UTC ISO-8601)
+                                        Original assignment date/time
+                                        (Asia/Manila)
                                     </Label>
                                     <Input
                                         id="balance_assigned_at"
+                                        name="assigned_at"
+                                        type="datetime-local"
                                         value={balanceForm.data.assigned_at}
                                         disabled={
                                             balanceForm.data
@@ -639,7 +640,31 @@ export default function StaffFinanceAssessmentsPage({
                                                 event.target.value,
                                             )
                                         }
+                                        aria-invalid={Boolean(
+                                            balanceErrors.assigned_at,
+                                        )}
+                                        aria-describedby={
+                                            balanceErrors.assigned_at
+                                                ? 'balance_assigned_at-hint balance_assigned_at-error'
+                                                : 'balance_assigned_at-hint'
+                                        }
                                     />
+                                    <p
+                                        id="balance_assigned_at-hint"
+                                        className="text-xs text-muted-foreground"
+                                    >
+                                        Enter the historical assignment date and
+                                        time in Asia/Manila, or mark unknown
+                                        below.
+                                    </p>
+                                    {balanceErrors.assigned_at ? (
+                                        <p
+                                            id="balance_assigned_at-error"
+                                            className="text-xs text-destructive"
+                                        >
+                                            {balanceErrors.assigned_at}
+                                        </p>
+                                    ) : null}
                                 </div>
                             </div>
 
@@ -654,9 +679,7 @@ export default function StaffFinanceAssessmentsPage({
                                             ...balanceForm.data,
                                             assigned_date_unknown:
                                                 event.target.checked,
-                                            assigned_at: event.target.checked
-                                                ? ''
-                                                : defaultAssignedAtIso(),
+                                            assigned_at: '',
                                         })
                                     }
                                 />

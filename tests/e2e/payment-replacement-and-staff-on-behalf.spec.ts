@@ -82,6 +82,9 @@ test.describe('Linked replacement review attempts and unified staff-on-behalf pa
             .fill('Pre-2024 Paper Ledger');
         await page.getByLabel('Provenance source').selectOption('paper_record');
         await page
+            .getByLabel('Original assignment date/time (Asia/Manila)')
+            .fill('2023-06-15T09:30');
+        await page
             .getByRole('button', { name: 'Record historical balance' })
             .click();
         await expect(page.getByRole('status')).toContainText(

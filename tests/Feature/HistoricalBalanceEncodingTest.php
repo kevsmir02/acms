@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Finance\EncodeHistoricalBalance;
 use App\Enums\ObligationKind;
 use App\Enums\ObligationProvenanceSource;
 use App\Enums\ObligationStatus;
@@ -10,7 +11,10 @@ use App\Models\BalanceDefinition;
 use App\Models\Member;
 use App\Models\Obligation;
 use App\Models\User;
+use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class HistoricalBalanceEncodingTest extends TestCase
@@ -233,5 +237,216 @@ class HistoricalBalanceEncodingTest extends TestCase
             ->assertSessionHasErrors('legacy_source_dataset');
 
         $this->assertSame(0, Obligation::query()->count());
+    }
+
+    public function test_historical_balance_rejects_blank_assigned_at_and_parses_naive_asia_manila_timestamps_to_utc(): void
+    {
+        $member = Member::factory()->create();
+        $balanceDefinition = BalanceDefinition::factory()->create(['is_active' => true]);
+
+        $operator = User::factory()->create(['member_id' => null]);
+        $operator->grantPermission(Permission::ManageFinanceAssessments);
+
+        foreach (['', '   '] as $blankTimestamp) {
+            $this->actingAs($operator)
+                ->from('/staff/finance/assessments')
+                ->post('/staff/finance/balances', [
+                    'member_id' => (string) $member->id,
+                    'balance_definition_id' => (string) $balanceDefinition->id,
+                    'amount_owed' => '425.50',
+                    'covered_period_label' => '2022 Arrears',
+                    'provenance_source' => 'paper_record',
+                    'assigned_at' => $blankTimestamp,
+                    'assigned_date_unknown' => false,
+                ])
+                ->assertRedirect('/staff/finance/assessments')
+                ->assertSessionHasErrors('assigned_at');
+        }
+
+        $this->assertSame(0, Obligation::query()->count());
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/balances', [
+                'member_id' => (string) $member->id,
+                'balance_definition_id' => (string) $balanceDefinition->id,
+                'amount_owed' => '980.25',
+                'covered_period_label' => '2022 Paper Ledger',
+                'provenance_source' => 'paper_record',
+                'provenance_notes' => 'Entered from May 2022 ledger.',
+                'assigned_at' => '2022-05-15T09:30',
+                'assigned_date_unknown' => false,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $manilaObligation = Obligation::query()
+            ->where('member_id', $member->id)
+            ->where('assigned_date_unknown', false)
+            ->firstOrFail();
+
+        $this->assertSame('980.25', $manilaObligation->amount_owed->toDecimalString());
+        $this->assertSame('980.25', $manilaObligation->original_amount_owed->toDecimalString());
+        $this->assertFalse($manilaObligation->assigned_date_unknown);
+        $this->assertSame('2022-05-15T01:30:00+00:00', $manilaObligation->assigned_at?->utc()->toIso8601String());
+        $this->assertNotNull($manilaObligation->created_at);
+        $this->assertNotSame(
+            $manilaObligation->assigned_at?->utc()->toIso8601String(),
+            $manilaObligation->created_at?->utc()->toIso8601String(),
+        );
+        $this->assertTrue(
+            $manilaObligation->created_at->greaterThan(CarbonImmutable::parse('2025-01-01T00:00:00Z')),
+        );
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/balances', [
+                'member_id' => (string) $member->id,
+                'balance_definition_id' => (string) $balanceDefinition->id,
+                'amount_owed' => '310.00',
+                'covered_period_label' => 'Undated Archive Ledger',
+                'provenance_source' => 'legacy_archive',
+                'assigned_at' => '',
+                'assigned_date_unknown' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $unknownObligation = Obligation::query()
+            ->where('member_id', $member->id)
+            ->where('assigned_date_unknown', true)
+            ->firstOrFail();
+
+        $this->assertNull($unknownObligation->assigned_at);
+        $this->assertTrue($unknownObligation->assigned_date_unknown);
+        $this->assertSame('310.00', $unknownObligation->amount_owed->toDecimalString());
+        $this->assertNotNull($unknownObligation->created_at);
+    }
+
+    public function test_encode_historical_balance_action_enforces_provenance_validation_and_preserves_existing_records(): void
+    {
+        $member = Member::factory()->create();
+        $balanceDefinition = BalanceDefinition::factory()->create(['is_active' => true]);
+
+        $operator = User::factory()->create(['member_id' => null]);
+        $operator->grantPermission(Permission::ManageFinanceAssessments);
+
+        $action = app(EncodeHistoricalBalance::class);
+
+        try {
+            $action->execute($operator, [
+                'member_id' => $member->id,
+                'balance_definition_id' => $balanceDefinition->id,
+                'amount_owed' => Money::fromDecimalString('650.00'),
+                'covered_period_label' => 'Direct Action Missing Timestamp',
+                'provenance_source' => ObligationProvenanceSource::PaperRecord,
+                'provenance_notes' => null,
+                'assigned_at' => null,
+                'assigned_date_unknown' => false,
+                'legacy_source_dataset' => null,
+                'legacy_source_collection' => null,
+                'legacy_source_record_ref' => null,
+            ]);
+            $this->fail('Expected ValidationException when assigned_at is null and assigned_date_unknown is false.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('assigned_at', $exception->errors());
+        }
+
+        try {
+            $action->execute($operator, [
+                'member_id' => $member->id,
+                'balance_definition_id' => $balanceDefinition->id,
+                'amount_owed' => Money::fromDecimalString('650.00'),
+                'covered_period_label' => 'Direct Action Conflicting Timestamp',
+                'provenance_source' => ObligationProvenanceSource::LegacyArchive,
+                'provenance_notes' => null,
+                'assigned_at' => CarbonImmutable::parse('2021-04-01T02:00:00Z'),
+                'assigned_date_unknown' => true,
+                'legacy_source_dataset' => null,
+                'legacy_source_collection' => null,
+                'legacy_source_record_ref' => null,
+            ]);
+            $this->fail('Expected ValidationException when assigned_at is non-null and assigned_date_unknown is true.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('assigned_at', $exception->errors());
+        }
+
+        $this->assertSame(0, Obligation::query()->count());
+
+        $existingDated = $action->execute($operator, [
+            'member_id' => $member->id,
+            'balance_definition_id' => $balanceDefinition->id,
+            'amount_owed' => Money::fromDecimalString('1100.25'),
+            'covered_period_label' => 'Pre-Existing Dated Arrears',
+            'provenance_source' => ObligationProvenanceSource::PaperRecord,
+            'provenance_notes' => 'Original ledger entry 1.',
+            'assigned_at' => CarbonImmutable::parse('2020-07-10T04:00:00Z'),
+            'assigned_date_unknown' => false,
+            'legacy_source_dataset' => null,
+            'legacy_source_collection' => null,
+            'legacy_source_record_ref' => null,
+        ]);
+
+        $existingUnknown = $action->execute($operator, [
+            'member_id' => $member->id,
+            'balance_definition_id' => $balanceDefinition->id,
+            'amount_owed' => Money::fromDecimalString('875.50'),
+            'covered_period_label' => 'Pre-Existing Unknown Date Arrears',
+            'provenance_source' => ObligationProvenanceSource::LegacyArchive,
+            'provenance_notes' => 'Original ledger entry 2.',
+            'assigned_at' => null,
+            'assigned_date_unknown' => true,
+            'legacy_source_dataset' => null,
+            'legacy_source_collection' => null,
+            'legacy_source_record_ref' => null,
+        ]);
+
+        $datedOriginalUpdatedAt = $existingDated->updated_at?->utc()->toIso8601String();
+        $unknownOriginalUpdatedAt = $existingUnknown->updated_at?->utc()->toIso8601String();
+
+        $this->travel(5)->minutes();
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/balances', [
+                'member_id' => (string) $member->id,
+                'balance_definition_id' => (string) $balanceDefinition->id,
+                'amount_owed' => '250.00',
+                'covered_period_label' => 'Rejected Blank Timestamp',
+                'provenance_source' => 'paper_record',
+                'assigned_at' => '',
+                'assigned_date_unknown' => false,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasErrors('assigned_at');
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/balances', [
+                'member_id' => (string) $member->id,
+                'balance_definition_id' => (string) $balanceDefinition->id,
+                'amount_owed' => '320.00',
+                'covered_period_label' => 'New Valid Encoding',
+                'provenance_source' => 'paper_record',
+                'assigned_at' => '2023-08-20T14:45',
+                'assigned_date_unknown' => false,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $existingDated->refresh();
+        $existingUnknown->refresh();
+
+        $this->assertSame('2020-07-10T04:00:00+00:00', $existingDated->assigned_at?->utc()->toIso8601String());
+        $this->assertFalse($existingDated->assigned_date_unknown);
+        $this->assertSame('1100.25', $existingDated->amount_owed->toDecimalString());
+        $this->assertSame('1100.25', $existingDated->original_amount_owed->toDecimalString());
+        $this->assertSame($datedOriginalUpdatedAt, $existingDated->updated_at?->utc()->toIso8601String());
+
+        $this->assertNull($existingUnknown->assigned_at);
+        $this->assertTrue($existingUnknown->assigned_date_unknown);
+        $this->assertSame('875.50', $existingUnknown->amount_owed->toDecimalString());
+        $this->assertSame('875.50', $existingUnknown->original_amount_owed->toDecimalString());
+        $this->assertSame($unknownOriginalUpdatedAt, $existingUnknown->updated_at?->utc()->toIso8601String());
     }
 }

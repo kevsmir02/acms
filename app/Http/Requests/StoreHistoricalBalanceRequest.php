@@ -127,7 +127,7 @@ class StoreHistoricalBalanceRequest extends FormRequest
 
         $assignedDateUnknown = (bool) $validated['assigned_date_unknown'];
         $assignedAt = ! $assignedDateUnknown && isset($validated['assigned_at'])
-            ? CarbonImmutable::parse($validated['assigned_at'])->utc()
+            ? CarbonImmutable::parse($validated['assigned_at'], 'Asia/Manila')->utc()
             : null;
 
         return [
