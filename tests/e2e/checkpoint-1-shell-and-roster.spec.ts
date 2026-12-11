@@ -165,7 +165,13 @@ test.describe('Checkpoint 1 Staff Workspace shell and paginated Member Roster', 
         await expect(
             mobileNav.getByRole('link', { name: 'Members' }),
         ).toBeVisible();
-        await page.getByRole('button', { name: 'Close' }).click();
+        await expect(page.locator('[data-slot="sheet-content"]')).toHaveCSS(
+            'overscroll-behavior',
+            'contain',
+        );
+        await page.keyboard.press('Escape');
+        await expect(mobileNav).toBeHidden();
+        await expect(menuButton).toBeFocused();
     });
 
     test('enforces members.manage without roster.view navigation and denies roster access', async ({
@@ -252,5 +258,93 @@ test.describe('Checkpoint 1 Staff Workspace shell and paginated Member Roster', 
         await expect(
             page.getByRole('heading', { name: 'Member Roster', level: 1 }),
         ).toBeVisible();
+    });
+
+    test('keeps desktop sidebar sticky at viewport height with pinned Member Portal switcher across 25-row scroll', async ({
+        page,
+    }) => {
+        runTinker(
+            [
+                '$regular = App\\Models\\MembershipClassification::activeDefault();',
+                'for ($i = 1; $i <= 28; $i++) {',
+                '  $pad = str_pad((string) $i, 2, "0", STR_PAD_LEFT);',
+                '  App\\Models\\Member::factory()->forClassification($regular)->create([',
+                '    "first_name" => "Synthetic",',
+                '    "middle_name" => null,',
+                '    "last_name" => "Zulu" . $pad,',
+                '    "pma_number" => "PMA-STICKY-" . $pad,',
+                '  ]);',
+                '}',
+                '$dual = App\\Models\\User::query()->where("email", "member.santos@synthetic.acms.test")->firstOrFail();',
+                'foreach (App\\Enums\\Permission::cases() as $permission) {',
+                '  $dual->grantPermission($permission);',
+                '}',
+            ].join(' '),
+        );
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/login');
+        await page
+            .getByLabel('Sign-in email')
+            .fill('member.santos@synthetic.acms.test');
+        await page.getByLabel('Password').fill('AcmsSynthetic!2026');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+
+        await expect(page).toHaveURL(/\/staff\/members$/);
+        await expect(
+            page.getByText('Showing 1–25 of 30 members'),
+        ).toBeVisible();
+
+        const scrollHeight = await page.evaluate(
+            () => document.body.scrollHeight,
+        );
+        expect(scrollHeight).toBeGreaterThan(900);
+
+        const sidebar = page.locator('aside[data-acms-shell-chrome="sidebar"]');
+        await expect(sidebar).toHaveCSS('position', 'sticky');
+        await expect(sidebar).toHaveCSS('top', '0px');
+
+        const sidebarBox = await sidebar.boundingBox();
+        expect(sidebarBox).not.toBeNull();
+        expect(sidebarBox!.height).toBeLessThanOrEqual(900);
+        expect(sidebarBox!.height).toBeGreaterThanOrEqual(899);
+
+        const switcherNav = page.getByRole('navigation', {
+            name: 'Member Portal switcher',
+        });
+        const profileLink = switcherNav.getByRole('link', {
+            name: 'My Profile',
+        });
+        const obligationsLink = switcherNav.getByRole('link', {
+            name: 'My Obligations',
+        });
+
+        for (const link of [profileLink, obligationsLink]) {
+            const box = await link.boundingBox();
+            expect(box).not.toBeNull();
+            expect(box!.y).toBeGreaterThanOrEqual(0);
+            expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+        }
+
+        await page.evaluate(() =>
+            window.scrollTo(0, document.body.scrollHeight),
+        );
+        const scrollY = await page.evaluate(() => window.scrollY);
+        expect(scrollY).toBeGreaterThan(0);
+
+        const scrolledSidebarBox = await sidebar.boundingBox();
+        expect(scrolledSidebarBox).not.toBeNull();
+        expect(Math.abs(scrolledSidebarBox!.y)).toBeLessThanOrEqual(1);
+        expect(scrolledSidebarBox!.height).toBeLessThanOrEqual(900);
+
+        for (const link of [profileLink, obligationsLink]) {
+            const box = await link.boundingBox();
+            expect(box).not.toBeNull();
+            expect(box!.y).toBeGreaterThanOrEqual(0);
+            expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+        }
+
+        await obligationsLink.focus();
+        await expect(obligationsLink).toBeFocused();
     });
 });

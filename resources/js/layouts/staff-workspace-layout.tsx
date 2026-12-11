@@ -103,74 +103,78 @@ function SidebarNavContent({
     );
 
     return (
-        <div className="flex flex-1 flex-col justify-between gap-6 overflow-y-auto px-2.5 py-4">
-            <nav
-                aria-label="Primary navigation"
-                className="flex flex-col gap-5"
-            >
-                {groups.map((group) => (
-                    <div key={group.label} className="space-y-1">
-                        <p
-                            className={
-                                collapsed
-                                    ? 'sr-only'
-                                    : 'px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase'
-                            }
-                        >
-                            {group.label}
-                        </p>
-                        <ul className="space-y-0.5">
-                            {group.items.map((item) => {
-                                const Icon = item.icon;
+        <div className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-4">
+                <nav
+                    aria-label="Primary navigation"
+                    className="flex flex-col gap-5"
+                >
+                    {groups.map((group) => (
+                        <div key={group.label} className="space-y-1">
+                            <p
+                                className={
+                                    collapsed
+                                        ? 'sr-only'
+                                        : 'px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase'
+                                }
+                            >
+                                {group.label}
+                            </p>
+                            <ul className="space-y-0.5">
+                                {group.items.map((item) => {
+                                    const Icon = item.icon;
 
-                                return (
-                                    <li key={item.href}>
-                                        <Link
-                                            href={item.href}
-                                            aria-current={
-                                                item.active ? 'page' : undefined
-                                            }
-                                            aria-label={item.label}
-                                            title={
-                                                collapsed
-                                                    ? item.label
-                                                    : undefined
-                                            }
-                                            onClick={onNavigate}
-                                            className={`flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9 ${
-                                                collapsed
-                                                    ? 'justify-center px-2'
-                                                    : ''
-                                            } ${
-                                                item.active
-                                                    ? 'bg-accent text-accent-foreground'
-                                                    : 'text-foreground/85 hover:bg-muted hover:text-foreground'
-                                            }`}
-                                        >
-                                            <Icon
-                                                className="size-4 shrink-0"
-                                                aria-hidden="true"
-                                            />
-                                            <span
-                                                className={
-                                                    collapsed
-                                                        ? 'sr-only'
-                                                        : 'truncate'
+                                    return (
+                                        <li key={item.href}>
+                                            <Link
+                                                href={item.href}
+                                                aria-current={
+                                                    item.active
+                                                        ? 'page'
+                                                        : undefined
                                                 }
+                                                aria-label={item.label}
+                                                title={
+                                                    collapsed
+                                                        ? item.label
+                                                        : undefined
+                                                }
+                                                onClick={onNavigate}
+                                                className={`flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9 ${
+                                                    collapsed
+                                                        ? 'justify-center px-2'
+                                                        : ''
+                                                } ${
+                                                    item.active
+                                                        ? 'bg-accent text-accent-foreground'
+                                                        : 'text-foreground/85 hover:bg-muted hover:text-foreground'
+                                                }`}
                                             >
-                                                {item.label}
-                                            </span>
-                                        </Link>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </div>
-                ))}
-            </nav>
+                                                <Icon
+                                                    className="size-4 shrink-0"
+                                                    aria-hidden="true"
+                                                />
+                                                <span
+                                                    className={
+                                                        collapsed
+                                                            ? 'sr-only'
+                                                            : 'truncate'
+                                                    }
+                                                >
+                                                    {item.label}
+                                                </span>
+                                            </Link>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    ))}
+                </nav>
+            </div>
 
             {hasMemberProfile ? (
-                <div className="border-t pt-4">
+                <div className="shrink-0 border-t border-[var(--sidebar-border)] bg-[var(--sidebar)] px-2.5 py-3">
                     <p
                         className={
                             collapsed
@@ -386,12 +390,12 @@ export default function StaffWorkspaceLayout({
             <aside
                 data-acms-shell-chrome="sidebar"
                 data-collapsed={sidebarCollapsed ? 'true' : 'false'}
-                className={`hidden shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] lg:flex print:hidden ${
+                className={`hidden shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] lg:sticky lg:top-0 lg:flex lg:h-svh lg:overflow-hidden print:hidden ${
                     sidebarCollapsed ? 'w-16' : 'w-64'
                 }`}
             >
                 <div
-                    className={`flex h-14 items-center border-b border-[var(--sidebar-border)] px-3 ${
+                    className={`flex h-14 shrink-0 items-center border-b border-[var(--sidebar-border)] px-3 ${
                         sidebarCollapsed ? 'justify-center' : 'justify-between'
                     }`}
                 >
@@ -474,9 +478,9 @@ export default function StaffWorkspaceLayout({
                             </SheetTrigger>
                             <SheetContent
                                 side="left"
-                                className="flex flex-col p-0"
+                                className="flex h-full flex-col overflow-hidden p-0"
                             >
-                                <SheetHeader className="border-b px-4 py-3 text-left">
+                                <SheetHeader className="shrink-0 border-b px-4 py-3 text-left">
                                     <SheetTitle className="text-base">
                                         <span translate="no">ACMS</span> Staff
                                         Workspace
