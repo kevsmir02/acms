@@ -141,6 +141,13 @@ test.describe('Batch 2 integrated cross-slice smoke', () => {
         await page.getByRole('button', { name: 'Sign in' }).click();
         await expect(page).toHaveURL(/\/profile$/);
 
+        const mobileMenuButton = page.getByRole('button', {
+            name: 'Open navigation menu',
+        });
+        if (await mobileMenuButton.isVisible()) {
+            await mobileMenuButton.click();
+        }
+
         await page
             .getByRole('navigation', { name: 'Primary navigation' })
             .getByRole('link', { name: 'My Obligations' })

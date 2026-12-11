@@ -316,7 +316,7 @@ class PaymentVerificationQueueAndReviewAidTest extends TestCase
         $verifier = User::factory()->create(['member_id' => null]);
         $verifier->grantPermission(Permission::VerifyPayments);
 
-        $memberA = Member::factory()->create(['first_name' => 'Ana', 'last_name' => 'Cruz']);
+        $memberA = Member::factory()->create(['first_name' => 'Ana', 'middle_name' => null, 'last_name' => 'Cruz']);
         $memberUserA = User::factory()->forMember($memberA)->create();
         $obligationA = Obligation::factory()->create([
             'member_id' => $memberA->id,
@@ -324,7 +324,7 @@ class PaymentVerificationQueueAndReviewAidTest extends TestCase
             'amount_owed' => '1500.00',
         ]);
 
-        $memberB = Member::factory()->create(['first_name' => 'Ben', 'last_name' => 'Diaz']);
+        $memberB = Member::factory()->create(['first_name' => 'Ben', 'middle_name' => null, 'last_name' => 'Diaz']);
         $memberUserB = User::factory()->forMember($memberB)->create();
         $obligationB = Obligation::factory()->create([
             'member_id' => $memberB->id,
@@ -332,7 +332,7 @@ class PaymentVerificationQueueAndReviewAidTest extends TestCase
             'amount_owed' => '2000.00',
         ]);
 
-        $memberC = Member::factory()->create(['first_name' => 'Cara', 'last_name' => 'Luna']);
+        $memberC = Member::factory()->create(['first_name' => 'Cara', 'middle_name' => null, 'last_name' => 'Luna']);
         $memberUserC = User::factory()->forMember($memberC)->create();
         $obligationC = Obligation::factory()->create([
             'member_id' => $memberC->id,

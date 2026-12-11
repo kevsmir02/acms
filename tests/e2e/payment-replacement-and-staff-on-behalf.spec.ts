@@ -148,6 +148,7 @@ test.describe('Linked replacement review attempts and unified staff-on-behalf pa
             .getByLabel('Decline notes (optional)')
             .fill('Short by PHP 400.00; upload full dues transfer slip.');
         await page.getByRole('button', { name: 'Decline submission' }).click();
+        await page.getByRole('button', { name: 'Confirm decline' }).click();
         await expect(page.getByRole('status')).toContainText(
             'Payment submission has been declined',
         );
