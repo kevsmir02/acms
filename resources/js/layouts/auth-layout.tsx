@@ -12,9 +12,9 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
                     <p className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
                         Angeles City Medical Society
                     </p>
-                    <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-                        ACMS Portal
-                    </h1>
+                    <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+                        <span translate="no">ACMS</span> Portal
+                    </p>
                 </header>
                 <main>{children}</main>
             </div>

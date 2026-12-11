@@ -418,7 +418,7 @@ class StaffMemberRosterTest extends TestCase
             ->assertStatus(405);
     }
 
-    public function test_staff_only_operator_lands_on_roster_after_login_and_home_while_dual_role_member_lands_on_profile(): void
+    public function test_staff_only_and_dual_role_operators_land_on_roster_after_login_and_home_while_member_only_lands_on_profile(): void
     {
         $staffOnlyOperator = User::factory()->create([
             'email' => 'staff.only@synthetic.acms.test',
@@ -451,11 +451,11 @@ class StaffMemberRosterTest extends TestCase
         $this->post('/login', [
             'email' => 'dual.role@synthetic.acms.test',
             'password' => 'FreshSecret!2026',
-        ])->assertRedirect('/profile');
+        ])->assertRedirect('/staff/members');
 
         $this->actingAs($dualRoleUser)
             ->get('/')
-            ->assertRedirect('/profile');
+            ->assertRedirect('/staff/members');
 
         $this->actingAs($dualRoleUser)
             ->get('/staff/members')
@@ -466,6 +466,26 @@ class StaffMemberRosterTest extends TestCase
                 ->where('auth.account.canBrowseRoster', true)
                 ->has('members', 1)
             );
+
+        $this->post('/logout')->assertRedirect('/login');
+
+        $memberOnly = Member::factory()->create([
+            'first_name' => 'Marco',
+            'last_name' => 'Reyes',
+        ]);
+        $memberOnlyUser = User::factory()->forMember($memberOnly)->create([
+            'email' => 'member.only@synthetic.acms.test',
+            'password' => 'FreshSecret!2026',
+        ]);
+
+        $this->post('/login', [
+            'email' => 'member.only@synthetic.acms.test',
+            'password' => 'FreshSecret!2026',
+        ])->assertRedirect('/profile');
+
+        $this->actingAs($memberOnlyUser)
+            ->get('/')
+            ->assertRedirect('/profile');
     }
 
     private function assertResponseExcludesProtectedData(TestResponse $response, Member $member): void
