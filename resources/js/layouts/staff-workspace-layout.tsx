@@ -4,6 +4,8 @@ import {
     ChevronRight,
     Database,
     FileBarChart2,
+    FileCheck2,
+    FilePlus2,
     FileText,
     Loader2,
     Menu,
@@ -47,6 +49,10 @@ import {
     index as staffRosterIndex,
 } from '@/routes/staff/members';
 import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migration/reconciliation';
+import {
+    create as createStaffPmaFiling,
+    index as staffPmaFilingsIndex,
+} from '@/routes/staff/pma/remittance-filings';
 
 export type StaffWorkspaceWidth = 'focused' | 'standard' | 'wide';
 
@@ -346,6 +352,23 @@ export default function StaffWorkspaceLayout({
         });
     }
 
+    const certificatesItems: SidebarNavItem[] = [];
+    if (account?.canViewPmaRemittanceFilings) {
+        certificatesItems.push({
+            label: 'PMA Filings',
+            href: staffPmaFilingsIndex.url(),
+            active: currentPath.startsWith(staffPmaFilingsIndex.url()),
+            icon: FileCheck2,
+        });
+    } else if (account?.canRecordPmaRemittanceFilings) {
+        certificatesItems.push({
+            label: 'Record PMA Filing',
+            href: createStaffPmaFiling.url(),
+            active: currentPath === createStaffPmaFiling.url(),
+            icon: FilePlus2,
+        });
+    }
+
     const administrationItems: SidebarNavItem[] = [];
     if (account?.canManageFinanceSchedules) {
         administrationItems.push({
@@ -372,6 +395,7 @@ export default function StaffWorkspaceLayout({
     const navGroups: SidebarNavGroup[] = [
         { label: 'Membership', items: membershipItems },
         { label: 'Finance', items: financeItems },
+        { label: 'Certificates', items: certificatesItems },
         { label: 'Administration', items: administrationItems },
     ].filter((group) => group.items.length > 0);
 

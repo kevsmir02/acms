@@ -16,6 +16,7 @@ use App\Http\Controllers\StaffMemberSignInAccountController;
 use App\Http\Controllers\StaffObligationController;
 use App\Http\Controllers\StaffPaymentSubmissionController;
 use App\Http\Controllers\StaffPaymentVerificationController;
+use App\Http\Controllers\StaffPmaRemittanceFilingController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -181,4 +182,19 @@ Route::middleware('auth')->group(function (): void {
         ->whereNumber('batch')
         ->whereNumber('discrepancy')
         ->name('staff.migration.reconciliation.dispositions.store');
+
+    Route::get('/staff/pma/remittance-filings', [StaffPmaRemittanceFilingController::class, 'index'])
+        ->name('staff.pma.remittance-filings.index');
+
+    Route::get('/staff/pma/remittance-filings/create', [StaffPmaRemittanceFilingController::class, 'create'])
+        ->name('staff.pma.remittance-filings.create');
+
+    Route::post('/staff/pma/remittance-filings', [StaffPmaRemittanceFilingController::class, 'store'])
+        ->name('staff.pma.remittance-filings.store');
+
+    Route::get('/staff/pma/remittance-filings/{filing}', [StaffPmaRemittanceFilingController::class, 'show'])
+        ->name('staff.pma.remittance-filings.show');
+
+    Route::get('/staff/pma/remittance-filings/{filing}/artifact', [StaffPmaRemittanceFilingController::class, 'artifact'])
+        ->name('staff.pma.remittance-filings.artifact');
 });

@@ -268,6 +268,30 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertFalse($reconciliationReviewer->hasPermission(Permission::ViewFinancialReports));
         $this->assertNull($reconciliationReviewer->member_id);
 
+        $pmaFilingRecorder = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_PMA_FILING_RECORDER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($pmaFilingRecorder->isActivated());
+        $this->assertTrue($pmaFilingRecorder->hasPermission(Permission::ViewPmaRemittanceFilings));
+        $this->assertTrue($pmaFilingRecorder->hasPermission(Permission::RecordPmaRemittanceFilings));
+        $this->assertTrue($pmaFilingRecorder->hasPermission(Permission::LinkCogsControlNumberRequests));
+        $this->assertFalse($pmaFilingRecorder->hasPermission(Permission::BrowseRoster));
+        $this->assertFalse($pmaFilingRecorder->hasPermission(Permission::ViewFinancialReports));
+        $this->assertNull($pmaFilingRecorder->member_id);
+
+        $pmaFilingReviewer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_PMA_FILING_REVIEWER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($pmaFilingReviewer->isActivated());
+        $this->assertTrue($pmaFilingReviewer->hasPermission(Permission::ViewPmaRemittanceFilings));
+        $this->assertFalse($pmaFilingReviewer->hasPermission(Permission::RecordPmaRemittanceFilings));
+        $this->assertFalse($pmaFilingReviewer->hasPermission(Permission::LinkCogsControlNumberRequests));
+        $this->assertFalse($pmaFilingReviewer->hasPermission(Permission::BrowseRoster));
+        $this->assertFalse($pmaFilingReviewer->hasPermission(Permission::ViewFinancialReports));
+        $this->assertNull($pmaFilingReviewer->member_id);
+
         $outsider = User::query()
             ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
             ->firstOrFail();
@@ -283,7 +307,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(13, User::query()->count());
+        $this->assertSame(15, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -318,7 +342,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(13, User::on('pgsql')->count());
+            $this->assertSame(15, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());
