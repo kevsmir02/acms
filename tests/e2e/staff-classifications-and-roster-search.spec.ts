@@ -34,9 +34,7 @@ test.describe('Staff classification catalogue and roster search smoke', () => {
         const nav = page.getByRole('navigation', {
             name: 'Primary navigation',
         });
-        await expect(
-            nav.getByRole('link', { name: 'Member Roster' }),
-        ).toBeVisible();
+        await expect(nav.getByRole('link', { name: 'Members' })).toBeVisible();
         const classificationsNavLink = nav.getByRole('link', {
             name: 'Classifications',
         });
@@ -126,7 +124,7 @@ test.describe('Staff classification catalogue and roster search smoke', () => {
         );
         await expect(lifePastPresidentRow).toContainText('Inactive');
 
-        await nav.getByRole('link', { name: 'Member Roster' }).click();
+        await nav.getByRole('link', { name: 'Members' }).click();
         await expect(page).toHaveURL(/\/staff\/members$/);
 
         const elenaRow = page.locator('tbody tr', {

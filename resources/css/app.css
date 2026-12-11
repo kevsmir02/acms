@@ -4,10 +4,110 @@
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/inter-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/inter-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/inter-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/inter-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'IBM Plex Sans';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'IBM Plex Sans';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'IBM Plex Sans';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'IBM Plex Sans';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/ibm-plex-sans-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-latin-400-normal.woff2')
+        format('woff2');
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-latin-500-normal.woff2')
+        format('woff2');
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-latin-600-normal.woff2')
+        format('woff2');
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-latin-700-normal.woff2')
+        format('woff2');
+}
+
 @theme {
     --font-sans:
-        ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-        Roboto, 'Helvetica Neue', Arial, sans-serif;
+        'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -35,26 +135,86 @@
 }
 
 :root {
-    --background: oklch(0.99 0 0);
-    --foreground: oklch(0.145 0 0);
+    --brand-primary: oklch(0.32 0.065 248);
+    --brand-primary-foreground: oklch(0.99 0 0);
+    --brand-accent: oklch(0.95 0.015 248);
+    --brand-accent-foreground: oklch(0.24 0.045 248);
+    --brand-ring: oklch(0.45 0.09 248);
+    --brand-surface-tint: oklch(0.975 0.006 248);
+
+    --background: oklch(0.985 0.003 248);
+    --foreground: oklch(0.16 0.015 248);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.16 0.015 248);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.24 0.04 245);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.96 0.005 245);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.965 0 0);
-    --muted-foreground: oklch(0.46 0 0);
-    --accent: oklch(0.95 0.01 245);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.54 0.22 27.325);
-    --destructive-foreground: oklch(0.985 0 0);
-    --border: oklch(0.9 0 0);
-    --input: oklch(0.88 0 0);
-    --ring: oklch(0.45 0.08 245);
+    --popover-foreground: oklch(0.16 0.015 248);
+    --primary: var(--brand-primary);
+    --primary-foreground: var(--brand-primary-foreground);
+    --secondary: oklch(0.955 0.006 248);
+    --secondary-foreground: oklch(0.22 0.015 248);
+    --muted: oklch(0.958 0.005 248);
+    --muted-foreground: oklch(0.42 0.012 248);
+    --accent: var(--brand-accent);
+    --accent-foreground: var(--brand-accent-foreground);
+    --destructive: oklch(0.49 0.2 25);
+    --destructive-foreground: oklch(0.99 0 0);
+    --border: oklch(0.89 0.008 248);
+    --input: oklch(0.84 0.01 248);
+    --ring: var(--brand-ring);
     --radius: 0.5rem;
+
+    --sidebar: oklch(0.995 0.002 248);
+    --sidebar-foreground: oklch(0.18 0.015 248);
+    --sidebar-border: oklch(0.9 0.008 248);
+
+    --status-success-bg: oklch(0.955 0.032 152);
+    --status-success-border: oklch(0.84 0.065 152);
+    --status-success-text: oklch(0.32 0.085 152);
+
+    --status-info-bg: oklch(0.955 0.028 244);
+    --status-info-border: oklch(0.84 0.06 244);
+    --status-info-text: oklch(0.34 0.09 244);
+
+    --status-warning-bg: oklch(0.96 0.045 82);
+    --status-warning-border: oklch(0.84 0.09 78);
+    --status-warning-text: oklch(0.37 0.085 68);
+
+    --status-danger-bg: oklch(0.955 0.032 24);
+    --status-danger-border: oklch(0.84 0.075 24);
+    --status-danger-text: oklch(0.41 0.14 24);
+
+    --status-neutral-bg: oklch(0.952 0.005 248);
+    --status-neutral-border: oklch(0.86 0.008 248);
+    --status-neutral-text: oklch(0.35 0.014 248);
+
+    --container-focused: 48rem;
+    --container-standard: 68rem;
+    --container-wide: 88rem;
+}
+
+html {
+    color-scheme: light;
+    touch-action: manipulation;
+}
+
+html[data-acms-font='ibm-plex-sans'] {
+    --font-sans:
+        'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system,
+        BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+        sans-serif;
+}
+
+html[data-acms-font='plus-jakarta-sans'] {
+    --font-sans:
+        'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system,
+        BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+        sans-serif;
+}
+
+@media (pointer: fine) {
+    html {
+        overscroll-behavior: none;
+    }
 }
 
 @layer base {
@@ -74,15 +234,10 @@
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-    }
+.tabular-nums,
+td[data-numeric],
+th[data-numeric] {
+    font-variant-numeric: tabular-nums;
 }
 
 @media print {
@@ -96,6 +251,10 @@
         color: #000000 !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+    }
+
+    [data-acms-shell-chrome] {
+        display: none !important;
     }
 
     thead {
