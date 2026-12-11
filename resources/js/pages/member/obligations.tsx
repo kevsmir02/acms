@@ -36,6 +36,7 @@ import {
     formatCurrencyNbsp,
     formatDateOnly,
     formatManilaDateTime,
+    formatObligationPeriod,
 } from '@/lib/format';
 import { sumMoneyStrings } from '@/lib/money';
 import {
@@ -43,7 +44,6 @@ import {
     store as storePaymentSubmission,
 } from '@/routes/member/payment-submissions';
 import type {
-    ClaimedObligationSnapshotItem,
     MemberObligationGroup,
     MemberObligationItem,
     MemberObligationsSummary,
@@ -68,38 +68,6 @@ interface PaymentSubmissionFormData {
     submitted_amount: string;
     transfer_date: string;
     proof_file: File | null;
-}
-
-function formatObligationPeriod(obligation: MemberObligationItem): string {
-    if (
-        obligation.fiscalYearLabel &&
-        obligation.coveredPeriodLabel &&
-        obligation.fiscalYearLabel !== obligation.coveredPeriodLabel
-    ) {
-        return `${obligation.fiscalYearLabel} · ${obligation.coveredPeriodLabel}`;
-    }
-
-    return (
-        obligation.fiscalYearLabel ??
-        obligation.coveredPeriodLabel ??
-        'Unassigned period'
-    );
-}
-
-function formatClaimedObligationPeriod(
-    item: ClaimedObligationSnapshotItem,
-): string {
-    if (
-        item.fiscalYearLabel &&
-        item.coveredPeriodLabel &&
-        item.fiscalYearLabel !== item.coveredPeriodLabel
-    ) {
-        return `${item.fiscalYearLabel} · ${item.coveredPeriodLabel}`;
-    }
-
-    return (
-        item.fiscalYearLabel ?? item.coveredPeriodLabel ?? 'Unassigned period'
-    );
 }
 
 function isGroupSettled(group: MemberObligationGroup): boolean {
@@ -178,6 +146,9 @@ export default function MemberObligationsPage({
         return matched ? matched.submissionId : null;
     });
 
+    const [replaceOrigin, setReplaceOrigin] = useState<'top' | 'history'>(
+        'top',
+    );
     const [autoFocusReplacement, setAutoFocusReplacement] = useState(false);
     const [isReplacementDirty, setIsReplacementDirty] = useState(false);
 
@@ -272,9 +243,13 @@ export default function MemberObligationsPage({
 
     const openReplacementForm = (
         submissionId: string,
+        origin: 'top' | 'history',
         triggerElement: HTMLElement | null,
     ) => {
-        if (replacingSubmissionId === submissionId) {
+        if (
+            replacingSubmissionId === submissionId &&
+            replaceOrigin === origin
+        ) {
             focusReplacementContainer(submissionId);
 
             return;
@@ -289,6 +264,7 @@ export default function MemberObligationsPage({
         }
 
         lastReplaceTriggerRef.current = triggerElement;
+        setReplaceOrigin(origin);
         setIsReplacementDirty(false);
         setAutoFocusReplacement(true);
         setReplacingSubmissionId(submissionId);
@@ -303,6 +279,7 @@ export default function MemberObligationsPage({
             return;
         }
 
+        const targetOrigin = replaceOrigin;
         setReplacingSubmissionId(null);
         setIsReplacementDirty(false);
         setAutoFocusReplacement(false);
@@ -321,9 +298,12 @@ export default function MemberObligationsPage({
                 return;
             }
 
-            const fallbackTrigger = document.querySelector<HTMLElement>(
-                `[data-replace-trigger="${submissionId}"]`,
-            );
+            const selector =
+                targetOrigin === 'history'
+                    ? `[data-replace-history-trigger="${submissionId}"]`
+                    : `[data-replace-trigger="${submissionId}"]`;
+            const fallbackTrigger =
+                document.querySelector<HTMLElement>(selector);
             fallbackTrigger?.focus();
         });
     };
@@ -466,9 +446,10 @@ export default function MemberObligationsPage({
                         <CardContent className="space-y-3">
                             {replaceableDeclinedSubmissions.map(
                                 (submission) => {
-                                    const isReplacing =
+                                    const isReplacingTop =
                                         replacingSubmissionId ===
-                                        submission.submissionId;
+                                            submission.submissionId &&
+                                        replaceOrigin === 'top';
 
                                     return (
                                         <div
@@ -476,97 +457,146 @@ export default function MemberObligationsPage({
                                             data-declined-guidance-item={
                                                 submission.submissionId
                                             }
-                                            className="flex flex-col gap-3 rounded-lg border border-[var(--status-danger-border)] bg-background p-4 sm:flex-row sm:items-start sm:justify-between"
+                                            className="rounded-lg border border-[var(--status-danger-border)] bg-background p-4"
                                         >
-                                            <div className="min-w-0 space-y-1.5">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <h3 className="text-sm font-semibold text-foreground">
-                                                        Submission Ref #
-                                                        {
-                                                            submission.submissionId
-                                                        }{' '}
-                                                        · Attempt #
-                                                        {
-                                                            submission.attemptNumber
-                                                        }
-                                                    </h3>
-                                                    <PaymentSubmissionStatusBadge
-                                                        status={
-                                                            submission.status
-                                                        }
-                                                        label={
-                                                            submission.statusLabel
-                                                        }
-                                                    />
-                                                </div>
+                                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                                <div className="min-w-0 space-y-1.5">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <h3 className="text-sm font-semibold text-foreground">
+                                                            Submission Ref #
+                                                            {
+                                                                submission.submissionId
+                                                            }{' '}
+                                                            · Attempt #
+                                                            {
+                                                                submission.attemptNumber
+                                                            }
+                                                        </h3>
+                                                        <PaymentSubmissionStatusBadge
+                                                            status={
+                                                                submission.status
+                                                            }
+                                                            label={
+                                                                submission.statusLabel
+                                                            }
+                                                        />
+                                                    </div>
 
-                                                <p className="text-xs text-muted-foreground tabular-nums">
-                                                    Submitted amount:{' '}
-                                                    <span className="font-medium text-foreground">
-                                                        {formatCurrencyNbsp(
-                                                            submission.submittedAmount,
-                                                        )}
-                                                    </span>
-                                                    {submission.transferDate
-                                                        ? ` · Transfer date ${formatDateOnly(submission.transferDate)}`
-                                                        : ''}
-                                                </p>
-
-                                                <p className="text-xs text-muted-foreground">
-                                                    Covers:{' '}
-                                                    {submission.claimedObligations
-                                                        .map(
-                                                            (item) =>
-                                                                `${item.title} (${formatClaimedObligationPeriod(item)}) — ${formatCurrencyNbsp(item.amountOwed)}`,
-                                                        )
-                                                        .join(', ')}
-                                                </p>
-
-                                                {submission.declineReasonLabel ? (
-                                                    <p className="text-xs font-medium text-[var(--status-danger-text)]">
-                                                        Decline reason:{' '}
-                                                        {
-                                                            submission.declineReasonLabel
-                                                        }
-                                                        {submission.decisionNotes
-                                                            ? ` — ${submission.decisionNotes}`
+                                                    <p className="text-xs text-muted-foreground tabular-nums">
+                                                        Submitted amount:{' '}
+                                                        <span className="font-medium text-foreground">
+                                                            {formatCurrencyNbsp(
+                                                                submission.submittedAmount,
+                                                            )}
+                                                        </span>
+                                                        {submission.transferDate
+                                                            ? ` · Transfer date ${formatDateOnly(submission.transferDate)}`
                                                             : ''}
                                                     </p>
-                                                ) : submission.decisionNotes ? (
-                                                    <p className="text-xs font-medium text-[var(--status-danger-text)]">
-                                                        Verifier note:{' '}
-                                                        {
-                                                            submission.decisionNotes
-                                                        }
+
+                                                    <p className="text-xs text-muted-foreground">
+                                                        Covers:{' '}
+                                                        {submission.claimedObligations
+                                                            .map(
+                                                                (item) =>
+                                                                    `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)}) — ${formatCurrencyNbsp(item.amountOwed)}`,
+                                                            )
+                                                            .join(', ')}
                                                     </p>
-                                                ) : null}
+
+                                                    {submission.declineReasonLabel ? (
+                                                        <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                                                            Decline reason:{' '}
+                                                            {
+                                                                submission.declineReasonLabel
+                                                            }
+                                                            {submission.decisionNotes
+                                                                ? ` — ${submission.decisionNotes}`
+                                                                : ''}
+                                                        </p>
+                                                    ) : submission.decisionNotes ? (
+                                                        <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                                                            Verifier note:{' '}
+                                                            {
+                                                                submission.decisionNotes
+                                                            }
+                                                        </p>
+                                                    ) : null}
+                                                </div>
+
+                                                <div className="shrink-0">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        data-replace-trigger={
+                                                            submission.submissionId
+                                                        }
+                                                        aria-expanded={
+                                                            isReplacingTop
+                                                        }
+                                                        aria-controls={
+                                                            isReplacingTop
+                                                                ? `replacement-form-${submission.submissionId}`
+                                                                : undefined
+                                                        }
+                                                        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                                                        onClick={(event) =>
+                                                            openReplacementForm(
+                                                                submission.submissionId,
+                                                                'top',
+                                                                event.currentTarget,
+                                                            )
+                                                        }
+                                                    >
+                                                        Upload replacement proof
+                                                    </Button>
+                                                </div>
                                             </div>
 
-                                            <div className="shrink-0">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    data-replace-trigger={
-                                                        submission.submissionId
+                                            {isReplacingTop ? (
+                                                <ReplacementProofForm
+                                                    submission={submission}
+                                                    selectableObligations={
+                                                        selectableObligations
                                                     }
-                                                    aria-expanded={isReplacing}
-                                                    aria-controls={
-                                                        isReplacing
-                                                            ? `replacement-form-${submission.submissionId}`
-                                                            : undefined
+                                                    uploadConstraints={
+                                                        uploadConstraints
                                                     }
-                                                    className="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                                                    onClick={(event) =>
-                                                        openReplacementForm(
+                                                    actionUrl={replacePaymentSubmission.url(
+                                                        submission.submissionId,
+                                                    )}
+                                                    submitLabel="Submit replacement proof"
+                                                    headingLevel="h3"
+                                                    autoFocus={
+                                                        autoFocusReplacement
+                                                    }
+                                                    onDirtyChange={
+                                                        handleDirtyChange
+                                                    }
+                                                    onBeforeSubmit={
+                                                        bypassNextNavigation
+                                                    }
+                                                    onCancel={() =>
+                                                        closeReplacementForm(
                                                             submission.submissionId,
-                                                            event.currentTarget,
+                                                            {
+                                                                restoreFocus: true,
+                                                                confirmIfDirty: true,
+                                                            },
                                                         )
                                                     }
-                                                >
-                                                    Upload replacement proof
-                                                </Button>
-                                            </div>
+                                                    onSuccess={() =>
+                                                        closeReplacementForm(
+                                                            submission.submissionId,
+                                                            {
+                                                                restoreFocus: false,
+                                                                confirmIfDirty: false,
+                                                            },
+                                                        )
+                                                    }
+                                                />
+                                            ) : null}
                                         </div>
                                     );
                                 },
@@ -653,7 +683,8 @@ export default function MemberObligationsPage({
                                                     <p className="text-xs text-muted-foreground">
                                                         Period:{' '}
                                                         {formatObligationPeriod(
-                                                            obligation,
+                                                            obligation.fiscalYearLabel,
+                                                            obligation.coveredPeriodLabel,
                                                         )}
                                                     </p>
                                                 </div>
@@ -725,7 +756,7 @@ export default function MemberObligationsPage({
                                                                 }
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                className="font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                                className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
                                                             >
                                                                 View uploaded
                                                                 proof
@@ -797,7 +828,17 @@ export default function MemberObligationsPage({
                                     </Alert>
                                 ) : null}
 
-                                <fieldset className="space-y-3">
+                                <fieldset
+                                    aria-invalid={Boolean(
+                                        form.errors.obligation_ids,
+                                    )}
+                                    aria-describedby={
+                                        form.errors.obligation_ids
+                                            ? 'obligation_ids-error'
+                                            : undefined
+                                    }
+                                    className="space-y-3"
+                                >
                                     <legend className="text-sm font-medium text-foreground">
                                         Obligations covered by this transfer
                                     </legend>
@@ -811,7 +852,8 @@ export default function MemberObligationsPage({
                                                     );
                                                 const periodText =
                                                     formatObligationPeriod(
-                                                        obligation,
+                                                        obligation.fiscalYearLabel,
+                                                        obligation.coveredPeriodLabel,
                                                     );
 
                                                 return (
@@ -830,6 +872,16 @@ export default function MemberObligationsPage({
                                                                 }
                                                                 checked={
                                                                     checked
+                                                                }
+                                                                aria-invalid={Boolean(
+                                                                    form.errors
+                                                                        .obligation_ids,
+                                                                )}
+                                                                aria-describedby={
+                                                                    form.errors
+                                                                        .obligation_ids
+                                                                        ? 'obligation_ids-error'
+                                                                        : undefined
                                                                 }
                                                                 onChange={() =>
                                                                     toggleObligation(
@@ -905,6 +957,7 @@ export default function MemberObligationsPage({
 
                                     {form.errors.obligation_ids ? (
                                         <p
+                                            id="obligation_ids-error"
                                             role="alert"
                                             className="text-sm text-destructive"
                                         >
@@ -1060,9 +1113,10 @@ export default function MemberObligationsPage({
                     <Card>
                         <CardContent className="space-y-3 pt-6">
                             {submissions.map((submission) => {
-                                const isReplacing =
+                                const isReplacingHistory =
                                     replacingSubmissionId ===
-                                    submission.submissionId;
+                                        submission.submissionId &&
+                                    replaceOrigin === 'history';
 
                                 return (
                                     <article
@@ -1095,23 +1149,20 @@ export default function MemberObligationsPage({
                                                         decision={
                                                             submission.decision
                                                         }
-                                                        label={`Attempt #${submission.attemptNumber} · ${
-                                                            submission.decision ===
-                                                            'approved'
-                                                                ? 'Approved'
-                                                                : submission.decision ===
-                                                                    'declined'
-                                                                  ? 'Declined'
-                                                                  : 'Pending'
-                                                        }`}
                                                     />
+                                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                                        Attempt #
+                                                        {
+                                                            submission.attemptNumber
+                                                        }
+                                                    </span>
                                                 </div>
                                                 <p className="text-xs text-muted-foreground">
                                                     Covers:{' '}
                                                     {submission.claimedObligations
                                                         .map(
                                                             (item) =>
-                                                                `${item.title} (${formatClaimedObligationPeriod(item)})`,
+                                                                `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)})`,
                                                         )
                                                         .join(', ')}
                                                 </p>
@@ -1149,15 +1200,20 @@ export default function MemberObligationsPage({
                                                     </a>
                                                 ) : null}
                                                 {submission.canReplace &&
-                                                !isReplacing ? (
+                                                !isReplacingHistory ? (
                                                     <Button
                                                         type="button"
                                                         variant="outline"
                                                         size="sm"
+                                                        data-replace-history-trigger={
+                                                            submission.submissionId
+                                                        }
+                                                        aria-expanded={false}
                                                         className="min-h-11 sm:min-h-8"
                                                         onClick={(event) =>
                                                             openReplacementForm(
                                                                 submission.submissionId,
+                                                                'history',
                                                                 event.currentTarget,
                                                             )
                                                         }
@@ -1178,7 +1234,7 @@ export default function MemberObligationsPage({
                                             </p>
                                         ) : null}
 
-                                        {isReplacing ? (
+                                        {isReplacingHistory ? (
                                             <ReplacementProofForm
                                                 submission={submission}
                                                 selectableObligations={

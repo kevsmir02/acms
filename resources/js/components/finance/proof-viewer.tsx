@@ -7,7 +7,7 @@ import {
     ZoomIn,
     ZoomOut,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,6 +45,204 @@ const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
 
+interface BoxSize {
+    width: number;
+    height: number;
+}
+
+interface ProofImageStageProps {
+    proofUrl: string;
+    imageAlt: string;
+    fitMode: ImageFitMode;
+    zoom: number;
+    rotation: number;
+    inDialog: boolean;
+    naturalSize: BoxSize | null;
+    onNaturalSizeDetected: (size: BoxSize) => void;
+}
+
+function ProofImageStage({
+    proofUrl,
+    imageAlt,
+    fitMode,
+    zoom,
+    rotation,
+    inDialog,
+    naturalSize,
+    onNaturalSizeDetected,
+}: ProofImageStageProps) {
+    const stageRef = useRef<HTMLDivElement | null>(null);
+    const imgRef = useRef<HTMLImageElement | null>(null);
+    const [stageSize, setStageSize] = useState<BoxSize | null>(null);
+
+    useEffect(() => {
+        const element = stageRef.current;
+
+        if (element === null) {
+            return;
+        }
+
+        const updateStageSize = () => {
+            const styles = window.getComputedStyle(element);
+            const paddingX =
+                Number.parseFloat(styles.paddingLeft) +
+                Number.parseFloat(styles.paddingRight);
+            const paddingY =
+                Number.parseFloat(styles.paddingTop) +
+                Number.parseFloat(styles.paddingBottom);
+            const width = Math.max(1, element.clientWidth - paddingX);
+            const height = Math.max(1, element.clientHeight - paddingY);
+
+            setStageSize((current) =>
+                current && current.width === width && current.height === height
+                    ? current
+                    : { width, height },
+            );
+        };
+
+        updateStageSize();
+
+        if (typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        const observer = new ResizeObserver(updateStageSize);
+        observer.observe(element);
+
+        return () => {
+            observer.disconnect();
+        };
+    }, [inDialog]);
+
+    useEffect(() => {
+        const img = imgRef.current;
+
+        if (
+            img !== null &&
+            img.complete &&
+            img.naturalWidth > 0 &&
+            img.naturalHeight > 0
+        ) {
+            onNaturalSizeDetected({
+                width: img.naturalWidth,
+                height: img.naturalHeight,
+            });
+        }
+    }, [proofUrl, onNaturalSizeDetected]);
+
+    const isQuarterTurn = rotation % 180 !== 0;
+
+    let imageBox: BoxSize | null = null;
+    let rotatedBox: BoxSize | null = null;
+
+    if (
+        naturalSize !== null &&
+        naturalSize.width > 0 &&
+        naturalSize.height > 0
+    ) {
+        if (fitMode === 'actual') {
+            imageBox = {
+                width: Math.max(1, Math.round(naturalSize.width * zoom)),
+                height: Math.max(1, Math.round(naturalSize.height * zoom)),
+            };
+        } else if (stageSize !== null) {
+            const unscaledW = isQuarterTurn
+                ? naturalSize.height
+                : naturalSize.width;
+            const unscaledH = isQuarterTurn
+                ? naturalSize.width
+                : naturalSize.height;
+            const fitScale = Math.min(
+                stageSize.width / unscaledW,
+                stageSize.height / unscaledH,
+                1,
+            );
+            imageBox = {
+                width: Math.max(
+                    1,
+                    Math.round(naturalSize.width * fitScale * zoom),
+                ),
+                height: Math.max(
+                    1,
+                    Math.round(naturalSize.height * fitScale * zoom),
+                ),
+            };
+        }
+
+        if (imageBox !== null) {
+            rotatedBox = {
+                width: isQuarterTurn ? imageBox.height : imageBox.width,
+                height: isQuarterTurn ? imageBox.width : imageBox.height,
+            };
+        }
+    }
+
+    return (
+        <div
+            ref={stageRef}
+            data-testid={inDialog ? 'proof-stage-dialog' : 'proof-stage'}
+            className={`flex overflow-auto rounded-md border bg-muted/20 p-3 ${
+                inDialog ? 'min-h-64 flex-1' : 'h-[420px]'
+            }`}
+        >
+            <div
+                className="m-auto flex shrink-0 items-center justify-center"
+                style={
+                    rotatedBox !== null
+                        ? {
+                              width: `${rotatedBox.width}px`,
+                              height: `${rotatedBox.height}px`,
+                          }
+                        : undefined
+                }
+            >
+                <img
+                    ref={imgRef}
+                    src={proofUrl}
+                    alt={imageAlt}
+                    data-fit-mode={fitMode}
+                    onLoad={(event) => {
+                        const { naturalWidth, naturalHeight } =
+                            event.currentTarget;
+                        if (naturalWidth > 0 && naturalHeight > 0) {
+                            onNaturalSizeDetected({
+                                width: naturalWidth,
+                                height: naturalHeight,
+                            });
+                        }
+                    }}
+                    style={
+                        imageBox !== null
+                            ? {
+                                  width: `${imageBox.width}px`,
+                                  height: `${imageBox.height}px`,
+                                  maxWidth: 'none',
+                                  maxHeight: 'none',
+                                  transform: `rotate(${rotation}deg)`,
+                                  transformOrigin: 'center center',
+                              }
+                            : {
+                                  transform: `scale(${zoom}) rotate(${rotation}deg)`,
+                                  transformOrigin: 'center center',
+                              }
+                    }
+                    className={
+                        imageBox !== null
+                            ? 'block shrink-0 rounded'
+                            : `rounded transition-transform duration-150 ${
+                                  fitMode === 'fit'
+                                      ? inDialog
+                                          ? 'max-h-[65vh] max-w-full object-contain'
+                                          : 'max-h-[380px] max-w-full object-contain'
+                                      : 'h-auto w-auto max-w-none'
+                              }`
+                    }
+                />
+            </div>
+        </div>
+    );
+}
+
 export function ProofViewer({
     submissionId,
     attemptNumber,
@@ -58,6 +256,21 @@ export function ProofViewer({
     const [rotation, setRotation] = useState(0);
     const [fitMode, setFitMode] = useState<ImageFitMode>('fit');
     const [expanded, setExpanded] = useState(false);
+    const [naturalSize, setNaturalSize] = useState<BoxSize | null>(null);
+
+    useEffect(() => {
+        setNaturalSize(null);
+    }, [proofUrl]);
+
+    const handleNaturalSizeDetected = useCallback((size: BoxSize) => {
+        setNaturalSize((current) =>
+            current &&
+            current.width === size.width &&
+            current.height === size.height
+                ? current
+                : size,
+        );
+    }, []);
 
     const isUnavailable = proofFileMissing || proofUrl === null;
     const isImage =
@@ -183,30 +396,19 @@ export function ProofViewer({
         </div>
     );
 
-    const renderImageStage = (inDialog: boolean) => (
-        <div
-            className={`flex items-center justify-center overflow-auto rounded-md border bg-muted/20 p-3 ${
-                inDialog ? 'min-h-64 flex-1' : 'h-[420px]'
-            }`}
-        >
-            <img
-                src={proofUrl ?? undefined}
-                alt={imageAlt}
-                data-fit-mode={fitMode}
-                style={{
-                    transform: `scale(${zoom}) rotate(${rotation}deg)`,
-                    transformOrigin: 'center center',
-                }}
-                className={`rounded transition-transform duration-150 ${
-                    fitMode === 'fit'
-                        ? inDialog
-                            ? 'max-h-[65vh] max-w-full object-contain'
-                            : 'max-h-[380px] max-w-full object-contain'
-                        : 'h-auto w-auto max-w-none'
-                }`}
+    const renderImageStage = (inDialog: boolean) =>
+        proofUrl !== null ? (
+            <ProofImageStage
+                proofUrl={proofUrl}
+                imageAlt={imageAlt}
+                fitMode={fitMode}
+                zoom={zoom}
+                rotation={rotation}
+                inDialog={inDialog}
+                naturalSize={naturalSize}
+                onNaturalSizeDetected={handleNaturalSizeDetected}
             />
-        </div>
-    );
+        ) : null;
 
     return (
         <Dialog open={expanded} onOpenChange={setExpanded}>

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { buildTestDatabaseEnv } from './support/test-db-env';
 
@@ -17,6 +18,60 @@ const proofStorageDir = path.resolve(
 
 const PNG_1X1_BASE64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+function buildSolidPng(width: number, height: number): Buffer {
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+            c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        }
+        crcTable[i] = c >>> 0;
+    }
+
+    const crc32 = (data: Buffer): number => {
+        let crc = 0xffffffff;
+        for (const byte of data) {
+            crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+    };
+
+    const makeChunk = (type: string, data: Buffer): Buffer => {
+        const tag = Buffer.from(type, 'ascii');
+        const length = Buffer.alloc(4);
+        length.writeUInt32BE(data.length, 0);
+        const crc = Buffer.alloc(4);
+        crc.writeUInt32BE(crc32(Buffer.concat([tag, data])), 0);
+        return Buffer.concat([length, tag, data, crc]);
+    };
+
+    const rowSize = 1 + width * 3;
+    const raw = Buffer.alloc(rowSize * height);
+    for (let y = 0; y < height; y++) {
+        const offset = y * rowSize;
+        raw[offset] = 0;
+        for (let x = 0; x < width; x++) {
+            const px = offset + 1 + x * 3;
+            raw[px] = 0x25;
+            raw[px + 1] = 0x63;
+            raw[px + 2] = 0xeb;
+        }
+    }
+
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(width, 0);
+    ihdr.writeUInt32BE(height, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 2;
+
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        makeChunk('IHDR', ihdr),
+        makeChunk('IDAT', zlib.deflateSync(raw)),
+        makeChunk('IEND', Buffer.alloc(0)),
+    ]);
+}
 
 function snapshotProofFiles(): Set<string> {
     if (!fs.existsSync(proofStorageDir)) {
@@ -68,7 +123,8 @@ test.describe('Checkpoint 2 Verification Detail split-pane ProofViewer and seque
     test('supports desktop split-pane image/PDF proof viewing, validation focus, dirty guard, decline dialog, and sequential review with status filter', async ({
         page,
     }) => {
-        const pngBuffer = Buffer.from(PNG_1X1_BASE64, 'base64');
+        const pngBuffer = buildSolidPng(800, 600);
+        const pngBase64 = pngBuffer.toString('base64');
         const expectedPngSha256 = crypto
             .createHash('sha256')
             .update(pngBuffer)
@@ -83,7 +139,7 @@ test.describe('Checkpoint 2 Verification Detail split-pane ProofViewer and seque
                 '$santosObl = App\\Models\\Obligation::factory()->create(["member_id" => $santosUser->member_id, "fiscal_year_id" => $fy2025->id, "original_amount_owed" => "2900.00", "amount_owed" => "2900.00"]);',
                 '$reyesUnpaid2024 = App\\Models\\Obligation::factory()->create(["member_id" => $reyesUser->member_id, "fiscal_year_id" => $fy2024->id, "original_amount_owed" => "2500.00", "amount_owed" => "2500.00"]);',
                 '$reyesClaimed2025 = App\\Models\\Obligation::factory()->create(["member_id" => $reyesUser->member_id, "fiscal_year_id" => $fy2025->id, "original_amount_owed" => "2900.00", "amount_owed" => "2900.00"]);',
-                '$pngBytes = base64_decode("' + PNG_1X1_BASE64 + '");',
+                '$pngBytes = base64_decode("' + pngBase64 + '");',
                 '$pngKey = Illuminate\\Support\\Str::uuid()->toString() . ".png";',
                 'Illuminate\\Support\\Facades\\Storage::disk("payment_proofs")->put($pngKey, $pngBytes);',
                 '$pdfBytes = "%PDF-1.4\\n1 0 obj<<>>endobj\\ntrailer<<>>\\n%%EOF\\n";',
@@ -148,6 +204,40 @@ test.describe('Checkpoint 2 Verification Detail split-pane ProofViewer and seque
 
         await page.getByRole('button', { name: 'Zoom in' }).click();
         await expect(page.getByTestId('proof-zoom-readout')).toHaveText('125%');
+
+        await page.getByRole('button', { name: 'Actual size' }).click();
+        for (let step = 0; step < 3; step++) {
+            await page.getByRole('button', { name: 'Zoom in' }).click();
+        }
+        await expect(page.getByTestId('proof-zoom-readout')).toHaveText('200%');
+
+        const stage = page.getByTestId('proof-stage');
+        const scrollBounds = await stage.evaluate((el) => ({
+            scrollLeft: el.scrollLeft,
+            scrollTop: el.scrollTop,
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight,
+        }));
+        expect(scrollBounds.scrollLeft).toBe(0);
+        expect(scrollBounds.scrollTop).toBe(0);
+        expect(scrollBounds.scrollWidth).toBeGreaterThan(
+            scrollBounds.clientWidth,
+        );
+        expect(scrollBounds.scrollHeight).toBeGreaterThan(
+            scrollBounds.clientHeight,
+        );
+
+        const stageBox = await stage.boundingBox();
+        const imgBox = await inlineImage.boundingBox();
+        expect(stageBox).not.toBeNull();
+        expect(imgBox).not.toBeNull();
+        expect(imgBox!.y).toBeGreaterThanOrEqual(stageBox!.y);
+        expect(imgBox!.x).toBeGreaterThanOrEqual(stageBox!.x);
+
+        await page.getByRole('button', { name: 'Reset' }).click();
+        await expect(page.getByTestId('proof-zoom-readout')).toHaveText('100%');
 
         await page.getByRole('button', { name: 'Rotate 90°' }).click();
         await expect(page.getByTestId('proof-rotation-readout')).toHaveText(

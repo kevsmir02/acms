@@ -108,3 +108,18 @@ export function formatDateOnly(
 export function formatCurrencyNbsp(decimalString: string): string {
     return formatPhpCurrency(decimalString).replace('PHP ', 'PHP\u00A0');
 }
+
+export function formatObligationPeriod(
+    fiscalYearLabel: string | null,
+    coveredPeriodLabel: string | null,
+    fallback = 'Unassigned period',
+): string {
+    const fiscalYear = fiscalYearLabel?.trim() || null;
+    const coveredPeriod = coveredPeriodLabel?.trim() || null;
+
+    if (fiscalYear && coveredPeriod && fiscalYear !== coveredPeriod) {
+        return `${fiscalYear} · ${coveredPeriod}`;
+    }
+
+    return fiscalYear ?? coveredPeriod ?? fallback;
+}

@@ -301,10 +301,15 @@ test.describe('Checkpoint 2 Member Portal shell and ledger-first Member Obligati
             new RegExp(`\\?replace=${seededIds.dec1}$`),
         );
 
-        const replaceForm1 = page.locator(
+        const replaceForm1 = guidanceItem1.locator(
             `[data-replacement-form="${seededIds.dec1}"]`,
         );
         await expect(replaceForm1).toBeVisible();
+        await expect(
+            page
+                .locator(`#submission-card-${seededIds.dec1}`)
+                .locator(`[data-replacement-form="${seededIds.dec1}"]`),
+        ).toHaveCount(0);
         const focusInsideReplaceForm = await replaceForm1.evaluate((el) =>
             el.contains(document.activeElement),
         );
@@ -314,6 +319,29 @@ test.describe('Checkpoint 2 Member Portal shell and ledger-first Member Obligati
         await expect(replaceForm1).toBeHidden();
         await expect(page).toHaveURL(/\/obligations$/);
         await expect(trigger1).toBeFocused();
+
+        const historyCard1 = page.locator(`#submission-card-${seededIds.dec1}`);
+        const historyTrigger1 = historyCard1.locator(
+            `[data-replace-history-trigger="${seededIds.dec1}"]`,
+        );
+        await historyTrigger1.click();
+        await expect(page).toHaveURL(
+            new RegExp(`\\?replace=${seededIds.dec1}$`),
+        );
+        const historyReplaceForm1 = historyCard1.locator(
+            `[data-replacement-form="${seededIds.dec1}"]`,
+        );
+        await expect(historyReplaceForm1).toBeVisible();
+        await expect(
+            guidanceItem1.locator(
+                `[data-replacement-form="${seededIds.dec1}"]`,
+            ),
+        ).toHaveCount(0);
+        await historyReplaceForm1
+            .getByRole('button', { name: 'Cancel' })
+            .click();
+        await expect(historyReplaceForm1).toBeHidden();
+        await expect(historyTrigger1).toBeFocused();
 
         await trigger1.click();
         await expect(replaceForm1).toBeVisible();
@@ -359,6 +387,15 @@ test.describe('Checkpoint 2 Member Portal shell and ledger-first Member Obligati
             .click();
         await expect(page.getByRole('alert').first()).toBeVisible();
         await expect(submitCheckboxes.first()).toBeFocused();
+        await expect(submitCheckboxes.first()).toHaveAttribute(
+            'aria-invalid',
+            'true',
+        );
+        await expect(submitCheckboxes.first()).toHaveAttribute(
+            'aria-describedby',
+            'obligation_ids-error',
+        );
+        await expect(page.locator('#obligation_ids-error')).toBeVisible();
         await expect(amountInput).toHaveAttribute('aria-invalid', 'true');
         await expect(amountInput).toHaveAttribute(
             'aria-describedby',

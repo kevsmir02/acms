@@ -47,6 +47,7 @@ import {
     formatCurrencyNbsp,
     formatDateOnly,
     formatManilaDateTime,
+    formatObligationPeriod,
     formatUtcTimestamp,
 } from '@/lib/format';
 import { focusFirstError } from '@/lib/form-errors';
@@ -908,13 +909,16 @@ function VerificationDetailWorkbench({
                                                         const checkboxId = `confirm-obligation-${obligation.id}`;
 
                                                         return (
-                                                            <div
+                                                            <label
                                                                 key={
                                                                     obligation.id
                                                                 }
-                                                                className="flex items-start justify-between gap-3 rounded-md border p-3 transition-colors hover:bg-accent/40"
+                                                                htmlFor={
+                                                                    checkboxId
+                                                                }
+                                                                className="flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-3 transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
                                                             >
-                                                                <div className="flex min-w-0 flex-1 items-start gap-3">
+                                                                <span className="flex min-w-0 flex-1 items-start gap-3">
                                                                     <input
                                                                         id={
                                                                             checkboxId
@@ -941,36 +945,32 @@ function VerificationDetailWorkbench({
                                                                                 obligation.id,
                                                                             )
                                                                         }
-                                                                        className="mt-0.5 size-5 shrink-0 rounded border-input sm:mt-1 sm:size-4"
+                                                                        className="mt-0.5 size-5 shrink-0 rounded border-input accent-primary sm:mt-1 sm:size-4"
                                                                     />
-                                                                    <label
-                                                                        htmlFor={
-                                                                            checkboxId
-                                                                        }
-                                                                        className="min-w-0 flex-1 cursor-pointer space-y-0.5"
-                                                                    >
+                                                                    <span className="min-w-0 flex-1 space-y-0.5">
                                                                         <span className="block text-sm font-medium text-foreground">
                                                                             {
                                                                                 obligation.title
                                                                             }
                                                                         </span>
                                                                         <span className="block text-xs text-muted-foreground">
-                                                                            {obligation.fiscalYearLabel ??
-                                                                                obligation.coveredPeriodLabel ??
-                                                                                'Unassigned period'}{' '}
+                                                                            {formatObligationPeriod(
+                                                                                obligation.fiscalYearLabel,
+                                                                                obligation.coveredPeriodLabel,
+                                                                            )}{' '}
                                                                             ·{' '}
                                                                             {
                                                                                 obligation.obligationKindLabel
                                                                             }
                                                                         </span>
-                                                                    </label>
-                                                                </div>
+                                                                    </span>
+                                                                </span>
                                                                 <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
                                                                     {formatCurrencyNbsp(
                                                                         obligation.amountOwed,
                                                                     )}
                                                                 </span>
-                                                            </div>
+                                                            </label>
                                                         );
                                                     },
                                                 )}
@@ -978,6 +978,7 @@ function VerificationDetailWorkbench({
                                             {confirmForm.errors.allocations ? (
                                                 <p
                                                     id="confirm-allocations-error"
+                                                    role="alert"
                                                     className="text-sm text-destructive"
                                                 >
                                                     {
@@ -1064,6 +1065,7 @@ function VerificationDetailWorkbench({
                                                 .decision_notes ? (
                                                 <p
                                                     id="confirm_decision_notes-error"
+                                                    role="alert"
                                                     className="text-sm text-destructive"
                                                 >
                                                     {
@@ -1186,6 +1188,7 @@ function VerificationDetailWorkbench({
                                                 .decline_reason ? (
                                                 <p
                                                     id="decline_reason-error"
+                                                    role="alert"
                                                     className="text-sm text-destructive"
                                                 >
                                                     {
@@ -1238,6 +1241,7 @@ function VerificationDetailWorkbench({
                                                 .decision_notes ? (
                                                 <p
                                                     id="decline_decision_notes-error"
+                                                    role="alert"
                                                     className="text-sm text-destructive"
                                                 >
                                                     {

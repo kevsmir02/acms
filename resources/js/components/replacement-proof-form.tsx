@@ -7,7 +7,7 @@ import { FileUploadField } from '@/components/ui/file-upload-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { focusFirstError } from '@/lib/form-errors';
-import { formatCurrencyNbsp } from '@/lib/format';
+import { formatCurrencyNbsp, formatObligationPeriod } from '@/lib/format';
 import { sumMoneyStrings } from '@/lib/money';
 import type {
     MemberObligationItem,
@@ -34,22 +34,6 @@ interface ReplacementFormData {
     submitted_amount: string;
     transfer_date: string;
     proof_file: File | null;
-}
-
-function formatObligationPeriod(obligation: MemberObligationItem): string {
-    if (
-        obligation.fiscalYearLabel &&
-        obligation.coveredPeriodLabel &&
-        obligation.fiscalYearLabel !== obligation.coveredPeriodLabel
-    ) {
-        return `${obligation.fiscalYearLabel} · ${obligation.coveredPeriodLabel}`;
-    }
-
-    return (
-        obligation.fiscalYearLabel ??
-        obligation.coveredPeriodLabel ??
-        'Unassigned period'
-    );
 }
 
 export function ReplacementProofForm({
@@ -228,7 +212,15 @@ export function ReplacementProofForm({
             ) : null}
 
             {selectableObligations.length > 0 ? (
-                <fieldset className="space-y-2">
+                <fieldset
+                    aria-invalid={Boolean(errorsRecord.obligation_ids)}
+                    aria-describedby={
+                        errorsRecord.obligation_ids
+                            ? `${prefix}-obligation_ids-error`
+                            : undefined
+                    }
+                    className="space-y-2"
+                >
                     <legend className="text-xs font-medium text-foreground">
                         Obligations covered by this replacement transfer
                     </legend>
@@ -238,8 +230,10 @@ export function ReplacementProofForm({
                             const checked = form.data.obligation_ids.includes(
                                 obligation.id,
                             );
-                            const periodText =
-                                formatObligationPeriod(obligation);
+                            const periodText = formatObligationPeriod(
+                                obligation.fiscalYearLabel,
+                                obligation.coveredPeriodLabel,
+                            );
 
                             return (
                                 <label
@@ -254,6 +248,14 @@ export function ReplacementProofForm({
                                             name="obligation_ids[]"
                                             value={obligation.id}
                                             checked={checked}
+                                            aria-invalid={Boolean(
+                                                errorsRecord.obligation_ids,
+                                            )}
+                                            aria-describedby={
+                                                errorsRecord.obligation_ids
+                                                    ? `${prefix}-obligation_ids-error`
+                                                    : undefined
+                                            }
                                             onChange={() =>
                                                 toggleObligation(obligation.id)
                                             }
@@ -315,7 +317,11 @@ export function ReplacementProofForm({
                     </div>
 
                     {errorsRecord.obligation_ids ? (
-                        <p role="alert" className="text-xs text-destructive">
+                        <p
+                            id={`${prefix}-obligation_ids-error`}
+                            role="alert"
+                            className="text-xs text-destructive"
+                        >
                             {errorsRecord.obligation_ids}
                         </p>
                     ) : null}
