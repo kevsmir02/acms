@@ -220,7 +220,7 @@ test.describe('Checkpoint 1 Staff Workspace shell and paginated Member Roster', 
             .fill('member.santos@synthetic.acms.test');
         await page.getByLabel('Password').fill('AcmsSynthetic!2026');
         await page.getByRole('button', { name: 'Sign in' }).click();
-        await expect(page).toHaveURL(/\/profile$/);
+        await expect(page).toHaveURL(/\/staff\/members$/);
 
         await page.goto('/staff/members?font_preview=ibm-plex-sans');
         await expect(page.locator('html')).toHaveAttribute(
