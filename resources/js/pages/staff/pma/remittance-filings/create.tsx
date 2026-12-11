@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+import { usePmaUnsavedChangesGuard } from '@/hooks/use-pma-unsaved-changes-guard';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatFileSizeNbsp } from '@/lib/format';
 import { generateClientIdempotencyKey } from '@/lib/idempotency';
@@ -46,18 +47,8 @@ interface PmaFilingCreateFormData {
     idempotency_key: string;
 }
 
-export default function StaffPmaRemittanceFilingCreatePage({
-    evidenceModeOptions,
-    maxArtifactSizeBytes,
-}: CreatePmaFilingPageProps) {
-    const { auth } = usePage().props;
-    const canViewFilings = auth.account?.canViewPmaRemittanceFilings ?? false;
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
-    const [initialKey] = useState<string>(() =>
-        generateClientIdempotencyKey('pma-filing'),
-    );
-
-    const form = useForm<PmaFilingCreateFormData>({
+function createInitialFormData(): PmaFilingCreateFormData {
+    return {
         report_reference: '',
         evidence_mode: 'private_artifact',
         remittance_date: '',
@@ -69,24 +60,104 @@ export default function StaffPmaRemittanceFilingCreatePage({
         external_evidence_reference: '',
         external_reference_attribution: '',
         provenance_notes: '',
-        idempotency_key: initialKey,
+        idempotency_key: generateClientIdempotencyKey('pma-filing'),
+    };
+}
+
+export default function StaffPmaRemittanceFilingCreatePage({
+    evidenceModeOptions,
+    maxArtifactSizeBytes,
+}: CreatePmaFilingPageProps) {
+    const { auth } = usePage().props;
+    const canViewFilings = auth.account?.canViewPmaRemittanceFilings ?? false;
+    const reportReferenceInputRef = useRef<HTMLInputElement | null>(null);
+    const remittanceDateInputRef = useRef<HTMLInputElement | null>(null);
+    const remittanceDateUnknownCheckboxRef = useRef<HTMLInputElement | null>(
+        null,
+    );
+    const filingDateInputRef = useRef<HTMLInputElement | null>(null);
+    const filingDateUnknownCheckboxRef = useRef<HTMLInputElement | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const externalCustodyLocationInputRef = useRef<HTMLInputElement | null>(
+        null,
+    );
+    const externalEvidenceReferenceInputRef = useRef<HTMLInputElement | null>(
+        null,
+    );
+    const externalReferenceAttributionInputRef =
+        useRef<HTMLInputElement | null>(null);
+    const provenanceNotesTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+    const [initialData] = useState<PmaFilingCreateFormData>(() =>
+        createInitialFormData(),
+    );
+
+    const form = useForm<PmaFilingCreateFormData>(initialData);
+
+    const { allowNextSubmit, resetGuardBypass } = usePmaUnsavedChangesGuard({
+        isDirty: form.isDirty,
+        isProcessing: form.processing,
     });
 
-    useEffect(() => {
-        if (!form.isDirty || form.processing) {
-            return;
+    function focusFirstError(validationErrors: Record<string, string>) {
+        const orderedTargets: Array<{
+            key: string;
+            resolveElement: () => HTMLElement | null;
+        }> = [
+            {
+                key: 'report_reference',
+                resolveElement: () => reportReferenceInputRef.current,
+            },
+            {
+                key: 'remittance_date',
+                resolveElement: () =>
+                    remittanceDateInputRef.current &&
+                    !remittanceDateInputRef.current.disabled
+                        ? remittanceDateInputRef.current
+                        : remittanceDateUnknownCheckboxRef.current,
+            },
+            {
+                key: 'filing_date',
+                resolveElement: () =>
+                    filingDateInputRef.current &&
+                    !filingDateInputRef.current.disabled
+                        ? filingDateInputRef.current
+                        : filingDateUnknownCheckboxRef.current,
+            },
+            {
+                key: 'artifact_file',
+                resolveElement: () => fileInputRef.current,
+            },
+            {
+                key: 'external_custody_location',
+                resolveElement: () => externalCustodyLocationInputRef.current,
+            },
+            {
+                key: 'external_evidence_reference',
+                resolveElement: () => externalEvidenceReferenceInputRef.current,
+            },
+            {
+                key: 'external_reference_attribution',
+                resolveElement: () =>
+                    externalReferenceAttributionInputRef.current,
+            },
+            {
+                key: 'provenance_notes',
+                resolveElement: () => provenanceNotesTextareaRef.current,
+            },
+        ];
+
+        for (const entry of orderedTargets) {
+            if (!validationErrors[entry.key]) {
+                continue;
+            }
+
+            const element = entry.resolveElement();
+            if (element) {
+                element.focus();
+                break;
+            }
         }
-
-        const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-            event.preventDefault();
-        };
-
-        window.addEventListener('beforeunload', handleBeforeUnload);
-
-        return () => {
-            window.removeEventListener('beforeunload', handleBeforeUnload);
-        };
-    }, [form.isDirty, form.processing]);
+    }
 
     function handleEvidenceModeChange(mode: PmaFilingEvidenceModeValue) {
         if (mode === 'private_artifact') {
@@ -113,8 +184,27 @@ export default function StaffPmaRemittanceFilingCreatePage({
         event.preventDefault();
         form.post(storeFiling.url(), {
             forceFormData: true,
+            onBefore: () => {
+                allowNextSubmit();
+            },
             onSuccess: () => {
-                form.setDefaults();
+                if (fileInputRef.current) {
+                    fileInputRef.current.value = '';
+                }
+                const nextDefaults = createInitialFormData();
+                form.setData(nextDefaults);
+                form.setDefaults(nextDefaults);
+                form.clearErrors();
+            },
+            onError: (validationErrors) => {
+                resetGuardBypass();
+                focusFirstError(validationErrors);
+            },
+            onCancel: () => {
+                resetGuardBypass();
+            },
+            onFinish: () => {
+                resetGuardBypass();
             },
         });
     }
@@ -197,6 +287,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                     Report reference
                                 </Label>
                                 <Input
+                                    ref={reportReferenceInputRef}
                                     id="report_reference"
                                     name="report_reference"
                                     spellCheck={false}
@@ -244,6 +335,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                         Remittance date
                                     </Label>
                                     <Input
+                                        ref={remittanceDateInputRef}
                                         id="remittance_date"
                                         name="remittance_date"
                                         type="date"
@@ -268,9 +360,12 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                     />
                                     <label
                                         htmlFor="remittance_date_unknown"
-                                        className="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-foreground"
+                                        className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-foreground lg:min-h-9"
                                     >
                                         <input
+                                            ref={
+                                                remittanceDateUnknownCheckboxRef
+                                            }
                                             id="remittance_date_unknown"
                                             name="remittance_date_unknown"
                                             type="checkbox"
@@ -312,6 +407,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                         Filing date
                                     </Label>
                                     <Input
+                                        ref={filingDateInputRef}
                                         id="filing_date"
                                         name="filing_date"
                                         type="date"
@@ -334,9 +430,10 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                     />
                                     <label
                                         htmlFor="filing_date_unknown"
-                                        className="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-foreground"
+                                        className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-foreground lg:min-h-9"
                                     >
                                         <input
+                                            ref={filingDateUnknownCheckboxRef}
                                             id="filing_date_unknown"
                                             name="filing_date_unknown"
                                             type="checkbox"
@@ -490,6 +587,9 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                             Approved custody location
                                         </Label>
                                         <Input
+                                            ref={
+                                                externalCustodyLocationInputRef
+                                            }
                                             id="external_custody_location"
                                             name="external_custody_location"
                                             placeholder="e.g., ACMS Secretariat Filing Cabinet B…"
@@ -530,6 +630,9 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                             External evidence reference
                                         </Label>
                                         <Input
+                                            ref={
+                                                externalEvidenceReferenceInputRef
+                                            }
                                             id="external_evidence_reference"
                                             name="external_evidence_reference"
                                             spellCheck={false}
@@ -571,6 +674,9 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                             Reference attribution
                                         </Label>
                                         <Input
+                                            ref={
+                                                externalReferenceAttributionInputRef
+                                            }
                                             id="external_reference_attribution"
                                             name="external_reference_attribution"
                                             placeholder="e.g., Officer or custodian attesting the filed copy…"
@@ -616,6 +722,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                 Provenance notes (optional)
                             </Label>
                             <Textarea
+                                ref={provenanceNotesTextareaRef}
                                 id="provenance_notes"
                                 name="provenance_notes"
                                 rows={3}

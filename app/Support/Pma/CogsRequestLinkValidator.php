@@ -70,13 +70,7 @@ class CogsRequestLinkValidator
 
     public static function normalizeOptionalString(?string $value): ?string
     {
-        if ($value === null) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-
-        return $trimmed === '' ? null : $trimmed;
+        return PmaStringNormalizer::optionalString($value);
     }
 
     private static function containsUrlOrUnsafeScheme(string $value): bool
@@ -177,9 +171,79 @@ class CogsRequestLinkValidator
             $stripped = str_ireplace($identifier, ' ', $stripped);
         }
 
-        $remaining = trim((string) preg_replace('/[\s\-_:;,.\/|]+/', ' ', $stripped));
+        $tokens = preg_split('/\s+/u', trim($stripped), -1, PREG_SPLIT_NO_EMPTY);
 
-        return mb_strlen($remaining, 'UTF-8') < 10;
+        if ($tokens === false || $tokens === []) {
+            return true;
+        }
+
+        $alnumReferences = array_values(array_filter(
+            [$alnumRequest, $alnumReport],
+            static fn (string $reference): bool => $reference !== '',
+        ));
+        $proseWordCount = 0;
+        $proseCharCount = 0;
+
+        foreach ($tokens as $token) {
+            if (preg_match('/\d/', $token) === 1 || preg_match('/[-\/_#:]/', $token) === 1) {
+                continue;
+            }
+
+            $word = trim($token, ".,;!?\"'()[]{}");
+
+            if ($word === '' || preg_match('/^\p{L}{2,}$/u', $word) !== 1) {
+                continue;
+            }
+
+            $lowerWord = mb_strtolower($word, 'UTF-8');
+
+            if (self::sharesAlphanumericStem($lowerWord, $alnumReferences)) {
+                continue;
+            }
+
+            $proseWordCount++;
+            $proseCharCount += mb_strlen($word, 'UTF-8');
+        }
+
+        return $proseWordCount < 2 || $proseCharCount < 10;
+    }
+
+    /**
+     * @param  list<string>  $alnumReferences
+     */
+    private static function sharesAlphanumericStem(string $token, array $alnumReferences): bool
+    {
+        if (mb_strlen($token, 'UTF-8') < 4) {
+            return false;
+        }
+
+        foreach ($alnumReferences as $reference) {
+            if (str_starts_with($reference, $token) || str_starts_with($token, $reference)) {
+                return true;
+            }
+
+            if (self::commonPrefixLength($token, $reference) >= 6) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function commonPrefixLength(string $first, string $second): int
+    {
+        $limit = min(mb_strlen($first, 'UTF-8'), mb_strlen($second, 'UTF-8'));
+        $matched = 0;
+
+        for ($index = 0; $index < $limit; $index++) {
+            if (mb_substr($first, $index, 1, 'UTF-8') !== mb_substr($second, $index, 1, 'UTF-8')) {
+                break;
+            }
+
+            $matched++;
+        }
+
+        return $matched;
     }
 
     private static function alphanumericLower(string $value): string

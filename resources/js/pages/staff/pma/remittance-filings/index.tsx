@@ -21,8 +21,9 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useIsDesktopOrPrint } from '@/hooks/use-is-desktop-or-print';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
-import { formatDateOnly, formatManilaDateTime } from '@/lib/format';
+import { formatFilingDateDisplay, formatManilaDateTime } from '@/lib/format';
 import {
     create as createFiling,
     index as filingsIndex,
@@ -37,28 +38,6 @@ function evidenceBadgeRole(
     mode: PmaFilingEvidenceModeValue,
 ): 'information' | 'neutral' {
     return mode === 'private_artifact' ? 'information' : 'neutral';
-}
-
-function useIsDesktopOrPrint(): boolean {
-    const [matches, setMatches] = useState<boolean>(() => {
-        if (typeof window === 'undefined') {
-            return true;
-        }
-
-        return window.matchMedia('(min-width: 768px), print').matches;
-    });
-
-    useEffect(() => {
-        const mediaQuery = window.matchMedia('(min-width: 768px), print');
-        const update = () => setMatches(mediaQuery.matches);
-
-        update();
-        mediaQuery.addEventListener('change', update);
-
-        return () => mediaQuery.removeEventListener('change', update);
-    }, []);
-
-    return matches;
 }
 
 export default function StaffPmaRemittanceFilingsIndexPage({
@@ -351,28 +330,33 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                             </StatusBadge>
                                             <p className="max-w-xs truncate text-xs text-muted-foreground">
                                                 {filing.evidenceMode ===
-                                                'private_artifact'
-                                                    ? (filing.artifactOriginalFilename ??
-                                                      'Private file attached')
-                                                    : (filing.externalCustodyLocation ??
-                                                      'External custody')}
+                                                'private_artifact' ? (
+                                                    filing.artifactOriginalFilename ? (
+                                                        <span translate="no">
+                                                            {
+                                                                filing.artifactOriginalFilename
+                                                            }
+                                                        </span>
+                                                    ) : (
+                                                        'Private file attached'
+                                                    )
+                                                ) : (
+                                                    (filing.externalCustodyLocation ??
+                                                    'External custody')
+                                                )}
                                             </p>
                                         </TableCell>
                                         <TableCell className="whitespace-nowrap tabular-nums">
-                                            {filing.remittanceDateUnknown
-                                                ? 'Date unknown'
-                                                : formatDateOnly(
-                                                      filing.remittanceDate,
-                                                      'Date unknown',
-                                                  )}
+                                            {formatFilingDateDisplay(
+                                                filing.remittanceDate,
+                                                filing.remittanceDateUnknown,
+                                            )}
                                         </TableCell>
                                         <TableCell className="whitespace-nowrap tabular-nums">
-                                            {filing.filingDateUnknown
-                                                ? 'Date unknown'
-                                                : formatDateOnly(
-                                                      filing.filingDate,
-                                                      'Date unknown',
-                                                  )}
+                                            {formatFilingDateDisplay(
+                                                filing.filingDate,
+                                                filing.filingDateUnknown,
+                                            )}
                                         </TableCell>
                                         <TableCell className="whitespace-nowrap tabular-nums">
                                             {(filing.cogsRequestLinksCount ??
@@ -387,7 +371,10 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                 )}
                                             </div>
                                             {filing.recordedByEmail ? (
-                                                <div className="text-muted-foreground">
+                                                <div
+                                                    translate="no"
+                                                    className="text-muted-foreground"
+                                                >
                                                     {filing.recordedByEmail}
                                                 </div>
                                             ) : null}
@@ -429,12 +416,10 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                 Remittance Date
                                             </dt>
                                             <dd className="mt-0.5 tabular-nums">
-                                                {filing.remittanceDateUnknown
-                                                    ? 'Date unknown'
-                                                    : formatDateOnly(
-                                                          filing.remittanceDate,
-                                                          'Date unknown',
-                                                      )}
+                                                {formatFilingDateDisplay(
+                                                    filing.remittanceDate,
+                                                    filing.remittanceDateUnknown,
+                                                )}
                                             </dd>
                                         </div>
                                         <div>
@@ -442,12 +427,10 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                 Filing Date
                                             </dt>
                                             <dd className="mt-0.5 tabular-nums">
-                                                {filing.filingDateUnknown
-                                                    ? 'Date unknown'
-                                                    : formatDateOnly(
-                                                          filing.filingDate,
-                                                          'Date unknown',
-                                                      )}
+                                                {formatFilingDateDisplay(
+                                                    filing.filingDate,
+                                                    filing.filingDateUnknown,
+                                                )}
                                             </dd>
                                         </div>
                                         <div className="sm:col-span-2">
@@ -469,9 +452,16 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                 {formatManilaDateTime(
                                                     filing.recordedAt,
                                                 )}
-                                                {filing.recordedByEmail
-                                                    ? ` · ${filing.recordedByEmail}`
-                                                    : ''}
+                                                {filing.recordedByEmail ? (
+                                                    <>
+                                                        {' · '}
+                                                        <span translate="no">
+                                                            {
+                                                                filing.recordedByEmail
+                                                            }
+                                                        </span>
+                                                    </>
+                                                ) : null}
                                             </dd>
                                         </div>
                                     </dl>

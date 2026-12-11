@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Pma\LinkCogsControlNumberRequest;
 use App\Enums\Permission;
+use App\Http\Controllers\Concerns\ResolvesPmaRemittanceFiling;
 use App\Http\Presenters\PmaRemittanceFilingPresenter;
 use App\Http\Requests\StoreCogsControlNumberRequestLinkRequest;
 use App\Models\CogsControlNumberRequestLink;
@@ -16,6 +17,8 @@ use Inertia\Response;
 
 class StaffCogsControlNumberRequestLinkController
 {
+    use ResolvesPmaRemittanceFiling;
+
     public function store(
         StoreCogsControlNumberRequestLinkRequest $request,
         string $filing,
@@ -81,17 +84,6 @@ class StaffCogsControlNumberRequestLinkController
             'filing' => PmaRemittanceFilingPresenter::detail($filingModel),
             'requestLink' => PmaRemittanceFilingPresenter::cogsRequestLink($requestLinkModel),
         ]);
-    }
-
-    private function findFilingOrFail(string $filing): PmaRemittanceFiling
-    {
-        $filingId = filter_var($filing, FILTER_VALIDATE_INT);
-
-        if ($filingId === false || $filingId <= 0) {
-            abort(404);
-        }
-
-        return PmaRemittanceFiling::query()->findOrFail($filingId);
     }
 
     private function findRequestLinkForFilingOrFail(

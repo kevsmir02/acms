@@ -13,11 +13,12 @@ import {
 } from '@/components/ui/card';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import {
-    formatDateOnly,
+    formatFilingDateDisplay,
     formatManilaDateTime,
     formatUtcTimestamp,
 } from '@/lib/format';
 import {
+    artifact as filingArtifact,
     index as filingsIndex,
     show as showFiling,
 } from '@/routes/staff/pma/remittance-filings';
@@ -35,17 +36,20 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
     filing,
     requestLink,
 }: StaffCogsControlNumberRequestLinkShowPageProps) {
-    const remittanceDateDisplay = filing.remittanceDateUnknown
-        ? 'Date unknown'
-        : formatDateOnly(filing.remittanceDate, 'Date unknown');
+    const remittanceDateDisplay = formatFilingDateDisplay(
+        filing.remittanceDate,
+        filing.remittanceDateUnknown,
+    );
 
-    const filingDateDisplay = filing.filingDateUnknown
-        ? 'Date unknown'
-        : formatDateOnly(filing.filingDate, 'Date unknown');
+    const filingDateDisplay = formatFilingDateDisplay(
+        filing.filingDate,
+        filing.filingDateUnknown,
+    );
 
     return (
         <StaffWorkspaceLayout
             title={requestLink.requestReference}
+            titleTranslate="no"
             description="Evidenced COGS control-number request link and parent Filed PMA remittance report provenance."
             width="standard"
             breadcrumbs={[
@@ -123,7 +127,13 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                         />
                         <DetailField
                             label="Linked By"
-                            value={requestLink.linkedByEmail}
+                            value={
+                                requestLink.linkedByEmail ? (
+                                    <span translate="no">
+                                        {requestLink.linkedByEmail}
+                                    </span>
+                                ) : null
+                            }
                         />
                         <div className="sm:col-span-2 lg:col-span-3">
                             <DetailField
@@ -184,7 +194,7 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                                 <Link
                                     href={showFiling.url(filing.id)}
                                     translate="no"
-                                    className="underline-offset-4 hover:underline"
+                                    className="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-0 lg:py-0"
                                 >
                                     {filing.reportReference}
                                 </Link>
@@ -220,7 +230,13 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                         />
                         <DetailField
                             label="Recorded By"
-                            value={filing.recordedByEmail}
+                            value={
+                                filing.recordedByEmail ? (
+                                    <span translate="no">
+                                        {filing.recordedByEmail}
+                                    </span>
+                                ) : null
+                            }
                         />
                     </dl>
 
@@ -250,7 +266,7 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
 
                             <div>
                                 <Button asChild size="sm" variant="outline">
-                                    <a href={filing.artifact.downloadUrl}>
+                                    <a href={filingArtifact.url(filing.id)}>
                                         <Download
                                             aria-hidden="true"
                                             className="size-4"

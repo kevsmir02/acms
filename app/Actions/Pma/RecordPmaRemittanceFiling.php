@@ -6,6 +6,7 @@ use App\Enums\PmaFilingEvidenceMode;
 use App\Models\PmaRemittanceFiling;
 use App\Models\User;
 use App\Support\Pma\PmaRemittanceFilingArtifactStorage;
+use App\Support\Pma\PmaStringNormalizer;
 use App\Support\Pma\StoredPmaFilingArtifact;
 use App\Support\Pma\ValidatedPmaFilingArtifact;
 use Carbon\CarbonImmutable;
@@ -47,8 +48,8 @@ class RecordPmaRemittanceFiling
         $this->assertValidDatePair($remittanceDate, $remittanceDateUnknown, 'remittance_date', 'remittance');
         $this->assertValidDatePair($filingDate, $filingDateUnknown, 'filing_date', 'filing');
 
-        $normalizedNotes = $this->normalizeOptionalString($provenanceNotes);
-        $normalizedIdempotencyKey = $this->normalizeOptionalString($idempotencyKey);
+        $normalizedNotes = PmaStringNormalizer::optionalString($provenanceNotes);
+        $normalizedIdempotencyKey = PmaStringNormalizer::optionalString($idempotencyKey);
 
         $remittanceDateString = $remittanceDateUnknown ? null : $remittanceDate?->toDateString();
         $filingDateString = $filingDateUnknown ? null : $filingDate?->toDateString();
@@ -87,9 +88,9 @@ class RecordPmaRemittanceFiling
                 ]);
             }
 
-            $normalizedCustodyLocation = $this->normalizeOptionalString($externalCustodyLocation);
-            $normalizedExternalReference = $this->normalizeOptionalString($externalEvidenceReference);
-            $normalizedAttribution = $this->normalizeOptionalString($externalReferenceAttribution);
+            $normalizedCustodyLocation = PmaStringNormalizer::optionalString($externalCustodyLocation);
+            $normalizedExternalReference = PmaStringNormalizer::optionalString($externalEvidenceReference);
+            $normalizedAttribution = PmaStringNormalizer::optionalString($externalReferenceAttribution);
 
             if ($normalizedCustodyLocation === null) {
                 throw ValidationException::withMessages([
@@ -245,16 +246,5 @@ class RecordPmaRemittanceFiling
                 $field => sprintf('Provide an evidenced %s date or mark it as unknown.', $label),
             ]);
         }
-    }
-
-    private function normalizeOptionalString(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-
-        return $trimmed === '' ? null : $trimmed;
     }
 }

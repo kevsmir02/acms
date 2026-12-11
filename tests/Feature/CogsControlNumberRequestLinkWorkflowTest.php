@@ -373,6 +373,64 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->assertSame(0, CogsControlNumberRequestLink::query()->count());
     }
 
+    public function test_similar_identifier_only_evidence_basis_is_rejected_while_prose_mentioning_references_is_accepted(): void
+    {
+        $actor = User::factory()->create(['member_id' => null]);
+        $actor->grantPermission(Permission::ViewPmaRemittanceFilings);
+        $actor->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+        $filing = PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-REM-2026-06-001',
+            'recorded_by_user_id' => $actor->id,
+        ]);
+
+        $similarIdentifierBases = [
+            'PMA-REM-2026-06-999',
+            'COGS-REQ-2026-07',
+            'COGS-REQ-2026-06-002',
+            'PMA-REM-2026-06-999 / COGS-REQ-2026-07',
+            'Ref: PMA-REM-2026-06-999',
+            'See PMA-REM-2026-06-999',
+            'COGSREQ202607',
+        ];
+
+        foreach ($similarIdentifierBases as $index => $basis) {
+            $payload = [
+                'request_reference' => sprintf('COGS-REQ-2026-07-3%02d', $index),
+                'relationship_evidence_basis' => $basis,
+                'relationship_confirmed' => true,
+            ];
+
+            $this->actingAs($actor)
+                ->from("/staff/pma/remittance-filings/{$filing->id}")
+                ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", $payload)
+                ->assertRedirect("/staff/pma/remittance-filings/{$filing->id}")
+                ->assertSessionHasErrors('relationship_evidence_basis');
+
+            $this->actingAs($actor)
+                ->postJson("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", $payload)
+                ->assertStatus(422)
+                ->assertJsonValidationErrors('relationship_evidence_basis');
+        }
+
+        $this->assertSame(0, CogsControlNumberRequestLink::query()->count());
+
+        $acceptedProse = 'PMA transmittal log entry #44 confirms COGS request COGS-REQ-2026-06-001 corresponds to filing PMA-REM-2026-06-001.';
+
+        $this->actingAs($actor)
+            ->from("/staff/pma/remittance-filings/{$filing->id}")
+            ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-06-001',
+                'relationship_evidence_basis' => $acceptedProse,
+                'relationship_confirmed' => true,
+            ])
+            ->assertRedirect("/staff/pma/remittance-filings/{$filing->id}")
+            ->assertSessionHasNoErrors();
+
+        $link = CogsControlNumberRequestLink::query()->firstOrFail();
+        $this->assertSame($acceptedProse, $link->relationship_evidence_basis);
+    }
+
     public function test_sequential_replay_preserves_attribution_while_conflicting_evidence_and_cross_filing_conflicts_are_rejected(): void
     {
         $firstActor = User::factory()->create(['member_id' => null]);
