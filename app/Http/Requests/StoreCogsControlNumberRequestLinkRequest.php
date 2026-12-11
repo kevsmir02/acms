@@ -29,12 +29,16 @@ class StoreCogsControlNumberRequestLinkRequest extends FormRequest
         );
 
         $rawRequestReference = $this->input('request_reference');
+        $rawEvidenceSource = $this->input('relationship_evidence_source');
         $rawEvidenceBasis = $this->input('relationship_evidence_basis');
 
         $this->merge([
             'request_reference' => is_string($rawRequestReference)
                 ? CogsRequestLinkValidator::normalizeRequestReference($rawRequestReference)
                 : $rawRequestReference,
+            'relationship_evidence_source' => is_string($rawEvidenceSource)
+                ? trim($rawEvidenceSource)
+                : $rawEvidenceSource,
             'relationship_evidence_basis' => is_string($rawEvidenceBasis)
                 ? trim($rawEvidenceBasis)
                 : $rawEvidenceBasis,
@@ -55,6 +59,7 @@ class StoreCogsControlNumberRequestLinkRequest extends FormRequest
     {
         return [
             'request_reference' => ['required', 'string', 'max:128'],
+            'relationship_evidence_source' => ['required', 'string', 'max:255'],
             'relationship_evidence_basis' => ['required', 'string', 'max:2000'],
             'external_custody_reference' => ['nullable', 'string', 'max:500'],
             'relationship_confirmed' => ['required', 'boolean'],
@@ -69,6 +74,7 @@ class StoreCogsControlNumberRequestLinkRequest extends FormRequest
     {
         return [
             'request_reference.required' => 'Enter the COGS control-number request reference.',
+            'relationship_evidence_source.required' => 'Identify the authoritative source establishing this request relationship.',
             'relationship_evidence_basis.required' => 'Describe the evidence linking this COGS control-number request to the filing.',
         ];
     }
@@ -77,12 +83,14 @@ class StoreCogsControlNumberRequestLinkRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             $requestReference = $this->input('request_reference');
+            $evidenceSource = $this->input('relationship_evidence_source');
             $evidenceBasis = $this->input('relationship_evidence_basis');
             $externalReference = $this->input('external_custody_reference');
             $confirmed = (bool) $this->input('relationship_confirmed', false);
 
             $domainErrors = CogsRequestLinkValidator::validate(
                 requestReference: is_string($requestReference) ? $requestReference : '',
+                relationshipEvidenceSource: is_string($evidenceSource) ? $evidenceSource : '',
                 relationshipEvidenceBasis: is_string($evidenceBasis) ? $evidenceBasis : '',
                 externalCustodyReference: is_string($externalReference) ? $externalReference : null,
                 relationshipConfirmed: $confirmed,
@@ -99,6 +107,11 @@ class StoreCogsControlNumberRequestLinkRequest extends FormRequest
     public function requestReference(): string
     {
         return (string) $this->validated('request_reference');
+    }
+
+    public function relationshipEvidenceSource(): string
+    {
+        return (string) $this->validated('relationship_evidence_source');
     }
 
     public function relationshipEvidenceBasis(): string

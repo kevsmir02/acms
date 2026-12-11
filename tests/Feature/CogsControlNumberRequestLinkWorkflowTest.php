@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Pma\CogsControlNumberRequestLinkPersistenceException;
 use App\Enums\Permission;
 use App\Enums\PmaFilingEvidenceMode;
 use App\Models\CogsControlNumberRequestLink;
@@ -113,6 +114,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
                 ->from("/staff/pma/remittance-filings/{$filing->id}")
                 ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
                     'request_reference' => 'COGS-REQ-2026-07-001',
+                    'relationship_evidence_source' => 'PMA National acknowledgment email log #18',
                     'relationship_evidence_basis' => 'Matched PMA National acknowledgment email dated July 4, 2026 referencing PMA-REM-2026-06-001.',
                     'external_custody_reference' => 'https://external.invalid/secretariat/cogs-req-2026-07-001',
                     'relationship_confirmed' => true,
@@ -131,6 +133,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->assertSame($filing->id, $link->pma_remittance_filing_id);
         $this->assertSame('COGS-REQ-2026-07-001', $link->request_reference);
         $this->assertSame('cogs-req-2026-07-001', $link->request_reference_normalized);
+        $this->assertSame('PMA National acknowledgment email log #18', $link->relationship_evidence_source);
         $this->assertSame(
             'Matched PMA National acknowledgment email dated July 4, 2026 referencing PMA-REM-2026-06-001.',
             $link->relationship_evidence_basis,
@@ -150,6 +153,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
                 ->has('cogsRequestLinks', 1)
                 ->where('cogsRequestLinks.0.id', (string) $link->id)
                 ->where('cogsRequestLinks.0.requestReference', 'COGS-REQ-2026-07-001')
+                ->where('cogsRequestLinks.0.relationshipEvidenceSource', 'PMA National acknowledgment email log #18')
                 ->where('cogsRequestLinks.0.linkedByEmail', 'pma.linker@synthetic.acms.test')
                 ->where('cogsRequestLinks.0.linkedAt', '2026-07-04T14:20:00+00:00')
                 ->where('cogsRequestLinks.0.externalCustodyReference', 'https://external.invalid/secretariat/cogs-req-2026-07-001')
@@ -164,6 +168,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
                 ->where('filing.reportReference', 'PMA-REM-2026-06-001')
                 ->where('requestLink.id', (string) $link->id)
                 ->where('requestLink.requestReference', 'COGS-REQ-2026-07-001')
+                ->where('requestLink.relationshipEvidenceSource', 'PMA National acknowledgment email log #18')
                 ->where('requestLink.relationshipConfirmed', true)
                 ->where('requestLink.linkedByEmail', 'pma.linker@synthetic.acms.test')
             );
@@ -183,6 +188,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
 
         $combinedLogs = implode("\n", $loggedMessages);
         $this->assertStringNotContainsString('COGS-REQ-2026-07-001', $combinedLogs);
+        $this->assertStringNotContainsString('PMA National acknowledgment email log #18', $combinedLogs);
         $this->assertStringNotContainsString('Matched PMA National acknowledgment', $combinedLogs);
         $this->assertStringNotContainsString('secretariat/cogs-req', $combinedLogs);
     }
@@ -201,6 +207,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->actingAs($actor)
             ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
                 'request_reference' => 'COGS-REQ-2026-M1',
+                'relationship_evidence_source' => 'Secretariat COGS register batch #1',
                 'relationship_evidence_basis' => 'Batch 1 COGS email request logged in Secretariat register.',
                 'external_custody_reference' => null,
                 'relationship_confirmed' => true,
@@ -210,6 +217,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->actingAs($actor)
             ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
                 'request_reference' => 'COGS-REQ-2026-M2',
+                'relationship_evidence_source' => 'Secretariat COGS register batch #2',
                 'relationship_evidence_basis' => 'Batch 2 COGS supplemental email request referencing the June filing.',
                 'external_custody_reference' => 'Secretariat Binder 2026-06 Tab 9',
                 'relationship_confirmed' => true,
@@ -242,6 +250,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => '   ',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
                     'relationship_confirmed' => true,
                 ],
@@ -250,6 +259,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'https://external.invalid/cogs-request/123',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
                     'relationship_confirmed' => true,
                 ],
@@ -258,6 +268,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'www.external.invalid/cogs/123',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
                     'relationship_confirmed' => true,
                 ],
@@ -265,7 +276,35 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             ],
             [
                 'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-009',
+                    'relationship_evidence_source' => '   ',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_source',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-009B',
+                    'relationship_evidence_source' => 'https://external.invalid/source/123',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_source',
+            ],
+            [
+                'payload' => [
+                    'request_reference' => 'COGS-REQ-2026-07-009C',
+                    'relationship_evidence_source' => 'Looks similar to filing reference',
+                    'relationship_evidence_basis' => 'Confirmed in Secretariat COGS logbook entry 14.',
+                    'relationship_confirmed' => true,
+                ],
+                'errorKey' => 'relationship_evidence_source',
+            ],
+            [
+                'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-010',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'Short',
                     'relationship_confirmed' => true,
                 ],
@@ -274,6 +313,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-011',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'https://external.invalid/cogs-evidence/123',
                     'relationship_confirmed' => true,
                 ],
@@ -282,6 +322,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-012',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'See https://external.invalid/cogs-evidence/123',
                     'relationship_confirmed' => true,
                 ],
@@ -290,6 +331,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-013',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'COGS-REQ-2026-07-013',
                     'relationship_confirmed' => true,
                 ],
@@ -298,6 +340,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-014',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'PMA-REM-2026-06-001',
                     'relationship_confirmed' => true,
                 ],
@@ -306,6 +349,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-015',
+                    'relationship_evidence_source' => 'Secretariat COGS logbook entry 14',
                     'relationship_evidence_basis' => 'PMA-REM-2026-06-001 / COGS-REQ-2026-07-015',
                     'relationship_confirmed' => true,
                 ],
@@ -314,6 +358,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-016',
+                    'relationship_evidence_source' => 'Secretariat COGS binder tab 4',
                     'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
                     'external_custody_reference' => 'javascript:alert(1)',
                     'relationship_confirmed' => true,
@@ -323,6 +368,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-017',
+                    'relationship_evidence_source' => 'Secretariat COGS binder tab 4',
                     'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
                     'external_custody_reference' => 'data:text/html,<script>alert(1)</script>',
                     'relationship_confirmed' => true,
@@ -332,6 +378,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-018',
+                    'relationship_evidence_source' => 'Secretariat COGS binder tab 4',
                     'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
                     'external_custody_reference' => 'file:///etc/passwd',
                     'relationship_confirmed' => true,
@@ -341,6 +388,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-019',
+                    'relationship_evidence_source' => 'Secretariat COGS binder tab 4',
                     'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
                     'external_custody_reference' => 'ftp://archive.invalid/cogs.pdf',
                     'relationship_confirmed' => true,
@@ -350,6 +398,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             [
                 'payload' => [
                     'request_reference' => 'COGS-REQ-2026-07-020',
+                    'relationship_evidence_source' => 'Secretariat COGS binder tab 4',
                     'relationship_evidence_basis' => 'Confirmed in Secretariat COGS binder tab 4.',
                     'relationship_confirmed' => false,
                 ],
@@ -392,11 +441,16 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             'Ref: PMA-REM-2026-06-999',
             'See PMA-REM-2026-06-999',
             'COGSREQ202607',
+            'The filing reference and request identifier look similar so they match.',
+            'Both identifiers share the same prefix and appear to refer to the same batch.',
+            'Assumed match based on matching format and numbering sequence.',
+            'Probably belongs to this filing based on identifier similarity alone.',
         ];
 
         foreach ($similarIdentifierBases as $index => $basis) {
             $payload = [
                 'request_reference' => sprintf('COGS-REQ-2026-07-3%02d', $index),
+                'relationship_evidence_source' => 'PMA transmittal log entry #44',
                 'relationship_evidence_basis' => $basis,
                 'relationship_confirmed' => true,
             ];
@@ -421,6 +475,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             ->from("/staff/pma/remittance-filings/{$filing->id}")
             ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
                 'request_reference' => 'COGS-REQ-2026-06-001',
+                'relationship_evidence_source' => 'PMA transmittal log entry #44',
                 'relationship_evidence_basis' => $acceptedProse,
                 'relationship_confirmed' => true,
             ])
@@ -458,6 +513,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             $this->actingAs($firstActor)
                 ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
                     'request_reference' => 'COGS-REQ-2026-07-100',
+                    'relationship_evidence_source' => 'PMA National acknowledgment email dated July 5, 2026',
                     'relationship_evidence_basis' => 'Matched PMA email acknowledgment dated July 5, 2026.',
                     'external_custody_reference' => 'Secretariat Binder 2026-07 Tab 1',
                     'relationship_confirmed' => true,
@@ -476,6 +532,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             $this->actingAs($secondActor)
                 ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
                     'request_reference' => 'COGS-REQ-2026-07-100',
+                    'relationship_evidence_source' => 'PMA National acknowledgment email dated July 5, 2026',
                     'relationship_evidence_basis' => 'Matched PMA email acknowledgment dated July 5, 2026.',
                     'external_custody_reference' => 'Secretariat Binder 2026-07 Tab 1',
                     'relationship_confirmed' => true,
@@ -487,6 +544,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             $this->actingAs($secondActor)
                 ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
                     'request_reference' => 'COGS-REQ-2026-07-100',
+                    'relationship_evidence_source' => 'PMA National acknowledgment email dated July 5, 2026',
                     'relationship_evidence_basis' => 'Matched PMA email acknowledgment dated July 5, 2026.',
                     'external_custody_reference' => 'Secretariat Binder 2026-07 Tab 1',
                     'relationship_confirmed' => true,
@@ -506,6 +564,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->actingAs($secondActor)
             ->postJson("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
                 'request_reference' => 'COGS-REQ-2026-07-999',
+                'relationship_evidence_source' => 'Secretariat logbook #99',
                 'relationship_evidence_basis' => 'Different request sharing the prior idempotency key.',
                 'relationship_confirmed' => true,
                 'idempotency_key' => 'cogs-idem-100',
@@ -516,6 +575,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->actingAs($secondActor)
             ->postJson("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
                 'request_reference' => '  cogs-req-2026-07-100  ',
+                'relationship_evidence_source' => 'Other Binder Source',
                 'relationship_evidence_basis' => 'Conflicting evidence basis should never overwrite the established link.',
                 'external_custody_reference' => 'Other Binder',
                 'relationship_confirmed' => true,
@@ -527,6 +587,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->actingAs($secondActor)
             ->postJson("/staff/pma/remittance-filings/{$filingTwo->id}/cogs-requests", [
                 'request_reference' => 'COGS-REQ-2026-07-100',
+                'relationship_evidence_source' => 'PMA National acknowledgment email dated July 5, 2026',
                 'relationship_evidence_basis' => 'Matched PMA email acknowledgment dated July 5, 2026.',
                 'external_custody_reference' => 'Secretariat Binder 2026-07 Tab 1',
                 'relationship_confirmed' => true,
@@ -543,7 +604,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->assertSame($firstActor->id, $freshLink->linked_by_user_id);
     }
 
-    public function test_simulated_database_failure_leaves_zero_partial_links_and_filing_intact(): void
+    public function test_simulated_database_failure_reports_sanitized_exception_and_leaves_zero_links_or_leaked_logs(): void
     {
         $actor = User::factory()->create(['member_id' => null]);
         $actor->grantPermission(Permission::LinkCogsControlNumberRequests);
@@ -553,25 +614,42 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
             'recorded_by_user_id' => $actor->id,
         ]);
 
-        CogsControlNumberRequestLink::creating(static function (): never {
-            throw new RuntimeException('Simulated PostgreSQL failure while linking COGS request.');
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        CogsControlNumberRequestLink::creating(static function (CogsControlNumberRequestLink $link): never {
+            throw new RuntimeException(sprintf(
+                'SQLSTATE[XX000]: Insert failed for values (%s, %s, %s)',
+                $link->request_reference,
+                $link->relationship_evidence_source,
+                $link->relationship_evidence_basis,
+            ));
         });
 
         try {
-            $this->actingAs($actor)
-                ->withoutExceptionHandling()
+            $response = $this->actingAs($actor)
                 ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", [
                     'request_reference' => 'COGS-REQ-2026-FAIL-1',
-                    'relationship_evidence_basis' => 'Confirmed via Secretariat COGS tracking binder.',
+                    'relationship_evidence_source' => 'Secretariat COGS binder confidential tab 99',
+                    'relationship_evidence_basis' => 'Confirmed via Secretariat COGS tracking binder sentinel 771.',
+                    'external_custody_reference' => 'Vault Shelf 88 Sensitive Ref',
                     'relationship_confirmed' => true,
                 ]);
 
-            $this->fail('Expected simulated DB failure exception to propagate.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame('Simulated PostgreSQL failure while linking COGS request.', $exception->getMessage());
+            $response->assertStatus(500);
+            $this->assertInstanceOf(CogsControlNumberRequestLinkPersistenceException::class, $response->exception);
+            $this->assertNull($response->exception?->getPrevious());
         } finally {
             CogsControlNumberRequestLink::flushEventListeners();
         }
+
+        $combinedLogs = implode("\n", $loggedMessages);
+        $this->assertStringNotContainsString('COGS-REQ-2026-FAIL-1', $combinedLogs);
+        $this->assertStringNotContainsString('Secretariat COGS binder confidential tab 99', $combinedLogs);
+        $this->assertStringNotContainsString('sentinel 771', $combinedLogs);
+        $this->assertStringNotContainsString('Vault Shelf 88 Sensitive Ref', $combinedLogs);
 
         $this->assertSame(0, CogsControlNumberRequestLink::query()->count());
         $this->assertSame('PMA-REM-2026-FAIL', $filing->fresh()->report_reference);

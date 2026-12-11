@@ -46,6 +46,7 @@ interface StaffPmaRemittanceFilingShowPageProps {
 
 interface LinkCogsRequestFormData {
     request_reference: string;
+    relationship_evidence_source: string;
     relationship_evidence_basis: string;
     external_custody_reference: string;
     relationship_confirmed: boolean;
@@ -55,6 +56,7 @@ interface LinkCogsRequestFormData {
 function createInitialLinkFormData(): LinkCogsRequestFormData {
     return {
         request_reference: '',
+        relationship_evidence_source: '',
         relationship_evidence_basis: '',
         external_custody_reference: '',
         relationship_confirmed: false,
@@ -73,6 +75,7 @@ export default function StaffPmaRemittanceFilingShowPage({
         auth.account?.canLinkCogsControlNumberRequests ?? false;
 
     const requestReferenceInputRef = useRef<HTMLInputElement | null>(null);
+    const evidenceSourceInputRef = useRef<HTMLInputElement | null>(null);
     const evidenceBasisInputRef = useRef<HTMLTextAreaElement | null>(null);
     const externalCustodyInputRef = useRef<HTMLInputElement | null>(null);
     const confirmedCheckboxRef = useRef<HTMLInputElement | null>(null);
@@ -96,6 +99,10 @@ export default function StaffPmaRemittanceFilingShowPage({
             {
                 key: 'request_reference',
                 element: requestReferenceInputRef.current,
+            },
+            {
+                key: 'relationship_evidence_source',
+                element: evidenceSourceInputRef.current,
             },
             {
                 key: 'relationship_evidence_basis',
@@ -174,7 +181,12 @@ export default function StaffPmaRemittanceFilingShowPage({
             ]}
             actions={
                 canRecordFilings ? (
-                    <Button asChild variant="outline" size="sm">
+                    <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 lg:min-h-8"
+                    >
                         <Link href={createFiling.url()}>
                             Record another filing
                         </Link>
@@ -185,7 +197,12 @@ export default function StaffPmaRemittanceFilingShowPage({
             <Head title={`PMA Filing — ${filing.reportReference}`} />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button asChild variant="outline" size="sm">
+                <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 lg:min-h-8"
+                >
                     <Link href={filingsIndex.url()}>
                         <ArrowLeft aria-hidden="true" className="size-4" />
                         Back to PMA Filings
@@ -218,7 +235,10 @@ export default function StaffPmaRemittanceFilingShowPage({
                         <DetailField
                             label="Report Reference"
                             value={
-                                <span translate="no">
+                                <span
+                                    translate="no"
+                                    className="block min-w-0 [overflow-wrap:anywhere]"
+                                >
                                     {filing.reportReference}
                                 </span>
                             }
@@ -286,7 +306,10 @@ export default function StaffPmaRemittanceFilingShowPage({
                             <DetailField
                                 label="Original Filename"
                                 value={
-                                    <span translate="no">
+                                    <span
+                                        translate="no"
+                                        className="block min-w-0 [overflow-wrap:anywhere]"
+                                    >
                                         {filing.artifact.originalFilename}
                                     </span>
                                 }
@@ -324,7 +347,11 @@ export default function StaffPmaRemittanceFilingShowPage({
                         </dl>
 
                         <div>
-                            <Button asChild size="sm">
+                            <Button
+                                asChild
+                                size="sm"
+                                className="min-h-11 lg:min-h-8"
+                            >
                                 <a href={filingArtifact.url(filing.id)}>
                                     <Download
                                         aria-hidden="true"
@@ -472,13 +499,13 @@ export default function StaffPmaRemittanceFilingShowPage({
                                                 requestLink: requestLink.id,
                                             })}
                                             translate="no"
-                                            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-mono text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9"
+                                            className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-sm font-mono text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9"
                                         >
                                             <Link2
                                                 className="size-4 shrink-0 text-muted-foreground"
                                                 aria-hidden="true"
                                             />
-                                            <span>
+                                            <span className="min-w-0 [overflow-wrap:anywhere]">
                                                 {requestLink.requestReference}
                                             </span>
                                         </Link>
@@ -519,6 +546,16 @@ export default function StaffPmaRemittanceFilingShowPage({
                                                         }
                                                     </span>
                                                 ) : null
+                                            }
+                                        />
+                                        <DetailField
+                                            label="Relationship Evidence Source"
+                                            value={
+                                                <span className="block min-w-0 [overflow-wrap:anywhere]">
+                                                    {
+                                                        requestLink.relationshipEvidenceSource
+                                                    }
+                                                </span>
                                             }
                                         />
                                         <div className="sm:col-span-2 lg:col-span-3">
@@ -593,6 +630,7 @@ export default function StaffPmaRemittanceFilingShowPage({
                                     ref={requestReferenceInputRef}
                                     id="request_reference"
                                     name="request_reference"
+                                    className="h-11 lg:h-9"
                                     spellCheck={false}
                                     placeholder="e.g., COGS-REQ-2026-07-001…"
                                     value={form.data.request_reference}
@@ -628,6 +666,54 @@ export default function StaffPmaRemittanceFilingShowPage({
                                         className="text-xs text-destructive"
                                     >
                                         {errors.request_reference}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="relationship_evidence_source">
+                                    Relationship evidence source
+                                </Label>
+                                <Input
+                                    ref={evidenceSourceInputRef}
+                                    id="relationship_evidence_source"
+                                    name="relationship_evidence_source"
+                                    className="h-11 lg:h-9"
+                                    placeholder="e.g., Secretariat COGS transmittal logbook batch #09…"
+                                    value={
+                                        form.data.relationship_evidence_source
+                                    }
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'relationship_evidence_source',
+                                            event.target.value,
+                                        )
+                                    }
+                                    required
+                                    aria-invalid={Boolean(
+                                        errors.relationship_evidence_source,
+                                    )}
+                                    aria-describedby={
+                                        errors.relationship_evidence_source
+                                            ? 'relationship_evidence_source-hint relationship_evidence_source-error'
+                                            : 'relationship_evidence_source-hint'
+                                    }
+                                />
+                                <p
+                                    id="relationship_evidence_source-hint"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    Name the verifiable record, transmittal log,
+                                    or acknowledgment establishing this link
+                                    (not a bare URL or identifier similarity).
+                                </p>
+                                {errors.relationship_evidence_source ? (
+                                    <p
+                                        id="relationship_evidence_source-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.relationship_evidence_source}
                                     </p>
                                 ) : null}
                             </div>
@@ -688,6 +774,7 @@ export default function StaffPmaRemittanceFilingShowPage({
                                     ref={externalCustodyInputRef}
                                     id="external_custody_reference"
                                     name="external_custody_reference"
+                                    className="h-11 lg:h-9"
                                     spellCheck={false}
                                     placeholder="e.g., Secretariat COGS Binder 2026-07 Tab 4…"
                                     value={form.data.external_custody_reference}
@@ -756,13 +843,13 @@ export default function StaffPmaRemittanceFilingShowPage({
                                                 : undefined
                                         }
                                     />
-                                    <span>
+                                    <span className="min-w-0 flex-1">
                                         I confirm that supporting evidence
                                         establishes this COGS control-number
                                         request belongs to filing{' '}
                                         <span
                                             translate="no"
-                                            className="font-medium"
+                                            className="font-medium [overflow-wrap:anywhere]"
                                         >
                                             {filing.reportReference}
                                         </span>
@@ -784,6 +871,7 @@ export default function StaffPmaRemittanceFilingShowPage({
                                 <Button
                                     type="submit"
                                     disabled={form.processing}
+                                    className="min-h-11 lg:min-h-9"
                                 >
                                     {form.processing ? (
                                         <Loader2

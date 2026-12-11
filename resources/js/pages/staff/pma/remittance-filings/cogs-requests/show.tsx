@@ -66,7 +66,12 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button asChild variant="outline" size="sm">
+                <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 lg:min-h-8"
+                >
                     <Link href={showFiling.url(filing.id)}>
                         <ArrowLeft aria-hidden="true" className="size-4" />
                         Back to filing
@@ -103,9 +108,17 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                             value={
                                 <span
                                     translate="no"
-                                    className="font-mono text-sm"
+                                    className="block min-w-0 font-mono text-sm [overflow-wrap:anywhere]"
                                 >
                                     {requestLink.requestReference}
+                                </span>
+                            }
+                        />
+                        <DetailField
+                            label="Relationship Evidence Source"
+                            value={
+                                <span className="block min-w-0 [overflow-wrap:anywhere]">
+                                    {requestLink.relationshipEvidenceSource}
                                 </span>
                             }
                         />
@@ -194,9 +207,11 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                                 <Link
                                     href={showFiling.url(filing.id)}
                                     translate="no"
-                                    className="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-0 lg:py-0"
+                                    className="inline-flex min-h-11 max-w-full min-w-0 items-center py-2 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-0 lg:py-0"
                                 >
-                                    {filing.reportReference}
+                                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                                        {filing.reportReference}
+                                    </span>
                                 </Link>
                             }
                         />
@@ -265,7 +280,12 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                             </dl>
 
                             <div>
-                                <Button asChild size="sm" variant="outline">
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    variant="outline"
+                                    className="min-h-11 lg:min-h-8"
+                                >
                                     <a href={filingArtifact.url(filing.id)}>
                                         <Download
                                             aria-hidden="true"

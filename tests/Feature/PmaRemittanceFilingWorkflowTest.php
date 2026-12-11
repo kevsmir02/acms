@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Pma\PmaRemittanceFilingPersistenceException;
 use App\Enums\Permission;
 use App\Enums\PmaFilingEvidenceMode;
 use App\Models\ConfirmedPayment;
@@ -373,8 +374,9 @@ class PmaRemittanceFilingWorkflowTest extends TestCase
                 ]);
 
             $this->fail('Expected simulated DB failure exception to propagate.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame('Simulated PostgreSQL failure after storing artifact.', $exception->getMessage());
+        } catch (PmaRemittanceFilingPersistenceException $exception) {
+            $this->assertSame('Failed to persist PMA remittance filing evidence.', $exception->getMessage());
+            $this->assertNull($exception->getPrevious());
         } finally {
             PmaRemittanceFiling::flushEventListeners();
         }
@@ -387,7 +389,7 @@ class PmaRemittanceFilingWorkflowTest extends TestCase
             PmaRemittanceFilingArtifactStorage::class,
             new class extends PmaRemittanceFilingArtifactStorage
             {
-                public function store(ValidatedPmaFilingArtifact $artifact): StoredPmaFilingArtifact
+                public function stage(ValidatedPmaFilingArtifact $artifact): StoredPmaFilingArtifact
                 {
                     throw new RuntimeException('Simulated private storage failure.');
                 }
@@ -406,8 +408,9 @@ class PmaRemittanceFilingWorkflowTest extends TestCase
                 ]);
 
             $this->fail('Expected simulated storage failure exception to propagate.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame('Simulated private storage failure.', $exception->getMessage());
+        } catch (PmaRemittanceFilingPersistenceException $exception) {
+            $this->assertSame('Failed to persist PMA remittance filing evidence.', $exception->getMessage());
+            $this->assertNull($exception->getPrevious());
         }
 
         $this->assertSame(0, PmaRemittanceFiling::query()->count());

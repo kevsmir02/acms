@@ -579,23 +579,23 @@ export default function StaffWorkspaceLayout({
                                 {breadcrumbs.map((crumb, index) => (
                                     <span
                                         key={`${crumb.label}-${index}`}
-                                        className="inline-flex items-center gap-1"
+                                        className="inline-flex max-w-full min-w-0 items-center gap-1"
                                     >
                                         {index > 0 ? (
                                             <ChevronRight
-                                                className="size-3.5"
+                                                className="size-3.5 shrink-0"
                                                 aria-hidden="true"
                                             />
                                         ) : null}
                                         {crumb.href ? (
                                             <Link
                                                 href={crumb.href}
-                                                className="rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                className="min-w-0 rounded-sm [overflow-wrap:anywhere] hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 {crumb.label}
                                             </Link>
                                         ) : (
-                                            <span className="font-medium text-foreground">
+                                            <span className="min-w-0 font-medium [overflow-wrap:anywhere] text-foreground">
                                                 {crumb.label}
                                             </span>
                                         )}
@@ -605,10 +605,10 @@ export default function StaffWorkspaceLayout({
                         ) : null}
 
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-1">
+                            <div className="max-w-full min-w-0 space-y-1">
                                 <h1
                                     translate={titleTranslate}
-                                    className="text-2xl font-semibold tracking-tight text-foreground"
+                                    className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] break-words text-foreground"
                                 >
                                     {title}
                                 </h1>

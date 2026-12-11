@@ -16,6 +16,7 @@ return new class extends Migration
                 ->restrictOnDelete();
             $table->string('request_reference', 128);
             $table->string('request_reference_normalized', 128);
+            $table->string('relationship_evidence_source', 255);
             $table->string('relationship_evidence_basis', 2000);
             $table->string('external_custody_reference', 500)->nullable();
             $table->boolean('relationship_confirmed')->default(true);
@@ -41,6 +42,12 @@ return new class extends Migration
             ALTER TABLE cogs_control_number_request_links
             ADD CONSTRAINT cogs_request_links_request_reference_normalized_non_blank_check
             CHECK (BTRIM(request_reference_normalized) <> '')
+        SQL);
+
+        DB::statement(<<<'SQL'
+            ALTER TABLE cogs_control_number_request_links
+            ADD CONSTRAINT cogs_request_links_evidence_source_non_blank_check
+            CHECK (BTRIM(relationship_evidence_source) <> '')
         SQL);
 
         DB::statement(<<<'SQL'

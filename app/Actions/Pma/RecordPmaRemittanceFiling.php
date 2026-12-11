@@ -132,12 +132,14 @@ class RecordPmaRemittanceFiling
             return new RecordPmaRemittanceFilingResult($existingReplay, wasReplay: true);
         }
 
-        /** @var StoredPmaFilingArtifact|null $storedArtifact */
-        $storedArtifact = null;
+        /** @var StoredPmaFilingArtifact|null $stagedArtifact */
+        $stagedArtifact = null;
+        $committedStorageKey = null;
 
         try {
             if ($validatedArtifact !== null) {
-                $storedArtifact = $this->artifactStorage->store($validatedArtifact);
+                $stagedArtifact = $this->artifactStorage->stage($validatedArtifact);
+                $committedStorageKey = $this->artifactStorage->committedStorageKey($stagedArtifact);
             }
 
             /** @var PmaRemittanceFiling $filing */
@@ -149,7 +151,8 @@ class RecordPmaRemittanceFiling
                 $remittanceDateUnknown,
                 $filingDateString,
                 $filingDateUnknown,
-                $storedArtifact,
+                $stagedArtifact,
+                $committedStorageKey,
                 $normalizedCustodyLocation,
                 $normalizedExternalReference,
                 $normalizedAttribution,
@@ -157,19 +160,19 @@ class RecordPmaRemittanceFiling
                 $normalizedIdempotencyKey,
                 $evidenceFingerprint,
             ): PmaRemittanceFiling {
-                return PmaRemittanceFiling::query()->create([
+                $createdFiling = PmaRemittanceFiling::query()->create([
                     'evidence_mode' => $evidenceMode,
                     'report_reference' => $normalizedReportReference,
                     'remittance_date' => $remittanceDateString,
                     'remittance_date_unknown' => $remittanceDateUnknown,
                     'filing_date' => $filingDateString,
                     'filing_date_unknown' => $filingDateUnknown,
-                    'artifact_disk' => $storedArtifact?->disk,
-                    'artifact_storage_key' => $storedArtifact?->storageKey,
-                    'artifact_original_filename' => $storedArtifact?->originalFilename,
-                    'artifact_mime_type' => $storedArtifact?->mimeType,
-                    'artifact_size_bytes' => $storedArtifact?->sizeBytes,
-                    'artifact_sha256' => $storedArtifact?->sha256,
+                    'artifact_disk' => $stagedArtifact?->disk,
+                    'artifact_storage_key' => $committedStorageKey,
+                    'artifact_original_filename' => $stagedArtifact?->originalFilename,
+                    'artifact_mime_type' => $stagedArtifact?->mimeType,
+                    'artifact_size_bytes' => $stagedArtifact?->sizeBytes,
+                    'artifact_sha256' => $stagedArtifact?->sha256,
                     'external_custody_location' => $normalizedCustodyLocation,
                     'external_evidence_reference' => $normalizedExternalReference,
                     'external_reference_attribution' => $normalizedAttribution,
@@ -179,14 +182,21 @@ class RecordPmaRemittanceFiling
                     'idempotency_key' => $normalizedIdempotencyKey,
                     'evidence_fingerprint' => $evidenceFingerprint,
                 ]);
+
+                if ($stagedArtifact !== null && $committedStorageKey !== null) {
+                    $this->artifactStorage->commitStaged($stagedArtifact, $committedStorageKey);
+                }
+
+                return $createdFiling;
             });
 
             return new RecordPmaRemittanceFilingResult($filing, wasReplay: false);
-        } catch (UniqueConstraintViolationException $exception) {
-            if ($storedArtifact !== null) {
-                $this->artifactStorage->deleteQuietly($storedArtifact);
-                $storedArtifact = null;
-            }
+        } catch (ValidationException $exception) {
+            $this->cleanupStagedAndCommitted($stagedArtifact, $committedStorageKey);
+
+            throw $exception;
+        } catch (UniqueConstraintViolationException) {
+            $this->cleanupStagedAndCommitted($stagedArtifact, $committedStorageKey);
 
             $existing = $this->resolveExistingReplayOrConflict($normalizedIdempotencyKey, $evidenceFingerprint);
 
@@ -194,13 +204,26 @@ class RecordPmaRemittanceFiling
                 return new RecordPmaRemittanceFilingResult($existing, wasReplay: true);
             }
 
-            throw $exception;
-        } catch (Throwable $exception) {
-            if ($storedArtifact !== null) {
-                $this->artifactStorage->deleteQuietly($storedArtifact);
-            }
+            throw new PmaRemittanceFilingPersistenceException(
+                'Failed to persist PMA remittance filing evidence due to a conflicting storage constraint.',
+            );
+        } catch (Throwable) {
+            $this->cleanupStagedAndCommitted($stagedArtifact, $committedStorageKey);
 
-            throw $exception;
+            throw new PmaRemittanceFilingPersistenceException;
+        }
+    }
+
+    private function cleanupStagedAndCommitted(?StoredPmaFilingArtifact $stagedArtifact, ?string $committedStorageKey): void
+    {
+        if ($stagedArtifact === null) {
+            return;
+        }
+
+        $this->artifactStorage->deleteQuietly($stagedArtifact);
+
+        if ($committedStorageKey !== null && $committedStorageKey !== $stagedArtifact->storageKey) {
+            $this->artifactStorage->deleteKeyQuietly($stagedArtifact->disk, $committedStorageKey);
         }
     }
 

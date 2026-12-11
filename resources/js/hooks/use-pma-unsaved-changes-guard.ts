@@ -10,13 +10,57 @@ interface UsePmaUnsavedChangesGuardOptions {
 const DEFAULT_UNSAVED_CHANGES_MESSAGE =
     'You have unsaved changes. Are you sure you want to leave this page?';
 
+type PopStateGuard = (event: PopStateEvent) => boolean;
+
+const activePopStateGuards = new Set<PopStateGuard>();
+let popStateDispatcherInstalled = false;
+
+export function installEarlyPmaPopstateGuard(): void {
+    if (typeof window === 'undefined' || popStateDispatcherInstalled) {
+        return;
+    }
+
+    popStateDispatcherInstalled = true;
+
+    window.addEventListener('popstate', (event) => {
+        for (const guard of Array.from(activePopStateGuards)) {
+            if (guard(event)) {
+                return;
+            }
+        }
+    });
+}
+
 export function usePmaUnsavedChangesGuard({
     isDirty,
     isProcessing = false,
     message = DEFAULT_UNSAVED_CHANGES_MESSAGE,
 }: UsePmaUnsavedChangesGuardOptions) {
     const bypassGuardRef = useRef(false);
+    const lastHistorySnapshotRef = useRef<{
+        state: unknown;
+        url: string;
+    } | null>(null);
     const shouldWarn = isDirty && !isProcessing;
+
+    useEffect(() => {
+        const snapshot = () => {
+            lastHistorySnapshotRef.current = {
+                state: window.history.state,
+                url: window.location.href,
+            };
+        };
+
+        snapshot();
+
+        const removeNavigateListener = router.on('navigate', snapshot);
+        const removeSuccessListener = router.on('success', snapshot);
+
+        return () => {
+            removeNavigateListener();
+            removeSuccessListener();
+        };
+    }, []);
 
     useEffect(() => {
         if (!shouldWarn) {
@@ -52,6 +96,40 @@ export function usePmaUnsavedChangesGuard({
                 event.preventDefault();
             }
         });
+    }, [shouldWarn, message]);
+
+    useEffect(() => {
+        if (!shouldWarn) {
+            return;
+        }
+
+        installEarlyPmaPopstateGuard();
+
+        const handlePopState: PopStateGuard = (event) => {
+            if (bypassGuardRef.current) {
+                return false;
+            }
+
+            if (!window.confirm(message)) {
+                event.stopImmediatePropagation();
+
+                const snapshot = lastHistorySnapshotRef.current;
+
+                if (snapshot !== null) {
+                    window.history.pushState(snapshot.state, '', snapshot.url);
+                }
+
+                return true;
+            }
+
+            return false;
+        };
+
+        activePopStateGuards.add(handlePopState);
+
+        return () => {
+            activePopStateGuards.delete(handlePopState);
+        };
     }, [shouldWarn, message]);
 
     return {

@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Permission;
 use App\Models\PmaRemittanceFiling;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -34,58 +36,166 @@ class PmaRemittanceFilingConcurrencyTest extends TestCase
         }
     }
 
-    public function test_concurrent_duplicate_filing_submissions_yield_single_effective_filing_and_single_artifact(): void
+    public function test_concurrent_duplicate_http_filing_submissions_yield_single_effective_filing_and_single_artifact(): void
     {
-        $actor = User::factory()->create(['member_id' => null]);
+        $actor = User::factory()->create([
+            'email' => 'pma.http.concurrent@synthetic.acms.test',
+            'password' => 'AcmsSynthetic!2026',
+            'member_id' => null,
+        ]);
+        $actor->grantPermission(Permission::ViewPmaRemittanceFilings);
+        $actor->grantPermission(Permission::RecordPmaRemittanceFilings);
 
-        $submitScript = <<<'PHP'
+        $httpSubmitScript = <<<'PHP'
             require 'vendor/autoload.php';
             $app = require 'bootstrap/app.php';
+            $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
             $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+            if (! file_exists(public_path('build/manifest.json'))) {
+                $app->instance(Illuminate\Foundation\Vite::class, new class extends Illuminate\Foundation\Vite
+                {
+                    public function __invoke($entrypoints, $buildDirectory = null): Illuminate\Support\HtmlString
+                    {
+                        return new Illuminate\Support\HtmlString('');
+                    }
+                });
+            }
+
             config()->set('filesystems.disks.pma_remittance_filings.root', $argv[2]);
-            $tmpFile = tempnam(sys_get_temp_dir(), 'acms_pma_');
-            file_put_contents($tmpFile, "%PDF-1.4\n%concurrent-identical-filing\n%%EOF\n");
-            $upload = new Illuminate\Http\UploadedFile($tmpFile, 'remittance.pdf', 'application/pdf', null, true);
-            $actor = App\Models\User::query()->findOrFail((int) $argv[1]);
-            $action = $app->make(App\Actions\Pma\RecordPmaRemittanceFiling::class);
-            try {
-                $result = $action->execute(
-                    actor: $actor,
-                    reportReference: 'PMA-CONCURRENT-2026-06',
-                    evidenceMode: App\Enums\PmaFilingEvidenceMode::PrivateArtifact,
-                    remittanceDate: Carbon\CarbonImmutable::createFromFormat('!Y-m-d', '2026-06-15', 'UTC'),
-                    remittanceDateUnknown: false,
-                    filingDate: Carbon\CarbonImmutable::createFromFormat('!Y-m-d', '2026-06-18', 'UTC'),
-                    filingDateUnknown: false,
-                    artifactFile: $upload,
-                    externalCustodyLocation: null,
-                    externalEvidenceReference: null,
-                    externalReferenceAttribution: null,
-                    provenanceNotes: 'Concurrent duplicate check',
-                    idempotencyKey: 'concurrent-key-1',
+            Illuminate\Support\Facades\Storage::forgetDisk('pma_remittance_filings');
+
+            $dispatch = static function (
+                string $method,
+                string $uri,
+                array $parameters = [],
+                array $cookies = [],
+                array $files = [],
+            ) use ($kernel): array {
+                $request = Illuminate\Http\Request::create(
+                    $uri,
+                    $method,
+                    $parameters,
+                    $cookies,
+                    $files,
+                    ['HTTP_ACCEPT' => 'text/html,application/xhtml+xml'],
                 );
-                echo ($result->wasReplay ? 'REPLAY:' : 'CREATED:').$result->filing->id;
+                $response = $kernel->handle($request);
+                $kernel->terminate($request, $response);
+
+                $nextCookies = $cookies;
+                foreach ($response->headers->getCookies() as $cookie) {
+                    $nextCookies[$cookie->getName()] = (string) $cookie->getValue();
+                }
+
+                return [$request, $response, $nextCookies];
+            };
+
+            [$loginPageReq, $loginPageRes, $cookies] = $dispatch('GET', '/login');
+            if ($loginPageRes->getStatusCode() !== 200) {
+                fwrite(STDERR, 'Login page failed: '.$loginPageRes->getStatusCode());
+                exit(1);
+            }
+
+            [$loginReq, $loginRes, $cookies] = $dispatch('POST', '/login', [
+                '_token' => $loginPageReq->session()->token(),
+                'email' => $argv[1],
+                'password' => 'AcmsSynthetic!2026',
+            ], $cookies);
+
+            if ($loginRes->getStatusCode() !== 302) {
+                fwrite(STDERR, 'Login POST failed: '.$loginRes->getStatusCode());
+                exit(1);
+            }
+
+            [$createReq, $createRes, $cookies] = $dispatch('GET', '/staff/pma/remittance-filings/create', [], $cookies);
+            if ($createRes->getStatusCode() !== 200) {
+                fwrite(STDERR, 'Create page failed: '.$createRes->getStatusCode());
+                exit(1);
+            }
+
+            $tmpFile = tempnam(sys_get_temp_dir(), 'acms_pma_http_');
+            file_put_contents($tmpFile, "%PDF-1.4\n%concurrent-http-identical-filing\n%%EOF\n");
+            $upload = new Illuminate\Http\UploadedFile($tmpFile, 'remittance.pdf', 'application/pdf', null, true);
+
+            try {
+                [$postReq, $postRes] = $dispatch('POST', '/staff/pma/remittance-filings', [
+                    '_token' => $createReq->session()->token(),
+                    'report_reference' => 'PMA-HTTP-CONCURRENT-2026-06',
+                    'evidence_mode' => 'private_artifact',
+                    'remittance_date' => '2026-06-15',
+                    'remittance_date_unknown' => '0',
+                    'filing_date' => '2026-06-18',
+                    'filing_date_unknown' => '0',
+                    'provenance_notes' => 'Concurrent HTTP duplicate submission',
+                    'idempotency_key' => 'http-concurrent-filing-key-1',
+                ], $cookies, ['artifact_file' => $upload]);
+
+                $location = (string) parse_url((string) $postRes->headers->get('Location', ''), PHP_URL_PATH);
+                $flashStatus = (string) $postReq->session()->get('status', '');
+                echo $postRes->getStatusCode().'|'.$location.'|'.$flashStatus;
             } finally {
                 @unlink($tmpFile);
             }
         PHP;
 
-        $processOne = new Process(
-            ['php', '-r', $submitScript, (string) $actor->id, $this->tempArtifactRoot],
-            base_path(),
-            $this->approvedChildEnv(),
-        );
-        $processOne->setTimeout(20);
+        DB::beginTransaction();
 
-        $processTwo = new Process(
-            ['php', '-r', $submitScript, (string) $actor->id, $this->tempArtifactRoot],
-            base_path(),
-            $this->approvedChildEnv(),
-        );
-        $processTwo->setTimeout(20);
+        try {
+            $lockedActor = User::query()
+                ->whereKey($actor->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $processOne->start();
-        $processTwo->start();
+            $this->assertSame($actor->id, $lockedActor->id);
+
+            $processOne = new Process(
+                ['php', '-r', $httpSubmitScript, $actor->email, $this->tempArtifactRoot],
+                base_path(),
+                $this->approvedChildEnv(),
+            );
+            $processOne->setTimeout(25);
+
+            $processTwo = new Process(
+                ['php', '-r', $httpSubmitScript, $actor->email, $this->tempArtifactRoot],
+                base_path(),
+                $this->approvedChildEnv(),
+            );
+            $processTwo->setTimeout(25);
+
+            $processOne->start();
+            $processTwo->start();
+
+            $waitingOnLock = 0;
+            $deadline = microtime(true) + 12.0;
+
+            while (microtime(true) < $deadline) {
+                DB::select('SELECT pg_stat_clear_snapshot()');
+
+                $waitingOnLock = (int) DB::table('pg_stat_activity')
+                    ->whereRaw('pid <> pg_backend_pid()')
+                    ->where('datname', config('database.connections.pgsql.database'))
+                    ->where('wait_event_type', 'Lock')
+                    ->where('query', 'ilike', '%pma_remittance_filings%')
+                    ->count();
+
+                if ($waitingOnLock >= 2) {
+                    break;
+                }
+
+                usleep(50_000);
+            }
+
+            $this->assertGreaterThanOrEqual(
+                2,
+                $waitingOnLock,
+                'Expected both concurrent HTTP requests to block together on PostgreSQL insert lock. Child outputs: '
+                .$processOne->getOutput().$processOne->getErrorOutput().' | '
+                .$processTwo->getOutput().$processTwo->getErrorOutput(),
+            );
+        } finally {
+            DB::rollBack();
+        }
 
         $processOne->wait();
         $processTwo->wait();
@@ -94,6 +204,7 @@ class PmaRemittanceFilingConcurrencyTest extends TestCase
         $this->assertTrue($processTwo->isSuccessful(), $processTwo->getOutput().$processTwo->getErrorOutput());
 
         $filing = PmaRemittanceFiling::query()->firstOrFail();
+        $expectedLocation = "/staff/pma/remittance-filings/{$filing->id}";
 
         $outcomes = [
             trim($processOne->getOutput()),
@@ -102,12 +213,14 @@ class PmaRemittanceFilingConcurrencyTest extends TestCase
         sort($outcomes);
 
         $this->assertSame([
-            'CREATED:'.$filing->id,
-            'REPLAY:'.$filing->id,
+            '302|'.$expectedLocation.'|Filed PMA remittance report recorded.',
+            '302|'.$expectedLocation.'|Matching PMA remittance filing evidence was already recorded.',
         ], $outcomes);
 
         $this->assertSame(1, PmaRemittanceFiling::query()->count());
-        $this->assertCount(1, File::files($this->tempArtifactRoot));
+        $this->assertCount(1, File::allFiles($this->tempArtifactRoot));
+        $this->assertSame([], File::files($this->tempArtifactRoot.'/staging'));
+        $this->assertCount(1, File::files($this->tempArtifactRoot.'/committed'));
     }
 
     /** @return array<string, string> */
@@ -117,6 +230,8 @@ class PmaRemittanceFilingConcurrencyTest extends TestCase
             'PATH' => (string) (getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin'),
             'APP_ENV' => 'testing',
             'APP_KEY' => (string) config('app.key'),
+            'BCRYPT_ROUNDS' => (string) config('hashing.bcrypt.rounds', 4),
+            'CACHE_STORE' => 'array',
             'DB_CONNECTION' => 'pgsql',
             'DB_HOST' => (string) config('database.connections.pgsql.host'),
             'DB_PORT' => (string) config('database.connections.pgsql.port'),
@@ -124,6 +239,7 @@ class PmaRemittanceFilingConcurrencyTest extends TestCase
             'DB_USERNAME' => (string) config('database.connections.pgsql.username'),
             'DB_PASSWORD' => (string) config('database.connections.pgsql.password'),
             'SESSION_DRIVER' => 'database',
+            'SESSION_SECURE_COOKIE' => 'false',
             'ACMS_ALLOW_DESTRUCTIVE_TEST_DB' => 'true',
             'ACMS_TEST_DB_ALLOWED_HOSTS' => implode(',', (array) config('acms.test_database.allowed_hosts')),
             'ACMS_TEST_DB_ALLOWED_PORTS' => implode(',', array_map('strval', (array) config('acms.test_database.allowed_ports'))),

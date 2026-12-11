@@ -108,7 +108,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
             width="wide"
             actions={
                 canRecordFilings ? (
-                    <Button asChild size="sm">
+                    <Button asChild size="sm" className="min-h-11 lg:min-h-8">
                         <Link href={createFiling.url()}>Record PMA filing</Link>
                     </Button>
                 ) : null
@@ -153,6 +153,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                 id="filing-search"
                                 name="search"
                                 type="search"
+                                className="h-11 lg:h-9"
                                 placeholder="Report reference, filename, custody location, or attribution…"
                                 value={search}
                                 onChange={(event) =>
@@ -168,6 +169,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                             <NativeSelect
                                 id="filing-evidence-mode"
                                 name="evidence_mode"
+                                className="h-11 lg:h-9"
                                 value={evidenceMode}
                                 onChange={(event) =>
                                     setEvidenceMode(event.target.value)
@@ -186,7 +188,11 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
-                            <Button type="submit" size="sm">
+                            <Button
+                                type="submit"
+                                size="sm"
+                                className="min-h-11 lg:min-h-8"
+                            >
                                 Apply filters
                             </Button>
                             {hasActiveFilters ? (
@@ -194,6 +200,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                     type="button"
                                     variant="outline"
                                     size="sm"
+                                    className="min-h-11 lg:min-h-8"
                                     onClick={handleClearFilters}
                                 >
                                     Clear filters
@@ -226,7 +233,12 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                     filings.
                                 </p>
                                 <div className="mt-4">
-                                    <Button asChild variant="outline" size="sm">
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="min-h-11 lg:min-h-8"
+                                    >
                                         <Link
                                             href={filingsIndex.url({
                                                 query: buildFilterQuery(
@@ -256,6 +268,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                         type="button"
                                         variant="outline"
                                         size="sm"
+                                        className="min-h-11 lg:min-h-8"
                                         onClick={handleClearFilters}
                                     >
                                         Reset filters
@@ -277,7 +290,11 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                 </p>
                                 {canRecordFilings ? (
                                     <div className="mt-4">
-                                        <Button asChild size="sm">
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            className="min-h-11 lg:min-h-8"
+                                        >
                                             <Link href={createFiling.url()}>
                                                 Record PMA filing
                                             </Link>
@@ -397,9 +414,11 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                         <Link
                                             href={showFiling.url(filing.id)}
                                             translate="no"
-                                            className="inline-flex min-h-11 items-center rounded-sm text-base font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            className="inline-flex min-h-11 max-w-full min-w-0 items-center rounded-sm text-base font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
-                                            {filing.reportReference}
+                                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                                                {filing.reportReference}
+                                            </span>
                                         </Link>
                                         <StatusBadge
                                             role={evidenceBadgeRole(
@@ -481,7 +500,12 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                             </p>
                             <div className="flex flex-wrap items-center gap-1.5">
                                 {pagination.prevPageUrl ? (
-                                    <Button asChild variant="outline" size="sm">
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="min-h-11 lg:min-h-8"
+                                    >
                                         <Link
                                             href={pagination.prevPageUrl}
                                             preserveScroll
@@ -494,6 +518,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                         type="button"
                                         variant="outline"
                                         size="sm"
+                                        className="min-h-11 lg:min-h-8"
                                         disabled
                                     >
                                         Previous
@@ -519,7 +544,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                     : 'outline'
                                             }
                                             size="sm"
-                                            className="tabular-nums"
+                                            className="min-h-11 min-w-11 tabular-nums lg:min-h-8 lg:min-w-8"
                                         >
                                             <Link
                                                 href={link.url}
@@ -538,7 +563,12 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                 )}
 
                                 {pagination.nextPageUrl ? (
-                                    <Button asChild variant="outline" size="sm">
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="min-h-11 lg:min-h-8"
+                                    >
                                         <Link
                                             href={pagination.nextPageUrl}
                                             preserveScroll
@@ -551,6 +581,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                         type="button"
                                         variant="outline"
                                         size="sm"
+                                        className="min-h-11 lg:min-h-8"
                                         disabled
                                     >
                                         Next

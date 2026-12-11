@@ -30,6 +30,7 @@ export interface CogsControlNumberRequestLinkDetail {
     id: string;
     filingId: string;
     requestReference: string;
+    relationshipEvidenceSource: string;
     relationshipEvidenceBasis: string;
     externalCustodyReference: string | null;
     relationshipConfirmed: boolean;

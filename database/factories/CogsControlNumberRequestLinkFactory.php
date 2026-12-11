@@ -24,6 +24,7 @@ class CogsControlNumberRequestLinkFactory extends Factory
             'pma_remittance_filing_id' => PmaRemittanceFiling::factory(),
             'request_reference' => $requestReference,
             'request_reference_normalized' => mb_strtolower($requestReference, 'UTF-8'),
+            'relationship_evidence_source' => 'PMA National request logbook entry #14',
             'relationship_evidence_basis' => 'Confirmed via PMA National request logbook matching the filed remittance report.',
             'external_custody_reference' => null,
             'relationship_confirmed' => true,

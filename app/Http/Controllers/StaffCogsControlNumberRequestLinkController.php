@@ -38,6 +38,7 @@ class StaffCogsControlNumberRequestLinkController
             actor: $user,
             filing: $filingModel,
             requestReference: $request->requestReference(),
+            relationshipEvidenceSource: $request->relationshipEvidenceSource(),
             relationshipEvidenceBasis: $request->relationshipEvidenceBasis(),
             externalCustodyReference: $request->externalCustodyReference(),
             relationshipConfirmed: $request->relationshipConfirmed(),

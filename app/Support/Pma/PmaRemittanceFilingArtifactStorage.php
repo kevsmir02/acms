@@ -16,6 +16,10 @@ use Throwable;
 
 class PmaRemittanceFilingArtifactStorage
 {
+    public const string STAGING_PREFIX = 'staging/';
+
+    public const string COMMITTED_PREFIX = 'committed/';
+
     /** @var array<string, list<string>> */
     public const array ALLOWED_MIME_EXTENSIONS = [
         'application/pdf' => ['pdf'],
@@ -131,9 +135,16 @@ class PmaRemittanceFilingArtifactStorage
 
     public function store(ValidatedPmaFilingArtifact $artifact): StoredPmaFilingArtifact
     {
+        $staged = $this->stage($artifact);
+
+        return $this->commitStaged($staged, $this->committedStorageKey($staged));
+    }
+
+    public function stage(ValidatedPmaFilingArtifact $artifact): StoredPmaFilingArtifact
+    {
         $diskName = $this->diskName();
         $disk = Storage::disk($diskName);
-        $storageKey = sprintf('%s.%s', Str::uuid()->toString(), $artifact->canonicalExtension);
+        $storageKey = sprintf('%s%s.%s', self::STAGING_PREFIX, Str::uuid()->toString(), $artifact->canonicalExtension);
 
         $stream = fopen($artifact->sourcePath, 'rb');
 
@@ -145,15 +156,23 @@ class PmaRemittanceFilingArtifactStorage
             $written = $disk->put($storageKey, $stream, [
                 'visibility' => 'private',
             ]);
+        } catch (Throwable) {
+            $this->deleteKeyQuietly($diskName, $storageKey);
+
+            throw new RuntimeException('Unable to write PMA remittance filing artifact to private storage.');
         } finally {
-            fclose($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
 
         if ($written === false) {
+            $this->deleteKeyQuietly($diskName, $storageKey);
+
             throw new RuntimeException('Unable to write PMA remittance filing artifact to private storage.');
         }
 
-        $stored = new StoredPmaFilingArtifact(
+        $staged = new StoredPmaFilingArtifact(
             disk: $diskName,
             storageKey: $storageKey,
             originalFilename: $artifact->originalFilename,
@@ -196,19 +215,59 @@ class PmaRemittanceFilingArtifactStorage
             if ($storedSize !== $artifact->sizeBytes || ! hash_equals($artifact->sha256, $storedSha256)) {
                 throw new RuntimeException('Stored PMA remittance filing artifact failed integrity verification.');
             }
-        } catch (Throwable $exception) {
-            $this->deleteQuietly($stored);
+        } catch (Throwable) {
+            $this->deleteQuietly($staged);
 
-            throw $exception;
+            throw new RuntimeException('Stored PMA remittance filing artifact failed integrity verification.');
         }
 
-        return $stored;
+        return $staged;
+    }
+
+    public function committedStorageKey(StoredPmaFilingArtifact $staged): string
+    {
+        return self::COMMITTED_PREFIX.basename($staged->storageKey);
+    }
+
+    public function commitStaged(StoredPmaFilingArtifact $staged, string $committedKey): StoredPmaFilingArtifact
+    {
+        $disk = Storage::disk($staged->disk);
+
+        try {
+            $moved = $disk->move($staged->storageKey, $committedKey);
+        } catch (Throwable) {
+            $this->deleteKeyQuietly($staged->disk, $staged->storageKey);
+            $this->deleteKeyQuietly($staged->disk, $committedKey);
+
+            throw new RuntimeException('Unable to finalize PMA remittance filing artifact in private storage.');
+        }
+
+        if ($moved === false) {
+            $this->deleteKeyQuietly($staged->disk, $staged->storageKey);
+            $this->deleteKeyQuietly($staged->disk, $committedKey);
+
+            throw new RuntimeException('Unable to finalize PMA remittance filing artifact in private storage.');
+        }
+
+        return new StoredPmaFilingArtifact(
+            disk: $staged->disk,
+            storageKey: $committedKey,
+            originalFilename: $staged->originalFilename,
+            mimeType: $staged->mimeType,
+            sizeBytes: $staged->sizeBytes,
+            sha256: $staged->sha256,
+        );
     }
 
     public function deleteQuietly(StoredPmaFilingArtifact $stored): void
     {
+        $this->deleteKeyQuietly($stored->disk, $stored->storageKey);
+    }
+
+    public function deleteKeyQuietly(string $disk, string $storageKey): void
+    {
         try {
-            Storage::disk($stored->disk)->delete($stored->storageKey);
+            Storage::disk($disk)->delete($storageKey);
         } catch (Throwable) {
             Log::error('Failed to clean up private PMA remittance filing artifact after transaction failure.');
         }

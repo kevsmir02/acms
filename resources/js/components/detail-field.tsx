@@ -18,11 +18,11 @@ export function DetailField({
         value === false;
 
     return (
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
             <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {label}
             </dt>
-            <dd className="text-sm font-medium break-words text-foreground">
+            <dd className="min-w-0 text-sm font-medium [overflow-wrap:anywhere] break-words text-foreground">
                 {isEmpty ? (
                     <span className="font-normal text-muted-foreground">
                         {emptyText}

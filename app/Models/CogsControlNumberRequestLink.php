@@ -21,6 +21,7 @@ class CogsControlNumberRequestLink extends Model
         'pma_remittance_filing_id',
         'request_reference',
         'request_reference_normalized',
+        'relationship_evidence_source',
         'relationship_evidence_basis',
         'external_custody_reference',
         'relationship_confirmed',

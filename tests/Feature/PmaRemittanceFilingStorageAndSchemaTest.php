@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Pma\PmaRemittanceFilingPersistenceException;
+use App\Enums\Permission;
 use App\Enums\PmaFilingEvidenceMode;
 use App\Models\PmaRemittanceFiling;
 use App\Models\User;
@@ -9,13 +11,16 @@ use App\Support\Pma\PmaRemittanceFilingArtifactStorage;
 use App\Support\Pma\StoredPmaFilingArtifact;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\UnableToSetVisibility;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -55,7 +60,7 @@ class PmaRemittanceFilingStorageAndSchemaTest extends TestCase
         $this->assertSame(hash('sha256', $pdfBytes), $validatedPdf->sha256);
 
         $storedPdf = $storage->store($validatedPdf);
-        $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}\.pdf$/', $storedPdf->storageKey);
+        $this->assertMatchesRegularExpression('/^committed\/[0-9a-f-]{36}\.pdf$/', $storedPdf->storageKey);
         $this->assertSame(hash('sha256', $pdfBytes), $storedPdf->sha256);
         $this->assertSame($pdfBytes, Storage::disk('pma_remittance_filings')->get($storedPdf->storageKey));
 
@@ -213,6 +218,200 @@ class PmaRemittanceFilingStorageAndSchemaTest extends TestCase
                 $this->fail('Expected QueryException for invalid pma_remittance_filings row.');
             } catch (QueryException) {
                 $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_post_write_visibility_failure_cleans_up_written_staging_file_and_logs_no_sensitive_values(): void
+    {
+        $tempRoot = storage_path('framework/testing/pma-post-write-failure-'.uniqid('', true));
+        File::ensureDirectoryExists($tempRoot);
+        config()->set('filesystems.disks.pma_remittance_filings.root', $tempRoot);
+        Storage::forgetDisk('pma_remittance_filings');
+
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        try {
+            $realDisk = Storage::disk('pma_remittance_filings');
+            $mockDisk = \Mockery::mock(FilesystemAdapter::class);
+
+            $mockDisk->shouldReceive('put')
+                ->once()
+                ->andReturnUsing(static function (string $key, mixed $contents, array $options) use ($realDisk): bool {
+                    $realDisk->put($key, $contents);
+
+                    throw UnableToSetVisibility::atLocation($key, 'Simulated visibility error');
+                });
+
+            $mockDisk->shouldReceive('delete')
+                ->once()
+                ->andReturnUsing(static fn (string $key): bool => $realDisk->delete($key));
+
+            Storage::shouldReceive('disk')
+                ->with('pma_remittance_filings')
+                ->andReturn($mockDisk);
+
+            $storage = app(PmaRemittanceFilingArtifactStorage::class);
+            $pdfBytes = "%PDF-1.4\n%post-write-visibility-failure\n%%EOF\n";
+            $upload = UploadedFile::fake()->createWithContent('confidential-june-2026-visibility.pdf', $pdfBytes);
+            $validated = $storage->validate($upload);
+
+            try {
+                $storage->stage($validated);
+                $this->fail('Expected RuntimeException when setting private visibility fails after bytes are written.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Unable to write PMA remittance filing artifact to private storage.', $exception->getMessage());
+                $this->assertNull($exception->getPrevious());
+                $this->assertStringNotContainsString('confidential-june-2026-visibility', $exception->getMessage());
+            }
+
+            $this->assertSame([], File::allFiles($tempRoot));
+            $this->assertSame(0, PmaRemittanceFiling::query()->count());
+
+            $combinedLogs = implode("\n", $loggedMessages);
+            $this->assertStringNotContainsString('confidential-june-2026-visibility', $combinedLogs);
+            $this->assertStringNotContainsString('Simulated visibility error', $combinedLogs);
+        } finally {
+            Storage::clearResolvedInstances();
+            if (File::isDirectory($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+        }
+    }
+
+    public function test_http_recording_database_failure_reports_sanitized_exception_without_leaking_filing_evidence_to_logs(): void
+    {
+        $tempRoot = storage_path('framework/testing/pma-sanitized-log-'.uniqid('', true));
+        File::ensureDirectoryExists($tempRoot);
+        config()->set('filesystems.disks.pma_remittance_filings.root', $tempRoot);
+        Storage::forgetDisk('pma_remittance_filings');
+
+        $actor = User::factory()->create(['member_id' => null]);
+        $actor->grantPermission(Permission::RecordPmaRemittanceFilings);
+
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        PmaRemittanceFiling::creating(static function (PmaRemittanceFiling $model): never {
+            throw new RuntimeException(sprintf(
+                'SQLSTATE[XX000]: Insert failed for values (%s, %s, %s)',
+                $model->report_reference,
+                $model->artifact_original_filename,
+                $model->provenance_notes,
+            ));
+        });
+
+        try {
+            $pdfBytes = "%PDF-1.4\n%db-failure-sanitized-log-check\n%%EOF\n";
+            $upload = UploadedFile::fake()->createWithContent('secret-remittance-july-2026.pdf', $pdfBytes);
+
+            $response = $this->actingAs($actor)->post('/staff/pma/remittance-filings', [
+                'report_reference' => 'PMA-SENSITIVE-REF-991',
+                'evidence_mode' => 'private_artifact',
+                'remittance_date' => '2026-07-01',
+                'remittance_date_unknown' => false,
+                'filing_date' => '2026-07-02',
+                'filing_date_unknown' => false,
+                'artifact_file' => $upload,
+                'provenance_notes' => 'Confidential PMA note sentinel 8821',
+            ]);
+
+            $response->assertStatus(500);
+            $this->assertInstanceOf(PmaRemittanceFilingPersistenceException::class, $response->exception);
+            $this->assertNull($response->exception?->getPrevious());
+            $this->assertSame([], File::allFiles($tempRoot));
+            $this->assertSame(0, PmaRemittanceFiling::query()->count());
+
+            $combinedLogs = implode("\n", $loggedMessages);
+            $this->assertStringNotContainsString('PMA-SENSITIVE-REF-991', $combinedLogs);
+            $this->assertStringNotContainsString('secret-remittance-july-2026.pdf', $combinedLogs);
+            $this->assertStringNotContainsString('Confidential PMA note sentinel 8821', $combinedLogs);
+        } finally {
+            PmaRemittanceFiling::flushEventListeners();
+            Storage::clearResolvedInstances();
+            if (File::isDirectory($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+        }
+    }
+
+    public function test_reconciliation_command_prunes_abandoned_staging_and_orphaned_files_while_preserving_committed_and_recent_files(): void
+    {
+        $tempRoot = storage_path('framework/testing/pma-reconcile-'.uniqid('', true));
+        File::ensureDirectoryExists($tempRoot);
+        config()->set('filesystems.disks.pma_remittance_filings.root', $tempRoot);
+        Storage::forgetDisk('pma_remittance_filings');
+
+        try {
+            $actor = User::factory()->create(['member_id' => null]);
+            $disk = Storage::disk('pma_remittance_filings');
+
+            $committedBytes = "%PDF-1.4\n%committed\n%%EOF\n";
+            $committedKey = 'committed/11111111-2222-4333-8444-555555555555.pdf';
+            $disk->put($committedKey, $committedBytes);
+            touch($tempRoot.'/'.$committedKey, now()->subHours(2)->getTimestamp());
+
+            PmaRemittanceFiling::factory()->create([
+                'evidence_mode' => PmaFilingEvidenceMode::PrivateArtifact,
+                'report_reference' => 'PMA-RECONCILE-SENSITIVE-REF',
+                'artifact_disk' => 'pma_remittance_filings',
+                'artifact_storage_key' => $committedKey,
+                'artifact_original_filename' => 'confidential-committed-file.pdf',
+                'artifact_mime_type' => 'application/pdf',
+                'artifact_size_bytes' => strlen($committedBytes),
+                'artifact_sha256' => hash('sha256', $committedBytes),
+                'external_custody_location' => null,
+                'external_evidence_reference' => null,
+                'external_reference_attribution' => null,
+                'recorded_by_user_id' => $actor->id,
+            ]);
+
+            $staleStagingKey = 'staging/22222222-3333-4444-8555-666666666666.pdf';
+            $disk->put($staleStagingKey, "%PDF-1.4\n%abandoned-staging\n%%EOF\n");
+            touch($tempRoot.'/'.$staleStagingKey, now()->subMinutes(45)->getTimestamp());
+
+            $freshStagingKey = 'staging/33333333-4444-4555-8666-777777777777.pdf';
+            $disk->put($freshStagingKey, "%PDF-1.4\n%active-upload\n%%EOF\n");
+
+            $staleOrphanKey = 'committed/44444444-5555-4666-8777-888888888888.pdf';
+            $disk->put($staleOrphanKey, "%PDF-1.4\n%orphaned-committed\n%%EOF\n");
+            touch($tempRoot.'/'.$staleOrphanKey, now()->subMinutes(30)->getTimestamp());
+
+            $this->artisan('acms:pma-reconcile-artifacts', ['--dry-run' => true, '--min-age-minutes' => 15])
+                ->expectsOutputToContain('committed=1, missing_committed=0, abandoned_staging=1, orphaned_unreferenced=1, deleted=0, skipped_recent=1, dry_run=true')
+                ->assertSuccessful();
+
+            $this->assertTrue($disk->exists($committedKey));
+            $this->assertTrue($disk->exists($staleStagingKey));
+            $this->assertTrue($disk->exists($freshStagingKey));
+            $this->assertTrue($disk->exists($staleOrphanKey));
+
+            $this->artisan('acms:pma-reconcile-artifacts', ['--min-age-minutes' => 15])
+                ->expectsOutputToContain('committed=1, missing_committed=0, abandoned_staging=1, orphaned_unreferenced=1, deleted=2, skipped_recent=1, dry_run=false')
+                ->doesntExpectOutputToContain('PMA-RECONCILE-SENSITIVE-REF')
+                ->doesntExpectOutputToContain('confidential-committed-file.pdf')
+                ->doesntExpectOutputToContain($staleStagingKey)
+                ->assertSuccessful();
+
+            $this->assertTrue($disk->exists($committedKey));
+            $this->assertFalse($disk->exists($staleStagingKey));
+            $this->assertTrue($disk->exists($freshStagingKey));
+            $this->assertFalse($disk->exists($staleOrphanKey));
+
+            $disk->delete($committedKey);
+
+            $this->artisan('acms:pma-reconcile-artifacts', ['--dry-run' => true, '--min-age-minutes' => 15])
+                ->expectsOutputToContain('committed=1, missing_committed=1, abandoned_staging=0, orphaned_unreferenced=0, deleted=0, skipped_recent=1, dry_run=true')
+                ->assertExitCode(1);
+        } finally {
+            Storage::clearResolvedInstances();
+            if (File::isDirectory($tempRoot)) {
+                File::deleteDirectory($tempRoot);
             }
         }
     }

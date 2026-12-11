@@ -15,22 +15,35 @@ const pmaStorageDir = path.resolve(
     'storage/app/private/pma-remittance-filings',
 );
 
-function snapshotPmaFiles(): Set<string> {
-    if (!fs.existsSync(pmaStorageDir)) {
-        return new Set();
+function collectRelativeFiles(dir: string, baseDir = dir): string[] {
+    if (!fs.existsSync(dir)) {
+        return [];
     }
 
-    return new Set(fs.readdirSync(pmaStorageDir));
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    const files: string[] = [];
+
+    for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+
+        if (entry.isDirectory()) {
+            files.push(...collectRelativeFiles(fullPath, baseDir));
+        } else {
+            files.push(path.relative(baseDir, fullPath));
+        }
+    }
+
+    return files;
+}
+
+function snapshotPmaFiles(): Set<string> {
+    return new Set(collectRelativeFiles(pmaStorageDir));
 }
 
 function cleanupNewPmaFiles(before: Set<string>): void {
-    if (!fs.existsSync(pmaStorageDir)) {
-        return;
-    }
-
-    for (const file of fs.readdirSync(pmaStorageDir)) {
-        if (!before.has(file)) {
-            fs.rmSync(path.join(pmaStorageDir, file), { force: true });
+    for (const relativeFile of collectRelativeFiles(pmaStorageDir)) {
+        if (!before.has(relativeFile)) {
+            fs.rmSync(path.join(pmaStorageDir, relativeFile), { force: true });
         }
     }
 }
@@ -154,6 +167,9 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
             .getByLabel('COGS request reference')
             .fill('COGS-REQ-2026-07-E2E-01');
         await page
+            .getByLabel('Relationship evidence source')
+            .fill('PMA National acknowledgment email log #07');
+        await page
             .getByLabel('Relationship evidence basis')
             .fill(
                 'Confirmed in PMA National acknowledgment email dated July 5, 2026 matching July remittance.',
@@ -204,6 +220,9 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
             }),
         ).toBeVisible();
         await expect(page.getByText('Relationship confirmed')).toBeVisible();
+        await expect(
+            page.getByText('PMA National acknowledgment email log #07'),
+        ).toBeVisible();
         await expect(
             page.getByText(
                 'Confirmed in PMA National acknowledgment email dated July 5, 2026 matching July remittance.',
@@ -438,11 +457,51 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
         const filingUnknownBox = await page
             .locator('label[for="filing_date_unknown"]')
             .boundingBox();
+        const reportRefInputBox = await page
+            .getByLabel('Report reference')
+            .boundingBox();
+        const recordButtonBox = await page
+            .getByRole('button', { name: 'Record filing' })
+            .boundingBox();
+        const cancelLinkBox = await page
+            .getByRole('link', { name: 'Cancel' })
+            .boundingBox();
         expect(remittanceUnknownBox?.height ?? 0).toBeGreaterThanOrEqual(44);
         expect(filingUnknownBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(reportRefInputBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(recordButtonBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(cancelLinkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
         await page.setViewportSize({ width: 1280, height: 800 });
-        await page.getByLabel('Report reference').fill('PMA-REM-2026-GUARD-02');
+        await page.getByLabel('Report reference').fill('PMA-REM-2026-BACK-01');
+        page.once('dialog', async (dialog) => {
+            await dialog.dismiss();
+        });
+        await page.goBack();
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+        await expect(page.getByLabel('Report reference')).toHaveValue(
+            'PMA-REM-2026-BACK-01',
+        );
+
+        page.once('dialog', async (dialog) => {
+            await dialog.accept();
+        });
+        await page.goBack();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings$/);
+        await page
+            .getByRole('link', { name: 'Record PMA filing' })
+            .first()
+            .click();
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+
+        const longReportReference = `PMA-${'R'.repeat(124)}`;
+        const longRequestReference = `COGS-${'Q'.repeat(123)}`;
+
+        await page.getByLabel('Report reference').fill(longReportReference);
         await page
             .getByLabel('Remittance date unknown (preserve as unknown)')
             .check();
@@ -481,9 +540,21 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
         await page.getByRole('link', { name: 'Back to PMA Filings' }).click();
         await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings\/\d+$/);
 
+        page.once('dialog', async (dialog) => {
+            await dialog.dismiss();
+        });
+        await page.goBack();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings\/\d+$/);
+        await expect(basisTextarea).toHaveValue(
+            'Secretariat COGS register entry #18 confirms this request belongs to the filing.',
+        );
+
         await page
             .getByLabel('COGS request reference')
-            .fill('COGS-REQ-2026-GUARD-01');
+            .fill(longRequestReference);
+        await page
+            .getByLabel('Relationship evidence source')
+            .fill('Secretariat COGS register entry #18');
         await page
             .getByLabel(
                 /I confirm that supporting evidence establishes this COGS control-number request belongs to filing/,
@@ -491,34 +562,75 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
             .check();
         await page.getByRole('button', { name: 'Link COGS request' }).click();
         await expect(
-            page.getByRole('link', { name: 'COGS-REQ-2026-GUARD-01' }),
+            page.getByRole('link', { name: longRequestReference }),
         ).toBeVisible();
 
         await page.setViewportSize({ width: 375, height: 812 });
+        const detailOverflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth >
+                document.documentElement.clientWidth,
+        );
+        expect(detailOverflow).toBe(false);
+
         const confirmedLabelBox = await page
             .locator('label[for="relationship_confirmed"]')
             .boundingBox();
         const requestLinkBox = await page
-            .getByRole('link', { name: 'COGS-REQ-2026-GUARD-01' })
+            .getByRole('link', { name: longRequestReference })
+            .boundingBox();
+        const requestRefInputBox = await page
+            .getByLabel('COGS request reference')
+            .boundingBox();
+        const linkButtonBox = await page
+            .getByRole('button', { name: 'Link COGS request' })
             .boundingBox();
         expect(confirmedLabelBox?.height ?? 0).toBeGreaterThanOrEqual(44);
         expect(requestLinkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(requestRefInputBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(linkButtonBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-        await page
-            .getByRole('link', { name: 'COGS-REQ-2026-GUARD-01' })
-            .click();
+        await page.getByRole('link', { name: longRequestReference }).click();
         await expect(page).toHaveURL(
             /\/staff\/pma\/remittance-filings\/\d+\/cogs-requests\/\d+$/,
         );
 
+        const requestDetailOverflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth >
+                document.documentElement.clientWidth,
+        );
+        expect(requestDetailOverflow).toBe(false);
+
         const parentFilingLinkBox = await page
             .getByRole('definition')
-            .getByRole('link', { name: 'PMA-REM-2026-GUARD-02' })
+            .getByRole('link', { name: longReportReference })
             .boundingBox();
         const backToFilingBox = await page
             .getByRole('link', { name: 'Back to filing' })
             .boundingBox();
         expect(parentFilingLinkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
         expect(backToFilingBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+        await page.getByRole('link', { name: 'PMA Filings' }).first().click();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings$/);
+
+        const indexOverflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth >
+                document.documentElement.clientWidth,
+        );
+        expect(indexOverflow).toBe(false);
+
+        const searchBox = await page.getByLabel('Search filings').boundingBox();
+        const filterSelectBox = await page
+            .getByLabel('Evidence mode')
+            .boundingBox();
+        const applyFiltersBox = await page
+            .getByRole('button', { name: 'Apply filters' })
+            .boundingBox();
+        expect(searchBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(filterSelectBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(applyFiltersBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     });
 });

@@ -88,6 +88,7 @@ class PmaRemittanceFilingPresenter
             'id' => (string) $requestLink->id,
             'filingId' => (string) $requestLink->pma_remittance_filing_id,
             'requestReference' => $requestLink->request_reference,
+            'relationshipEvidenceSource' => $requestLink->relationship_evidence_source,
             'relationshipEvidenceBasis' => $requestLink->relationship_evidence_basis,
             'externalCustodyReference' => $requestLink->external_custody_reference,
             'relationshipConfirmed' => $requestLink->relationship_confirmed,

@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class LinkCogsControlNumberRequest
 {
@@ -17,6 +18,7 @@ class LinkCogsControlNumberRequest
         User $actor,
         PmaRemittanceFiling $filing,
         string $requestReference,
+        string $relationshipEvidenceSource,
         string $relationshipEvidenceBasis,
         ?string $externalCustodyReference,
         bool $relationshipConfirmed,
@@ -24,6 +26,7 @@ class LinkCogsControlNumberRequest
     ): LinkCogsControlNumberRequestResult {
         $validationErrors = CogsRequestLinkValidator::validate(
             requestReference: $requestReference,
+            relationshipEvidenceSource: $relationshipEvidenceSource,
             relationshipEvidenceBasis: $relationshipEvidenceBasis,
             externalCustodyReference: $externalCustodyReference,
             relationshipConfirmed: $relationshipConfirmed,
@@ -36,6 +39,7 @@ class LinkCogsControlNumberRequest
 
         $normalizedRequestReference = CogsRequestLinkValidator::normalizeRequestReference($requestReference);
         $requestReferenceNormalized = CogsRequestLinkValidator::canonicalRequestReference($requestReference);
+        $normalizedEvidenceSource = trim($relationshipEvidenceSource);
         $normalizedEvidenceBasis = trim($relationshipEvidenceBasis);
         $normalizedExternalCustodyReference = CogsRequestLinkValidator::normalizeOptionalString($externalCustodyReference);
         $normalizedIdempotencyKey = CogsRequestLinkValidator::normalizeOptionalString($idempotencyKey);
@@ -44,6 +48,7 @@ class LinkCogsControlNumberRequest
             'pma_remittance_filing_id' => $filing->id,
             'request_reference' => $normalizedRequestReference,
             'request_reference_normalized' => $requestReferenceNormalized,
+            'relationship_evidence_source' => $normalizedEvidenceSource,
             'relationship_evidence_basis' => $normalizedEvidenceBasis,
             'external_custody_reference' => $normalizedExternalCustodyReference,
             'relationship_confirmed' => true,
@@ -69,6 +74,7 @@ class LinkCogsControlNumberRequest
                 $filing,
                 $normalizedRequestReference,
                 $requestReferenceNormalized,
+                $normalizedEvidenceSource,
                 $normalizedEvidenceBasis,
                 $normalizedExternalCustodyReference,
                 $normalizedIdempotencyKey,
@@ -78,6 +84,7 @@ class LinkCogsControlNumberRequest
                     'pma_remittance_filing_id' => $filing->id,
                     'request_reference' => $normalizedRequestReference,
                     'request_reference_normalized' => $requestReferenceNormalized,
+                    'relationship_evidence_source' => $normalizedEvidenceSource,
                     'relationship_evidence_basis' => $normalizedEvidenceBasis,
                     'external_custody_reference' => $normalizedExternalCustodyReference,
                     'relationship_confirmed' => true,
@@ -89,7 +96,9 @@ class LinkCogsControlNumberRequest
             });
 
             return new LinkCogsControlNumberRequestResult($requestLink, wasReplay: false);
-        } catch (UniqueConstraintViolationException $exception) {
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (UniqueConstraintViolationException) {
             $existing = $this->resolveExistingReplayOrConflict(
                 filing: $filing,
                 requestReferenceNormalized: $requestReferenceNormalized,
@@ -101,7 +110,11 @@ class LinkCogsControlNumberRequest
                 return new LinkCogsControlNumberRequestResult($existing, wasReplay: true);
             }
 
-            throw $exception;
+            throw new CogsControlNumberRequestLinkPersistenceException(
+                'Failed to persist COGS control-number request link due to a conflicting storage constraint.',
+            );
+        } catch (Throwable) {
+            throw new CogsControlNumberRequestLinkPersistenceException;
         }
     }
 

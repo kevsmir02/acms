@@ -233,7 +233,12 @@ export default function StaffPmaRemittanceFilingCreatePage({
 
             {canViewFilings ? (
                 <div>
-                    <Button asChild variant="outline" size="sm">
+                    <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 lg:min-h-8"
+                    >
                         <Link href={filingsIndex.url()}>
                             <ArrowLeft aria-hidden="true" className="size-4" />
                             Back to PMA Filings
@@ -290,6 +295,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                     ref={reportReferenceInputRef}
                                     id="report_reference"
                                     name="report_reference"
+                                    className="h-11 lg:h-9"
                                     spellCheck={false}
                                     placeholder="e.g., PMA-REM-2026-06-001…"
                                     value={form.data.report_reference}
@@ -339,6 +345,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                         id="remittance_date"
                                         name="remittance_date"
                                         type="date"
+                                        className="h-11 lg:h-9"
                                         disabled={
                                             form.data.remittance_date_unknown
                                         }
@@ -411,6 +418,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                         id="filing_date"
                                         name="filing_date"
                                         type="date"
+                                        className="h-11 lg:h-9"
                                         disabled={form.data.filing_date_unknown}
                                         value={form.data.filing_date}
                                         onChange={(event) =>
@@ -535,6 +543,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                         id="artifact_file"
                                         name="artifact_file"
                                         type="file"
+                                        className="min-h-11 py-2 lg:min-h-9 lg:py-1"
                                         accept=".pdf,.jpg,.jpeg,.png,.webp,.csv,application/pdf,image/jpeg,image/png,image/webp,text/csv"
                                         onChange={(event) =>
                                             form.setData(
@@ -592,6 +601,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                             }
                                             id="external_custody_location"
                                             name="external_custody_location"
+                                            className="h-11 lg:h-9"
                                             placeholder="e.g., ACMS Secretariat Filing Cabinet B…"
                                             value={
                                                 form.data
@@ -635,6 +645,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                             }
                                             id="external_evidence_reference"
                                             name="external_evidence_reference"
+                                            className="h-11 lg:h-9"
                                             spellCheck={false}
                                             placeholder="e.g., Binder 2026-06 Tab 4 or archive identifier…"
                                             value={
@@ -679,6 +690,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                             }
                                             id="external_reference_attribution"
                                             name="external_reference_attribution"
+                                            className="h-11 lg:h-9"
                                             placeholder="e.g., Officer or custodian attesting the filed copy…"
                                             value={
                                                 form.data
@@ -753,7 +765,11 @@ export default function StaffPmaRemittanceFilingCreatePage({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3 pt-2">
-                            <Button type="submit" disabled={form.processing}>
+                            <Button
+                                type="submit"
+                                disabled={form.processing}
+                                className="min-h-11 lg:min-h-9"
+                            >
                                 {form.processing ? (
                                     <Loader2
                                         className="mr-1.5 size-4 animate-spin"
@@ -763,7 +779,11 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                 Record filing
                             </Button>
                             {canViewFilings ? (
-                                <Button asChild variant="outline">
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="min-h-11 lg:min-h-9"
+                                >
                                     <Link href={filingsIndex.url()}>
                                         Cancel
                                     </Link>

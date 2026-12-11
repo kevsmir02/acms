@@ -62,6 +62,7 @@ class CogsControlNumberRequestLinkAuthorizationTest extends TestCase
             foreach ($routes as [$method, $uri]) {
                 $response = $this->actingAs($unauthorized)->call($method, $uri, [
                     'request_reference' => 'COGS-UNAUTH-TEST',
+                    'relationship_evidence_source' => 'Secretariat COGS register',
                     'relationship_evidence_basis' => 'Unauthorized test attempt evidence description.',
                     'relationship_confirmed' => true,
                 ]);
@@ -94,6 +95,7 @@ class CogsControlNumberRequestLinkAuthorizationTest extends TestCase
         $this->actingAs($viewerOnly)
             ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
                 'request_reference' => 'COGS-VIEWER-DENIED-001',
+                'relationship_evidence_source' => 'Secretariat COGS register',
                 'relationship_evidence_basis' => 'Viewer does not have link permission.',
                 'relationship_confirmed' => true,
             ])
@@ -102,6 +104,7 @@ class CogsControlNumberRequestLinkAuthorizationTest extends TestCase
         $this->actingAs($viewerOnly)
             ->post('/staff/pma/remittance-filings/99999999/cogs-requests', [
                 'request_reference' => 'COGS-VIEWER-DENIED-002',
+                'relationship_evidence_source' => 'Secretariat COGS register',
                 'relationship_evidence_basis' => 'Viewer does not have link permission.',
                 'relationship_confirmed' => true,
             ])
@@ -117,6 +120,7 @@ class CogsControlNumberRequestLinkAuthorizationTest extends TestCase
         $this->actingAs($linkerOnly)
             ->post('/staff/pma/remittance-filings/99999999/cogs-requests', [
                 'request_reference' => 'COGS-LINKER-MISSING-FILING',
+                'relationship_evidence_source' => 'Secretariat COGS register',
                 'relationship_evidence_basis' => 'Linker permission checks missing filing returns 404.',
                 'relationship_confirmed' => true,
             ])
@@ -125,6 +129,7 @@ class CogsControlNumberRequestLinkAuthorizationTest extends TestCase
         $this->actingAs($linkerOnly)
             ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
                 'request_reference' => 'COGS-LINKER-ONLY-001',
+                'relationship_evidence_source' => 'Secretariat COGS tracking binder',
                 'relationship_evidence_basis' => 'Confirmed via Secretariat COGS tracking binder.',
                 'relationship_confirmed' => true,
             ])

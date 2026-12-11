@@ -1,5 +1,7 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 
+import { installEarlyPmaPopstateGuard } from '@/hooks/use-pma-unsaved-changes-guard';
+
 const appName = import.meta.env.VITE_APP_NAME || 'ACMS';
 const FONT_PREVIEW_STORAGE_KEY = 'acms.fontPreview';
 const SUPPORTED_FONT_PREVIEWS = new Set([
@@ -39,6 +41,7 @@ function applyFontPreviewFromLocation(): void {
 
 applyFontPreviewFromLocation();
 router.on('navigate', applyFontPreviewFromLocation);
+installEarlyPmaPopstateGuard();
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
