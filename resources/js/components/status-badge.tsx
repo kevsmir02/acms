@@ -60,6 +60,58 @@ const MEMBER_STANDING_CONFIG: Record<
     resigned: { role: 'neutral', label: 'Resigned' },
 };
 
+const PAYMENT_SUBMISSION_STATUS_CONFIG: Record<
+    string,
+    { role: StatusRole; label: string }
+> = {
+    confirmed: { role: 'success', label: 'Confirmed' },
+    awaiting_review: { role: 'information', label: 'Awaiting Review' },
+    declined: { role: 'danger', label: 'Declined' },
+};
+
+const OBLIGATION_DISPLAY_STATUS_CONFIG: Record<
+    string,
+    { role: StatusRole; label: string }
+> = {
+    paid: { role: 'success', label: 'Paid' },
+    awaiting_review: { role: 'information', label: 'Awaiting Review' },
+    declined: { role: 'danger', label: 'Declined' },
+    unpaid: { role: 'warning', label: 'Unpaid' },
+    voided: { role: 'neutral', label: 'Voided' },
+    superseded: { role: 'neutral', label: 'Superseded' },
+};
+
+const REVIEW_ATTEMPT_DECISION_CONFIG: Record<
+    string,
+    { role: StatusRole; label: string }
+> = {
+    approved: { role: 'success', label: 'Approved' },
+    pending: { role: 'information', label: 'Pending' },
+    declined: { role: 'danger', label: 'Declined' },
+};
+
+const VARIANCE_STATE_ROLES: Record<string, StatusRole> = {
+    exact_match: 'neutral',
+    excess: 'information',
+    shortfall: 'danger',
+};
+
+function resolveStatusConfig(
+    configMap: Record<string, { role: StatusRole; label: string }>,
+    key: string,
+    label?: string,
+): { role: StatusRole; label: string } {
+    const config = configMap[key] ?? {
+        role: 'neutral' as StatusRole,
+        label: key,
+    };
+
+    return {
+        role: config.role,
+        label: label ?? config.label,
+    };
+}
+
 export function MemberStandingBadge({
     standing,
     className,
@@ -67,14 +119,95 @@ export function MemberStandingBadge({
     standing: string;
     className?: string;
 }) {
-    const config = MEMBER_STANDING_CONFIG[standing] ?? {
-        role: 'neutral' as StatusRole,
-        label: standing,
-    };
+    const config = resolveStatusConfig(MEMBER_STANDING_CONFIG, standing);
 
     return (
         <StatusBadge role={config.role} className={className}>
             {config.label}
+        </StatusBadge>
+    );
+}
+
+export function PaymentSubmissionStatusBadge({
+    status,
+    label,
+    className,
+}: {
+    status: string;
+    label?: string;
+    className?: string;
+}) {
+    const config = resolveStatusConfig(
+        PAYMENT_SUBMISSION_STATUS_CONFIG,
+        status,
+        label,
+    );
+
+    return (
+        <StatusBadge role={config.role} className={className}>
+            {config.label}
+        </StatusBadge>
+    );
+}
+
+export function ObligationDisplayStatusBadge({
+    status,
+    label,
+    className,
+}: {
+    status: string;
+    label?: string;
+    className?: string;
+}) {
+    const config = resolveStatusConfig(
+        OBLIGATION_DISPLAY_STATUS_CONFIG,
+        status,
+        label,
+    );
+
+    return (
+        <StatusBadge role={config.role} className={className}>
+            {config.label}
+        </StatusBadge>
+    );
+}
+
+export function ReviewAttemptDecisionBadge({
+    decision,
+    label,
+    className,
+}: {
+    decision: string;
+    label?: string;
+    className?: string;
+}) {
+    const config = resolveStatusConfig(
+        REVIEW_ATTEMPT_DECISION_CONFIG,
+        decision,
+        label,
+    );
+
+    return (
+        <StatusBadge role={config.role} className={className}>
+            {config.label}
+        </StatusBadge>
+    );
+}
+
+export function VarianceStatusBadge({
+    state,
+    label,
+    className,
+}: {
+    state: string;
+    label: string;
+    className?: string;
+}) {
+    const role = VARIANCE_STATE_ROLES[state] ?? 'neutral';
+
+    return (
+        <StatusBadge role={role} className={className}>
+            {label}
         </StatusBadge>
     );
 }

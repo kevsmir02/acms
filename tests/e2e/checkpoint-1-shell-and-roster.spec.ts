@@ -212,7 +212,7 @@ test.describe('Checkpoint 1 Staff Workspace shell and paginated Member Roster', 
         expect(deniedResponse?.status()).toBe(403);
     });
 
-    test('exposes navigation-only Member Portal switcher for dual-role accounts and supports font preview attribute', async ({
+    test('exposes navigation-only Member Portal switcher for dual-role accounts and locks Inter primary typeface', async ({
         page,
     }) => {
         runTinker(
@@ -229,10 +229,13 @@ test.describe('Checkpoint 1 Staff Workspace shell and paginated Member Roster', 
         await expect(page).toHaveURL(/\/staff\/members$/);
 
         await page.goto('/staff/members?font_preview=ibm-plex-sans');
-        await expect(page.locator('html')).toHaveAttribute(
-            'data-acms-font',
-            'ibm-plex-sans',
-        );
+        expect(
+            await page.locator('html').getAttribute('data-acms-font'),
+        ).toBeNull();
+        const computedFontFamily = await page
+            .locator('body')
+            .evaluate((element) => window.getComputedStyle(element).fontFamily);
+        expect(computedFontFamily).toContain('Inter');
 
         const switcherNav = page.getByRole('navigation', {
             name: 'Member Portal switcher',
@@ -250,11 +253,10 @@ test.describe('Checkpoint 1 Staff Workspace shell and paginated Member Roster', 
             page.getByRole('heading', { name: 'My Profile', level: 1 }),
         ).toBeVisible();
 
-        await page.goto('/staff/members?font_preview=inter');
-        await expect(page.locator('html')).not.toHaveAttribute(
-            'data-acms-font',
-            'ibm-plex-sans',
-        );
+        await page.goto('/staff/members?font_preview=plus-jakarta-sans');
+        expect(
+            await page.locator('html').getAttribute('data-acms-font'),
+        ).toBeNull();
         await expect(
             page.getByRole('heading', { name: 'Member Roster', level: 1 }),
         ).toBeVisible();
