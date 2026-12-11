@@ -86,6 +86,24 @@ class User extends Authenticatable
 
     public function permittedHomeRouteName(): ?string
     {
+        return $this->permittedHomeDestination()['route'] ?? null;
+    }
+
+    public function permittedHomeLabel(): ?string
+    {
+        return $this->permittedHomeDestination()['label'] ?? null;
+    }
+
+    public function defaultHomeRouteName(): string
+    {
+        return $this->permittedHomeRouteName() ?? 'member.profile.show';
+    }
+
+    /**
+     * @return array{route: string, label: string}|null
+     */
+    private function permittedHomeDestination(): ?array
+    {
         $grantedPermissions = array_map(
             static fn (Permission|string $permission): string => $permission instanceof Permission
                 ? $permission->value
@@ -94,32 +112,33 @@ class User extends Authenticatable
         );
 
         $staffPrecedence = [
-            [Permission::BrowseRoster->value, 'staff.members.index'],
-            [Permission::ManageMembers->value, 'staff.members.create'],
-            [Permission::ManageClassifications->value, 'staff.classifications.index'],
-            [Permission::ManageFinanceSchedules->value, 'staff.finance.fee-schedules.index'],
-            [Permission::ManageFinanceAssessments->value, 'staff.finance.assessments.index'],
-            [Permission::VerifyPayments->value, 'staff.finance.verifications.index'],
-            [Permission::SubmitPaymentsOnBehalf->value, 'staff.finance.payment-submissions.index'],
-            [Permission::ViewFinancialReports->value, 'staff.finance.reports.verified-collections'],
-            [Permission::ViewMigrationReconciliation->value, 'staff.migration.reconciliation.index'],
+            [Permission::BrowseRoster->value, 'staff.members.index', 'Members'],
+            [Permission::ManageMembers->value, 'staff.members.create', 'Enroll Member'],
+            [Permission::ManageClassifications->value, 'staff.classifications.index', 'Classifications'],
+            [Permission::ManageFinanceSchedules->value, 'staff.finance.fee-schedules.index', 'Finance Setup'],
+            [Permission::ManageFinanceAssessments->value, 'staff.finance.assessments.index', 'Assessments & Balances'],
+            [Permission::VerifyPayments->value, 'staff.finance.verifications.index', 'Payment Verification'],
+            [Permission::SubmitPaymentsOnBehalf->value, 'staff.finance.payment-submissions.index', 'Payment Entry'],
+            [Permission::ViewFinancialReports->value, 'staff.finance.reports.verified-collections', 'Financial Reports'],
+            [Permission::ViewMigrationReconciliation->value, 'staff.migration.reconciliation.index', 'Migration Reconciliation'],
         ];
 
-        foreach ($staffPrecedence as [$permissionValue, $routeName]) {
+        foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {
             if (in_array($permissionValue, $grantedPermissions, true)) {
-                return $routeName;
+                return [
+                    'route' => $routeName,
+                    'label' => $label,
+                ];
             }
         }
 
         if ($this->member_id !== null) {
-            return 'member.profile.show';
+            return [
+                'route' => 'member.profile.show',
+                'label' => 'My Profile',
+            ];
         }
 
         return null;
-    }
-
-    public function defaultHomeRouteName(): string
-    {
-        return $this->permittedHomeRouteName() ?? 'member.profile.show';
     }
 }

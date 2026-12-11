@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+import { formatManilaDateTime } from '@/lib/format';
 import { formatPhpCurrency, sumMoneyStrings } from '@/lib/money';
 import {
     dismissReview,
@@ -325,11 +326,20 @@ function ObligationCard({
                                 Covered period: {obligation.coveredPeriodLabel}
                             </span>
                         ) : null}
-                        <span>
+                        <span
+                            title={
+                                !obligation.assignedDateUnknown &&
+                                obligation.assignedAt
+                                    ? obligation.assignedAt
+                                    : undefined
+                            }
+                        >
                             Assigned:{' '}
                             {obligation.assignedDateUnknown
                                 ? 'Original assignment date unknown'
-                                : (obligation.assignedAt ?? '—')}
+                                : obligation.assignedAt
+                                  ? formatManilaDateTime(obligation.assignedAt)
+                                  : '—'}
                         </span>
                     </div>
                 </div>
@@ -354,7 +364,7 @@ function ObligationCard({
                     <AlertDescription>
                         Review required: {obligation.reviewFlagReason}
                         {obligation.reviewFlaggedAt
-                            ? ` (Flagged ${obligation.reviewFlaggedAt})`
+                            ? ` (Flagged ${formatManilaDateTime(obligation.reviewFlaggedAt)})`
                             : ''}
                     </AlertDescription>
                 </Alert>

@@ -31,8 +31,8 @@ export default function Forbidden({
             <Head title="Access denied" />
             <Card>
                 <CardHeader>
-                    <CardTitle>
-                        <h1 className="text-xl">Access denied</h1>
+                    <CardTitle as="h1" className="text-xl">
+                        Access denied
                     </CardTitle>
                     <CardDescription>
                         Your current Sign-in account does not have permission to

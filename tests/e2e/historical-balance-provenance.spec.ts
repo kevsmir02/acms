@@ -93,9 +93,9 @@ test.describe('Historical balance assigned_at blank default and provenance valid
             hasText: '2022 Paper Ledger',
         });
         await expect(datedBalanceCard).toContainText('PHP 1,450.25');
-        await expect(datedBalanceCard).toContainText(
-            '2022-05-15T01:30:00+00:00',
-        );
+        await expect(datedBalanceCard).toContainText('May 15, 2022');
+        await expect(datedBalanceCard).toContainText('9:30 AM');
+        await expect(datedBalanceCard).toContainText('Asia/Manila');
 
         await page.getByLabel('Historical amount owed (PHP)').fill('620.00');
         await page

@@ -1045,6 +1045,7 @@ export default function StaffFinanceAssessmentsPage({
                                     {balanceErrors.assigned_at ? (
                                         <p
                                             id="balance_assigned_at-error"
+                                            aria-live="polite"
                                             className="text-xs text-destructive"
                                         >
                                             {balanceErrors.assigned_at}

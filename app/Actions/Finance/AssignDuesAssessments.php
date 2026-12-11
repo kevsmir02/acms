@@ -300,47 +300,14 @@ class AssignDuesAssessments
 
         $schedule->load(['fiscalYear', 'membershipClassification', 'components']);
 
-        $componentBreakdown = [];
-        $componentAmounts = [];
-
-        foreach ($schedule->components as $component) {
-            $componentBreakdown[] = [
-                'componentType' => $component->component_type->value,
-                'label' => $component->label,
-                'amount' => $component->amount->toDecimalString(),
-                'isExempt' => $component->is_exempt,
-                'sortOrder' => $component->sort_order,
-            ];
-            $componentAmounts[] = $component->amount;
-        }
-
-        if ($componentBreakdown === []) {
-            if (! $allowInactiveSchedule) {
-                throw ValidationException::withMessages([
-                    'fee_schedule_id' => 'The selected fee schedule has no components to assess.',
-                ]);
-            }
-
-            $blockingException ??= ValidationException::withMessages([
-                'fee_schedule_id' => 'The selected fee schedule has no components to assess.',
-            ]);
-            $perMemberAmount = Money::zero();
-        } else {
-            try {
-                $perMemberAmount = Money::sum($componentAmounts);
-            } catch (InvalidMoneyAmountException) {
-                if (! $allowInactiveSchedule) {
-                    throw ValidationException::withMessages([
-                        'fee_schedule_id' => 'The combined fee schedule total exceeds the maximum supported NUMERIC(12,2) amount.',
-                    ]);
-                }
-
-                $blockingException ??= ValidationException::withMessages([
-                    'fee_schedule_id' => 'The combined fee schedule total exceeds the maximum supported NUMERIC(12,2) amount.',
-                ]);
-                $perMemberAmount = Money::zero();
-            }
-        }
+        $componentSummary = $this->resolveScheduleComponents(
+            $schedule,
+            $allowInactiveSchedule,
+            $blockingException,
+        );
+        $componentBreakdown = $componentSummary['componentBreakdown'];
+        $perMemberAmount = $componentSummary['perMemberAmount'];
+        $blockingException = $componentSummary['blockingException'];
 
         $exemptionBasis = $this->normalizeExemptionBasis($schedule->exemption_metadata);
 
@@ -410,27 +377,9 @@ class AssignDuesAssessments
             $excludedByClassificationCount = 0;
             $mismatchedMemberNames = [];
 
-            /** @var list<int> $activeMemberIds */
-            $activeMemberIds = $activeMembers
-                ->pluck('id')
-                ->map(static fn (mixed $id): int => (int) $id)
-                ->values()
-                ->all();
-
-            $existingMemberIds = $this->findActiveDuplicateMemberIds($schedule, $activeMemberIds);
-
-            $duplicateMembers = $activeMembers->whereIn('id', $existingMemberIds)->values();
-            /** @var list<int> $duplicateMemberIds */
-            $duplicateMemberIds = $duplicateMembers
-                ->pluck('id')
-                ->map(static fn (mixed $id): int => (int) $id)
-                ->values()
-                ->all();
-            /** @var list<string> $duplicateMemberNames */
-            $duplicateMemberNames = $duplicateMembers
-                ->map(static fn (Member $member): string => $member->fullName())
-                ->values()
-                ->all();
+            $duplicateSummary = $this->resolveDuplicateAssessmentMembers($schedule, $activeMembers, 'active');
+            $duplicateMemberIds = $duplicateSummary['duplicateMemberIds'];
+            $duplicateMemberNames = $duplicateSummary['duplicateMemberNames'];
 
             /** @var Collection<int, Member> $eligibleMembers */
             $eligibleMembers = $activeMembers
@@ -445,20 +394,9 @@ class AssignDuesAssessments
                 ]);
             }
 
-            if ($duplicateMemberIds !== []) {
-                $duplicateNamesList = implode(', ', array_slice($duplicateMemberNames, 0, 3));
-                $blockingReasons[] = sprintf(
-                    'Active assessment already exists for %d active %s (%s).',
-                    count($duplicateMemberIds),
-                    count($duplicateMemberIds) === 1 ? 'member' : 'members',
-                    $duplicateNamesList,
-                );
-                $blockingException ??= ValidationException::withMessages([
-                    'assessment' => sprintf(
-                        'Active assessment already exists for this fee schedule (%s). No assessments were created.',
-                        $duplicateNamesList,
-                    ),
-                ]);
+            if ($duplicateSummary['blockingReason'] !== null) {
+                $blockingReasons[] = $duplicateSummary['blockingReason'];
+                $blockingException ??= $duplicateSummary['blockingException'];
             }
         } else {
             $classification = $schedule->membershipClassification;
@@ -506,33 +444,13 @@ class AssignDuesAssessments
                     ->values()
                 : new Collection;
 
-            /** @var list<int> $mismatchedMemberIds */
-            $mismatchedMemberIds = $mismatchedMembers
-                ->pluck('id')
-                ->map(static fn (mixed $id): int => (int) $id)
-                ->values()
-                ->all();
-            /** @var list<string> $mismatchedMemberNames */
-            $mismatchedMemberNames = $mismatchedMembers
-                ->map(static fn (Member $member): string => $member->fullName())
-                ->values()
-                ->all();
+            $mismatchedMemberIds = $this->extractMemberIds($mismatchedMembers);
+            $mismatchedMemberNames = $this->extractMemberNames($mismatchedMembers);
             $excludedByClassificationCount = count($mismatchedMemberIds);
 
-            $existingMemberIds = $this->findActiveDuplicateMemberIds($schedule, $uniqueIds);
-
-            $duplicateMembers = $matchingMembers->whereIn('id', $existingMemberIds)->values();
-            /** @var list<int> $duplicateMemberIds */
-            $duplicateMemberIds = $duplicateMembers
-                ->pluck('id')
-                ->map(static fn (mixed $id): int => (int) $id)
-                ->values()
-                ->all();
-            /** @var list<string> $duplicateMemberNames */
-            $duplicateMemberNames = $duplicateMembers
-                ->map(static fn (Member $member): string => $member->fullName())
-                ->values()
-                ->all();
+            $duplicateSummary = $this->resolveDuplicateAssessmentMembers($schedule, $matchingMembers, 'selected');
+            $duplicateMemberIds = $duplicateSummary['duplicateMemberIds'];
+            $duplicateMemberNames = $duplicateSummary['duplicateMemberNames'];
 
             /** @var Collection<int, Member> $eligibleMembers */
             $eligibleMembers = $matchingMembers
@@ -560,20 +478,9 @@ class AssignDuesAssessments
                 ]);
             }
 
-            if ($duplicateMemberIds !== []) {
-                $duplicateNamesList = implode(', ', array_slice($duplicateMemberNames, 0, 3));
-                $blockingReasons[] = sprintf(
-                    'Active assessment already exists for %d selected %s (%s).',
-                    count($duplicateMemberIds),
-                    count($duplicateMemberIds) === 1 ? 'member' : 'members',
-                    $duplicateNamesList,
-                );
-                $blockingException ??= ValidationException::withMessages([
-                    'assessment' => sprintf(
-                        'Active assessment already exists for this fee schedule (%s). No assessments were created.',
-                        $duplicateNamesList,
-                    ),
-                ]);
+            if ($duplicateSummary['blockingReason'] !== null) {
+                $blockingReasons[] = $duplicateSummary['blockingReason'];
+                $blockingException ??= $duplicateSummary['blockingException'];
             }
         }
 
@@ -587,49 +494,19 @@ class AssignDuesAssessments
             ]);
         }
 
-        $eligibleMemberIds = $eligibleMembers
-            ->pluck('id')
-            ->map(static fn (mixed $id): int => (int) $id)
-            ->all();
-        sort($eligibleMemberIds);
+        $eligibleMemberIds = $this->extractMemberIds($eligibleMembers);
 
-        $sortedDuplicateMemberIds = $duplicateMemberIds;
-        sort($sortedDuplicateMemberIds);
-
-        $memberFingerprintRows = $matchingMembers
-            ->map(static fn (Member $member): array => [
-                'id' => (int) $member->id,
-                'membership_classification_id' => (int) $member->membership_classification_id,
-                'standing' => $member->standing->value,
-            ])
-            ->values()
-            ->all();
-
-        $fingerprintPayload = [
-            'schedule' => [
-                'id' => (int) $schedule->id,
-                'is_active' => (bool) $schedule->is_active,
-                'fiscal_year_id' => $schedule->fiscal_year_id !== null ? (int) $schedule->fiscal_year_id : null,
-                'membership_classification_id' => $schedule->membership_classification_id !== null
-                    ? (int) $schedule->membership_classification_id
-                    : null,
-                'nominal_total' => $schedule->nominal_total->toDecimalString(),
-                'components' => $componentBreakdown,
-                'exemption_basis' => $exemptionBasis,
-            ],
-            'target_mode' => $payload['target_mode'],
-            'classification_id' => $cohortClassificationId,
-            'classification_is_active' => $cohortClassificationIsActive,
-            'members' => $memberFingerprintRows,
-            'duplicate_member_ids' => $sortedDuplicateMemberIds,
-            'eligible_member_ids' => $eligibleMemberIds,
-            'eligible_member_count' => count($eligibleMemberIds),
-            'total_new_amount' => $totalNewAmount->toDecimalString(),
-        ];
-
-        $previewFingerprint = hash(
-            'sha256',
-            json_encode($fingerprintPayload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        $previewFingerprint = $this->buildPreviewFingerprint(
+            $schedule,
+            $componentBreakdown,
+            $exemptionBasis,
+            $payload['target_mode'],
+            $cohortClassificationId,
+            $cohortClassificationIsActive,
+            $matchingMembers,
+            $duplicateMemberIds,
+            $eligibleMemberIds,
+            $totalNewAmount,
         );
 
         $canExecute = $blockingException === null && $eligibleMembers->isNotEmpty();
@@ -686,6 +563,236 @@ class AssignDuesAssessments
             ->all();
 
         return $duplicateIds;
+    }
+
+    /**
+     * @return array{
+     *     componentBreakdown: list<array{
+     *         componentType: string,
+     *         label: string,
+     *         amount: string,
+     *         isExempt: bool,
+     *         sortOrder: int,
+     *     }>,
+     *     perMemberAmount: Money,
+     *     blockingException: ValidationException|null,
+     * }
+     */
+    private function resolveScheduleComponents(
+        FeeSchedule $schedule,
+        bool $allowInactiveSchedule,
+        ?ValidationException $blockingException,
+    ): array {
+        $componentBreakdown = [];
+        $componentAmounts = [];
+
+        foreach ($schedule->components as $component) {
+            $componentBreakdown[] = [
+                'componentType' => $component->component_type->value,
+                'label' => $component->label,
+                'amount' => $component->amount->toDecimalString(),
+                'isExempt' => $component->is_exempt,
+                'sortOrder' => $component->sort_order,
+            ];
+            $componentAmounts[] = $component->amount;
+        }
+
+        if ($componentBreakdown === []) {
+            $blockingException = $this->throwOrRecordScheduleError(
+                'The selected fee schedule has no components to assess.',
+                $allowInactiveSchedule,
+                $blockingException,
+            );
+
+            return [
+                'componentBreakdown' => [],
+                'perMemberAmount' => Money::zero(),
+                'blockingException' => $blockingException,
+            ];
+        }
+
+        try {
+            $perMemberAmount = Money::sum($componentAmounts);
+        } catch (InvalidMoneyAmountException) {
+            $blockingException = $this->throwOrRecordScheduleError(
+                'The combined fee schedule total exceeds the maximum supported NUMERIC(12,2) amount.',
+                $allowInactiveSchedule,
+                $blockingException,
+            );
+            $perMemberAmount = Money::zero();
+        }
+
+        return [
+            'componentBreakdown' => $componentBreakdown,
+            'perMemberAmount' => $perMemberAmount,
+            'blockingException' => $blockingException,
+        ];
+    }
+
+    private function throwOrRecordScheduleError(
+        string $message,
+        bool $allowInactiveSchedule,
+        ?ValidationException $blockingException,
+    ): ValidationException {
+        $exception = ValidationException::withMessages([
+            'fee_schedule_id' => $message,
+        ]);
+
+        if (! $allowInactiveSchedule) {
+            throw $exception;
+        }
+
+        return $blockingException ?? $exception;
+    }
+
+    /**
+     * @param  Collection<int, Member>  $candidateMembers
+     * @return array{
+     *     duplicateMemberIds: list<int>,
+     *     duplicateMemberNames: list<string>,
+     *     blockingReason: string|null,
+     *     blockingException: ValidationException|null,
+     * }
+     */
+    private function resolveDuplicateAssessmentMembers(
+        FeeSchedule $schedule,
+        Collection $candidateMembers,
+        string $scopeAdjective,
+    ): array {
+        $candidateIds = $this->extractMemberIds($candidateMembers);
+        $existingMemberIds = $this->findActiveDuplicateMemberIds($schedule, $candidateIds);
+
+        $duplicateMembers = $candidateMembers->whereIn('id', $existingMemberIds)->values();
+        $duplicateMemberIds = $this->extractMemberIds($duplicateMembers);
+        $duplicateMemberNames = $this->extractMemberNames($duplicateMembers);
+
+        if ($duplicateMemberIds === []) {
+            return [
+                'duplicateMemberIds' => [],
+                'duplicateMemberNames' => [],
+                'blockingReason' => null,
+                'blockingException' => null,
+            ];
+        }
+
+        $duplicateNamesList = implode(', ', array_slice($duplicateMemberNames, 0, 3));
+
+        return [
+            'duplicateMemberIds' => $duplicateMemberIds,
+            'duplicateMemberNames' => $duplicateMemberNames,
+            'blockingReason' => sprintf(
+                'Active assessment already exists for %d %s %s (%s).',
+                count($duplicateMemberIds),
+                $scopeAdjective,
+                count($duplicateMemberIds) === 1 ? 'member' : 'members',
+                $duplicateNamesList,
+            ),
+            'blockingException' => ValidationException::withMessages([
+                'assessment' => sprintf(
+                    'Active assessment already exists for this fee schedule (%s). No assessments were created.',
+                    $duplicateNamesList,
+                ),
+            ]),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Member>  $members
+     * @return list<int>
+     */
+    private function extractMemberIds(Collection $members): array
+    {
+        /** @var list<int> $ids */
+        $ids = $members
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
+
+        return $ids;
+    }
+
+    /**
+     * @param  Collection<int, Member>  $members
+     * @return list<string>
+     */
+    private function extractMemberNames(Collection $members): array
+    {
+        /** @var list<string> $names */
+        $names = $members
+            ->map(static fn (Member $member): string => $member->fullName())
+            ->values()
+            ->all();
+
+        return $names;
+    }
+
+    /**
+     * @param  list<array{
+     *     componentType: string,
+     *     label: string,
+     *     amount: string,
+     *     isExempt: bool,
+     *     sortOrder: int,
+     * }>  $componentBreakdown
+     * @param  array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null  $exemptionBasis
+     * @param  Collection<int, Member>  $matchingMembers
+     * @param  list<int>  $duplicateMemberIds
+     * @param  list<int>  $eligibleMemberIds
+     */
+    private function buildPreviewFingerprint(
+        FeeSchedule $schedule,
+        array $componentBreakdown,
+        ?array $exemptionBasis,
+        string $targetMode,
+        ?int $cohortClassificationId,
+        ?bool $cohortClassificationIsActive,
+        Collection $matchingMembers,
+        array $duplicateMemberIds,
+        array $eligibleMemberIds,
+        Money $totalNewAmount,
+    ): string {
+        $sortedEligibleMemberIds = $eligibleMemberIds;
+        sort($sortedEligibleMemberIds);
+
+        $sortedDuplicateMemberIds = $duplicateMemberIds;
+        sort($sortedDuplicateMemberIds);
+
+        $memberFingerprintRows = $matchingMembers
+            ->map(static fn (Member $member): array => [
+                'id' => (int) $member->id,
+                'membership_classification_id' => (int) $member->membership_classification_id,
+                'standing' => $member->standing->value,
+            ])
+            ->values()
+            ->all();
+
+        $fingerprintPayload = [
+            'schedule' => [
+                'id' => (int) $schedule->id,
+                'is_active' => (bool) $schedule->is_active,
+                'fiscal_year_id' => $schedule->fiscal_year_id !== null ? (int) $schedule->fiscal_year_id : null,
+                'membership_classification_id' => $schedule->membership_classification_id !== null
+                    ? (int) $schedule->membership_classification_id
+                    : null,
+                'nominal_total' => $schedule->nominal_total->toDecimalString(),
+                'components' => $componentBreakdown,
+                'exemption_basis' => $exemptionBasis,
+            ],
+            'target_mode' => $targetMode,
+            'classification_id' => $cohortClassificationId,
+            'classification_is_active' => $cohortClassificationIsActive,
+            'members' => $memberFingerprintRows,
+            'duplicate_member_ids' => $sortedDuplicateMemberIds,
+            'eligible_member_ids' => $sortedEligibleMemberIds,
+            'eligible_member_count' => count($sortedEligibleMemberIds),
+            'total_new_amount' => $totalNewAmount->toDecimalString(),
+        ];
+
+        return hash(
+            'sha256',
+            json_encode($fingerprintPayload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        );
     }
 
     /**

@@ -45,8 +45,8 @@ export default function Login({ status }: LoginProps) {
             <Head title="Sign in" />
             <Card>
                 <CardHeader>
-                    <CardTitle>
-                        <h1 className="text-xl">Sign in</h1>
+                    <CardTitle as="h1" className="text-xl">
+                        Sign in
                     </CardTitle>
                     <CardDescription>
                         Sign in with your activated ACMS account credentials.
