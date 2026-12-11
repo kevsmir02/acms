@@ -15,6 +15,9 @@ export interface AuthAccount {
     canViewFinancialReports: boolean;
     canViewMigrationReconciliation: boolean;
     canRecordMigrationDispositions: boolean;
+    canViewPmaRemittanceFilings: boolean;
+    canRecordPmaRemittanceFilings: boolean;
+    canLinkCogsControlNumberRequests: boolean;
 }
 
 declare module '@inertiajs/core' {

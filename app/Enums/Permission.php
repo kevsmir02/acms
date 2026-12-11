@@ -15,4 +15,7 @@ enum Permission: string
     case ViewFinancialReports = 'finance.reports.view';
     case ViewMigrationReconciliation = 'migration.reconciliation.view';
     case RecordMigrationDispositions = 'migration.dispositions.record';
+    case ViewPmaRemittanceFilings = 'pma.remittance_filings.view';
+    case RecordPmaRemittanceFilings = 'pma.remittance_filings.record';
+    case LinkCogsControlNumberRequests = 'pma.remittance_filings.link_requests';
 }

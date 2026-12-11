@@ -26,6 +26,10 @@ import {
     index as staffRosterIndex,
 } from '@/routes/staff/members';
 import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migration/reconciliation';
+import {
+    create as createStaffPmaFiling,
+    index as staffPmaFilingsIndex,
+} from '@/routes/staff/pma/remittance-filings';
 
 interface AppLayoutProps {
     children: ReactNode;
@@ -111,6 +115,10 @@ export default function AppLayout({
     const isMigrationReconciliationActive = currentPath.startsWith(
         staffMigrationReconciliationIndex.url(),
     );
+    const isPmaFilingsActive = currentPath.startsWith(
+        staffPmaFilingsIndex.url(),
+    );
+    const isRecordPmaFilingActive = currentPath === createStaffPmaFiling.url();
 
     return (
         <div className="min-h-svh bg-muted/30 text-foreground print:min-h-0 print:bg-white">
@@ -221,6 +229,23 @@ export default function AppLayout({
                                     active={isMigrationReconciliationActive}
                                 >
                                     Migration Reconciliation
+                                </NavLink>
+                            ) : null}
+                            {account?.canViewPmaRemittanceFilings ? (
+                                <NavLink
+                                    href={staffPmaFilingsIndex.url()}
+                                    active={isPmaFilingsActive}
+                                >
+                                    PMA Filings
+                                </NavLink>
+                            ) : null}
+                            {account?.canRecordPmaRemittanceFilings &&
+                            !account?.canViewPmaRemittanceFilings ? (
+                                <NavLink
+                                    href={createStaffPmaFiling.url()}
+                                    active={isRecordPmaFilingActive}
+                                >
+                                    Record PMA Filing
                                 </NavLink>
                             ) : null}
                         </nav>
