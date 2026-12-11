@@ -79,6 +79,9 @@ test.describe('Member obligations and private payment proof submission smoke', (
             .fill('Pre-2024 Paper Ledger');
         await page.getByLabel('Provenance source').selectOption('paper_record');
         await page
+            .getByLabel('Original assignment date/time (Asia/Manila)')
+            .fill('2023-06-15T09:30');
+        await page
             .getByRole('button', { name: 'Record historical balance' })
             .click();
         await expect(page.getByRole('status')).toContainText(
