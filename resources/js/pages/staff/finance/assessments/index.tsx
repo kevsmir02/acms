@@ -1,6 +1,6 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, useHttp } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { ObligationList } from '@/components/obligation-list';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import AppLayout from '@/layouts/app-layout';
 import { formatPhpCurrency } from '@/lib/money';
 import {
     index as assessmentsIndex,
+    preview as previewDuesAssessment,
     store as storeDuesAssessment,
 } from '@/routes/staff/finance/assessments';
 import { store as storeHistoricalBalance } from '@/routes/staff/finance/balances';
@@ -26,6 +27,7 @@ import type { MembershipClassificationOption } from '@/types/classification';
 import type {
     AssessmentMemberOption,
     BalanceDefinitionItem,
+    DuesAssessmentPreview,
     FeeScheduleItem,
     ObligationItem,
     ProvenanceSourceOption,
@@ -51,6 +53,8 @@ interface DuesAssessmentFormData {
     member_id: string;
     member_ids: string[];
     membership_classification_id: string;
+    preview_fingerprint: string;
+    confirmed_preview: boolean;
 }
 
 interface HistoricalBalanceFormData {
@@ -77,6 +81,26 @@ export default function StaffFinanceAssessmentsPage({
     provenanceSources,
     filters,
 }: StaffFinanceAssessmentsPageProps) {
+    const [preview, setPreview] = useState<DuesAssessmentPreview | null>(null);
+
+    const previewHttp = useHttp<
+        {
+            fee_schedule_id: string;
+            target_mode: 'batch' | 'cohort';
+            member_ids: string[] | null;
+            membership_classification_id: string | null;
+        },
+        DuesAssessmentPreview
+    >({
+        fee_schedule_id: feeScheduleOptions[0]?.id ?? '',
+        target_mode: 'cohort',
+        member_ids: null,
+        membership_classification_id:
+            feeScheduleOptions[0]?.membershipClassificationId ??
+            classificationOptions[0]?.id ??
+            '',
+    });
+
     const assessmentForm = useForm<DuesAssessmentFormData>({
         fee_schedule_id: feeScheduleOptions[0]?.id ?? '',
         target_mode: 'individual',
@@ -86,6 +110,8 @@ export default function StaffFinanceAssessmentsPage({
             feeScheduleOptions[0]?.membershipClassificationId ??
             classificationOptions[0]?.id ??
             '',
+        preview_fingerprint: '',
+        confirmed_preview: false,
     });
 
     const balanceForm = useForm<HistoricalBalanceFormData>({
@@ -104,16 +130,47 @@ export default function StaffFinanceAssessmentsPage({
             (item) => item.id === assessmentForm.data.fee_schedule_id,
         ) ?? null;
 
+    function invalidatePreview() {
+        setPreview(null);
+        previewHttp.clearErrors();
+        assessmentForm.clearErrors();
+    }
+
     function handleScheduleChange(scheduleId: string) {
         const schedule = feeScheduleOptions.find(
             (item) => item.id === scheduleId,
         );
+        invalidatePreview();
         assessmentForm.setData({
             ...assessmentForm.data,
             fee_schedule_id: scheduleId,
             membership_classification_id:
                 schedule?.membershipClassificationId ??
                 assessmentForm.data.membership_classification_id,
+            preview_fingerprint: '',
+            confirmed_preview: false,
+        });
+    }
+
+    function handleTargetModeChange(
+        targetMode: 'individual' | 'batch' | 'cohort',
+    ) {
+        invalidatePreview();
+        assessmentForm.setData({
+            ...assessmentForm.data,
+            target_mode: targetMode,
+            preview_fingerprint: '',
+            confirmed_preview: false,
+        });
+    }
+
+    function handleClassificationChange(classificationId: string) {
+        invalidatePreview();
+        assessmentForm.setData({
+            ...assessmentForm.data,
+            membership_classification_id: classificationId,
+            preview_fingerprint: '',
+            confirmed_preview: false,
         });
     }
 
@@ -122,11 +179,54 @@ export default function StaffFinanceAssessmentsPage({
         const nextIds = exists
             ? assessmentForm.data.member_ids.filter((id) => id !== memberId)
             : [...assessmentForm.data.member_ids, memberId];
-        assessmentForm.setData('member_ids', nextIds);
+        invalidatePreview();
+        assessmentForm.setData({
+            ...assessmentForm.data,
+            member_ids: nextIds,
+            preview_fingerprint: '',
+            confirmed_preview: false,
+        });
+    }
+
+    async function requestPreview() {
+        if (assessmentForm.data.target_mode === 'individual') {
+            return;
+        }
+
+        assessmentForm.clearErrors();
+        previewHttp.clearErrors();
+        previewHttp.transform(() => ({
+            fee_schedule_id: assessmentForm.data.fee_schedule_id,
+            target_mode:
+                assessmentForm.data.target_mode === 'batch'
+                    ? 'batch'
+                    : 'cohort',
+            member_ids:
+                assessmentForm.data.target_mode === 'batch'
+                    ? assessmentForm.data.member_ids
+                    : null,
+            membership_classification_id:
+                assessmentForm.data.target_mode === 'cohort'
+                    ? assessmentForm.data.membership_classification_id || null
+                    : null,
+        }));
+
+        try {
+            const result = await previewHttp.post(previewDuesAssessment.url());
+            setPreview(result);
+        } catch {
+            setPreview(null);
+        }
     }
 
     function handleAssessmentSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        const isMultiMember = assessmentForm.data.target_mode !== 'individual';
+
+        if (isMultiMember && (!preview || !preview.canExecute)) {
+            return;
+        }
+
         assessmentForm.transform((data) => ({
             fee_schedule_id: data.fee_schedule_id,
             target_mode: data.target_mode,
@@ -137,11 +237,24 @@ export default function StaffFinanceAssessmentsPage({
                 data.target_mode === 'cohort'
                     ? data.membership_classification_id || null
                     : null,
+            ...(isMultiMember && preview
+                ? {
+                      preview_fingerprint: preview.previewFingerprint,
+                      confirmed_preview: true,
+                  }
+                : {}),
         }));
         assessmentForm.post(storeDuesAssessment.url(), {
             preserveScroll: true,
             onSuccess: () => {
-                assessmentForm.setData('member_ids', []);
+                setPreview(null);
+                previewHttp.clearErrors();
+                assessmentForm.setData({
+                    ...assessmentForm.data,
+                    member_ids: [],
+                    preview_fingerprint: '',
+                    confirmed_preview: false,
+                });
             },
         });
     }
@@ -207,10 +320,16 @@ export default function StaffFinanceAssessmentsPage({
         string,
         string | undefined
     >;
+    const previewErrors = previewHttp.errors as Record<
+        string,
+        string | undefined
+    >;
     const balanceErrors = balanceForm.errors as Record<
         string,
         string | undefined
     >;
+    const isMultiMemberMode = assessmentForm.data.target_mode !== 'individual';
+    const hasFingerprintDrift = Boolean(assessmentErrors.preview_fingerprint);
 
     return (
         <AppLayout title="Assessments & Balances">
@@ -237,13 +356,40 @@ export default function StaffFinanceAssessmentsPage({
                         >
                             {Object.keys(assessmentErrors).length > 0 ? (
                                 <Alert variant="destructive" role="alert">
-                                    <AlertDescription>
-                                        {assessmentErrors.assessment ??
-                                            assessmentErrors.fee_schedule_id ??
-                                            assessmentErrors.membership_classification_id ??
-                                            assessmentErrors.member_id ??
-                                            assessmentErrors.member_ids ??
-                                            'Please review the assessment assignment fields.'}
+                                    <AlertDescription className="space-y-2">
+                                        <p>
+                                            {assessmentErrors.preview_fingerprint ??
+                                                assessmentErrors.confirmed_preview ??
+                                                assessmentErrors.assessment ??
+                                                assessmentErrors.fee_schedule_id ??
+                                                assessmentErrors.membership_classification_id ??
+                                                assessmentErrors.member_id ??
+                                                assessmentErrors.member_ids ??
+                                                'Please review the assessment assignment fields.'}
+                                        </p>
+                                        {hasFingerprintDrift &&
+                                        isMultiMemberMode ? (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={
+                                                    previewHttp.processing ||
+                                                    assessmentForm.processing
+                                                }
+                                                onClick={() =>
+                                                    void requestPreview()
+                                                }
+                                            >
+                                                {previewHttp.processing ? (
+                                                    <Loader2
+                                                        className="mr-1.5 size-4 animate-spin"
+                                                        aria-hidden="true"
+                                                    />
+                                                ) : null}
+                                                Refresh preview
+                                            </Button>
+                                        ) : null}
                                     </AlertDescription>
                                 </Alert>
                             ) : null}
@@ -270,14 +416,17 @@ export default function StaffFinanceAssessmentsPage({
                                             key={schedule.id}
                                             value={schedule.id}
                                         >
-                                            {schedule.name} (
+                                            {schedule.name} —{' '}
+                                            {schedule.fiscalYearLabel ??
+                                                'No fiscal year'}{' '}
+                                            ·{' '}
+                                            {schedule.membershipClassificationName ??
+                                                'All classifications'}{' '}
+                                            (
                                             {formatPhpCurrency(
                                                 schedule.nominalTotal,
                                             )}
                                             )
-                                            {schedule.fiscalYearLabel
-                                                ? ` — ${schedule.fiscalYearLabel}`
-                                                : ''}
                                         </option>
                                     ))}
                                 </NativeSelect>
@@ -287,11 +436,29 @@ export default function StaffFinanceAssessmentsPage({
                                 <div className="rounded-md bg-muted/40 p-3 text-xs">
                                     <div className="font-medium text-foreground">
                                         Schedule Snapshot Preview:{' '}
-                                        {formatPhpCurrency(
-                                            selectedSchedule.nominalTotal,
-                                        )}
+                                        <span className="tabular-nums">
+                                            {formatPhpCurrency(
+                                                selectedSchedule.nominalTotal,
+                                            )}
+                                        </span>
                                     </div>
-                                    <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-muted-foreground">
+                                        <span>
+                                            Fiscal year:{' '}
+                                            <span className="font-medium text-foreground">
+                                                {selectedSchedule.fiscalYearLabel ??
+                                                    'No fiscal year'}
+                                            </span>
+                                        </span>
+                                        <span>
+                                            Target classification:{' '}
+                                            <span className="font-medium text-foreground">
+                                                {selectedSchedule.membershipClassificationName ??
+                                                    'All classifications'}
+                                            </span>
+                                        </span>
+                                    </div>
+                                    <ul className="mt-1.5 space-y-0.5 text-muted-foreground">
                                         {selectedSchedule.components.map(
                                             (component) => (
                                                 <li
@@ -324,8 +491,7 @@ export default function StaffFinanceAssessmentsPage({
                                     id="assign_target_mode"
                                     value={assessmentForm.data.target_mode}
                                     onChange={(event) =>
-                                        assessmentForm.setData(
-                                            'target_mode',
+                                        handleTargetModeChange(
                                             event.target.value as
                                                 | 'individual'
                                                 | 'batch'
@@ -424,8 +590,7 @@ export default function StaffFinanceAssessmentsPage({
                                                 .membership_classification_id
                                         }
                                         onChange={(event) =>
-                                            assessmentForm.setData(
-                                                'membership_classification_id',
+                                            handleClassificationChange(
                                                 event.target.value,
                                             )
                                         }
@@ -445,18 +610,238 @@ export default function StaffFinanceAssessmentsPage({
                                 </div>
                             ) : null}
 
-                            <Button
-                                type="submit"
-                                disabled={assessmentForm.processing}
-                            >
-                                {assessmentForm.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
-                                Assign dues assessment
-                            </Button>
+                            {isMultiMemberMode &&
+                            Object.keys(previewErrors).length > 0 ? (
+                                <Alert variant="destructive" role="alert">
+                                    <AlertDescription>
+                                        {previewErrors.fee_schedule_id ??
+                                            previewErrors.membership_classification_id ??
+                                            previewErrors.member_ids ??
+                                            previewErrors.assessment ??
+                                            'Unable to preview dues assessment impact.'}
+                                    </AlertDescription>
+                                </Alert>
+                            ) : null}
+
+                            {isMultiMemberMode && preview ? (
+                                <div
+                                    className="space-y-2.5 rounded-md border bg-muted/30 p-3 text-xs"
+                                    aria-live="polite"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="font-medium text-foreground">
+                                            Authoritative Impact Preview
+                                        </span>
+                                        <span className="text-muted-foreground">
+                                            {preview.targetMode === 'cohort'
+                                                ? 'Classification cohort'
+                                                : 'Selected batch'}
+                                        </span>
+                                    </div>
+
+                                    <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                        <div className="flex justify-between gap-2 sm:block">
+                                            <dt className="text-muted-foreground">
+                                                Fiscal year
+                                            </dt>
+                                            <dd className="font-medium text-foreground">
+                                                {preview.feeSchedule
+                                                    .fiscalYearLabel ??
+                                                    'No fiscal year'}
+                                            </dd>
+                                        </div>
+                                        <div className="flex justify-between gap-2 sm:block">
+                                            <dt className="text-muted-foreground">
+                                                Target classification
+                                            </dt>
+                                            <dd className="font-medium text-foreground">
+                                                {preview.targetClassification
+                                                    ?.name ??
+                                                    preview.feeSchedule
+                                                        .membershipClassificationName ??
+                                                    'All classifications'}
+                                            </dd>
+                                        </div>
+                                        <div className="flex justify-between gap-2 sm:block">
+                                            <dt className="text-muted-foreground">
+                                                Matching members
+                                            </dt>
+                                            <dd className="font-medium text-foreground tabular-nums">
+                                                {preview.matchingMemberCount}
+                                            </dd>
+                                        </div>
+                                        <div className="flex justify-between gap-2 sm:block">
+                                            <dt className="text-muted-foreground">
+                                                Eligible for new assessment
+                                            </dt>
+                                            <dd className="font-medium text-foreground tabular-nums">
+                                                {preview.eligibleMemberCount}
+                                            </dd>
+                                        </div>
+                                        {preview.excludedByStandingCount > 0 ? (
+                                            <div className="flex justify-between gap-2 sm:block">
+                                                <dt className="text-muted-foreground">
+                                                    Excluded by standing
+                                                </dt>
+                                                <dd className="font-medium text-foreground tabular-nums">
+                                                    {
+                                                        preview.excludedByStandingCount
+                                                    }
+                                                </dd>
+                                            </div>
+                                        ) : null}
+                                        {preview.excludedByClassificationCount >
+                                        0 ? (
+                                            <div className="flex justify-between gap-2 sm:block">
+                                                <dt className="text-muted-foreground">
+                                                    Excluded by classification
+                                                    mismatch
+                                                </dt>
+                                                <dd className="font-medium text-foreground tabular-nums">
+                                                    {
+                                                        preview.excludedByClassificationCount
+                                                    }
+                                                </dd>
+                                            </div>
+                                        ) : null}
+                                        {preview.duplicateCount > 0 ? (
+                                            <div className="flex justify-between gap-2 sm:block">
+                                                <dt className="text-muted-foreground">
+                                                    Already assessed (active
+                                                    duplicate)
+                                                </dt>
+                                                <dd className="font-medium text-foreground tabular-nums">
+                                                    {preview.duplicateCount}
+                                                </dd>
+                                            </div>
+                                        ) : null}
+                                        <div className="flex justify-between gap-2 sm:block">
+                                            <dt className="text-muted-foreground">
+                                                Per-member amount
+                                            </dt>
+                                            <dd className="font-medium text-foreground tabular-nums">
+                                                {formatPhpCurrency(
+                                                    preview.perMemberAmount,
+                                                )}
+                                            </dd>
+                                        </div>
+                                        <div className="flex justify-between gap-2 sm:block">
+                                            <dt className="text-muted-foreground">
+                                                Total new PHP exposure
+                                            </dt>
+                                            <dd className="font-semibold text-foreground tabular-nums">
+                                                {formatPhpCurrency(
+                                                    preview.totalNewAmount,
+                                                )}
+                                            </dd>
+                                        </div>
+                                    </dl>
+
+                                    {preview.mismatchedMemberNames.length >
+                                    0 ? (
+                                        <p className="text-muted-foreground">
+                                            Mismatched classification:{' '}
+                                            {preview.mismatchedMemberNames.join(
+                                                ', ',
+                                            )}
+                                        </p>
+                                    ) : null}
+
+                                    {preview.duplicateMemberNames.length > 0 ? (
+                                        <p className="text-muted-foreground">
+                                            Existing active assessments:{' '}
+                                            {preview.duplicateMemberNames.join(
+                                                ', ',
+                                            )}
+                                        </p>
+                                    ) : null}
+
+                                    {!preview.canExecute &&
+                                    preview.blockingReasons.length > 0 ? (
+                                        <Alert
+                                            variant="destructive"
+                                            role="alert"
+                                        >
+                                            <AlertDescription>
+                                                {preview.blockingReasons.join(
+                                                    ' ',
+                                                )}
+                                            </AlertDescription>
+                                        </Alert>
+                                    ) : null}
+
+                                    {preview.canExecute &&
+                                    !hasFingerprintDrift ? (
+                                        <p className="font-medium text-foreground tabular-nums">
+                                            Confirmation required: Assign{' '}
+                                            {preview.eligibleMemberCount}{' '}
+                                            {preview.eligibleMemberCount === 1
+                                                ? 'dues assessment'
+                                                : 'dues assessments'}{' '}
+                                            totaling{' '}
+                                            {formatPhpCurrency(
+                                                preview.totalNewAmount,
+                                            )}
+                                            .
+                                        </p>
+                                    ) : null}
+                                </div>
+                            ) : null}
+
+                            {isMultiMemberMode ? (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={
+                                            previewHttp.processing ||
+                                            assessmentForm.processing
+                                        }
+                                        onClick={() => void requestPreview()}
+                                    >
+                                        {previewHttp.processing ? (
+                                            <Loader2
+                                                className="mr-1.5 size-4 animate-spin"
+                                                aria-hidden="true"
+                                            />
+                                        ) : null}
+                                        Preview impact
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        disabled={
+                                            !preview ||
+                                            !preview.canExecute ||
+                                            hasFingerprintDrift ||
+                                            assessmentForm.processing ||
+                                            previewHttp.processing
+                                        }
+                                    >
+                                        {assessmentForm.processing ? (
+                                            <Loader2
+                                                className="mr-1.5 size-4 animate-spin"
+                                                aria-hidden="true"
+                                            />
+                                        ) : null}
+                                        {preview && preview.canExecute
+                                            ? `Confirm and assign ${preview.eligibleMemberCount} ${preview.eligibleMemberCount === 1 ? 'dues assessment' : 'dues assessments'}`
+                                            : 'Confirm and assign dues assessments'}
+                                    </Button>
+                                </div>
+                            ) : (
+                                <Button
+                                    type="submit"
+                                    disabled={assessmentForm.processing}
+                                >
+                                    {assessmentForm.processing ? (
+                                        <Loader2
+                                            className="mr-1.5 size-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                    Assign dues assessment
+                                </Button>
+                            )}
                         </form>
                     </CardContent>
                 </Card>

@@ -15,6 +15,7 @@ use App\Http\Presenters\FeeSchedulePresenter;
 use App\Http\Presenters\MembershipClassificationPresenter;
 use App\Http\Presenters\ObligationPresenter;
 use App\Http\Requests\DismissObligationReviewRequest;
+use App\Http\Requests\PreviewDuesAssessmentRequest;
 use App\Http\Requests\ReviseObligationRequest;
 use App\Http\Requests\StoreDuesAssessmentRequest;
 use App\Http\Requests\StoreHistoricalBalanceRequest;
@@ -24,6 +25,7 @@ use App\Models\FeeSchedule;
 use App\Models\Member;
 use App\Models\MembershipClassification;
 use App\Models\Obligation;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -141,6 +143,23 @@ class StaffObligationController
                 'needsReview' => $needsReviewOnly,
             ],
         ]);
+    }
+
+    public function previewAssessment(
+        PreviewDuesAssessmentRequest $request,
+        AssignDuesAssessments $assignDuesAssessments,
+    ): JsonResponse {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        Gate::forUser($user)->authorize('assign', Obligation::class);
+
+        return response()->json(
+            $assignDuesAssessments->preview($request->previewPayload()),
+        );
     }
 
     public function assignDues(
