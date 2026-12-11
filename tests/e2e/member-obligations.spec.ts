@@ -66,8 +66,11 @@ test.describe('Member obligations and private payment proof submission smoke', (
 
         await page.goto('/staff/finance/assessments');
         await page.getByLabel('Assignment scope').selectOption('cohort');
+        await page.getByRole('button', { name: 'Preview impact' }).click();
         await page
-            .getByRole('button', { name: 'Assign dues assessment' })
+            .getByRole('button', {
+                name: 'Confirm and assign 1 dues assessment',
+            })
             .click();
         await expect(page.getByRole('status')).toContainText(
             'Assigned 1 dues assessment.',

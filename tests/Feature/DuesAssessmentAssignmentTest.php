@@ -242,12 +242,22 @@ class DuesAssessmentAssignmentTest extends TestCase
         $operator = User::factory()->create(['member_id' => null]);
         $operator->grantPermission(Permission::ManageFinanceAssessments);
 
+        $cohortPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $fySchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk();
+
         $this->actingAs($operator)
             ->from('/staff/finance/assessments')
             ->post('/staff/finance/assessments', [
                 'fee_schedule_id' => (string) $fySchedule->id,
                 'target_mode' => 'cohort',
                 'membership_classification_id' => (string) $regular->id,
+                'preview_fingerprint' => (string) $cohortPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
             ])
             ->assertRedirect('/staff/finance/assessments')
             ->assertSessionHas('status', 'Assigned 2 dues assessments.');
@@ -273,12 +283,24 @@ class DuesAssessmentAssignmentTest extends TestCase
             ->assertRedirect('/staff/finance/assessments')
             ->assertSessionHasNoErrors();
 
+        $blockedBatchPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $nonFySchedule->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $lifeActive->id, (string) $regularActiveA->id, (string) $regularActiveB->id],
+            ])
+            ->assertOk();
+
+        $blockedBatchPreview->assertJsonPath('canExecute', false);
+
         $this->actingAs($operator)
             ->from('/staff/finance/assessments')
             ->post('/staff/finance/assessments', [
                 'fee_schedule_id' => (string) $nonFySchedule->id,
                 'target_mode' => 'batch',
                 'member_ids' => [(string) $lifeActive->id, (string) $regularActiveA->id, (string) $regularActiveB->id],
+                'preview_fingerprint' => (string) $blockedBatchPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
             ])
             ->assertRedirect('/staff/finance/assessments')
             ->assertSessionHasErrors('assessment');
@@ -291,12 +313,24 @@ class DuesAssessmentAssignmentTest extends TestCase
                 ->all(),
         );
 
+        $cleanBatchPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $nonFySchedule->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $lifeActive->id, (string) $regularActiveB->id],
+            ])
+            ->assertOk();
+
+        $cleanBatchPreview->assertJsonPath('canExecute', true);
+
         $this->actingAs($operator)
             ->from('/staff/finance/assessments')
             ->post('/staff/finance/assessments', [
                 'fee_schedule_id' => (string) $nonFySchedule->id,
                 'target_mode' => 'batch',
                 'member_ids' => [(string) $lifeActive->id, (string) $regularActiveB->id],
+                'preview_fingerprint' => (string) $cleanBatchPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
             ])
             ->assertRedirect('/staff/finance/assessments')
             ->assertSessionHas('status', 'Assigned 2 dues assessments.');

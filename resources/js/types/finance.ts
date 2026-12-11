@@ -167,6 +167,39 @@ export interface AssessmentMemberOption {
     standing: string;
 }
 
+export interface DuesAssessmentPreview {
+    previewFingerprint: string;
+    targetMode: 'batch' | 'cohort';
+    feeSchedule: {
+        id: string;
+        name: string;
+        kind: FeeScheduleKindValue;
+        kindLabel: string;
+        fiscalYearId: string | null;
+        fiscalYearLabel: string | null;
+        membershipClassificationId: string | null;
+        membershipClassificationName: string | null;
+    };
+    targetClassification: {
+        id: string;
+        name: string;
+    } | null;
+    matchingMemberCount: number;
+    activeMemberCount: number;
+    excludedByStandingCount: number;
+    excludedByClassificationCount: number;
+    mismatchedMemberNames: string[];
+    duplicateCount: number;
+    duplicateMemberIds: string[];
+    duplicateMemberNames: string[];
+    eligibleMemberCount: number;
+    eligibleMemberIds: string[];
+    perMemberAmount: string;
+    totalNewAmount: string;
+    canExecute: boolean;
+    blockingReasons: string[];
+}
+
 export interface ProvenanceSourceOption {
     value: ObligationProvenanceSourceValue;
     label: string;

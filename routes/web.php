@@ -117,6 +117,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/staff/finance/assessments', [StaffObligationController::class, 'index'])
         ->name('staff.finance.assessments.index');
 
+    Route::post('/staff/finance/assessments/preview', [StaffObligationController::class, 'previewAssessment'])
+        ->name('staff.finance.assessments.preview');
+
     Route::post('/staff/finance/assessments', [StaffObligationController::class, 'assignDues'])
         ->name('staff.finance.assessments.store');
 

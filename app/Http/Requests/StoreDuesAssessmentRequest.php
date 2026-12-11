@@ -23,6 +23,8 @@ class StoreDuesAssessmentRequest extends FormRequest
             'member_ids' => ['exclude_unless:target_mode,batch', 'required', 'array', 'min:1'],
             'member_ids.*' => ['exclude_unless:target_mode,batch', 'integer', 'exists:members,id'],
             'membership_classification_id' => ['exclude_unless:target_mode,cohort', 'nullable', 'integer', 'exists:membership_classifications,id'],
+            'preview_fingerprint' => ['exclude_if:target_mode,individual', 'required', 'string'],
+            'confirmed_preview' => ['exclude_if:target_mode,individual', 'required', 'accepted'],
         ];
     }
 
@@ -33,6 +35,8 @@ class StoreDuesAssessmentRequest extends FormRequest
      *     member_id: int|null,
      *     member_ids: list<int>,
      *     membership_classification_id: int|null,
+     *     preview_fingerprint: string|null,
+     *     confirmed_preview: bool,
      * }
      */
     public function assignmentPayload(): array
@@ -43,6 +47,8 @@ class StoreDuesAssessmentRequest extends FormRequest
          *     member_id?: int|string|null,
          *     member_ids?: list<int|string>|null,
          *     membership_classification_id?: int|string|null,
+         *     preview_fingerprint?: string|null,
+         *     confirmed_preview?: mixed,
          * } $validated
          */
         $validated = $this->validated();
@@ -61,6 +67,10 @@ class StoreDuesAssessmentRequest extends FormRequest
             'membership_classification_id' => isset($validated['membership_classification_id'])
                 ? (int) $validated['membership_classification_id']
                 : null,
+            'preview_fingerprint' => $validated['preview_fingerprint'] ?? null,
+            'confirmed_preview' => isset($validated['confirmed_preview'])
+                ? filter_var($validated['confirmed_preview'], FILTER_VALIDATE_BOOLEAN)
+                : false,
         ];
     }
 }
