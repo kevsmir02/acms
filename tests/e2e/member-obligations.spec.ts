@@ -103,6 +103,13 @@ test.describe('Member obligations and private payment proof submission smoke', (
         await page.getByRole('button', { name: 'Sign in' }).click();
         await expect(page).toHaveURL(/\/profile$/);
 
+        const mobileMenuButton = page.getByRole('button', {
+            name: 'Open navigation menu',
+        });
+        if (await mobileMenuButton.isVisible()) {
+            await mobileMenuButton.click();
+        }
+
         const nav = page.getByRole('navigation', {
             name: 'Primary navigation',
         });
