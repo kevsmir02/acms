@@ -16,6 +16,9 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
 
         const emailInput = page.getByLabel('Sign-in email');
         const passwordInput = page.getByLabel('Password');
+        const togglePasswordButton = page.getByRole('button', {
+            name: 'Show password',
+        });
         const submitButton = page.getByRole('button', { name: 'Sign in' });
 
         await expect(emailInput).toBeFocused();
@@ -24,6 +27,9 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
         await page.keyboard.press('Tab');
         await expect(passwordInput).toBeFocused();
         await passwordInput.fill('AcmsSynthetic!2026');
+
+        await page.keyboard.press('Tab');
+        await expect(togglePasswordButton).toBeFocused();
 
         await page.keyboard.press('Tab');
         await expect(submitButton).toBeFocused();
