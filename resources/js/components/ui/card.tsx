@@ -27,9 +27,17 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+type CardTitleTag = "h2" | "h3" | "h4" | "div"
+
+type CardTitleProps = React.HTMLAttributes<HTMLElement> & {
+  as?: CardTitleTag
+}
+
+function CardTitle({ className, as = "h2", ...props }: CardTitleProps) {
+  const Component = as
+
   return (
-    <div
+    <Component
       data-slot="card-title"
       className={cn("leading-none font-semibold", className)}
       {...props}

@@ -43,7 +43,7 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
         const nav = page.getByRole('navigation', {
             name: 'Primary navigation',
         });
-        const rosterNavLink = nav.getByRole('link', { name: 'Member Roster' });
+        const rosterNavLink = nav.getByRole('link', { name: 'Members' });
         await expect(rosterNavLink).toBeVisible();
         await expect(rosterNavLink).toHaveAttribute('aria-current', 'page');
         await expect(nav.getByRole('link', { name: 'My Profile' })).toHaveCount(
@@ -149,9 +149,7 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
         const profileLink = nav.getByRole('link', { name: 'My Profile' });
         await expect(profileLink).toBeVisible();
         await expect(profileLink).toHaveAttribute('aria-current', 'page');
-        await expect(
-            nav.getByRole('link', { name: 'Member Roster' }),
-        ).toHaveCount(0);
+        await expect(nav.getByRole('link', { name: 'Members' })).toHaveCount(0);
 
         const deniedResponse = await page.goto('/staff/members');
         expect(deniedResponse?.status()).toBe(403);

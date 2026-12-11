@@ -41,7 +41,7 @@ test.describe('Staff finance setup smoke', () => {
             primaryNav.getByRole('link', { name: 'Finance Setup' }),
         ).toHaveAttribute('aria-current', 'page');
         await expect(
-            primaryNav.getByRole('link', { name: 'Member Roster' }),
+            primaryNav.getByRole('link', { name: 'Members' }),
         ).toHaveCount(0);
         await expect(
             primaryNav.getByRole('link', { name: 'Classifications' }),

@@ -3,6 +3,10 @@ import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import StaffWorkspaceLayout, {
+    type StaffWorkspaceBreadcrumb,
+    type StaffWorkspaceWidth,
+} from '@/layouts/staff-workspace-layout';
 import { logout } from '@/routes';
 import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
@@ -26,6 +30,10 @@ import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migra
 interface AppLayoutProps {
     children: ReactNode;
     title: string;
+    description?: string;
+    actions?: ReactNode;
+    breadcrumbs?: StaffWorkspaceBreadcrumb[];
+    width?: StaffWorkspaceWidth;
 }
 
 interface NavLinkProps {
@@ -48,11 +56,33 @@ function NavLink({ href, active, children }: NavLinkProps) {
     );
 }
 
-export default function AppLayout({ children, title }: AppLayoutProps) {
+export default function AppLayout({
+    children,
+    title,
+    description,
+    actions,
+    breadcrumbs,
+    width = 'standard',
+}: AppLayoutProps) {
     const page = usePage();
     const { auth, flash } = page.props;
     const account = auth.account;
     const currentPath = page.url.split('?')[0] ?? '';
+
+    if (currentPath.startsWith('/staff')) {
+        return (
+            <StaffWorkspaceLayout
+                title={title}
+                description={description}
+                actions={actions}
+                breadcrumbs={breadcrumbs}
+                width={width}
+            >
+                {children}
+            </StaffWorkspaceLayout>
+        );
+    }
+
     const isProfileActive = currentPath === showProfile.url();
     const isObligationsActive = currentPath.startsWith(
         memberObligationsIndex.url(),
@@ -94,7 +124,10 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
             <header className="border-b bg-background print:hidden">
                 <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
                     <div className="flex flex-wrap items-center gap-4">
-                        <span className="text-sm font-semibold tracking-tight text-foreground">
+                        <span
+                            translate="no"
+                            className="text-sm font-semibold tracking-tight text-foreground"
+                        >
                             ACMS
                         </span>
                         <nav
@@ -122,7 +155,7 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     href={staffRosterIndex.url()}
                                     active={isRosterActive}
                                 >
-                                    Member Roster
+                                    Members
                                 </NavLink>
                             ) : null}
                             {account?.canManageMembers &&
@@ -187,7 +220,7 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                     href={staffMigrationReconciliationIndex.url()}
                                     active={isMigrationReconciliationActive}
                                 >
-                                    Reconciliation
+                                    Migration Reconciliation
                                 </NavLink>
                             ) : null}
                         </nav>

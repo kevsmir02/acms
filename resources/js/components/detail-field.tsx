@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
+
 interface DetailFieldProps {
     label: string;
-    value: string | null;
+    value: ReactNode;
     emptyText?: string;
 }
 
@@ -9,13 +11,25 @@ export function DetailField({
     value,
     emptyText = 'Not provided',
 }: DetailFieldProps) {
+    const isEmpty =
+        value === null ||
+        value === undefined ||
+        (typeof value === 'string' && value.trim() === '') ||
+        value === false;
+
     return (
         <div className="space-y-1">
             <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {label}
             </dt>
             <dd className="text-sm font-medium break-words text-foreground">
-                {value && value.trim() !== '' ? value : emptyText}
+                {isEmpty ? (
+                    <span className="font-normal text-muted-foreground">
+                        {emptyText}
+                    </span>
+                ) : (
+                    value
+                )}
             </dd>
         </div>
     );

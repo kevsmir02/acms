@@ -60,6 +60,8 @@ class StaffMemberRosterController
                 'pma_number',
                 'membership_classification_id',
                 'membership_classification',
+                'standing',
+                'designations',
             ]);
 
         if ($search !== '') {
@@ -89,13 +91,26 @@ class StaffMemberRosterController
             );
         }
 
-        $members = $query
+        $paginator = $query
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->orderBy('middle_name')
             ->orderBy('id')
-            ->get()
+            ->paginate(25)
+            ->withQueryString();
+
+        $members = $paginator->getCollection()
             ->map(static fn (Member $member): array => MemberPresenter::rosterRow($member))
+            ->values()
+            ->all();
+
+        $links = $paginator->linkCollection()
+            ->map(static fn (array $link): array => [
+                'url' => is_string($link['url'] ?? null) ? $link['url'] : null,
+                'label' => is_string($link['label'] ?? null) ? $link['label'] : '',
+                'active' => (bool) ($link['active'] ?? false),
+            ])
+            ->values()
             ->all();
 
         $classificationOptions = MembershipClassification::filterOptions()
@@ -104,6 +119,17 @@ class StaffMemberRosterController
 
         return Inertia::render('staff/members/index', [
             'members' => $members,
+            'pagination' => [
+                'currentPage' => $paginator->currentPage(),
+                'lastPage' => $paginator->lastPage(),
+                'perPage' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prevPageUrl' => $paginator->previousPageUrl(),
+                'nextPageUrl' => $paginator->nextPageUrl(),
+                'links' => $links,
+            ],
             'filters' => [
                 'search' => $search,
                 'classification' => $selectedClassificationId !== null ? (string) $selectedClassificationId : null,

@@ -114,6 +114,8 @@ class MemberPresenter
      *     lastName: string,
      *     pmaNumber: string|null,
      *     membershipClassification: string,
+     *     standing: string,
+     *     designations: list<string>,
      * }
      */
     public static function rosterRow(Member $member): array
@@ -125,6 +127,8 @@ class MemberPresenter
             'lastName' => $member->last_name,
             'pmaNumber' => $member->pma_number,
             'membershipClassification' => $member->membershipClassificationLabel(),
+            'standing' => self::standing($member),
+            'designations' => self::designations($member),
         ];
     }
 
