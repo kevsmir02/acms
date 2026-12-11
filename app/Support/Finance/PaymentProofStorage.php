@@ -187,7 +187,8 @@ class PaymentProofStorage
         $headers = [
             'Content-Type' => $attempt->proof_mime_type,
             'Content-Disposition' => sprintf(
-                'inline; filename="payment-proof-%d.%s"',
+                'inline; filename="payment-proof-sub-%d-attempt-%d.%s"',
+                $attempt->payment_submission_id,
                 $attempt->attempt_number,
                 $extension,
             ),

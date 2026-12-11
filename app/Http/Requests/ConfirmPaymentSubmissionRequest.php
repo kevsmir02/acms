@@ -35,6 +35,18 @@ class ConfirmPaymentSubmissionRequest extends FormRequest
         ];
     }
 
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'payment_review_attempt_id' => 'payment review attempt',
+            'allocations' => 'confirmed obligations',
+            'allocations.*.obligation_id' => 'confirmed obligation',
+            'allocations.*.allocated_amount' => 'allocated amount',
+            'decision_notes' => 'decision notes',
+        ];
+    }
+
     public function paymentReviewAttemptId(): int
     {
         return (int) $this->validated('payment_review_attempt_id');

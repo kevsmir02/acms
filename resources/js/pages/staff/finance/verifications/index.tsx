@@ -322,6 +322,14 @@ export default function StaffPaymentVerificationsIndex({
                                                     <Link
                                                         href={showVerification.url(
                                                             item.id,
+                                                            filters.status !==
+                                                                'awaiting_review'
+                                                                ? {
+                                                                      query: {
+                                                                          status: filters.status,
+                                                                      },
+                                                                  }
+                                                                : undefined,
                                                         )}
                                                     >
                                                         Review submission
