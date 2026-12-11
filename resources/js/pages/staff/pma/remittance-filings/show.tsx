@@ -1,12 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Download, Link2, Loader2 } from 'lucide-react';
-import {
-    type FormEvent,
-    type KeyboardEvent,
-    useEffect,
-    useRef,
-    useState,
-} from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -22,19 +16,24 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+import { usePmaUnsavedChangesGuard } from '@/hooks/use-pma-unsaved-changes-guard';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import {
-    formatDateOnly,
     formatFileSizeNbsp,
+    formatFilingDateDisplay,
     formatManilaDateTime,
     formatUtcTimestamp,
 } from '@/lib/format';
 import { generateClientIdempotencyKey } from '@/lib/idempotency';
 import {
+    artifact as filingArtifact,
     create as createFiling,
     index as filingsIndex,
 } from '@/routes/staff/pma/remittance-filings';
-import { store as storeCogsRequestLink } from '@/routes/staff/pma/remittance-filings/cogs-requests';
+import {
+    show as showCogsRequestLink,
+    store as storeCogsRequestLink,
+} from '@/routes/staff/pma/remittance-filings/cogs-requests';
 import type {
     CogsControlNumberRequestLinkDetail,
     PmaRemittanceFilingDetail,
@@ -53,6 +52,16 @@ interface LinkCogsRequestFormData {
     idempotency_key: string;
 }
 
+function createInitialLinkFormData(): LinkCogsRequestFormData {
+    return {
+        request_reference: '',
+        relationship_evidence_basis: '',
+        external_custody_reference: '',
+        relationship_confirmed: false,
+        idempotency_key: generateClientIdempotencyKey('cogs-link'),
+    };
+}
+
 export default function StaffPmaRemittanceFilingShowPage({
     filing,
     cogsRequestLinks,
@@ -68,33 +77,16 @@ export default function StaffPmaRemittanceFilingShowPage({
     const externalCustodyInputRef = useRef<HTMLInputElement | null>(null);
     const confirmedCheckboxRef = useRef<HTMLInputElement | null>(null);
 
-    const [initialKey] = useState<string>(() =>
-        generateClientIdempotencyKey('cogs-link'),
+    const [initialData] = useState<LinkCogsRequestFormData>(() =>
+        createInitialLinkFormData(),
     );
 
-    const form = useForm<LinkCogsRequestFormData>({
-        request_reference: '',
-        relationship_evidence_basis: '',
-        external_custody_reference: '',
-        relationship_confirmed: false,
-        idempotency_key: initialKey,
+    const form = useForm<LinkCogsRequestFormData>(initialData);
+
+    const { allowNextSubmit, resetGuardBypass } = usePmaUnsavedChangesGuard({
+        isDirty: form.isDirty,
+        isProcessing: form.processing,
     });
-
-    useEffect(() => {
-        if (!form.isDirty || form.processing) {
-            return;
-        }
-
-        const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-            event.preventDefault();
-        };
-
-        window.addEventListener('beforeunload', handleBeforeUnload);
-
-        return () => {
-            window.removeEventListener('beforeunload', handleBeforeUnload);
-        };
-    }, [form.isDirty, form.processing]);
 
     function focusFirstError(validationErrors: Record<string, string>) {
         const orderedRefs: Array<{
@@ -130,25 +122,24 @@ export default function StaffPmaRemittanceFilingShowPage({
     function submitLinkForm() {
         form.post(storeCogsRequestLink.url(filing.id), {
             preserveScroll: true,
+            onBefore: () => {
+                allowNextSubmit();
+            },
             onSuccess: () => {
-                const nextKey = generateClientIdempotencyKey('cogs-link');
-                form.setData({
-                    request_reference: '',
-                    relationship_evidence_basis: '',
-                    external_custody_reference: '',
-                    relationship_confirmed: false,
-                    idempotency_key: nextKey,
-                });
-                form.setDefaults({
-                    request_reference: '',
-                    relationship_evidence_basis: '',
-                    external_custody_reference: '',
-                    relationship_confirmed: false,
-                    idempotency_key: nextKey,
-                });
+                const nextDefaults = createInitialLinkFormData();
+                form.setData(nextDefaults);
+                form.setDefaults(nextDefaults);
+                form.clearErrors();
             },
             onError: (validationErrors) => {
+                resetGuardBypass();
                 focusFirstError(validationErrors);
+            },
+            onCancel: () => {
+                resetGuardBypass();
+            },
+            onFinish: () => {
+                resetGuardBypass();
             },
         });
     }
@@ -158,29 +149,23 @@ export default function StaffPmaRemittanceFilingShowPage({
         submitLinkForm();
     }
 
-    function handleEvidenceBasisKeyDown(
-        event: KeyboardEvent<HTMLTextAreaElement>,
-    ) {
-        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-            event.preventDefault();
-            submitLinkForm();
-        }
-    }
-
     const errors = form.errors as Record<string, string | undefined>;
     const hasErrors = Object.keys(errors).length > 0;
 
-    const remittanceDateDisplay = filing.remittanceDateUnknown
-        ? 'Date unknown'
-        : formatDateOnly(filing.remittanceDate, 'Date unknown');
+    const remittanceDateDisplay = formatFilingDateDisplay(
+        filing.remittanceDate,
+        filing.remittanceDateUnknown,
+    );
 
-    const filingDateDisplay = filing.filingDateUnknown
-        ? 'Date unknown'
-        : formatDateOnly(filing.filingDate, 'Date unknown');
+    const filingDateDisplay = formatFilingDateDisplay(
+        filing.filingDate,
+        filing.filingDateUnknown,
+    );
 
     return (
         <StaffWorkspaceLayout
             title={filing.reportReference}
+            titleTranslate="no"
             description="Evidenced Filed PMA remittance report provenance, custody details, and linked COGS control-number requests."
             width="standard"
             breadcrumbs={[
@@ -272,7 +257,13 @@ export default function StaffPmaRemittanceFilingShowPage({
                         />
                         <DetailField
                             label="Recorded By"
-                            value={filing.recordedByEmail}
+                            value={
+                                filing.recordedByEmail ? (
+                                    <span translate="no">
+                                        {filing.recordedByEmail}
+                                    </span>
+                                ) : null
+                            }
                         />
                     </dl>
                 </CardContent>
@@ -334,7 +325,7 @@ export default function StaffPmaRemittanceFilingShowPage({
 
                         <div>
                             <Button asChild size="sm">
-                                <a href={filing.artifact.downloadUrl}>
+                                <a href={filingArtifact.url(filing.id)}>
                                     <Download
                                         aria-hidden="true"
                                         className="size-4"
@@ -476,9 +467,12 @@ export default function StaffPmaRemittanceFilingShowPage({
                                 >
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <Link
-                                            href={requestLink.detailUrl}
+                                            href={showCogsRequestLink.url({
+                                                filing: filing.id,
+                                                requestLink: requestLink.id,
+                                            })}
                                             translate="no"
-                                            className="inline-flex min-h-9 items-center gap-1.5 rounded-sm font-mono text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-mono text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9"
                                         >
                                             <Link2
                                                 className="size-4 shrink-0 text-muted-foreground"
@@ -517,7 +511,15 @@ export default function StaffPmaRemittanceFilingShowPage({
                                         />
                                         <DetailField
                                             label="Linked By"
-                                            value={requestLink.linkedByEmail}
+                                            value={
+                                                requestLink.linkedByEmail ? (
+                                                    <span translate="no">
+                                                        {
+                                                            requestLink.linkedByEmail
+                                                        }
+                                                    </span>
+                                                ) : null
+                                            }
                                         />
                                         <div className="sm:col-span-2 lg:col-span-3">
                                             <DetailField
@@ -649,7 +651,6 @@ export default function StaffPmaRemittanceFilingShowPage({
                                             event.target.value,
                                         )
                                     }
-                                    onKeyDown={handleEvidenceBasisKeyDown}
                                     required
                                     aria-invalid={Boolean(
                                         errors.relationship_evidence_basis,

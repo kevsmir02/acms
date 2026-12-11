@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\PmaFilingEvidenceMode;
 use App\Models\PmaRemittanceFiling;
+use App\Support\Pma\PmaStringNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -39,15 +40,15 @@ class StorePmaRemittanceFilingRequest extends FormRequest
             'report_reference' => is_string($this->input('report_reference'))
                 ? trim($this->input('report_reference'))
                 : $this->input('report_reference'),
-            'remittance_date' => $this->normalizeOptionalString($this->input('remittance_date')),
+            'remittance_date' => PmaStringNormalizer::optionalString($this->input('remittance_date')),
             'remittance_date_unknown' => $remittanceDateUnknown,
-            'filing_date' => $this->normalizeOptionalString($this->input('filing_date')),
+            'filing_date' => PmaStringNormalizer::optionalString($this->input('filing_date')),
             'filing_date_unknown' => $filingDateUnknown,
-            'external_custody_location' => $this->normalizeOptionalString($this->input('external_custody_location')),
-            'external_evidence_reference' => $this->normalizeOptionalString($this->input('external_evidence_reference')),
-            'external_reference_attribution' => $this->normalizeOptionalString($this->input('external_reference_attribution')),
-            'provenance_notes' => $this->normalizeOptionalString($this->input('provenance_notes')),
-            'idempotency_key' => $this->normalizeOptionalString($this->input('idempotency_key')),
+            'external_custody_location' => PmaStringNormalizer::optionalString($this->input('external_custody_location')),
+            'external_evidence_reference' => PmaStringNormalizer::optionalString($this->input('external_evidence_reference')),
+            'external_reference_attribution' => PmaStringNormalizer::optionalString($this->input('external_reference_attribution')),
+            'provenance_notes' => PmaStringNormalizer::optionalString($this->input('provenance_notes')),
+            'idempotency_key' => PmaStringNormalizer::optionalString($this->input('idempotency_key')),
         ]);
     }
 
@@ -239,16 +240,5 @@ class StorePmaRemittanceFilingRequest extends FormRequest
         $value = $this->validated('idempotency_key');
 
         return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    private function normalizeOptionalString(mixed $value): ?string
-    {
-        if (! is_string($value)) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-
-        return $trimmed === '' ? null : $trimmed;
     }
 }

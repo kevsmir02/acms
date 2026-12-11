@@ -64,6 +64,7 @@ export interface StaffWorkspaceBreadcrumb {
 export interface StaffWorkspaceLayoutProps {
     children: ReactNode;
     title: string;
+    titleTranslate?: 'yes' | 'no';
     description?: string;
     actions?: ReactNode;
     breadcrumbs?: StaffWorkspaceBreadcrumb[];
@@ -254,6 +255,7 @@ function SidebarNavContent({
 export default function StaffWorkspaceLayout({
     children,
     title,
+    titleTranslate,
     description,
     actions,
     breadcrumbs,
@@ -536,7 +538,10 @@ export default function StaffWorkspaceLayout({
 
                     {account ? (
                         <div className="flex min-w-0 items-center gap-3">
-                            <span className="hidden max-w-[240px] truncate text-xs text-muted-foreground sm:inline sm:text-sm">
+                            <span
+                                translate="no"
+                                className="hidden max-w-[240px] truncate text-xs text-muted-foreground sm:inline sm:text-sm"
+                            >
                                 {account.email}
                             </span>
                             <Form {...logout.form()}>
@@ -601,7 +606,10 @@ export default function StaffWorkspaceLayout({
 
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0 space-y-1">
-                                <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                                <h1
+                                    translate={titleTranslate}
+                                    className="text-2xl font-semibold tracking-tight text-foreground"
+                                >
                                     {title}
                                 </h1>
                                 {description ? (

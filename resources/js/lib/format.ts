@@ -105,6 +105,15 @@ export function formatDateOnly(
     return DATE_ONLY_FORMATTER.format(utcDate);
 }
 
+export function formatFilingDateDisplay(
+    dateString: string | null,
+    unknown: boolean,
+): string {
+    return unknown
+        ? 'Date unknown'
+        : formatDateOnly(dateString, 'Date unknown');
+}
+
 export function formatCurrencyNbsp(decimalString: string): string {
     return formatPhpCurrency(decimalString).replace('PHP ', 'PHP\u00A0');
 }

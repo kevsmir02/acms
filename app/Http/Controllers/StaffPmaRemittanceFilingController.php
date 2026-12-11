@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Pma\RecordPmaRemittanceFiling;
 use App\Enums\Permission;
 use App\Enums\PmaFilingEvidenceMode;
+use App\Http\Controllers\Concerns\ResolvesPmaRemittanceFiling;
 use App\Http\Presenters\PmaRemittanceFilingPresenter;
 use App\Http\Requests\StorePmaRemittanceFilingRequest;
 use App\Models\PmaRemittanceFiling;
@@ -19,6 +20,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StaffPmaRemittanceFilingController
 {
+    use ResolvesPmaRemittanceFiling;
+
     public function index(Request $request): Response
     {
         $user = $request->user();
@@ -212,17 +215,6 @@ class StaffPmaRemittanceFilingController
         Gate::forUser($user)->authorize('downloadArtifact', $filingModel);
 
         return $artifactStorage->streamResponse($filingModel);
-    }
-
-    private function findFilingOrFail(string $filing): PmaRemittanceFiling
-    {
-        $filingId = filter_var($filing, FILTER_VALIDATE_INT);
-
-        if ($filingId === false || $filingId <= 0) {
-            abort(404);
-        }
-
-        return PmaRemittanceFiling::query()->findOrFail($filingId);
     }
 
     private function escapeLikePattern(string $value): string

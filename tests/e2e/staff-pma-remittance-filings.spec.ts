@@ -243,4 +243,282 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
             page.getByRole('heading', { name: 'Access denied' }),
         ).toBeVisible();
     });
+
+    test('recorder-only operator can submit successive filings cleanly without idempotency collision', async ({
+        page,
+    }) => {
+        execFileSync(
+            'php',
+            [
+                'artisan',
+                'tinker',
+                '--execute',
+                [
+                    '$user = App\\Models\\User::query()->create([',
+                    "    'email' => 'staff.pma.recorder_only@synthetic.acms.test',",
+                    "    'password' => 'AcmsSynthetic!2026',",
+                    "    'email_verified_at' => now(),",
+                    "    'activated_at' => now(),",
+                    "    'member_id' => null,",
+                    ']);',
+                    '$user->grantPermission(App\\Enums\\Permission::RecordPmaRemittanceFilings);',
+                ].join(' '),
+            ],
+            {
+                env: testDbEnv,
+                stdio: 'pipe',
+            },
+        );
+
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto('/login');
+        await page
+            .getByLabel('Sign-in email')
+            .fill('staff.pma.recorder_only@synthetic.acms.test');
+        await page.getByLabel('Password').fill('AcmsSynthetic!2026');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+
+        let unexpectedDialogCount = 0;
+        page.on('dialog', async (dialog) => {
+            unexpectedDialogCount += 1;
+            await dialog.accept();
+        });
+
+        const pdfOne = Buffer.from(
+            '%PDF-1.4\n%recorder-only-filing-one\n%%EOF\n',
+            'utf-8',
+        );
+        const pdfTwo = Buffer.from(
+            '%PDF-1.4\n%recorder-only-filing-two-distinct-bytes\n%%EOF\n',
+            'utf-8',
+        );
+
+        await page.getByLabel('Report reference').fill('PMA-REM-2026-REC-01');
+        await page
+            .getByLabel('Remittance date', { exact: true })
+            .fill('2026-07-02');
+        await page
+            .getByLabel('Filing date unknown (preserve as unknown)')
+            .check();
+        await page.getByLabel('Filed report artifact').setInputFiles({
+            name: 'recorder-first.pdf',
+            mimeType: 'application/pdf',
+            buffer: pdfOne,
+        });
+        await page
+            .getByLabel('Provenance notes (optional)')
+            .fill('First recorder-only submission.');
+
+        await page.getByRole('button', { name: 'Record filing' }).click();
+
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+        await expect(page.getByRole('status').first()).toContainText(
+            'Filed PMA remittance report recorded.',
+        );
+        await expect(page.getByLabel('Report reference')).toHaveValue('');
+        await expect(
+            page.getByLabel('Remittance date', { exact: true }),
+        ).toHaveValue('');
+        await expect(
+            page.getByLabel('Filing date unknown (preserve as unknown)'),
+        ).not.toBeChecked();
+        await expect(page.getByLabel('Filed report artifact')).toHaveValue('');
+        await expect(
+            page.getByLabel('Provenance notes (optional)'),
+        ).toHaveValue('');
+
+        await page.getByLabel('Report reference').fill('PMA-REM-2026-REC-01');
+        await page
+            .getByLabel('Remittance date unknown (preserve as unknown)')
+            .check();
+        await page
+            .getByLabel('Filing date unknown (preserve as unknown)')
+            .check();
+        await page.getByLabel('Filed report artifact').setInputFiles({
+            name: 'recorder-second.pdf',
+            mimeType: 'application/pdf',
+            buffer: pdfTwo,
+        });
+        await page
+            .getByLabel('Provenance notes (optional)')
+            .fill('Second distinct submission reusing report reference.');
+
+        await page.getByRole('button', { name: 'Record filing' }).click();
+
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+        await expect(page.getByRole('status').first()).toContainText(
+            'Filed PMA remittance report recorded.',
+        );
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        expect(unexpectedDialogCount).toBe(0);
+
+        const countOutput = execFileSync(
+            'php',
+            [
+                'artisan',
+                'tinker',
+                '--execute',
+                "echo App\\Models\\PmaRemittanceFiling::query()->where('report_reference', 'PMA-REM-2026-REC-01')->count();",
+            ],
+            {
+                env: testDbEnv,
+                encoding: 'utf-8',
+            },
+        ).trim();
+        expect(countOutput).toBe('2');
+    });
+
+    test('enforces focus-first-error, unsaved-changes guard, deliberate link submission, and mobile hit targets', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto('/login');
+        await page
+            .getByLabel('Sign-in email')
+            .fill('staff.pma.filings@synthetic.acms.test');
+        await page.getByLabel('Password').fill('AcmsSynthetic!2026');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings$/);
+
+        await page
+            .getByRole('link', { name: 'Record PMA filing' })
+            .first()
+            .click();
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+
+        await page.getByRole('button', { name: 'Record filing' }).click();
+        await expect(page.getByLabel('Report reference')).toBeFocused();
+
+        await page.getByLabel('Report reference').fill('PMA-REM-2026-GUARD-01');
+        await page
+            .getByLabel('Remittance date unknown (preserve as unknown)')
+            .check();
+        await page
+            .getByLabel('Filing date unknown (preserve as unknown)')
+            .check();
+        await page.getByRole('button', { name: 'Record filing' }).click();
+        await expect(page.getByLabel('Filed report artifact')).toBeFocused();
+
+        page.once('dialog', async (dialog) => {
+            await dialog.dismiss();
+        });
+        await page.getByRole('link', { name: 'Cancel' }).click();
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+
+        page.once('dialog', async (dialog) => {
+            await dialog.accept();
+        });
+        await page.getByRole('link', { name: 'Cancel' }).click();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings$/);
+
+        await page
+            .getByRole('link', { name: 'Record PMA filing' })
+            .first()
+            .click();
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+
+        await page.setViewportSize({ width: 375, height: 812 });
+        const remittanceUnknownBox = await page
+            .locator('label[for="remittance_date_unknown"]')
+            .boundingBox();
+        const filingUnknownBox = await page
+            .locator('label[for="filing_date_unknown"]')
+            .boundingBox();
+        expect(remittanceUnknownBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(filingUnknownBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.getByLabel('Report reference').fill('PMA-REM-2026-GUARD-02');
+        await page
+            .getByLabel('Remittance date unknown (preserve as unknown)')
+            .check();
+        await page
+            .getByLabel('Filing date unknown (preserve as unknown)')
+            .check();
+        await page
+            .getByRole('radio', { name: 'External custody reference' })
+            .check();
+        await page
+            .getByLabel('Approved custody location')
+            .fill('ACMS Secretariat Cabinet A');
+        await page
+            .getByLabel('External evidence reference')
+            .fill('Binder 2026-07 Tab 2');
+        await page
+            .getByLabel('Reference attribution')
+            .fill('ACMS Chapter Secretary');
+
+        await page.getByRole('button', { name: 'Record filing' }).click();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings\/\d+$/);
+
+        const basisTextarea = page.getByLabel('Relationship evidence basis');
+        await basisTextarea.fill(
+            'Secretariat COGS register entry #18 confirms this request belongs to the filing.',
+        );
+        await basisTextarea.press('Control+Enter');
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        await expect(
+            page.getByText('No COGS control-number requests linked yet'),
+        ).toBeVisible();
+
+        page.once('dialog', async (dialog) => {
+            await dialog.dismiss();
+        });
+        await page.getByRole('link', { name: 'Back to PMA Filings' }).click();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings\/\d+$/);
+
+        await page
+            .getByLabel('COGS request reference')
+            .fill('COGS-REQ-2026-GUARD-01');
+        await page
+            .getByLabel(
+                /I confirm that supporting evidence establishes this COGS control-number request belongs to filing/,
+            )
+            .check();
+        await page.getByRole('button', { name: 'Link COGS request' }).click();
+        await expect(
+            page.getByRole('link', { name: 'COGS-REQ-2026-GUARD-01' }),
+        ).toBeVisible();
+
+        await page.setViewportSize({ width: 375, height: 812 });
+        const confirmedLabelBox = await page
+            .locator('label[for="relationship_confirmed"]')
+            .boundingBox();
+        const requestLinkBox = await page
+            .getByRole('link', { name: 'COGS-REQ-2026-GUARD-01' })
+            .boundingBox();
+        expect(confirmedLabelBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(requestLinkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+        await page
+            .getByRole('link', { name: 'COGS-REQ-2026-GUARD-01' })
+            .click();
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/\d+\/cogs-requests\/\d+$/,
+        );
+
+        const parentFilingLinkBox = await page
+            .getByRole('definition')
+            .getByRole('link', { name: 'PMA-REM-2026-GUARD-02' })
+            .boundingBox();
+        const backToFilingBox = await page
+            .getByRole('link', { name: 'Back to filing' })
+            .boundingBox();
+        expect(parentFilingLinkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(backToFilingBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    });
 });
