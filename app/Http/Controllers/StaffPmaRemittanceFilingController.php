@@ -42,7 +42,8 @@ class StaffPmaRemittanceFilingController
             : 'all';
 
         $query = PmaRemittanceFiling::query()
-            ->with('recordedBy:id,email');
+            ->with('recordedBy:id,email')
+            ->withCount('cogsRequestLinks');
 
         if ($search !== '') {
             $pattern = '%'.$this->escapeLikePattern($search).'%';
@@ -175,10 +176,21 @@ class StaffPmaRemittanceFilingController
 
         Gate::forUser($user)->authorize('view', $filingModel);
 
-        $filingModel->load('recordedBy:id,email');
+        $filingModel->load([
+            'recordedBy:id,email',
+            'cogsRequestLinks' => static function ($query): void {
+                $query->with('linkedBy:id,email')
+                    ->orderByDesc('linked_at')
+                    ->orderByDesc('id');
+            },
+        ]);
 
         return Inertia::render('staff/pma/remittance-filings/show', [
             'filing' => PmaRemittanceFilingPresenter::detail($filingModel),
+            'cogsRequestLinks' => $filingModel->cogsRequestLinks
+                ->map(static fn ($link): array => PmaRemittanceFilingPresenter::cogsRequestLink($link))
+                ->values()
+                ->all(),
         ]);
     }
 

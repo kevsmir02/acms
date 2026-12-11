@@ -16,6 +16,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatFileSizeNbsp } from '@/lib/format';
+import { generateClientIdempotencyKey } from '@/lib/idempotency';
 import {
     index as filingsIndex,
     store as storeFiling,
@@ -45,17 +46,6 @@ interface PmaFilingCreateFormData {
     idempotency_key: string;
 }
 
-function generateClientIdempotencyKey(): string {
-    if (
-        typeof crypto !== 'undefined' &&
-        typeof crypto.randomUUID === 'function'
-    ) {
-        return crypto.randomUUID();
-    }
-
-    return `pma-filing-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export default function StaffPmaRemittanceFilingCreatePage({
     evidenceModeOptions,
     maxArtifactSizeBytes,
@@ -63,7 +53,9 @@ export default function StaffPmaRemittanceFilingCreatePage({
     const { auth } = usePage().props;
     const canViewFilings = auth.account?.canViewPmaRemittanceFilings ?? false;
     const fileInputRef = useRef<HTMLInputElement | null>(null);
-    const [initialKey] = useState<string>(() => generateClientIdempotencyKey());
+    const [initialKey] = useState<string>(() =>
+        generateClientIdempotencyKey('pma-filing'),
+    );
 
     const form = useForm<PmaFilingCreateFormData>({
         report_reference: '',

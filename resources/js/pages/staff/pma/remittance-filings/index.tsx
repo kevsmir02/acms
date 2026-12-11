@@ -322,6 +322,9 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                         Filing Date
                                     </TableHead>
                                     <TableHead scope="col">
+                                        COGS Requests
+                                    </TableHead>
+                                    <TableHead scope="col">
                                         Recorded in ACMS
                                     </TableHead>
                                 </TableRow>
@@ -370,6 +373,12 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                       filing.filingDate,
                                                       'Date unknown',
                                                   )}
+                                        </TableCell>
+                                        <TableCell className="whitespace-nowrap tabular-nums">
+                                            {(filing.cogsRequestLinksCount ??
+                                                0) === 1
+                                                ? '1 linked'
+                                                : `${filing.cogsRequestLinksCount ?? 0} linked`}
                                         </TableCell>
                                         <TableCell className="space-y-0.5 text-xs">
                                             <div className="font-medium tabular-nums">
@@ -439,6 +448,17 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                           filing.filingDate,
                                                           'Date unknown',
                                                       )}
+                                            </dd>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                                Linked COGS Requests
+                                            </dt>
+                                            <dd className="mt-0.5 tabular-nums">
+                                                {(filing.cogsRequestLinksCount ??
+                                                    0) === 1
+                                                    ? '1 linked request'
+                                                    : `${filing.cogsRequestLinksCount ?? 0} linked requests`}
                                             </dd>
                                         </div>
                                         <div className="sm:col-span-2">

@@ -27,4 +27,9 @@ class PmaRemittanceFilingPolicy
     {
         return $user->hasPermission(Permission::ViewPmaRemittanceFilings);
     }
+
+    public function linkRequest(User $user, PmaRemittanceFiling $filing): bool
+    {
+        return $user->hasPermission(Permission::LinkCogsControlNumberRequests);
+    }
 }

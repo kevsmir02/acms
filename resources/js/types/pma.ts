@@ -23,6 +23,19 @@ export interface PmaRemittanceFilingSummary {
     artifactOriginalFilename: string | null;
     externalCustodyLocation: string | null;
     externalReferenceAttribution: string | null;
+    cogsRequestLinksCount?: number;
+}
+
+export interface CogsControlNumberRequestLinkDetail {
+    id: string;
+    filingId: string;
+    requestReference: string;
+    relationshipEvidenceBasis: string;
+    externalCustodyReference: string | null;
+    relationshipConfirmed: boolean;
+    linkedAt: string;
+    linkedByEmail: string | null;
+    detailUrl: string;
 }
 
 export interface PmaRemittanceFilingDetail {
