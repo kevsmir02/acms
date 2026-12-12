@@ -88,8 +88,14 @@ test.describe('Authoritative batch and cohort dues assessment preview and drift 
         await expect(page).toHaveURL(/\/staff\/members$/);
 
         await page.goto('/staff/finance/assessments');
+        await page
+            .getByRole('button', { name: 'Assign dues assessment' })
+            .click();
+        const assignDialog = page.getByRole('dialog', {
+            name: 'Assign Dues Assessment',
+        });
 
-        const scheduleSelect = page.getByLabel('Active fee schedule');
+        const scheduleSelect = assignDialog.getByLabel('Active fee schedule');
         await expect(scheduleSelect).toContainText(
             'Synthetic Regular Annual Dues — FY 2025-2026 · Regular Member (PHP 2,900.00)',
         );
@@ -98,18 +104,24 @@ test.describe('Authoritative batch and cohort dues assessment preview and drift 
         );
 
         await expect(
-            page.getByText('Schedule Snapshot Preview: PHP 2,900.00'),
+            assignDialog.getByText('Schedule Snapshot Preview: PHP 2,900.00'),
         ).toBeVisible();
-        await expect(page.getByText('Fiscal year: FY 2025-2026')).toBeVisible();
         await expect(
-            page.getByText('Target classification: Regular Member'),
+            assignDialog.getByText('Fiscal year: FY 2025-2026'),
+        ).toBeVisible();
+        await expect(
+            assignDialog.getByText('Target classification: Regular Member'),
         ).toBeVisible();
 
-        await page.getByLabel('Assignment scope').selectOption('individual');
+        await assignDialog
+            .getByLabel('Assignment scope')
+            .selectOption('individual');
+        await assignDialog.getByLabel('Target member').click();
         await page
-            .getByLabel('Target member')
-            .selectOption({ label: 'Marco Dizon Reyes (Regular Member)' });
-        await page
+            .getByPlaceholder('Search by name, PMA number, or PRC number…')
+            .fill('Marco Dizon Reyes');
+        await page.getByRole('option', { name: /Marco Dizon Reyes/ }).click();
+        await assignDialog
             .getByRole('button', { name: 'Assign dues assessment' })
             .click();
 
@@ -117,59 +129,78 @@ test.describe('Authoritative batch and cohort dues assessment preview and drift 
             'Assigned 1 dues assessment.',
         );
 
-        const fy2026OptionValue = await scheduleSelect
+        await page
+            .getByRole('button', { name: 'Assign dues assessment' })
+            .click();
+        const batchDialog = page.getByRole('dialog', {
+            name: 'Assign Dues Assessment',
+        });
+        const batchScheduleSelect = batchDialog.getByLabel(
+            'Active fee schedule',
+        );
+        const fy2026OptionValue = await batchScheduleSelect
             .locator('option', { hasText: 'FY 2026-2027' })
             .getAttribute('value');
         expect(fy2026OptionValue).not.toBeNull();
-        await scheduleSelect.selectOption(fy2026OptionValue as string);
+        await batchScheduleSelect.selectOption(fy2026OptionValue as string);
 
         await expect(
-            page.getByText('Schedule Snapshot Preview: PHP 3,100.00'),
+            batchDialog.getByText('Schedule Snapshot Preview: PHP 3,100.00'),
         ).toBeVisible();
-        await expect(page.getByText('Fiscal year: FY 2026-2027')).toBeVisible();
+        await expect(
+            batchDialog.getByText('Fiscal year: FY 2026-2027'),
+        ).toBeVisible();
 
-        await page.getByLabel('Assignment scope').selectOption('batch');
-        const confirmButton = page.getByRole('button', {
+        await batchDialog.getByLabel('Assignment scope').selectOption('batch');
+        const confirmButton = batchDialog.getByRole('button', {
             name: /Confirm and assign/,
         });
         await expect(confirmButton).toBeDisabled();
 
-        await page
+        await batchDialog
             .getByLabel('Elena Cruz Santos — Life Member - Past President')
             .check();
-        await page.getByLabel('Marco Dizon Reyes — Regular Member').check();
-        await page.getByRole('button', { name: 'Preview impact' }).click();
+        await batchDialog
+            .getByLabel('Marco Dizon Reyes — Regular Member')
+            .check();
+        await batchDialog
+            .getByRole('button', { name: 'Preview impact' })
+            .click();
 
         await expect(
-            page.getByText('Authoritative Impact Preview'),
+            batchDialog.getByText('Authoritative Impact Preview'),
         ).toBeVisible();
         await expect(
-            page.getByText('Excluded by classification mismatch'),
+            batchDialog.getByText('Excluded by classification mismatch'),
         ).toBeVisible();
         await expect(
-            page.getByText('Mismatched classification: Elena Cruz Santos'),
+            batchDialog.getByText(
+                'Mismatched classification: Elena Cruz Santos',
+            ),
         ).toBeVisible();
         await expect(confirmButton).toBeDisabled();
 
-        await page
+        await batchDialog
             .getByLabel('Elena Cruz Santos — Life Member - Past President')
             .uncheck();
         await expect(
-            page.getByText('Authoritative Impact Preview'),
+            batchDialog.getByText('Authoritative Impact Preview'),
         ).toHaveCount(0);
 
-        await page.getByRole('button', { name: 'Preview impact' }).click();
+        await batchDialog
+            .getByRole('button', { name: 'Preview impact' })
+            .click();
         await expect(
-            page.getByText(
+            batchDialog.getByText(
                 'Confirmation required: Assign 1 dues assessment totaling PHP 3,100.00.',
             ),
         ).toBeVisible();
         await expect(
-            page.getByRole('button', {
+            batchDialog.getByRole('button', {
                 name: 'Confirm and assign 1 dues assessment',
             }),
         ).toBeEnabled();
-        await page
+        await batchDialog
             .getByRole('button', {
                 name: 'Confirm and assign 1 dues assessment',
             })
@@ -178,11 +209,6 @@ test.describe('Authoritative batch and cohort dues assessment preview and drift 
         await expect(page.getByRole('status')).toContainText(
             'Assigned 1 dues assessment.',
         );
-
-        const fy2025OptionValue = await scheduleSelect
-            .locator('option', { hasText: 'FY 2025-2026' })
-            .getAttribute('value');
-        expect(fy2025OptionValue).not.toBeNull();
 
         execFileSync(
             'php',
@@ -220,21 +246,33 @@ test.describe('Authoritative batch and cohort dues assessment preview and drift 
         );
 
         await page.reload();
-        const fy2027OptionValue = await page
+        await page
+            .getByRole('button', { name: 'Assign dues assessment' })
+            .click();
+        const cohortDialog = page.getByRole('dialog', {
+            name: 'Assign Dues Assessment',
+        });
+        const fy2027OptionValue = await cohortDialog
             .getByLabel('Active fee schedule')
             .locator('option', { hasText: 'FY 2027-2028' })
             .getAttribute('value');
         expect(fy2027OptionValue).not.toBeNull();
 
-        await page
+        await cohortDialog
             .getByLabel('Active fee schedule')
             .selectOption(fy2027OptionValue as string);
-        await page.getByLabel('Assignment scope').selectOption('cohort');
-        await page.getByRole('button', { name: 'Preview impact' }).click();
+        await cohortDialog
+            .getByLabel('Assignment scope')
+            .selectOption('cohort');
+        await cohortDialog
+            .getByRole('button', { name: 'Preview impact' })
+            .click();
 
-        await expect(page.getByText('Excluded by standing')).toBeVisible();
         await expect(
-            page.getByText(
+            cohortDialog.getByText('Excluded by standing'),
+        ).toBeVisible();
+        await expect(
+            cohortDialog.getByText(
                 'Confirmation required: Assign 1 dues assessment totaling PHP 2,900.00.',
             ),
         ).toBeVisible();
@@ -262,27 +300,29 @@ test.describe('Authoritative batch and cohort dues assessment preview and drift 
             },
         );
 
-        await page
+        await cohortDialog
             .getByRole('button', {
                 name: 'Confirm and assign 1 dues assessment',
             })
             .click();
 
-        await expect(page.getByRole('alert')).toContainText(
+        await expect(cohortDialog.getByRole('alert')).toContainText(
             'Member eligibility, existing obligations, or the selected fee schedule changed since preview. Refresh the preview and confirm again.',
         );
         await expect(
-            page.getByRole('button', { name: 'Refresh preview' }),
+            cohortDialog.getByRole('button', { name: 'Refresh preview' }),
         ).toBeVisible();
 
-        await page.getByRole('button', { name: 'Refresh preview' }).click();
+        await cohortDialog
+            .getByRole('button', { name: 'Refresh preview' })
+            .click();
         await expect(
-            page.getByText(
+            cohortDialog.getByText(
                 'Confirmation required: Assign 2 dues assessments totaling PHP 5,800.00.',
             ),
         ).toBeVisible();
 
-        await page
+        await cohortDialog
             .getByRole('button', {
                 name: 'Confirm and assign 2 dues assessments',
             })

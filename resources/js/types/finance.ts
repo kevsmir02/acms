@@ -162,9 +162,17 @@ export interface AssessmentMemberOption {
     id: string;
     fullName: string;
     pmaNumber: string | null;
+    prcNumber?: string | null;
     membershipClassificationId: string;
     membershipClassification: string;
     standing: string;
+}
+
+export interface AssessmentRegisterSummary {
+    totalCount: number;
+    activeCount: number;
+    needsReviewCount: number;
+    totalActiveAmountOwed: string;
 }
 
 export interface DuesAssessmentPreview {
@@ -383,8 +391,16 @@ export interface PaymentVerificationQueueNextItem {
     attemptNumber: number;
 }
 
+export type PaymentVerificationReviewFlagValue =
+    | 'variance'
+    | 'shortfall'
+    | 'excess'
+    | 'exact_match'
+    | 'multi_year_arrears';
+
 export interface PaymentVerificationQueueContext {
     returnStatus: PaymentSubmissionStatusValue | 'all';
+    returnQuery?: Record<string, string>;
     remainingAwaitingReviewCount: number;
     otherAwaitingReviewCount: number;
     nextAwaitingReview: PaymentVerificationQueueNextItem | null;

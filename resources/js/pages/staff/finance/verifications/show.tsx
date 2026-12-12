@@ -132,9 +132,15 @@ function VerificationDetailWorkbench({
         'You have unsaved verification selections or notes. Leave without saving?',
     );
 
+    const returnQueryEntries =
+        queueContext.returnQuery ??
+        (queueContext.returnStatus !== 'awaiting_review'
+            ? { status: queueContext.returnStatus }
+            : {});
+
     const statusQuery =
-        queueContext.returnStatus !== 'awaiting_review'
-            ? { query: { status: queueContext.returnStatus } }
+        Object.keys(returnQueryEntries).length > 0
+            ? { query: returnQueryEntries }
             : undefined;
 
     const backToQueueUrl = verificationsIndex.url(statusQuery);

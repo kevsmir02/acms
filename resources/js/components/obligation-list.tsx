@@ -1,15 +1,34 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+    AlertDialog,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { formatManilaDateTime } from '@/lib/format';
-import { formatPhpCurrency, sumMoneyStrings } from '@/lib/money';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import { formatCurrencyNbsp, formatManilaDateTime } from '@/lib/format';
+import { focusFirstError } from '@/lib/form-errors';
+import { sumMoneyStrings } from '@/lib/money';
 import {
     dismissReview,
     revise,
@@ -27,6 +46,7 @@ interface ObligationListProps {
     canManage: boolean;
     showMemberLink?: boolean;
     emptyMessage?: string;
+    emptyAction?: React.ReactNode;
 }
 
 interface ReviseComponentInput {
@@ -41,6 +61,11 @@ interface ReviseFormData {
     components: ReviseComponentInput[];
     exemption_rule_label: string;
     exemption_notes: string;
+    reason: string;
+    external_approval_reference: string;
+}
+
+interface ReasonFormData {
     reason: string;
     external_approval_reference: string;
 }
@@ -80,12 +105,7 @@ function formatExemptionSummary(
     return parts.length > 0 ? parts.join(' • ') : 'None';
 }
 
-interface ReasonFormData {
-    reason: string;
-    external_approval_reference: string;
-}
-
-type ActivePanel = 'dismiss' | 'revise' | 'void' | null;
+type ActiveModal = 'dismiss' | 'revise' | 'void' | null;
 
 function ObligationCard({
     obligation,
@@ -96,7 +116,13 @@ function ObligationCard({
     canManage: boolean;
     showMemberLink: boolean;
 }) {
-    const [activePanel, setActivePanel] = useState<ActivePanel>(null);
+    const { auth } = usePage().props;
+    const canBrowseRoster = auth.account?.canBrowseRoster ?? false;
+    const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+
+    const dismissFormRef = useRef<HTMLFormElement | null>(null);
+    const reviseFormRef = useRef<HTMLFormElement | null>(null);
+    const voidFormRef = useRef<HTMLFormElement | null>(null);
 
     const dismissForm = useForm<ReasonFormData>({
         reason: '',
@@ -110,7 +136,7 @@ function ObligationCard({
 
     const hasComponents = obligation.componentBreakdown !== null;
 
-    const reviseForm = useForm<ReviseFormData>({
+    const buildInitialReviseData = (): ReviseFormData => ({
         amount_owed: obligation.amountOwed,
         components: (obligation.componentBreakdown ?? []).map((component) => ({
             component_type: component.componentType,
@@ -124,52 +150,70 @@ function ObligationCard({
         external_approval_reference: '',
     });
 
+    const reviseForm = useForm<ReviseFormData>(buildInitialReviseData());
+
+    const isDirty =
+        (activeModal === 'dismiss' && dismissForm.isDirty) ||
+        (activeModal === 'revise' && reviseForm.isDirty) ||
+        (activeModal === 'void' && voidForm.isDirty);
+
+    const { confirmDiscard, bypassNextNavigation } = useUnsavedChangesGuard(
+        isDirty,
+        'You have unsaved obligation changes. Close without saving?',
+    );
+
     const derivedReviseTotal = hasComponents
         ? sumMoneyStrings(reviseForm.data.components.map((item) => item.amount))
         : null;
 
-    function openPanel(panel: ActivePanel) {
-        if (activePanel === panel) {
-            setActivePanel(null);
-            return;
-        }
-
-        if (panel === 'revise') {
-            reviseForm.setData({
-                amount_owed: obligation.amountOwed,
-                components: (obligation.componentBreakdown ?? []).map(
-                    (component) => ({
-                        component_type: component.componentType,
-                        label: component.label,
-                        amount: component.amount,
-                        is_exempt: component.isExempt,
-                    }),
-                ),
-                exemption_rule_label:
-                    obligation.exemptionBasis?.ruleLabel ?? '',
-                exemption_notes: obligation.exemptionBasis?.notes ?? '',
+    function openModal(modal: ActiveModal) {
+        if (modal === 'revise') {
+            const initial = buildInitialReviseData();
+            reviseForm.setData(initial);
+            reviseForm.setDefaults(initial);
+            reviseForm.clearErrors();
+        } else if (modal === 'dismiss') {
+            dismissForm.reset();
+            dismissForm.setDefaults({
                 reason: '',
                 external_approval_reference: '',
             });
-            reviseForm.clearErrors();
-        } else if (panel === 'dismiss') {
-            dismissForm.reset();
             dismissForm.clearErrors();
-        } else if (panel === 'void') {
+        } else if (modal === 'void') {
             voidForm.reset();
+            voidForm.setDefaults({
+                reason: '',
+                external_approval_reference: '',
+            });
             voidForm.clearErrors();
         }
 
-        setActivePanel(panel);
+        setActiveModal(modal);
+    }
+
+    function requestCloseModal() {
+        if (!confirmDiscard()) {
+            return;
+        }
+
+        setActiveModal(null);
     }
 
     function handleDismissSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        bypassNextNavigation();
         dismissForm.post(dismissReview.url(obligation.id), {
             preserveScroll: true,
             onSuccess: () => {
                 dismissForm.reset();
-                setActivePanel(null);
+                setActiveModal(null);
+            },
+            onError: (errors) => {
+                focusFirstError(
+                    ['reason', 'external_approval_reference'],
+                    errors,
+                    dismissFormRef.current,
+                );
             },
         });
     }
@@ -193,22 +237,51 @@ function ObligationCard({
                           data.external_approval_reference,
                   },
         );
+        bypassNextNavigation();
         reviseForm.patch(revise.url(obligation.id), {
             preserveScroll: true,
             onSuccess: () => {
                 reviseForm.reset('reason', 'external_approval_reference');
-                setActivePanel(null);
+                setActiveModal(null);
+            },
+            onError: (errors) => {
+                const componentKeys = reviseForm.data.components.flatMap(
+                    (_, index) => [
+                        `components.${index}.label`,
+                        `components.${index}.amount`,
+                    ],
+                );
+                focusFirstError(
+                    [
+                        ...componentKeys,
+                        'amount_owed',
+                        'exemption_rule_label',
+                        'exemption_notes',
+                        'reason',
+                        'external_approval_reference',
+                    ],
+                    errors,
+                    reviseFormRef.current,
+                );
             },
         });
     }
 
     function handleVoidSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        bypassNextNavigation();
         voidForm.post(voidMethod.url(obligation.id), {
             preserveScroll: true,
             onSuccess: () => {
                 voidForm.reset();
-                setActivePanel(null);
+                setActiveModal(null);
+            },
+            onError: (errors) => {
+                focusFirstError(
+                    ['reason', 'external_approval_reference'],
+                    errors,
+                    voidFormRef.current,
+                );
             },
         });
     }
@@ -276,8 +349,8 @@ function ObligationCard({
             data-testid={`obligation-card-${obligation.id}`}
             className="space-y-4 rounded-lg border bg-card p-4 text-card-foreground"
         >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-semibold text-foreground">
                             {obligation.title}
@@ -285,17 +358,19 @@ function ObligationCard({
                         <Badge variant="secondary">
                             {obligation.obligationKindLabel}
                         </Badge>
-                        <Badge
-                            variant={
+                        <StatusBadge
+                            role={
                                 obligation.status === 'active'
-                                    ? 'default'
-                                    : 'outline'
+                                    ? 'information'
+                                    : 'neutral'
                             }
                         >
                             {obligation.statusLabel}
-                        </Badge>
+                        </StatusBadge>
                         {obligation.needsReview ? (
-                            <Badge variant="destructive">Needs Review</Badge>
+                            <StatusBadge role="warning">
+                                Needs Review
+                            </StatusBadge>
                         ) : null}
                     </div>
 
@@ -303,14 +378,20 @@ function ObligationCard({
                         {showMemberLink ? (
                             <span>
                                 Member:{' '}
-                                <Link
-                                    href={showStaffMember.url(
-                                        obligation.memberId,
-                                    )}
-                                    className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
-                                >
-                                    {obligation.memberName}
-                                </Link>{' '}
+                                {canBrowseRoster ? (
+                                    <Link
+                                        href={showStaffMember.url(
+                                            obligation.memberId,
+                                        )}
+                                        className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+                                    >
+                                        {obligation.memberName}
+                                    </Link>
+                                ) : (
+                                    <span className="font-medium text-foreground">
+                                        {obligation.memberName}
+                                    </span>
+                                )}{' '}
                                 ({obligation.memberClassification})
                             </span>
                         ) : null}
@@ -344,23 +425,23 @@ function ObligationCard({
                     </div>
                 </div>
 
-                <div className="text-right">
+                <div className="shrink-0 text-left sm:text-right">
                     <div className="text-xs text-muted-foreground">
                         Current Amount Owed
                     </div>
-                    <div className="text-base font-semibold tabular-nums">
-                        {formatPhpCurrency(obligation.amountOwed)}
+                    <div className="text-base font-semibold text-foreground tabular-nums">
+                        {formatCurrencyNbsp(obligation.amountOwed)}
                     </div>
                     <div className="text-xs text-muted-foreground tabular-nums">
                         Original snapshot:{' '}
-                        {formatPhpCurrency(obligation.originalAmountOwed)}
+                        {formatCurrencyNbsp(obligation.originalAmountOwed)}
                         {amountChanged ? ' (revised)' : ''}
                     </div>
                 </div>
             </div>
 
             {obligation.needsReview && obligation.reviewFlagReason ? (
-                <Alert variant="destructive" role="status">
+                <Alert variant="destructive" role="note">
                     <AlertDescription>
                         Review required: {obligation.reviewFlagReason}
                         {obligation.reviewFlaggedAt
@@ -402,11 +483,11 @@ function ObligationCard({
                                                 : ''}
                                             {component.componentType ===
                                             'additional_fee'
-                                                ? ' [Additional fee]'
+                                                ? ' · Additional fee'
                                                 : ''}
                                         </span>
                                         <span className="font-medium tabular-nums">
-                                            {formatPhpCurrency(
+                                            {formatCurrencyNbsp(
                                                 component.amount,
                                             )}
                                         </span>
@@ -435,7 +516,7 @@ function ObligationCard({
                                                     : ''}
                                             </span>
                                             <span className="tabular-nums">
-                                                {formatPhpCurrency(
+                                                {formatCurrencyNbsp(
                                                     component.amount,
                                                 )}
                                             </span>
@@ -473,13 +554,13 @@ function ObligationCard({
             ) : null}
 
             {canManage && obligation.status === 'active' ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                     {obligation.needsReview ? (
                         <Button
                             type="button"
                             size="sm"
                             variant="outline"
-                            onClick={() => openPanel('dismiss')}
+                            onClick={() => openModal('dismiss')}
                         >
                             Dismiss review
                         </Button>
@@ -488,390 +569,683 @@ function ObligationCard({
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => openPanel('revise')}
+                        onClick={() => openModal('revise')}
                     >
                         Revise unpaid
                     </Button>
                     <Button
                         type="button"
                         size="sm"
-                        variant="destructive"
-                        onClick={() => openPanel('void')}
+                        variant="outline"
+                        className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => openModal('void')}
                     >
                         Void unpaid
                     </Button>
                 </div>
             ) : null}
 
-            {activePanel === 'dismiss' ? (
-                <form
-                    onSubmit={handleDismissSubmit}
-                    noValidate
-                    className="space-y-3 rounded-md border bg-muted/30 p-3"
-                >
-                    <h4 className="text-xs font-semibold text-foreground">
-                        Dismiss Review Flag
-                    </h4>
-                    {Object.keys(dismissErrors).length > 0 ? (
-                        <Alert variant="destructive" role="alert">
-                            <AlertDescription>
-                                {dismissErrors.obligation ??
-                                    dismissErrors.reason ??
-                                    'Review the dismiss form fields.'}
-                            </AlertDescription>
-                        </Alert>
-                    ) : null}
-                    <div className="space-y-1.5">
-                        <Label htmlFor={`dismiss-reason-${obligation.id}`}>
-                            Dismissal reason
-                        </Label>
-                        <Textarea
-                            id={`dismiss-reason-${obligation.id}`}
-                            value={dismissForm.data.reason}
-                            onChange={(event) =>
-                                dismissForm.setData(
-                                    'reason',
-                                    event.target.value,
-                                )
-                            }
-                            rows={2}
-                            required
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor={`dismiss-ref-${obligation.id}`}>
-                            External approval reference (optional)
-                        </Label>
-                        <Input
-                            id={`dismiss-ref-${obligation.id}`}
-                            value={dismissForm.data.external_approval_reference}
-                            onChange={(event) =>
-                                dismissForm.setData(
-                                    'external_approval_reference',
-                                    event.target.value,
-                                )
-                            }
-                        />
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Button
-                            type="submit"
-                            size="sm"
-                            disabled={dismissForm.processing}
-                        >
-                            {dismissForm.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
-                            Confirm dismiss review
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setActivePanel(null)}
-                        >
-                            Cancel
-                        </Button>
-                    </div>
-                </form>
-            ) : null}
+            <AlertDialog
+                open={activeModal === 'dismiss'}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        requestCloseModal();
+                    }
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Dismiss Review Flag</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Record why {obligation.title} for{' '}
+                            {obligation.memberName} no longer requires
+                            classification-change review.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
 
-            {activePanel === 'revise' ? (
-                <form
-                    onSubmit={handleReviseSubmit}
-                    noValidate
-                    className="space-y-3 rounded-md border bg-muted/30 p-3"
-                >
-                    <h4 className="text-xs font-semibold text-foreground">
-                        Revise Unpaid Obligation
-                    </h4>
-                    {Object.keys(reviseErrors).length > 0 ? (
-                        <Alert variant="destructive" role="alert">
-                            <AlertDescription>
-                                {reviseErrors.obligation ??
-                                    reviseErrors.amount_owed ??
-                                    reviseErrors.components ??
-                                    reviseErrors.exemption_rule_label ??
-                                    reviseErrors.exemption_notes ??
-                                    reviseErrors.reason ??
-                                    'Please correct the highlighted revision fields.'}
-                            </AlertDescription>
-                        </Alert>
-                    ) : null}
+                    <form
+                        ref={dismissFormRef}
+                        onSubmit={handleDismissSubmit}
+                        noValidate
+                        className="space-y-4"
+                    >
+                        {dismissErrors.obligation ? (
+                            <Alert variant="destructive" role="alert">
+                                <AlertDescription>
+                                    {dismissErrors.obligation}
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
 
-                    {hasComponents ? (
-                        <div className="space-y-2">
-                            {reviseForm.data.components.map(
-                                (component, index) => (
-                                    <div
-                                        key={`revise-comp-${obligation.id}-${index}`}
-                                        className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:items-end"
-                                    >
-                                        <div className="space-y-1">
-                                            <Label
-                                                htmlFor={`revise-comp-label-${obligation.id}-${index}`}
-                                            >
-                                                Component label
-                                            </Label>
-                                            <Input
-                                                id={`revise-comp-label-${obligation.id}-${index}`}
-                                                value={component.label}
-                                                onChange={(event) =>
-                                                    updateReviseComponent(
-                                                        index,
-                                                        {
-                                                            label: event.target
-                                                                .value,
-                                                        },
-                                                    )
-                                                }
-                                            />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label
-                                                htmlFor={`revise-comp-amount-${obligation.id}-${index}`}
-                                            >
-                                                {component.label} amount (PHP)
-                                            </Label>
-                                            <Input
-                                                id={`revise-comp-amount-${obligation.id}-${index}`}
-                                                value={component.amount}
-                                                disabled={component.is_exempt}
-                                                onChange={(event) =>
-                                                    updateReviseComponent(
-                                                        index,
-                                                        {
-                                                            amount: event.target
-                                                                .value,
-                                                        },
-                                                    )
-                                                }
-                                            />
-                                        </div>
-                                        {component.component_type !==
-                                        'additional_fee' ? (
-                                            <label className="flex items-center gap-2 pb-2 text-xs">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={
-                                                        component.is_exempt
-                                                    }
-                                                    onChange={(event) =>
-                                                        updateReviseComponent(
-                                                            index,
-                                                            {
-                                                                is_exempt:
-                                                                    event.target
-                                                                        .checked,
-                                                            },
-                                                        )
-                                                    }
-                                                />
-                                                Exempt (0.00)
-                                            </label>
-                                        ) : null}
-                                    </div>
-                                ),
-                            )}
-                            <div className="text-xs font-medium text-foreground">
-                                Revised total:{' '}
-                                <span className="tabular-nums">
-                                    {derivedReviseTotal !== null
-                                        ? formatPhpCurrency(derivedReviseTotal)
-                                        : 'Enter exact amounts'}
-                                </span>
-                            </div>
-                            <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
-                                <div className="space-y-1">
-                                    <Label
-                                        htmlFor={`revise-exemption-label-${obligation.id}`}
-                                    >
-                                        Exemption rule label (optional)
-                                    </Label>
-                                    <Input
-                                        id={`revise-exemption-label-${obligation.id}`}
-                                        value={
-                                            reviseForm.data.exemption_rule_label
-                                        }
-                                        onChange={(event) =>
-                                            reviseForm.setData(
-                                                'exemption_rule_label',
-                                                event.target.value,
-                                            )
-                                        }
-                                        maxLength={160}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label
-                                        htmlFor={`revise-exemption-notes-${obligation.id}`}
-                                    >
-                                        Exemption notes (optional)
-                                    </Label>
-                                    <Input
-                                        id={`revise-exemption-notes-${obligation.id}`}
-                                        value={reviseForm.data.exemption_notes}
-                                        onChange={(event) =>
-                                            reviseForm.setData(
-                                                'exemption_notes',
-                                                event.target.value,
-                                            )
-                                        }
-                                        maxLength={500}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
                         <div className="space-y-1.5">
-                            <Label htmlFor={`revise-amount-${obligation.id}`}>
-                                Revised amount owed (PHP)
+                            <Label htmlFor={`dismiss-reason-${obligation.id}`}>
+                                Dismissal reason
                             </Label>
-                            <Input
-                                id={`revise-amount-${obligation.id}`}
-                                value={reviseForm.data.amount_owed}
+                            <Textarea
+                                id={`dismiss-reason-${obligation.id}`}
+                                name="reason"
+                                value={dismissForm.data.reason}
                                 onChange={(event) =>
-                                    reviseForm.setData(
-                                        'amount_owed',
+                                    dismissForm.setData(
+                                        'reason',
                                         event.target.value,
                                     )
                                 }
+                                aria-invalid={Boolean(dismissErrors.reason)}
+                                aria-describedby={
+                                    dismissErrors.reason
+                                        ? `dismiss-reason-error-${obligation.id}`
+                                        : undefined
+                                }
+                                rows={3}
                                 required
                             />
+                            {dismissErrors.reason ? (
+                                <p
+                                    id={`dismiss-reason-error-${obligation.id}`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {dismissErrors.reason}
+                                </p>
+                            ) : null}
                         </div>
-                    )}
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor={`revise-reason-${obligation.id}`}>
-                            Revision reason
-                        </Label>
-                        <Textarea
-                            id={`revise-reason-${obligation.id}`}
-                            value={reviseForm.data.reason}
-                            onChange={(event) =>
-                                reviseForm.setData('reason', event.target.value)
-                            }
-                            rows={2}
-                            required
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor={`revise-ref-${obligation.id}`}>
-                            External approval reference (optional)
-                        </Label>
-                        <Input
-                            id={`revise-ref-${obligation.id}`}
-                            value={reviseForm.data.external_approval_reference}
-                            onChange={(event) =>
-                                reviseForm.setData(
-                                    'external_approval_reference',
-                                    event.target.value,
-                                )
-                            }
-                        />
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Button
-                            type="submit"
-                            size="sm"
-                            disabled={reviseForm.processing}
-                        >
-                            {reviseForm.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
+                        <div className="space-y-1.5">
+                            <Label htmlFor={`dismiss-ref-${obligation.id}`}>
+                                External approval reference (optional)
+                            </Label>
+                            <Input
+                                id={`dismiss-ref-${obligation.id}`}
+                                name="external_approval_reference"
+                                value={
+                                    dismissForm.data.external_approval_reference
+                                }
+                                onChange={(event) =>
+                                    dismissForm.setData(
+                                        'external_approval_reference',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(
+                                    dismissErrors.external_approval_reference,
+                                )}
+                                aria-describedby={
+                                    dismissErrors.external_approval_reference
+                                        ? `dismiss-ref-error-${obligation.id}`
+                                        : undefined
+                                }
+                            />
+                            {dismissErrors.external_approval_reference ? (
+                                <p
+                                    id={`dismiss-ref-error-${obligation.id}`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {dismissErrors.external_approval_reference}
+                                </p>
                             ) : null}
-                            Save revision
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setActivePanel(null)}
-                        >
-                            Cancel
-                        </Button>
-                    </div>
-                </form>
-            ) : null}
+                        </div>
 
-            {activePanel === 'void' ? (
-                <form
-                    onSubmit={handleVoidSubmit}
-                    noValidate
-                    className="space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-3"
-                >
-                    <h4 className="text-xs font-semibold text-foreground">
-                        Void Unpaid Obligation (Non-Destructive)
-                    </h4>
-                    {Object.keys(voidErrors).length > 0 ? (
-                        <Alert variant="destructive" role="alert">
-                            <AlertDescription>
-                                {voidErrors.obligation ??
-                                    voidErrors.reason ??
-                                    'Please provide a reason to void this obligation.'}
-                            </AlertDescription>
-                        </Alert>
-                    ) : null}
-                    <div className="space-y-1.5">
-                        <Label htmlFor={`void-reason-${obligation.id}`}>
-                            Void reason
-                        </Label>
-                        <Textarea
-                            id={`void-reason-${obligation.id}`}
-                            value={voidForm.data.reason}
-                            onChange={(event) =>
-                                voidForm.setData('reason', event.target.value)
-                            }
-                            rows={2}
-                            required
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor={`void-ref-${obligation.id}`}>
-                            External approval reference (optional)
-                        </Label>
-                        <Input
-                            id={`void-ref-${obligation.id}`}
-                            value={voidForm.data.external_approval_reference}
-                            onChange={(event) =>
-                                voidForm.setData(
-                                    'external_approval_reference',
-                                    event.target.value,
-                                )
-                            }
-                        />
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Button
-                            type="submit"
-                            size="sm"
-                            variant="destructive"
-                            disabled={voidForm.processing}
-                        >
-                            {voidForm.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
+                        <AlertDialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={dismissForm.processing}
+                                onClick={requestCloseModal}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={dismissForm.processing}
+                            >
+                                {dismissForm.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Confirm dismiss review
+                            </Button>
+                        </AlertDialogFooter>
+                    </form>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <Dialog
+                open={activeModal === 'revise'}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        requestCloseModal();
+                    }
+                }}
+            >
+                <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Revise Unpaid Obligation</DialogTitle>
+                        <DialogDescription>
+                            Update unpaid obligation amounts or component labels
+                            for {obligation.memberName}. The original immutable
+                            snapshot remains preserved.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form
+                        ref={reviseFormRef}
+                        onSubmit={handleReviseSubmit}
+                        noValidate
+                        className="space-y-4"
+                    >
+                        {reviseErrors.obligation || reviseErrors.components ? (
+                            <Alert variant="destructive" role="alert">
+                                <AlertDescription>
+                                    {reviseErrors.obligation ??
+                                        reviseErrors.components}
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
+
+                        {hasComponents ? (
+                            <div className="space-y-3">
+                                {reviseForm.data.components.map(
+                                    (component, index) => {
+                                        const labelKey = `components.${index}.label`;
+                                        const amountKey = `components.${index}.amount`;
+                                        const labelError =
+                                            reviseErrors[labelKey];
+                                        const amountError =
+                                            reviseErrors[amountKey];
+
+                                        return (
+                                            <div
+                                                key={`revise-comp-${obligation.id}-${index}`}
+                                                className="grid grid-cols-1 gap-3 rounded-md border bg-muted/20 p-3 sm:grid-cols-12 sm:items-start"
+                                            >
+                                                <div className="space-y-1 sm:col-span-5">
+                                                    <Label
+                                                        htmlFor={`revise-comp-label-${obligation.id}-${index}`}
+                                                    >
+                                                        Component label
+                                                    </Label>
+                                                    <Input
+                                                        id={`revise-comp-label-${obligation.id}-${index}`}
+                                                        name={labelKey}
+                                                        data-error-target={
+                                                            labelKey
+                                                        }
+                                                        value={component.label}
+                                                        onChange={(event) =>
+                                                            updateReviseComponent(
+                                                                index,
+                                                                {
+                                                                    label: event
+                                                                        .target
+                                                                        .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        aria-invalid={Boolean(
+                                                            labelError,
+                                                        )}
+                                                        aria-describedby={
+                                                            labelError
+                                                                ? `revise-comp-label-error-${obligation.id}-${index}`
+                                                                : undefined
+                                                        }
+                                                    />
+                                                    {labelError ? (
+                                                        <p
+                                                            id={`revise-comp-label-error-${obligation.id}-${index}`}
+                                                            aria-live="polite"
+                                                            className="text-xs text-destructive"
+                                                        >
+                                                            {labelError}
+                                                        </p>
+                                                    ) : null}
+                                                </div>
+
+                                                <div className="space-y-1 sm:col-span-4">
+                                                    <Label
+                                                        htmlFor={`revise-comp-amount-${obligation.id}-${index}`}
+                                                    >
+                                                        {component.label} amount
+                                                        (PHP)
+                                                    </Label>
+                                                    <Input
+                                                        id={`revise-comp-amount-${obligation.id}-${index}`}
+                                                        name={amountKey}
+                                                        data-error-target={
+                                                            amountKey
+                                                        }
+                                                        inputMode="decimal"
+                                                        value={component.amount}
+                                                        disabled={
+                                                            component.is_exempt
+                                                        }
+                                                        onChange={(event) =>
+                                                            updateReviseComponent(
+                                                                index,
+                                                                {
+                                                                    amount: event
+                                                                        .target
+                                                                        .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        aria-invalid={Boolean(
+                                                            amountError,
+                                                        )}
+                                                        aria-describedby={
+                                                            amountError
+                                                                ? `revise-comp-amount-error-${obligation.id}-${index}`
+                                                                : undefined
+                                                        }
+                                                    />
+                                                    {amountError ? (
+                                                        <p
+                                                            id={`revise-comp-amount-error-${obligation.id}-${index}`}
+                                                            aria-live="polite"
+                                                            className="text-xs text-destructive"
+                                                        >
+                                                            {amountError}
+                                                        </p>
+                                                    ) : null}
+                                                </div>
+
+                                                {component.component_type !==
+                                                'additional_fee' ? (
+                                                    <div className="sm:col-span-3 sm:pt-6">
+                                                        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs sm:min-h-9">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={
+                                                                    component.is_exempt
+                                                                }
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    updateReviseComponent(
+                                                                        index,
+                                                                        {
+                                                                            is_exempt:
+                                                                                event
+                                                                                    .target
+                                                                                    .checked,
+                                                                        },
+                                                                    )
+                                                                }
+                                                            />
+                                                            Exempt (0.00)
+                                                        </label>
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                        );
+                                    },
+                                )}
+
+                                <div className="rounded-md bg-muted/40 px-3 py-2 text-sm font-medium text-foreground">
+                                    Revised total:{' '}
+                                    <span className="tabular-nums">
+                                        {derivedReviseTotal !== null
+                                            ? formatCurrencyNbsp(
+                                                  derivedReviseTotal,
+                                              )
+                                            : 'Enter exact amounts'}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label
+                                            htmlFor={`revise-exemption-label-${obligation.id}`}
+                                        >
+                                            Exemption rule label (optional)
+                                        </Label>
+                                        <Input
+                                            id={`revise-exemption-label-${obligation.id}`}
+                                            name="exemption_rule_label"
+                                            value={
+                                                reviseForm.data
+                                                    .exemption_rule_label
+                                            }
+                                            onChange={(event) =>
+                                                reviseForm.setData(
+                                                    'exemption_rule_label',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                reviseErrors.exemption_rule_label,
+                                            )}
+                                            aria-describedby={
+                                                reviseErrors.exemption_rule_label
+                                                    ? `revise-exemption-label-error-${obligation.id}`
+                                                    : undefined
+                                            }
+                                            maxLength={160}
+                                        />
+                                        {reviseErrors.exemption_rule_label ? (
+                                            <p
+                                                id={`revise-exemption-label-error-${obligation.id}`}
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {
+                                                    reviseErrors.exemption_rule_label
+                                                }
+                                            </p>
+                                        ) : null}
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label
+                                            htmlFor={`revise-exemption-notes-${obligation.id}`}
+                                        >
+                                            Exemption notes (optional)
+                                        </Label>
+                                        <Input
+                                            id={`revise-exemption-notes-${obligation.id}`}
+                                            name="exemption_notes"
+                                            value={
+                                                reviseForm.data.exemption_notes
+                                            }
+                                            onChange={(event) =>
+                                                reviseForm.setData(
+                                                    'exemption_notes',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                reviseErrors.exemption_notes,
+                                            )}
+                                            aria-describedby={
+                                                reviseErrors.exemption_notes
+                                                    ? `revise-exemption-notes-error-${obligation.id}`
+                                                    : undefined
+                                            }
+                                            maxLength={500}
+                                        />
+                                        {reviseErrors.exemption_notes ? (
+                                            <p
+                                                id={`revise-exemption-notes-error-${obligation.id}`}
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {reviseErrors.exemption_notes}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="space-y-1.5">
+                                <Label
+                                    htmlFor={`revise-amount-${obligation.id}`}
+                                >
+                                    Revised amount owed (PHP)
+                                </Label>
+                                <Input
+                                    id={`revise-amount-${obligation.id}`}
+                                    name="amount_owed"
+                                    inputMode="decimal"
+                                    value={reviseForm.data.amount_owed}
+                                    onChange={(event) =>
+                                        reviseForm.setData(
+                                            'amount_owed',
+                                            event.target.value,
+                                        )
+                                    }
+                                    aria-invalid={Boolean(
+                                        reviseErrors.amount_owed,
+                                    )}
+                                    aria-describedby={
+                                        reviseErrors.amount_owed
+                                            ? `revise-amount-error-${obligation.id}`
+                                            : undefined
+                                    }
+                                    required
                                 />
+                                {reviseErrors.amount_owed ? (
+                                    <p
+                                        id={`revise-amount-error-${obligation.id}`}
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {reviseErrors.amount_owed}
+                                    </p>
+                                ) : null}
+                            </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor={`revise-reason-${obligation.id}`}>
+                                Revision reason
+                            </Label>
+                            <Textarea
+                                id={`revise-reason-${obligation.id}`}
+                                name="reason"
+                                value={reviseForm.data.reason}
+                                onChange={(event) =>
+                                    reviseForm.setData(
+                                        'reason',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(reviseErrors.reason)}
+                                aria-describedby={
+                                    reviseErrors.reason
+                                        ? `revise-reason-error-${obligation.id}`
+                                        : undefined
+                                }
+                                rows={3}
+                                required
+                            />
+                            {reviseErrors.reason ? (
+                                <p
+                                    id={`revise-reason-error-${obligation.id}`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {reviseErrors.reason}
+                                </p>
                             ) : null}
-                            Confirm void obligation
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setActivePanel(null)}
-                        >
-                            Cancel
-                        </Button>
-                    </div>
-                </form>
-            ) : null}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor={`revise-ref-${obligation.id}`}>
+                                External approval reference (optional)
+                            </Label>
+                            <Input
+                                id={`revise-ref-${obligation.id}`}
+                                name="external_approval_reference"
+                                value={
+                                    reviseForm.data.external_approval_reference
+                                }
+                                onChange={(event) =>
+                                    reviseForm.setData(
+                                        'external_approval_reference',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(
+                                    reviseErrors.external_approval_reference,
+                                )}
+                                aria-describedby={
+                                    reviseErrors.external_approval_reference
+                                        ? `revise-ref-error-${obligation.id}`
+                                        : undefined
+                                }
+                            />
+                            {reviseErrors.external_approval_reference ? (
+                                <p
+                                    id={`revise-ref-error-${obligation.id}`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {reviseErrors.external_approval_reference}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={reviseForm.processing}
+                                onClick={requestCloseModal}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={reviseForm.processing}
+                            >
+                                {reviseForm.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Save revision
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <AlertDialog
+                open={activeModal === 'void'}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        requestCloseModal();
+                    }
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Void Unpaid Obligation
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Voiding {obligation.title} (
+                            {formatCurrencyNbsp(obligation.amountOwed)}) for{' '}
+                            {obligation.memberName} closes the unpaid obligation
+                            non-destructively and preserves audit history.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+
+                    <form
+                        ref={voidFormRef}
+                        onSubmit={handleVoidSubmit}
+                        noValidate
+                        className="space-y-4"
+                    >
+                        {voidErrors.obligation ? (
+                            <Alert variant="destructive" role="alert">
+                                <AlertDescription>
+                                    {voidErrors.obligation}
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor={`void-reason-${obligation.id}`}>
+                                Void reason
+                            </Label>
+                            <Textarea
+                                id={`void-reason-${obligation.id}`}
+                                name="reason"
+                                value={voidForm.data.reason}
+                                onChange={(event) =>
+                                    voidForm.setData(
+                                        'reason',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(voidErrors.reason)}
+                                aria-describedby={
+                                    voidErrors.reason
+                                        ? `void-reason-error-${obligation.id}`
+                                        : undefined
+                                }
+                                rows={3}
+                                required
+                            />
+                            {voidErrors.reason ? (
+                                <p
+                                    id={`void-reason-error-${obligation.id}`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {voidErrors.reason}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor={`void-ref-${obligation.id}`}>
+                                External approval reference (optional)
+                            </Label>
+                            <Input
+                                id={`void-ref-${obligation.id}`}
+                                name="external_approval_reference"
+                                value={
+                                    voidForm.data.external_approval_reference
+                                }
+                                onChange={(event) =>
+                                    voidForm.setData(
+                                        'external_approval_reference',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(
+                                    voidErrors.external_approval_reference,
+                                )}
+                                aria-describedby={
+                                    voidErrors.external_approval_reference
+                                        ? `void-ref-error-${obligation.id}`
+                                        : undefined
+                                }
+                            />
+                            {voidErrors.external_approval_reference ? (
+                                <p
+                                    id={`void-ref-error-${obligation.id}`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {voidErrors.external_approval_reference}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <AlertDialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={voidForm.processing}
+                                onClick={requestCloseModal}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                variant="destructive"
+                                disabled={voidForm.processing}
+                            >
+                                {voidForm.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Confirm void obligation
+                            </Button>
+                        </AlertDialogFooter>
+                    </form>
+                </AlertDialogContent>
+            </AlertDialog>
 
             {obligation.events.length > 0 ? (
                 <>
@@ -890,19 +1264,24 @@ function ObligationCard({
                                         <span className="font-medium text-foreground">
                                             {eventItem.eventTypeLabel}
                                         </span>
-                                        <span className="text-muted-foreground">
-                                            {eventItem.occurredAt}
+                                        <span
+                                            className="text-muted-foreground"
+                                            title={eventItem.occurredAt}
+                                        >
+                                            {formatManilaDateTime(
+                                                eventItem.occurredAt,
+                                            )}
                                             {eventItem.actorEmail
                                                 ? ` • ${eventItem.actorEmail}`
                                                 : ''}
                                         </span>
                                     </div>
                                     <div className="text-muted-foreground tabular-nums">
-                                        {formatPhpCurrency(
+                                        {formatCurrencyNbsp(
                                             eventItem.beforeAmountOwed,
                                         )}{' '}
                                         →{' '}
-                                        {formatPhpCurrency(
+                                        {formatCurrencyNbsp(
                                             eventItem.afterAmountOwed,
                                         )}{' '}
                                         • {eventItem.reason}
@@ -925,12 +1304,17 @@ export function ObligationList({
     canManage,
     showMemberLink = false,
     emptyMessage = 'No obligations have been recorded yet.',
+    emptyAction,
 }: ObligationListProps) {
     if (obligations.length === 0) {
         return (
-            <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                {emptyMessage}
-            </p>
+            <div
+                role="status"
+                className="rounded-lg border border-dashed px-6 py-10 text-center"
+            >
+                <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+                {emptyAction ? <div className="mt-4">{emptyAction}</div> : null}
+            </div>
         );
     }
 

@@ -39,10 +39,17 @@ test.describe('Historical balance assigned_at blank default and provenance valid
             }),
         ).toBeVisible();
 
-        const assignedAtInput = page.getByLabel(
+        await page
+            .getByRole('button', { name: 'Encode historical balance' })
+            .click();
+        const balanceDialog = page.getByRole('dialog', {
+            name: 'Encode Historical Balance',
+        });
+
+        const assignedAtInput = balanceDialog.getByLabel(
             'Original assignment date/time (Asia/Manila)',
         );
-        const unknownCheckbox = page.getByLabel(
+        const unknownCheckbox = balanceDialog.getByLabel(
             'Original assignment date unknown (never fabricate timestamp)',
         );
 
@@ -55,15 +62,23 @@ test.describe('Historical balance assigned_at blank default and provenance valid
         await expect(assignedAtInput).toBeEnabled();
         await expect(unknownCheckbox).not.toBeChecked();
 
-        await page.getByLabel('Historical amount owed (PHP)').fill('1450.25');
-        await page.getByLabel('Covered period label').fill('2022 Paper Ledger');
-        await page.getByLabel('Provenance source').selectOption('paper_record');
-        await page
+        await balanceDialog
+            .getByLabel('Historical amount owed (PHP)')
+            .fill('1450.25');
+        await balanceDialog
+            .getByLabel('Covered period label')
+            .fill('2022 Paper Ledger');
+        await balanceDialog
+            .getByLabel('Provenance source')
+            .selectOption('paper_record');
+        await balanceDialog
             .getByRole('button', { name: 'Record historical balance' })
             .click();
 
         await expect(assignedAtInput).toHaveAttribute('aria-invalid', 'true');
-        await expect(page.locator('#balance_assigned_at-error')).toContainText(
+        await expect(
+            balanceDialog.locator('#balance_assigned_at-error'),
+        ).toContainText(
             'Provide an explicit assigned timestamp or mark the assignment date as unknown.',
         );
         await expect(
@@ -79,15 +94,14 @@ test.describe('Historical balance assigned_at blank default and provenance valid
         await expect(assignedAtInput).toHaveValue('');
 
         await assignedAtInput.fill('2022-05-15T09:30');
-        await page
+        await balanceDialog
             .getByRole('button', { name: 'Record historical balance' })
             .click();
 
         await expect(page.getByRole('status')).toContainText(
             'Historical balance has been recorded.',
         );
-        await expect(assignedAtInput).toHaveValue('');
-        await expect(unknownCheckbox).not.toBeChecked();
+        await expect(balanceDialog).toBeHidden();
 
         const datedBalanceCard = page.locator('article', {
             hasText: '2022 Paper Ledger',
@@ -97,25 +111,41 @@ test.describe('Historical balance assigned_at blank default and provenance valid
         await expect(datedBalanceCard).toContainText('9:30 AM');
         await expect(datedBalanceCard).toContainText('Asia/Manila');
 
-        await page.getByLabel('Historical amount owed (PHP)').fill('620.00');
         await page
+            .getByRole('button', { name: 'Encode historical balance' })
+            .click();
+        const secondBalanceDialog = page.getByRole('dialog', {
+            name: 'Encode Historical Balance',
+        });
+        const secondAssignedAtInput = secondBalanceDialog.getByLabel(
+            'Original assignment date/time (Asia/Manila)',
+        );
+        const secondUnknownCheckbox = secondBalanceDialog.getByLabel(
+            'Original assignment date unknown (never fabricate timestamp)',
+        );
+        await expect(secondAssignedAtInput).toHaveValue('');
+        await expect(secondAssignedAtInput).toBeEnabled();
+        await expect(secondUnknownCheckbox).not.toBeChecked();
+
+        await secondBalanceDialog
+            .getByLabel('Historical amount owed (PHP)')
+            .fill('620.00');
+        await secondBalanceDialog
             .getByLabel('Covered period label')
             .fill('Undated Archive Balance');
-        await page
+        await secondBalanceDialog
             .getByLabel('Provenance source')
             .selectOption('legacy_archive');
-        await unknownCheckbox.check();
-        await expect(assignedAtInput).toBeDisabled();
-        await page
+        await secondUnknownCheckbox.check();
+        await expect(secondAssignedAtInput).toBeDisabled();
+        await secondBalanceDialog
             .getByRole('button', { name: 'Record historical balance' })
             .click();
 
         await expect(page.getByRole('status')).toContainText(
             'Historical balance has been recorded.',
         );
-        await expect(assignedAtInput).toHaveValue('');
-        await expect(assignedAtInput).toBeEnabled();
-        await expect(unknownCheckbox).not.toBeChecked();
+        await expect(secondBalanceDialog).toBeHidden();
 
         const unknownBalanceCard = page.locator('article', {
             hasText: 'Undated Archive Balance',

@@ -143,6 +143,7 @@ class PaymentVerificationPresenter
      * @param  Collection<int, PaymentSubmission>  $memberSubmissions
      * @param  array{
      *     returnStatus: string,
+     *     returnQuery: array<string, string>,
      *     remainingAwaitingReviewCount: int,
      *     otherAwaitingReviewCount: int,
      *     nextAwaitingReview: array{
