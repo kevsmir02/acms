@@ -11,12 +11,12 @@ use App\Models\Member;
 use App\Models\User;
 use App\Support\Accounts\AccountActivationGateException;
 use App\Support\Accounts\AccountActivationGateGuard;
+use App\Support\Accounts\MemberPasswordPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class RedeemAccountActivationToken
 {
@@ -133,7 +133,7 @@ class RedeemAccountActivationToken
                 throw InvalidAccountActivationTokenException::generic();
             }
 
-            self::assertPasswordIndependentOfMemberIdentifiers($password, $member);
+            MemberPasswordPolicy::assertIndependentOfMemberIdentifiers($password, $member);
 
             if ($existingAccount !== null) {
                 $existingAccount->update([
@@ -182,35 +182,5 @@ class RedeemAccountActivationToken
         ]);
 
         return $outcome['user'];
-    }
-
-    private static function assertPasswordIndependentOfMemberIdentifiers(string $password, Member $member): void
-    {
-        $normalizedPassword = self::normalizeToken($password);
-
-        foreach ([$member->pma_number, $member->prc_number] as $identifier) {
-            if (! is_string($identifier) || trim($identifier) === '') {
-                continue;
-            }
-
-            $normalizedIdentifier = self::normalizeToken($identifier);
-
-            if (
-                $normalizedIdentifier !== ''
-                && (
-                    $normalizedPassword === $normalizedIdentifier
-                    || str_contains($normalizedPassword, $normalizedIdentifier)
-                )
-            ) {
-                throw ValidationException::withMessages([
-                    'password' => 'Password must be independent of your member PMA and PRC numbers.',
-                ]);
-            }
-        }
-    }
-
-    private static function normalizeToken(string $value): string
-    {
-        return strtolower((string) preg_replace('/[^a-z0-9]/i', '', $value));
     }
 }

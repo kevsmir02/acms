@@ -74,5 +74,13 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('account-activation', function (Request $request): Limit {
             return Limit::perMinute(10)->by((string) $request->ip());
         });
+
+        RateLimiter::for('account-recovery-request', function (Request $request): Limit {
+            return Limit::perMinute(30)->by((string) $request->ip());
+        });
+
+        RateLimiter::for('account-recovery', function (Request $request): Limit {
+            return Limit::perMinute(10)->by((string) $request->ip());
+        });
     }
 }

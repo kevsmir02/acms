@@ -104,7 +104,7 @@ class AccountVerificationDecision extends Model
     {
         return $this->status === AccountVerificationDecisionStatus::Approved
             && $this->purpose === $purpose
-            && $this->permitted_use->allowsPasswordSetup()
+            && $this->permitted_use->allowsPurpose($purpose)
             && $this->channel_ownership === AccountContactChannelOwnership::VerifiedMemberOwned
             && $this->uses_count < $this->max_uses
             && $this->consumed_at === null
