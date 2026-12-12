@@ -183,4 +183,12 @@ class LegacyImportBatch extends Model
     {
         return $this->hasMany(LegacyReconciliationDiscrepancy::class, 'batch_id');
     }
+
+    /** @return HasMany<LegacyConversionRun, $this> */
+    public function conversionRuns(): HasMany
+    {
+        return $this->hasMany(LegacyConversionRun::class, 'batch_id')
+            ->orderByDesc('started_at')
+            ->orderByDesc('id');
+    }
 }

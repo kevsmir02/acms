@@ -2,6 +2,7 @@
 
 namespace App\Support\LegacyStaging;
 
+use App\Enums\LegacyConversionRunStatus;
 use App\Enums\LegacyConversionState;
 use App\Enums\LegacyDiscrepancyClassification;
 use App\Enums\LegacyDiscrepancyDispositionStatus;
@@ -9,6 +10,7 @@ use App\Enums\LegacyImportBatchStatus;
 use App\Enums\LegacySourceCollection;
 use App\Enums\ProductionMigrationReadiness;
 use App\Models\ConfirmedPayment;
+use App\Models\LegacyConversionRun;
 use App\Models\LegacyIdentityCandidate;
 use App\Models\LegacyImportBatch;
 use App\Models\LegacyReconciliationDiscrepancy;
@@ -204,6 +206,50 @@ class LegacyReconciliationReportBuilder
      *             unresolvedConversionDefects: int,
      *         },
      *     },
+     *     conversionRuns: array{
+     *         totalRunCount: int,
+     *         latestRunStatus: string|null,
+     *         latestMappingVersion: string|null,
+     *         runs: list<array{
+     *             id: string,
+     *             scope: string,
+     *             scopeLabel: string,
+     *             mappingVersion: string,
+     *             isSynthetic: bool,
+     *             status: string,
+     *             statusLabel: string,
+     *             authorizationReference: string,
+     *             initiatedByEmail: string|null,
+     *             sourceSha256: string,
+     *             inputSnapshotSha256: string,
+     *             dispositionsSnapshotSha256: string,
+     *             totalUnitsCount: int,
+     *             convertedUnitsCount: int,
+     *             reusedUnitsCount: int,
+     *             heldUnitsCount: int,
+     *             excludedUnitsCount: int,
+     *             failedUnitsCount: int,
+     *             resumedCount: int,
+     *             lastProcessedCursor: string|null,
+     *             failureSummary: string|null,
+     *             startedAt: string,
+     *             interruptedAt: string|null,
+     *             completedAt: string|null,
+     *             failedAt: string|null,
+     *             units: list<array{
+     *                 id: string,
+     *                 unitKey: string,
+     *                 collection: string,
+     *                 recordRef: string,
+     *                 status: string,
+     *                 convertedTargetType: string|null,
+     *                 convertedTargetId: string|null,
+     *                 holdOrFailureCode: string|null,
+     *                 holdOrFailureReason: string|null,
+     *                 processedAt: string|null,
+     *             }>,
+     *         }>,
+     *     },
      * }
      */
     public function buildForBatch(LegacyImportBatch $batch): array
@@ -247,6 +293,16 @@ class LegacyReconciliationReportBuilder
                 'resolved_member_id',
             ]);
 
+        $conversionRunModels = LegacyConversionRun::query()
+            ->with([
+                'initiatedByUser:id,email',
+                'units',
+            ])
+            ->where('batch_id', $batch->id)
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->get();
+
         $operationalIndex = $this->loadOperationalProvenanceIndex($batch);
         $recordDiscrepancyStates = $this->evaluateRecordDiscrepancyStates($stagedRecords, $discrepancies, $identityCandidates, $operationalIndex['provenanceKeys']);
 
@@ -254,12 +310,14 @@ class LegacyReconciliationReportBuilder
         $conversionCompleteness = $this->buildConversionCompleteness($batch, $stagedRecords, $operationalIndex, $recordDiscrepancyStates);
         $sourceInventory = $this->buildSourceInventory($batch, $stagedRecords, $identityCandidates, $recordDiscrepancyStates);
         $chronologySummary = $this->buildChronologySummary($stagedRecords);
+        $conversionRuns = $this->buildConversionRunsReport($conversionRunModels);
         $productionMigrationReadiness = $this->buildProductionMigrationReadiness(
             $batch,
             $stagingCompleteness['isComplete'],
             $stagingCompleteness['allMonetaryTotalsMatch'],
             $conversionCompleteness,
             $discrepancies,
+            $conversionRunModels->first(),
         );
 
         return [
@@ -268,6 +326,7 @@ class LegacyReconciliationReportBuilder
             'sourceInventory' => $sourceInventory,
             'chronologySummary' => $chronologySummary,
             'productionMigrationReadiness' => $productionMigrationReadiness,
+            'conversionRuns' => $conversionRuns,
         ];
     }
 
@@ -1378,6 +1437,7 @@ class LegacyReconciliationReportBuilder
         bool $allMonetaryTotalsMatch,
         array $conversionCompleteness,
         iterable $discrepancies,
+        ?LegacyConversionRun $latestRun = null,
     ): array {
         $total = 0;
         $unclassified = 0;
@@ -1471,6 +1531,27 @@ class LegacyReconciliationReportBuilder
                     $conversionCompleteness['convertedCount'],
                     $conversionCompleteness['stagedTotalCount'],
                 ),
+            ];
+        }
+
+        if ($latestRun instanceof LegacyConversionRun && $latestRun->status === LegacyConversionRunStatus::Interrupted) {
+            $blockingReasons[] = [
+                'code' => 'conversion_run_interrupted',
+                'label' => 'Operational conversion run interrupted',
+                'detail' => sprintf(
+                    'Conversion run #%d (%s, %s) is interrupted at cursor %s and must be resumed or reconciled.',
+                    $latestRun->id,
+                    $latestRun->conversion_scope->value,
+                    $latestRun->mapping_version,
+                    $latestRun->last_processed_cursor ?? '(start)',
+                ),
+            ];
+        } elseif ($latestRun instanceof LegacyConversionRun && $latestRun->status === LegacyConversionRunStatus::Failed) {
+            $blockingReasons[] = [
+                'code' => 'conversion_run_failed',
+                'label' => 'Latest operational conversion run failed',
+                'detail' => $latestRun->failure_summary
+                    ?? sprintf('Conversion run #%d failed and requires reconciliation.', $latestRun->id),
             ];
         }
 
@@ -1572,6 +1653,120 @@ class LegacyReconciliationReportBuilder
                 'resolved' => $resolved,
                 'unresolvedConversionDefects' => $unresolvedConversionDefects,
             ],
+        ];
+    }
+
+    /**
+     * @param  iterable<int, LegacyConversionRun>  $runs
+     * @return array{
+     *     totalRunCount: int,
+     *     latestRunStatus: string|null,
+     *     latestMappingVersion: string|null,
+     *     runs: list<array{
+     *         id: string,
+     *         scope: string,
+     *         scopeLabel: string,
+     *         mappingVersion: string,
+     *         isSynthetic: bool,
+     *         status: string,
+     *         statusLabel: string,
+     *         authorizationReference: string,
+     *         initiatedByEmail: string|null,
+     *         sourceSha256: string,
+     *         inputSnapshotSha256: string,
+     *         dispositionsSnapshotSha256: string,
+     *         totalUnitsCount: int,
+     *         convertedUnitsCount: int,
+     *         reusedUnitsCount: int,
+     *         heldUnitsCount: int,
+     *         excludedUnitsCount: int,
+     *         failedUnitsCount: int,
+     *         resumedCount: int,
+     *         lastProcessedCursor: string|null,
+     *         failureSummary: string|null,
+     *         startedAt: string,
+     *         interruptedAt: string|null,
+     *         completedAt: string|null,
+     *         failedAt: string|null,
+     *         units: list<array{
+     *             id: string,
+     *             unitKey: string,
+     *             collection: string,
+     *             recordRef: string,
+     *             status: string,
+     *             convertedTargetType: string|null,
+     *             convertedTargetId: string|null,
+     *             holdOrFailureCode: string|null,
+     *             holdOrFailureReason: string|null,
+     *             processedAt: string|null,
+     *         }>,
+     *     }>,
+     * }
+     */
+    private function buildConversionRunsReport(iterable $runs): array
+    {
+        $rows = [];
+        $latestRunStatus = null;
+        $latestMappingVersion = null;
+
+        foreach ($runs as $run) {
+            if ($latestRunStatus === null) {
+                $latestRunStatus = $run->status->value;
+                $latestMappingVersion = $run->mapping_version;
+            }
+
+            $units = [];
+
+            foreach ($run->units as $unit) {
+                $units[] = [
+                    'id' => (string) $unit->id,
+                    'unitKey' => $unit->unit_key,
+                    'collection' => $unit->legacy_source_collection->value,
+                    'recordRef' => $unit->legacy_source_record_ref,
+                    'status' => $unit->status->value,
+                    'convertedTargetType' => $unit->converted_target_type,
+                    'convertedTargetId' => $unit->converted_target_id !== null ? (string) $unit->converted_target_id : null,
+                    'holdOrFailureCode' => $unit->hold_or_failure_code,
+                    'holdOrFailureReason' => $unit->hold_or_failure_reason,
+                    'processedAt' => $unit->processed_at?->utc()->toIso8601String(),
+                ];
+            }
+
+            $rows[] = [
+                'id' => (string) $run->id,
+                'scope' => $run->conversion_scope->value,
+                'scopeLabel' => $run->conversion_scope->label(),
+                'mappingVersion' => $run->mapping_version,
+                'isSynthetic' => $run->is_synthetic,
+                'status' => $run->status->value,
+                'statusLabel' => $run->status->label(),
+                'authorizationReference' => $run->authorization_reference,
+                'initiatedByEmail' => $run->initiatedByUser?->email,
+                'sourceSha256' => $run->source_sha256,
+                'inputSnapshotSha256' => $run->input_snapshot_sha256,
+                'dispositionsSnapshotSha256' => $run->dispositions_snapshot_sha256,
+                'totalUnitsCount' => $run->total_units_count,
+                'convertedUnitsCount' => $run->converted_units_count,
+                'reusedUnitsCount' => $run->reused_units_count,
+                'heldUnitsCount' => $run->held_units_count,
+                'excludedUnitsCount' => $run->excluded_units_count,
+                'failedUnitsCount' => $run->failed_units_count,
+                'resumedCount' => $run->resumed_count,
+                'lastProcessedCursor' => $run->last_processed_cursor,
+                'failureSummary' => $run->failure_summary,
+                'startedAt' => $run->started_at->utc()->toIso8601String(),
+                'interruptedAt' => $run->interrupted_at?->utc()->toIso8601String(),
+                'completedAt' => $run->completed_at?->utc()->toIso8601String(),
+                'failedAt' => $run->failed_at?->utc()->toIso8601String(),
+                'units' => $units,
+            ];
+        }
+
+        return [
+            'totalRunCount' => count($rows),
+            'latestRunStatus' => $latestRunStatus,
+            'latestMappingVersion' => $latestMappingVersion,
+            'runs' => $rows,
         ];
     }
 

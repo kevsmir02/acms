@@ -48,6 +48,11 @@ export interface LegacyReconciliationBatchSummary {
         rowsWithMissingChronologyCount: number;
         fabricatedMonthsCount: number;
     };
+    conversionRunSummary: {
+        totalRunCount: number;
+        latestRunStatus: string | null;
+        latestMappingVersion: string | null;
+    };
     productionMigrationReadiness: {
         status: string;
         label: string;
@@ -269,4 +274,53 @@ export interface LegacyBatchDetailMeta {
     status: string;
     stagedAt: string | null;
     initiatedByEmail: string | null;
+}
+
+export interface LegacyConversionUnitSummary {
+    id: string;
+    unitKey: string;
+    collection: string;
+    recordRef: string;
+    status: string;
+    convertedTargetType: string | null;
+    convertedTargetId: string | null;
+    holdOrFailureCode: string | null;
+    holdOrFailureReason: string | null;
+    processedAt: string | null;
+}
+
+export interface LegacyConversionRunSummary {
+    id: string;
+    scope: string;
+    scopeLabel: string;
+    mappingVersion: string;
+    isSynthetic: boolean;
+    status: string;
+    statusLabel: string;
+    authorizationReference: string;
+    initiatedByEmail: string | null;
+    sourceSha256: string;
+    inputSnapshotSha256: string;
+    dispositionsSnapshotSha256: string;
+    totalUnitsCount: number;
+    convertedUnitsCount: number;
+    reusedUnitsCount: number;
+    heldUnitsCount: number;
+    excludedUnitsCount: number;
+    failedUnitsCount: number;
+    resumedCount: number;
+    lastProcessedCursor: string | null;
+    failureSummary: string | null;
+    startedAt: string;
+    interruptedAt: string | null;
+    completedAt: string | null;
+    failedAt: string | null;
+    units: LegacyConversionUnitSummary[];
+}
+
+export interface LegacyConversionRunsReport {
+    totalRunCount: number;
+    latestRunStatus: string | null;
+    latestMappingVersion: string | null;
+    runs: LegacyConversionRunSummary[];
 }

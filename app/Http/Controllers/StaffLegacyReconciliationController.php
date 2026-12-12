@@ -7,6 +7,7 @@ use App\Enums\LegacyDiscrepancyClassification;
 use App\Enums\LegacyDiscrepancyCode;
 use App\Enums\LegacyDiscrepancyDispositionStatus;
 use App\Enums\LegacySourceCollection;
+use App\Enums\Permission;
 use App\Http\Presenters\LegacyReconciliationPresenter;
 use App\Http\Requests\RecordLegacyDiscrepancyDispositionRequest;
 use App\Models\LegacyImportBatch;
@@ -152,6 +153,7 @@ class StaffLegacyReconciliationController
                     'status' => $statusFilter,
                 ],
                 canRecordDispositions: Gate::forUser($user)->allows('recordDisposition', LegacyReconciliationDiscrepancy::class),
+                canBrowseRoster: $user->hasPermission(Permission::BrowseRoster),
             ),
         );
     }
