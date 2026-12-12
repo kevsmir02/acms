@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property bool $is_compound_reference
@@ -139,5 +140,11 @@ class ReturnedControlNumber extends Model
     public function encodedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'encoded_by_user_id');
+    }
+
+    /** @return HasOne<CogsCertificate, $this> */
+    public function cogsCertificate(): HasOne
+    {
+        return $this->hasOne(CogsCertificate::class, 'returned_control_number_id');
     }
 }

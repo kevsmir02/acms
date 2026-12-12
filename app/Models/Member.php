@@ -147,6 +147,12 @@ class Member extends Model
         ], static fn (?string $part): bool => $part !== null && $part !== ''));
     }
 
+    /** @return HasMany<CogsCertificate, $this> */
+    public function cogsCertificates(): HasMany
+    {
+        return $this->hasMany(CogsCertificate::class, 'member_id');
+    }
+
     private function syncClassificationAttributes(): void
     {
         $connection = $this->getConnectionName();

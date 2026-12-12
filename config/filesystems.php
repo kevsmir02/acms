@@ -33,6 +33,13 @@ return [
             'throw' => true,
             'report' => false,
         ],
+        'cogs_certificates' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/cogs-certificates'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
     ],
 
     'links' => [

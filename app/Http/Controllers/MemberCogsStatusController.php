@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Presenters\CogsEligibilityPresenter;
+use App\Models\CogsCertificate;
 use App\Models\FiscalYear;
 use App\Models\Member;
 use App\Queries\Certificates\EvaluateCogsEligibility;
@@ -32,9 +33,18 @@ class MemberCogsStatusController
         $fiscalYears = FiscalYear::selectableOptions();
         $selectedFiscalYear = $this->resolveSelectedFiscalYear($request, $fiscalYears);
 
+        $certificate = $selectedFiscalYear !== null
+            ? CogsCertificate::query()
+                ->with('release')
+                ->where('member_id', $member->id)
+                ->where('fiscal_year_id', $selectedFiscalYear->id)
+                ->first()
+            : null;
+
         $evaluation = $selectedFiscalYear !== null
             ? CogsEligibilityPresenter::memberEvaluation(
                 $evaluator->evaluate($member, $selectedFiscalYear),
+                $certificate,
             )
             : null;
 

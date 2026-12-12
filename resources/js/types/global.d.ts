@@ -22,6 +22,9 @@ export interface AuthAccount {
     canRecordReturnedControlNumbers: boolean;
     canViewCogsEligibility: boolean;
     canVerifyPrcLicenceEvidence: boolean;
+    canViewCogsCertificates: boolean;
+    canIssueCogsCertificates: boolean;
+    canReleaseCogsCertificates: boolean;
     canViewElections: boolean;
     canManageElectionSetup: boolean;
 }

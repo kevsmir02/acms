@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Actions\Certificates\RecordPrcLicenceVerification;
 use App\Enums\CogsEligibilityOverallStatus;
+use App\Enums\Permission;
 use App\Enums\PrcLicenceVerificationStatus;
 use App\Http\Presenters\CogsEligibilityPresenter;
 use App\Http\Requests\StorePrcLicenceVerificationRequest;
+use App\Models\CogsCertificate;
 use App\Models\FiscalYear;
 use App\Models\Member;
 use App\Queries\Certificates\EvaluateCogsEligibility;
@@ -146,6 +148,14 @@ class StaffCogsEligibilityController
             )
             : null;
 
+        $issuedCertificate = $selectedFiscalYear !== null
+            ? CogsCertificate::query()
+                ->with('release')
+                ->where('member_id', $memberModel->id)
+                ->where('fiscal_year_id', $selectedFiscalYear->id)
+                ->first()
+            : null;
+
         return Inertia::render('staff/cogs/eligibility/show', [
             'memberSummary' => [
                 'id' => (string) $memberModel->id,
@@ -165,6 +175,17 @@ class StaffCogsEligibilityController
                 ? CogsEligibilityPresenter::fiscalYearOption($selectedFiscalYear)
                 : null,
             'evaluation' => $evaluation,
+            'issuedCertificate' => $issuedCertificate !== null ? [
+                'id' => (string) $issuedCertificate->id,
+                'controlNumberLiteral' => $issuedCertificate->control_number_literal,
+                'isReleased' => $issuedCertificate->isReleased(),
+                'releaseStatusLabel' => $issuedCertificate->isReleased()
+                    ? 'Released'
+                    : 'Awaiting release authorization',
+                'detailUrl' => $user->hasPermission(Permission::ViewCogsCertificates)
+                    ? route('staff.cogs.certificates.show', ['certificate' => $issuedCertificate->id], false)
+                    : null,
+            ] : null,
             'prcVerificationStatusOptions' => PrcLicenceVerificationStatus::options(),
             'authorityLimitsNotice' => CogsEligibilityPresenter::GATE_03_NOTICE,
         ]);
