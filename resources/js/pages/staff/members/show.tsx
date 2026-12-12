@@ -3,6 +3,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { ObligationList } from '@/components/obligation-list';
+import { MemberAccountActivationCard } from '@/components/staff/member-account-activation-card';
 import { MemberStandingBadge, StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -34,6 +35,7 @@ import type {
     ObligationItem,
 } from '@/types/finance';
 import type {
+    AccountActivationState,
     AccountProvisioningState,
     StaffMemberDetail,
 } from '@/types/member';
@@ -41,6 +43,7 @@ import type {
 interface StaffMemberDetailPageProps {
     member: StaffMemberDetail;
     accountProvisioning: AccountProvisioningState | null;
+    accountActivation: AccountActivationState | null;
     obligations: ObligationItem[];
     obligationManagement: MemberObligationManagementProps | null;
     rosterReturnQuery?: Record<string, string>;
@@ -67,6 +70,7 @@ function formatStandingLabel(standing: string): string {
 export default function StaffMemberDetailPage({
     member,
     accountProvisioning,
+    accountActivation,
     obligations,
     obligationManagement,
     rosterReturnQuery = {},
@@ -408,6 +412,13 @@ export default function StaffMemberDetailPage({
                     />
                 </CardContent>
             </Card>
+
+            {accountActivation !== null ? (
+                <MemberAccountActivationCard
+                    memberId={member.id}
+                    accountActivation={accountActivation}
+                />
+            ) : null}
 
             {accountProvisioning !== null ? (
                 <Card>
