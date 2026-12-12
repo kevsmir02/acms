@@ -117,7 +117,7 @@ class ElectionPolicyTest extends TestCase
         $this->assertFalse($policy->viewParticipation($certifier, $defaultElection));
         $this->assertFalse($policy->viewCounts($certifier, $defaultElection));
         $this->assertFalse($policy->viewInterimCounts($certifier, $interimAuthorizedElection));
-        $this->assertFalse($policy->certifyResults($certifier, $defaultElection));
+        $this->assertTrue($policy->certifyResults($certifier, $defaultElection));
         $this->assertFalse($policy->openVoting($certifier, $defaultElection));
     }
 }

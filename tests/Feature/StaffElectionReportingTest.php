@@ -844,7 +844,7 @@ class StaffElectionReportingTest extends TestCase
                 ->where('canViewParticipation', false)
                 ->where('canViewCounts', false)
                 ->where('canOpenCountsFiling', false)
-                ->where('canCertifyResults', false)
+                ->where('canCertifyResults', true)
                 ->where('hasCertificationPermission', true)
             );
     }

@@ -34,6 +34,7 @@ import {
     update as updateElection,
 } from '@/routes/staff/elections';
 import { store as storeCandidate } from '@/routes/staff/elections/candidates';
+import { show as showCertification } from '@/routes/staff/elections/certification';
 import {
     filing as showCountsFiling,
     show as showCounts,
@@ -74,7 +75,8 @@ export default function StaffElectionShowPage({
     canViewCounts,
     canViewInterimCounts,
     canOpenCountsFiling,
-    hasCertificationPermission,
+    canCertifyResults,
+    certificationSummary,
     voterRollSummary,
     memberOptions,
     liveVotingClearance,
@@ -312,6 +314,18 @@ export default function StaffElectionShowPage({
                         >
                             <Link href={showCounts.url(election.id)}>
                                 Aggregate Counts
+                            </Link>
+                        </Button>
+                    ) : null}
+                    {canCertifyResults ? (
+                        <Button
+                            asChild
+                            variant="default"
+                            size="sm"
+                            className="min-h-11 lg:min-h-8"
+                        >
+                            <Link href={showCertification.url(election.id)}>
+                                Result Certification
                             </Link>
                         </Button>
                     ) : null}
@@ -642,6 +656,22 @@ export default function StaffElectionShowPage({
                                     </Link>
                                 </Button>
                             ) : null}
+                            {canCertifyResults ? (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-11 lg:min-h-9"
+                                >
+                                    <Link
+                                        href={showCertification.url(
+                                            election.id,
+                                        )}
+                                    >
+                                        Open result certification
+                                    </Link>
+                                </Button>
+                            ) : null}
                         </div>
                     </div>
                 </CardHeader>
@@ -676,9 +706,12 @@ export default function StaffElectionShowPage({
                                 Result Certification (E5 · GATE-01)
                             </dt>
                             <dd className="mt-1 text-sm font-medium">
-                                {hasCertificationPermission
-                                    ? 'Privilege held · Certification action unavailable pending E5'
-                                    : 'Separate authority · Unavailable pending E5'}
+                                {certificationSummary.currentVersionNumber !==
+                                null
+                                    ? `Certified v${certificationSummary.currentVersionNumber} (${certificationSummary.certificationDateLocal ?? 'recorded'})${certificationSummary.openHoldsCount > 0 ? ` · ${certificationSummary.openHoldsCount} open hold(s)` : ''}`
+                                    : canCertifyResults
+                                      ? 'Permitted · Uncertified (open certification workspace)'
+                                      : 'Restricted (requires elections.results.certify)'}
                             </dd>
                         </div>
                     </dl>

@@ -14,6 +14,7 @@ use App\Http\Controllers\StaffCogsCertificateController;
 use App\Http\Controllers\StaffCogsControlNumberRequestLinkController;
 use App\Http\Controllers\StaffCogsEligibilityController;
 use App\Http\Controllers\StaffElectionCandidateController;
+use App\Http\Controllers\StaffElectionCertificationController;
 use App\Http\Controllers\StaffElectionController;
 use App\Http\Controllers\StaffElectionPositionController;
 use App\Http\Controllers\StaffElectionReportController;
@@ -418,4 +419,31 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/staff/elections/{election}/counts/filing', [StaffElectionReportController::class, 'filing'])
         ->whereNumber('election')
         ->name('staff.elections.counts.filing');
+
+    Route::get('/staff/elections/{election}/certification', [StaffElectionCertificationController::class, 'show'])
+        ->whereNumber('election')
+        ->name('staff.elections.certification.show');
+
+    Route::post('/staff/elections/{election}/certification', [StaffElectionCertificationController::class, 'certify'])
+        ->whereNumber('election')
+        ->name('staff.elections.certification.store');
+
+    Route::post('/staff/elections/{election}/certification/holds', [StaffElectionCertificationController::class, 'openHold'])
+        ->whereNumber('election')
+        ->name('staff.elections.certification.holds.store');
+
+    Route::post('/staff/elections/{election}/certification/holds/{hold}/resolve', [StaffElectionCertificationController::class, 'resolveHold'])
+        ->whereNumber('election')
+        ->whereNumber('hold')
+        ->name('staff.elections.certification.holds.resolve');
+
+    Route::post('/staff/elections/{election}/certification/{certifiedResult}/supersede', [StaffElectionCertificationController::class, 'supersede'])
+        ->whereNumber('election')
+        ->whereNumber('certifiedResult')
+        ->name('staff.elections.certification.supersede');
+
+    Route::get('/staff/elections/{election}/certification/{certifiedResult}/handoff', [StaffElectionCertificationController::class, 'handoff'])
+        ->whereNumber('election')
+        ->whereNumber('certifiedResult')
+        ->name('staff.elections.certification.handoff');
 });
