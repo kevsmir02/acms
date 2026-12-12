@@ -1544,6 +1544,27 @@ export default function StaffLegacyReconciliationShowPage({
                                             className="font-mono text-xs"
                                             translate="no"
                                         >
+                                            payment_review_attempts
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .paymentReviewAttemptsCount
+                                            }
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            N/A
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
                                             confirmed_payments
                                         </TableCell>
                                         <TableCell
@@ -1564,6 +1585,34 @@ export default function StaffLegacyReconciliationShowPage({
                                                 conversionCompleteness
                                                     .operationalProvenance
                                                     .confirmedPaymentsTotalAmount,
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
+                                            payment_allocations
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .paymentAllocationsCount
+                                            }
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {formatCurrencyNbsp(
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .paymentAllocationsTotalAmount,
                                             )}
                                         </TableCell>
                                     </TableRow>
@@ -1675,6 +1724,181 @@ export default function StaffLegacyReconciliationShowPage({
                                                                 balance)
                                                             </span>
                                                         ) : null}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ),
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </div>
+
+                        <div
+                            className="space-y-2"
+                            data-testid="converted-payments-by-source-collection"
+                        >
+                            <div>
+                                <h3 className="text-sm font-semibold">
+                                    Converted Payment History &amp; Unresolved
+                                    Residuals by Source Collection
+                                </h3>
+                                <p className="text-xs text-muted-foreground">
+                                    Signed source controls, allocated
+                                    collections, awaiting-review submissions,
+                                    and unresolved residuals are kept strictly
+                                    separate per collection with zero netting
+                                    across collections.
+                                </p>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead scope="col">
+                                                Source collection
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Signed source control
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Confirmed collections (undated)
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Allocated to obligations
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Awaiting review
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Unresolved residual
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {conversionCompleteness.operationalProvenance.paymentsBySourceCollection.map(
+                                            (row) => (
+                                                <TableRow
+                                                    key={row.collection}
+                                                    data-collection={
+                                                        row.collection
+                                                    }
+                                                >
+                                                    <TableCell>
+                                                        <span className="font-medium">
+                                                            {row.label}
+                                                        </span>
+                                                        <span
+                                                            className="ml-2 font-mono text-xs text-muted-foreground"
+                                                            translate="no"
+                                                        >
+                                                            {row.collection}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className={`text-right whitespace-nowrap tabular-nums ${
+                                                            row.sourceHasNegativeAmount
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.sourceSignedTotalAmount,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {row.sourceRowCount}{' '}
+                                                            rows
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.confirmedPaymentsTotalAmount,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {
+                                                                row.confirmedPaymentsCount
+                                                            }{' '}
+                                                            confirmed (
+                                                            {
+                                                                row.undatedConfirmedPaymentsCount
+                                                            }{' '}
+                                                            undated:{' '}
+                                                            {formatCurrencyNbsp(
+                                                                row.undatedConfirmedPaymentsTotalAmount,
+                                                            )}
+                                                            )
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.allocatedAmountTotal,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {
+                                                                row.allocatedObligationsCount
+                                                            }{' '}
+                                                            obligations
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.awaitingReviewAmountTotal,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {
+                                                                row.awaitingReviewSubmissionsCount
+                                                            }{' '}
+                                                            pending ·{' '}
+                                                            {
+                                                                row.declinedSubmissionsCount
+                                                            }{' '}
+                                                            declined
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className={`text-right whitespace-nowrap tabular-nums ${
+                                                            row.hasNegativeResidual
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.heldOrUnconvertedSignedResidualAmount,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {
+                                                                row.heldOrUnconvertedPaymentRowsCount
+                                                            }{' '}
+                                                            unresolved
+                                                            {row.hasNegativeResidual
+                                                                ? ' (negative — no netting)'
+                                                                : ''}
+                                                        </span>
                                                     </TableCell>
                                                 </TableRow>
                                             ),

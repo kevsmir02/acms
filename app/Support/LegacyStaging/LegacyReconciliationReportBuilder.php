@@ -9,6 +9,7 @@ use App\Enums\LegacyDiscrepancyDispositionStatus;
 use App\Enums\LegacyImportBatchStatus;
 use App\Enums\LegacySourceCollection;
 use App\Enums\ObligationProvenanceSource;
+use App\Enums\PaymentSubmissionStatus;
 use App\Enums\ProductionMigrationReadiness;
 use App\Models\ConfirmedPayment;
 use App\Models\LegacyConversionRun;
@@ -73,10 +74,13 @@ class LegacyReconciliationReportBuilder
      *             membersCount: int,
      *             obligationsCount: int,
      *             paymentSubmissionsCount: int,
+     *             paymentReviewAttemptsCount: int,
      *             confirmedPaymentsCount: int,
+     *             paymentAllocationsCount: int,
      *             totalMatchedOperationalRows: int,
      *             obligationsTotalAmount: string,
      *             confirmedPaymentsTotalAmount: string,
+     *             paymentAllocationsTotalAmount: string,
      *             obligationsByProvenanceSource: list<array{
      *                 source: string,
      *                 label: string,
@@ -87,6 +91,33 @@ class LegacyReconciliationReportBuilder
      *                 undatedCount: int,
      *                 undatedTotalAmount: string,
      *                 hasNegativeAmount: bool,
+     *             }>,
+     *             paymentsBySourceCollection: list<array{
+     *                 collection: string,
+     *                 label: string,
+     *                 isArchiveCollection: bool,
+     *                 sourceRowCount: int,
+     *                 sourceSignedTotalAmount: string,
+     *                 sourceHasNegativeAmount: bool,
+     *                 confirmedPaymentsCount: int,
+     *                 confirmedPaymentsTotalAmount: string,
+     *                 datedConfirmedPaymentsCount: int,
+     *                 datedConfirmedPaymentsTotalAmount: string,
+     *                 undatedConfirmedPaymentsCount: int,
+     *                 undatedConfirmedPaymentsTotalAmount: string,
+     *                 allocatedObligationsCount: int,
+     *                 allocatedAmountTotal: string,
+     *                 awaitingReviewSubmissionsCount: int,
+     *                 awaitingReviewAmountTotal: string,
+     *                 declinedSubmissionsCount: int,
+     *                 reviewAttemptsCount: int,
+     *                 undatedReviewAttemptsCount: int,
+     *                 undatedReviewAttemptsAmountTotal: string,
+     *                 heldOrUnconvertedPaymentRowsCount: int,
+     *                 heldOrUnconvertedSignedResidualAmount: string,
+     *                 explicitlyExcludedRowsCount: int,
+     *                 explicitlyExcludedSignedAmount: string,
+     *                 hasNegativeResidual: bool,
      *             }>,
      *         },
      *     },
@@ -345,12 +376,16 @@ class LegacyReconciliationReportBuilder
     /**
      * @return array{
      *     provenanceKeys: array<string, true>,
+     *     paymentResolvedKeys: array<string, true>,
      *     membersCount: int,
      *     obligationsCount: int,
      *     paymentSubmissionsCount: int,
+     *     paymentReviewAttemptsCount: int,
      *     confirmedPaymentsCount: int,
+     *     paymentAllocationsCount: int,
      *     obligationsTotalAmount: string,
      *     confirmedPaymentsTotalAmount: string,
+     *     paymentAllocationsTotalAmount: string,
      *     obligationsByProvenanceSource: list<array{
      *         source: string,
      *         label: string,
@@ -361,6 +396,22 @@ class LegacyReconciliationReportBuilder
      *         undatedCount: int,
      *         undatedTotalAmount: string,
      *         hasNegativeAmount: bool,
+     *     }>,
+     *     paymentStatsByCollection: array<string, array{
+     *         confirmedPaymentsCount: int,
+     *         confirmedPaymentsTotalAmount: string,
+     *         datedConfirmedPaymentsCount: int,
+     *         datedConfirmedPaymentsTotalAmount: string,
+     *         undatedConfirmedPaymentsCount: int,
+     *         undatedConfirmedPaymentsTotalAmount: string,
+     *         allocatedObligationsCount: int,
+     *         allocatedAmountTotal: string,
+     *         awaitingReviewSubmissionsCount: int,
+     *         awaitingReviewAmountTotal: string,
+     *         declinedSubmissionsCount: int,
+     *         reviewAttemptsCount: int,
+     *         undatedReviewAttemptsCount: int,
+     *         undatedReviewAttemptsAmountTotal: string,
      *     }>,
      * }
      */
@@ -377,6 +428,7 @@ class LegacyReconciliationReportBuilder
             ->whereNotNull('legacy_source_collection')
             ->whereNotNull('legacy_source_record_ref')
             ->get([
+                'id',
                 'legacy_source_collection',
                 'legacy_source_record_ref',
                 'amount_owed',
@@ -386,19 +438,35 @@ class LegacyReconciliationReportBuilder
             ]);
 
         $matchedPaymentSubmissions = PaymentSubmission::query()
+            ->with([
+                'attempts:id,payment_submission_id,submitted_amount,submitted_at,submitted_date_unknown',
+                'obligations:id,legacy_source_dataset,legacy_source_collection,legacy_source_record_ref',
+            ])
             ->where('legacy_source_dataset', $batch->dataset_id)
             ->whereNotNull('legacy_source_collection')
             ->whereNotNull('legacy_source_record_ref')
-            ->get(['legacy_source_collection', 'legacy_source_record_ref']);
+            ->get(['id', 'legacy_source_collection', 'legacy_source_record_ref', 'status', 'submitted_amount']);
 
         $matchedConfirmedPayments = ConfirmedPayment::query()
+            ->with([
+                'allocations.obligation:id,legacy_source_dataset,legacy_source_collection,legacy_source_record_ref',
+            ])
             ->where('legacy_source_dataset', $batch->dataset_id)
             ->whereNotNull('legacy_source_collection')
             ->whereNotNull('legacy_source_record_ref')
-            ->get(['legacy_source_collection', 'legacy_source_record_ref', 'confirmed_amount']);
+            ->get([
+                'id',
+                'legacy_source_collection',
+                'legacy_source_record_ref',
+                'confirmed_amount',
+                'approved_at',
+                'approval_date_unknown',
+            ]);
 
         /** @var array<string, true> $provenanceKeys */
         $provenanceKeys = [];
+        /** @var array<string, true> $paymentResolvedKeys */
+        $paymentResolvedKeys = [];
 
         foreach ($matchedMembers as $member) {
             if (is_string($member->legacy_source_collection) && is_string($member->legacy_source_record_ref)) {
@@ -485,30 +553,184 @@ class LegacyReconciliationReportBuilder
             ];
         }
 
+        /** @var array<string, array{
+         *     confirmedPaymentsCount: int,
+         *     confirmedPaymentsTotalAmount: string,
+         *     datedConfirmedPaymentsCount: int,
+         *     datedConfirmedPaymentsTotalAmount: string,
+         *     undatedConfirmedPaymentsCount: int,
+         *     undatedConfirmedPaymentsTotalAmount: string,
+         *     allocatedObligationsCount: int,
+         *     allocatedAmountTotal: string,
+         *     awaitingReviewSubmissionsCount: int,
+         *     awaitingReviewAmountTotal: string,
+         *     declinedSubmissionsCount: int,
+         *     reviewAttemptsCount: int,
+         *     undatedReviewAttemptsCount: int,
+         *     undatedReviewAttemptsAmountTotal: string,
+         * }> $paymentStatsByCollection */
+        $paymentStatsByCollection = [];
+
+        foreach ([
+            LegacySourceCollection::UserPayments,
+            LegacySourceCollection::UserPaymentsArchive2024,
+            LegacySourceCollection::UserBalance,
+        ] as $collection) {
+            $paymentStatsByCollection[$collection->value] = [
+                'confirmedPaymentsCount' => 0,
+                'confirmedPaymentsTotalAmount' => '0.00',
+                'datedConfirmedPaymentsCount' => 0,
+                'datedConfirmedPaymentsTotalAmount' => '0.00',
+                'undatedConfirmedPaymentsCount' => 0,
+                'undatedConfirmedPaymentsTotalAmount' => '0.00',
+                'allocatedObligationsCount' => 0,
+                'allocatedAmountTotal' => '0.00',
+                'awaitingReviewSubmissionsCount' => 0,
+                'awaitingReviewAmountTotal' => '0.00',
+                'declinedSubmissionsCount' => 0,
+                'reviewAttemptsCount' => 0,
+                'undatedReviewAttemptsCount' => 0,
+                'undatedReviewAttemptsAmountTotal' => '0.00',
+            ];
+        }
+
+        $paymentReviewAttemptsCount = 0;
+
         foreach ($matchedPaymentSubmissions as $submission) {
-            if (is_string($submission->legacy_source_collection) && is_string($submission->legacy_source_record_ref)) {
-                $provenanceKeys[$submission->legacy_source_collection.'::'.$submission->legacy_source_record_ref] = true;
+            $collectionKey = is_string($submission->legacy_source_collection) ? $submission->legacy_source_collection : null;
+            $recordRef = is_string($submission->legacy_source_record_ref) ? $submission->legacy_source_record_ref : null;
+
+            if ($collectionKey !== null && $recordRef !== null) {
+                $tripleKey = $collectionKey.'::'.$recordRef;
+                $provenanceKeys[$tripleKey] = true;
+                $paymentResolvedKeys[$tripleKey] = true;
+            }
+
+            foreach ($submission->obligations as $linkedObligation) {
+                if (
+                    $linkedObligation->legacy_source_dataset === $batch->dataset_id
+                    && is_string($linkedObligation->legacy_source_collection)
+                    && is_string($linkedObligation->legacy_source_record_ref)
+                ) {
+                    $paymentResolvedKeys[$linkedObligation->legacy_source_collection.'::'.$linkedObligation->legacy_source_record_ref] = true;
+                }
+            }
+
+            if ($collectionKey !== null && isset($paymentStatsByCollection[$collectionKey])) {
+                $stats = $paymentStatsByCollection[$collectionKey];
+
+                if ($submission->status === PaymentSubmissionStatus::AwaitingReview) {
+                    $stats['awaitingReviewSubmissionsCount']++;
+                    $stats['awaitingReviewAmountTotal'] = $this->addDecimalStrings(
+                        $stats['awaitingReviewAmountTotal'],
+                        $submission->submitted_amount->toDecimalString(),
+                    );
+                } elseif ($submission->status === PaymentSubmissionStatus::Declined) {
+                    $stats['declinedSubmissionsCount']++;
+                }
+
+                foreach ($submission->attempts as $attempt) {
+                    $paymentReviewAttemptsCount++;
+                    $stats['reviewAttemptsCount']++;
+
+                    if ($attempt->submitted_date_unknown || $attempt->submitted_at === null) {
+                        $stats['undatedReviewAttemptsCount']++;
+                        $stats['undatedReviewAttemptsAmountTotal'] = $this->addDecimalStrings(
+                            $stats['undatedReviewAttemptsAmountTotal'],
+                            $attempt->submitted_amount->toDecimalString(),
+                        );
+                    }
+                }
+
+                $paymentStatsByCollection[$collectionKey] = $stats;
             }
         }
 
         $confirmedPaymentsTotal = '0.00';
+        $paymentAllocationsCount = 0;
+        $paymentAllocationsTotal = '0.00';
+
         foreach ($matchedConfirmedPayments as $confirmedPayment) {
-            if (is_string($confirmedPayment->legacy_source_collection) && is_string($confirmedPayment->legacy_source_record_ref)) {
-                $provenanceKeys[$confirmedPayment->legacy_source_collection.'::'.$confirmedPayment->legacy_source_record_ref] = true;
+            $collectionKey = is_string($confirmedPayment->legacy_source_collection) ? $confirmedPayment->legacy_source_collection : null;
+            $recordRef = is_string($confirmedPayment->legacy_source_record_ref) ? $confirmedPayment->legacy_source_record_ref : null;
+            $confirmedAmountString = $confirmedPayment->confirmed_amount->toDecimalString();
+
+            if ($collectionKey !== null && $recordRef !== null) {
+                $tripleKey = $collectionKey.'::'.$recordRef;
+                $provenanceKeys[$tripleKey] = true;
+                $paymentResolvedKeys[$tripleKey] = true;
             }
 
-            $confirmedPaymentsTotal = $this->addDecimalStrings($confirmedPaymentsTotal, $confirmedPayment->confirmed_amount->toDecimalString());
+            $confirmedPaymentsTotal = $this->addDecimalStrings($confirmedPaymentsTotal, $confirmedAmountString);
+
+            if ($collectionKey !== null && isset($paymentStatsByCollection[$collectionKey])) {
+                $stats = $paymentStatsByCollection[$collectionKey];
+                $stats['confirmedPaymentsCount']++;
+                $stats['confirmedPaymentsTotalAmount'] = $this->addDecimalStrings(
+                    $stats['confirmedPaymentsTotalAmount'],
+                    $confirmedAmountString,
+                );
+
+                if ($confirmedPayment->approval_date_unknown || $confirmedPayment->approved_at === null) {
+                    $stats['undatedConfirmedPaymentsCount']++;
+                    $stats['undatedConfirmedPaymentsTotalAmount'] = $this->addDecimalStrings(
+                        $stats['undatedConfirmedPaymentsTotalAmount'],
+                        $confirmedAmountString,
+                    );
+                } else {
+                    $stats['datedConfirmedPaymentsCount']++;
+                    $stats['datedConfirmedPaymentsTotalAmount'] = $this->addDecimalStrings(
+                        $stats['datedConfirmedPaymentsTotalAmount'],
+                        $confirmedAmountString,
+                    );
+                }
+
+                $paymentStatsByCollection[$collectionKey] = $stats;
+            }
+
+            foreach ($confirmedPayment->allocations as $allocation) {
+                $paymentAllocationsCount++;
+                $allocatedString = $allocation->allocated_amount->toDecimalString();
+                $paymentAllocationsTotal = $this->addDecimalStrings($paymentAllocationsTotal, $allocatedString);
+
+                $obligation = $allocation->obligation;
+
+                if (
+                    $obligation instanceof Obligation
+                    && $obligation->legacy_source_dataset === $batch->dataset_id
+                    && is_string($obligation->legacy_source_collection)
+                    && is_string($obligation->legacy_source_record_ref)
+                ) {
+                    $obligationKey = $obligation->legacy_source_collection.'::'.$obligation->legacy_source_record_ref;
+                    $paymentResolvedKeys[$obligationKey] = true;
+
+                    if (isset($paymentStatsByCollection[$obligation->legacy_source_collection])) {
+                        $obStats = $paymentStatsByCollection[$obligation->legacy_source_collection];
+                        $obStats['allocatedObligationsCount']++;
+                        $obStats['allocatedAmountTotal'] = $this->addDecimalStrings(
+                            $obStats['allocatedAmountTotal'],
+                            $allocatedString,
+                        );
+                        $paymentStatsByCollection[$obligation->legacy_source_collection] = $obStats;
+                    }
+                }
+            }
         }
 
         return [
             'provenanceKeys' => $provenanceKeys,
+            'paymentResolvedKeys' => $paymentResolvedKeys,
             'membersCount' => $matchedMembers->count(),
             'obligationsCount' => $matchedObligations->count(),
             'paymentSubmissionsCount' => $matchedPaymentSubmissions->count(),
+            'paymentReviewAttemptsCount' => $paymentReviewAttemptsCount,
             'confirmedPaymentsCount' => $matchedConfirmedPayments->count(),
+            'paymentAllocationsCount' => $paymentAllocationsCount,
             'obligationsTotalAmount' => $obligationsTotal,
             'confirmedPaymentsTotalAmount' => $confirmedPaymentsTotal,
+            'paymentAllocationsTotalAmount' => $paymentAllocationsTotal,
             'obligationsByProvenanceSource' => $obligationsByProvenanceSource,
+            'paymentStatsByCollection' => $paymentStatsByCollection,
         ];
     }
 
@@ -894,12 +1116,16 @@ class LegacyReconciliationReportBuilder
      * @param  iterable<int, LegacyStagedRecord>  $stagedRecords
      * @param  array{
      *     provenanceKeys: array<string, true>,
+     *     paymentResolvedKeys: array<string, true>,
      *     membersCount: int,
      *     obligationsCount: int,
      *     paymentSubmissionsCount: int,
+     *     paymentReviewAttemptsCount: int,
      *     confirmedPaymentsCount: int,
+     *     paymentAllocationsCount: int,
      *     obligationsTotalAmount: string,
      *     confirmedPaymentsTotalAmount: string,
+     *     paymentAllocationsTotalAmount: string,
      *     obligationsByProvenanceSource: list<array{
      *         source: string,
      *         label: string,
@@ -910,6 +1136,22 @@ class LegacyReconciliationReportBuilder
      *         undatedCount: int,
      *         undatedTotalAmount: string,
      *         hasNegativeAmount: bool,
+     *     }>,
+     *     paymentStatsByCollection: array<string, array{
+     *         confirmedPaymentsCount: int,
+     *         confirmedPaymentsTotalAmount: string,
+     *         datedConfirmedPaymentsCount: int,
+     *         datedConfirmedPaymentsTotalAmount: string,
+     *         undatedConfirmedPaymentsCount: int,
+     *         undatedConfirmedPaymentsTotalAmount: string,
+     *         allocatedObligationsCount: int,
+     *         allocatedAmountTotal: string,
+     *         awaitingReviewSubmissionsCount: int,
+     *         awaitingReviewAmountTotal: string,
+     *         declinedSubmissionsCount: int,
+     *         reviewAttemptsCount: int,
+     *         undatedReviewAttemptsCount: int,
+     *         undatedReviewAttemptsAmountTotal: string,
      *     }>,
      * }  $operationalIndex
      * @param  array<string, array{
@@ -937,10 +1179,13 @@ class LegacyReconciliationReportBuilder
      *         membersCount: int,
      *         obligationsCount: int,
      *         paymentSubmissionsCount: int,
+     *         paymentReviewAttemptsCount: int,
      *         confirmedPaymentsCount: int,
+     *         paymentAllocationsCount: int,
      *         totalMatchedOperationalRows: int,
      *         obligationsTotalAmount: string,
      *         confirmedPaymentsTotalAmount: string,
+     *         paymentAllocationsTotalAmount: string,
      *         obligationsByProvenanceSource: list<array{
      *             source: string,
      *             label: string,
@@ -951,6 +1196,33 @@ class LegacyReconciliationReportBuilder
      *             undatedCount: int,
      *             undatedTotalAmount: string,
      *             hasNegativeAmount: bool,
+     *         }>,
+     *         paymentsBySourceCollection: list<array{
+     *             collection: string,
+     *             label: string,
+     *             isArchiveCollection: bool,
+     *             sourceRowCount: int,
+     *             sourceSignedTotalAmount: string,
+     *             sourceHasNegativeAmount: bool,
+     *             confirmedPaymentsCount: int,
+     *             confirmedPaymentsTotalAmount: string,
+     *             datedConfirmedPaymentsCount: int,
+     *             datedConfirmedPaymentsTotalAmount: string,
+     *             undatedConfirmedPaymentsCount: int,
+     *             undatedConfirmedPaymentsTotalAmount: string,
+     *             allocatedObligationsCount: int,
+     *             allocatedAmountTotal: string,
+     *             awaitingReviewSubmissionsCount: int,
+     *             awaitingReviewAmountTotal: string,
+     *             declinedSubmissionsCount: int,
+     *             reviewAttemptsCount: int,
+     *             undatedReviewAttemptsCount: int,
+     *             undatedReviewAttemptsAmountTotal: string,
+     *             heldOrUnconvertedPaymentRowsCount: int,
+     *             heldOrUnconvertedSignedResidualAmount: string,
+     *             explicitlyExcludedRowsCount: int,
+     *             explicitlyExcludedSignedAmount: string,
+     *             hasNegativeResidual: bool,
      *         }>,
      *     },
      * }
@@ -973,10 +1245,92 @@ class LegacyReconciliationReportBuilder
         $unconvertedAmount = '0.00';
         $blockedAmount = '0.00';
 
+        /** @var array<string, array{
+         *     sourceRowCount: int,
+         *     sourceSignedTotalAmount: string,
+         *     sourceHasNegativeAmount: bool,
+         *     heldOrUnconvertedPaymentRowsCount: int,
+         *     heldOrUnconvertedSignedResidualAmount: string,
+         *     explicitlyExcludedRowsCount: int,
+         *     explicitlyExcludedSignedAmount: string,
+         *     hasNegativeResidual: bool,
+         * }> $paymentResidualsByCollection */
+        $paymentResidualsByCollection = [];
+
+        foreach ([
+            LegacySourceCollection::UserPayments,
+            LegacySourceCollection::UserPaymentsArchive2024,
+            LegacySourceCollection::UserBalance,
+        ] as $paymentCollection) {
+            $paymentResidualsByCollection[$paymentCollection->value] = [
+                'sourceRowCount' => 0,
+                'sourceSignedTotalAmount' => '0.00',
+                'sourceHasNegativeAmount' => false,
+                'heldOrUnconvertedPaymentRowsCount' => 0,
+                'heldOrUnconvertedSignedResidualAmount' => '0.00',
+                'explicitlyExcludedRowsCount' => 0,
+                'explicitlyExcludedSignedAmount' => '0.00',
+                'hasNegativeResidual' => false,
+            ];
+        }
+
+        $paymentResolvedKeys = $operationalIndex['paymentResolvedKeys'];
+
         foreach ($stagedRecords as $record) {
             $stagedTotalCount++;
-            $provenanceKey = $record->legacy_source_collection->value.'::'.$record->legacy_source_record_ref;
+            $collectionKey = $record->legacy_source_collection->value;
+            $provenanceKey = $collectionKey.'::'.$record->legacy_source_record_ref;
             $state = $recordStates[$provenanceKey];
+
+            if (isset($paymentResidualsByCollection[$collectionKey])) {
+                $bucket = $paymentResidualsByCollection[$collectionKey];
+                $bucket['sourceRowCount']++;
+
+                $recordAmount = $record->recorded_amount;
+                $recordAmountString = $recordAmount?->toDecimalString();
+
+                if ($recordAmount !== null && $recordAmountString !== null) {
+                    $bucket['sourceSignedTotalAmount'] = $this->addDecimalStrings(
+                        $bucket['sourceSignedTotalAmount'],
+                        $recordAmountString,
+                    );
+
+                    if ($recordAmount->isNegative()) {
+                        $bucket['sourceHasNegativeAmount'] = true;
+                    }
+                }
+
+                if (! isset($paymentResolvedKeys[$provenanceKey])) {
+                    $isExcluded = $state['inventoryBucket'] === 'explicitly_excluded'
+                        || ($record->raw_payload['explicitly_excluded'] ?? false) === true;
+
+                    if ($isExcluded) {
+                        $bucket['explicitlyExcludedRowsCount']++;
+
+                        if ($recordAmountString !== null) {
+                            $bucket['explicitlyExcludedSignedAmount'] = $this->addDecimalStrings(
+                                $bucket['explicitlyExcludedSignedAmount'],
+                                $recordAmountString,
+                            );
+                        }
+                    } else {
+                        $bucket['heldOrUnconvertedPaymentRowsCount']++;
+
+                        if ($recordAmount !== null && $recordAmountString !== null) {
+                            $bucket['heldOrUnconvertedSignedResidualAmount'] = $this->addDecimalStrings(
+                                $bucket['heldOrUnconvertedSignedResidualAmount'],
+                                $recordAmountString,
+                            );
+
+                            if ($recordAmount->isNegative()) {
+                                $bucket['hasNegativeResidual'] = true;
+                            }
+                        }
+                    }
+                }
+
+                $paymentResidualsByCollection[$collectionKey] = $bucket;
+            }
 
             if ($record->conversion_state === LegacyConversionState::Converted) {
                 $stagedMarkedConvertedCount++;
@@ -1015,6 +1369,48 @@ class LegacyReconciliationReportBuilder
             if ($record->recorded_amount !== null) {
                 $unconvertedAmount = $this->addDecimalStrings($unconvertedAmount, $record->recorded_amount->toDecimalString());
             }
+        }
+
+        $paymentsBySourceCollection = [];
+
+        foreach ([
+            LegacySourceCollection::UserPayments,
+            LegacySourceCollection::UserPaymentsArchive2024,
+            LegacySourceCollection::UserBalance,
+        ] as $paymentCollection) {
+            $key = $paymentCollection->value;
+            $residual = $paymentResidualsByCollection[$key];
+            $stats = $operationalIndex['paymentStatsByCollection'][$key];
+
+            $paymentsBySourceCollection[] = [
+                'collection' => $key,
+                'label' => $paymentCollection->inventoryLabel(),
+                'isArchiveCollection' => $paymentCollection->isArchiveFinanceCollection(),
+                'sourceRowCount' => $residual['sourceRowCount'],
+                'sourceSignedTotalAmount' => $residual['sourceSignedTotalAmount'],
+                'sourceHasNegativeAmount' => $residual['sourceHasNegativeAmount']
+                    || $this->isNegativeDecimalString($residual['sourceSignedTotalAmount']),
+                'confirmedPaymentsCount' => $stats['confirmedPaymentsCount'],
+                'confirmedPaymentsTotalAmount' => $stats['confirmedPaymentsTotalAmount'],
+                'datedConfirmedPaymentsCount' => $stats['datedConfirmedPaymentsCount'],
+                'datedConfirmedPaymentsTotalAmount' => $stats['datedConfirmedPaymentsTotalAmount'],
+                'undatedConfirmedPaymentsCount' => $stats['undatedConfirmedPaymentsCount'],
+                'undatedConfirmedPaymentsTotalAmount' => $stats['undatedConfirmedPaymentsTotalAmount'],
+                'allocatedObligationsCount' => $stats['allocatedObligationsCount'],
+                'allocatedAmountTotal' => $stats['allocatedAmountTotal'],
+                'awaitingReviewSubmissionsCount' => $stats['awaitingReviewSubmissionsCount'],
+                'awaitingReviewAmountTotal' => $stats['awaitingReviewAmountTotal'],
+                'declinedSubmissionsCount' => $stats['declinedSubmissionsCount'],
+                'reviewAttemptsCount' => $stats['reviewAttemptsCount'],
+                'undatedReviewAttemptsCount' => $stats['undatedReviewAttemptsCount'],
+                'undatedReviewAttemptsAmountTotal' => $stats['undatedReviewAttemptsAmountTotal'],
+                'heldOrUnconvertedPaymentRowsCount' => $residual['heldOrUnconvertedPaymentRowsCount'],
+                'heldOrUnconvertedSignedResidualAmount' => $residual['heldOrUnconvertedSignedResidualAmount'],
+                'explicitlyExcludedRowsCount' => $residual['explicitlyExcludedRowsCount'],
+                'explicitlyExcludedSignedAmount' => $residual['explicitlyExcludedSignedAmount'],
+                'hasNegativeResidual' => $residual['hasNegativeResidual']
+                    || $this->isNegativeDecimalString($residual['heldOrUnconvertedSignedResidualAmount']),
+            ];
         }
 
         $isStageOnly = $convertedCount === 0
@@ -1058,11 +1454,15 @@ class LegacyReconciliationReportBuilder
                 'membersCount' => $membersCount,
                 'obligationsCount' => $obligationsCount,
                 'paymentSubmissionsCount' => $paymentSubmissionsCount,
+                'paymentReviewAttemptsCount' => $operationalIndex['paymentReviewAttemptsCount'],
                 'confirmedPaymentsCount' => $confirmedPaymentsCount,
+                'paymentAllocationsCount' => $operationalIndex['paymentAllocationsCount'],
                 'totalMatchedOperationalRows' => $membersCount + $obligationsCount + $paymentSubmissionsCount + $confirmedPaymentsCount,
                 'obligationsTotalAmount' => $operationalIndex['obligationsTotalAmount'],
                 'confirmedPaymentsTotalAmount' => $operationalIndex['confirmedPaymentsTotalAmount'],
+                'paymentAllocationsTotalAmount' => $operationalIndex['paymentAllocationsTotalAmount'],
                 'obligationsByProvenanceSource' => $operationalIndex['obligationsByProvenanceSource'],
+                'paymentsBySourceCollection' => $paymentsBySourceCollection,
             ],
         ];
     }
@@ -1520,10 +1920,13 @@ class LegacyReconciliationReportBuilder
      *         membersCount: int,
      *         obligationsCount: int,
      *         paymentSubmissionsCount: int,
+     *         paymentReviewAttemptsCount: int,
      *         confirmedPaymentsCount: int,
+     *         paymentAllocationsCount: int,
      *         totalMatchedOperationalRows: int,
      *         obligationsTotalAmount: string,
      *         confirmedPaymentsTotalAmount: string,
+     *         paymentAllocationsTotalAmount: string,
      *         obligationsByProvenanceSource: list<array{
      *             source: string,
      *             label: string,
@@ -1534,6 +1937,33 @@ class LegacyReconciliationReportBuilder
      *             undatedCount: int,
      *             undatedTotalAmount: string,
      *             hasNegativeAmount: bool,
+     *         }>,
+     *         paymentsBySourceCollection: list<array{
+     *             collection: string,
+     *             label: string,
+     *             isArchiveCollection: bool,
+     *             sourceRowCount: int,
+     *             sourceSignedTotalAmount: string,
+     *             sourceHasNegativeAmount: bool,
+     *             confirmedPaymentsCount: int,
+     *             confirmedPaymentsTotalAmount: string,
+     *             datedConfirmedPaymentsCount: int,
+     *             datedConfirmedPaymentsTotalAmount: string,
+     *             undatedConfirmedPaymentsCount: int,
+     *             undatedConfirmedPaymentsTotalAmount: string,
+     *             allocatedObligationsCount: int,
+     *             allocatedAmountTotal: string,
+     *             awaitingReviewSubmissionsCount: int,
+     *             awaitingReviewAmountTotal: string,
+     *             declinedSubmissionsCount: int,
+     *             reviewAttemptsCount: int,
+     *             undatedReviewAttemptsCount: int,
+     *             undatedReviewAttemptsAmountTotal: string,
+     *             heldOrUnconvertedPaymentRowsCount: int,
+     *             heldOrUnconvertedSignedResidualAmount: string,
+     *             explicitlyExcludedRowsCount: int,
+     *             explicitlyExcludedSignedAmount: string,
+     *             hasNegativeResidual: bool,
      *         }>,
      *     },
      * }  $conversionCompleteness

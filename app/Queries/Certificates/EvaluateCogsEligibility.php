@@ -757,6 +757,9 @@ class EvaluateCogsEligibility
                     $attempt instanceof PaymentReviewAttempt
                     && ($attempt->decision !== PaymentReviewDecision::Approved || $attempt->proof_file_missing)
                 ) || (
+                    $attempt === null
+                    && $confirmedPayment->legacy_source_dataset !== null
+                ) || (
                     $confirmedPayment->approved_by_user_id === null
                     && $confirmedPayment->legacy_source_dataset === null
                 );
