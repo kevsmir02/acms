@@ -2,8 +2,8 @@
 
 namespace App\Actions\Accounts;
 
-use App\Enums\AccountContactChannelOwnership;
 use App\Enums\AccountVerificationDecisionStatus;
+use App\Enums\AccountVerificationHandlingMode;
 use App\Enums\AccountVerificationPurpose;
 use App\Models\AccountHandoffToken;
 use App\Models\AccountVerificationDecision;
@@ -45,7 +45,7 @@ class RedeemAccountActivationToken
 
         $gateGuard = $this->gateGuard;
 
-        /** @var array{user: User, member_id: int, decision_id: int, is_synthetic: bool} $outcome */
+        /** @var array{user: User, member_id: int, decision_id: int, is_synthetic: bool, handling_mode: string} $outcome */
         $outcome = DB::transaction(static function () use ($lookup, $tokenHash, $password, $gateGuard): array {
             $member = Member::query()
                 ->whereKey($lookup->member_id)
@@ -93,7 +93,7 @@ class RedeemAccountActivationToken
                 || ! $decision->isActiveForPurpose(AccountVerificationPurpose::AccountActivation, $now)
                 || $token->purpose !== AccountVerificationPurpose::AccountActivation
                 || ! $token->permitted_use->allowsPasswordSetup()
-                || $decision->channel_ownership !== AccountContactChannelOwnership::VerifiedMemberOwned
+                || ! $decision->isChannelValidForHandlingMode()
                 || $decision->status !== AccountVerificationDecisionStatus::Approved
                 || $token->member_id !== $decision->member_id
                 || $decision->member_id !== $member->id
@@ -133,13 +133,25 @@ class RedeemAccountActivationToken
                 throw InvalidAccountActivationTokenException::generic();
             }
 
+            if (
+                $decision->handling_mode === AccountVerificationHandlingMode::Assisted
+                && $existingAccount !== null
+                && $existingAccount->hasAnyStaffPermission()
+            ) {
+                throw InvalidAccountActivationTokenException::generic();
+            }
+
             MemberPasswordPolicy::assertIndependentOfMemberIdentifiers($password, $member);
+
+            $emailVerifiedAt = $decision->handling_mode === AccountVerificationHandlingMode::SelfService
+                ? $now
+                : null;
 
             if ($existingAccount !== null) {
                 $existingAccount->update([
                     'email' => $decision->target_email,
                     'password' => $password,
-                    'email_verified_at' => $now,
+                    'email_verified_at' => $emailVerifiedAt,
                     'activated_at' => $now,
                     'remember_token' => Str::random(60),
                 ]);
@@ -149,7 +161,7 @@ class RedeemAccountActivationToken
                 $activatedUser = User::query()->create([
                     'email' => $decision->target_email,
                     'password' => $password,
-                    'email_verified_at' => $now,
+                    'email_verified_at' => $emailVerifiedAt,
                     'activated_at' => $now,
                     'member_id' => $member->id,
                 ]);
@@ -171,6 +183,7 @@ class RedeemAccountActivationToken
                 'member_id' => $member->id,
                 'decision_id' => $decision->id,
                 'is_synthetic' => $decision->is_synthetic,
+                'handling_mode' => $decision->handling_mode->value,
             ];
         });
 
@@ -179,6 +192,7 @@ class RedeemAccountActivationToken
             'user_id' => $outcome['user']->id,
             'decision_id' => $outcome['decision_id'],
             'is_synthetic' => $outcome['is_synthetic'],
+            'handling_mode' => $outcome['handling_mode'],
         ]);
 
         return $outcome['user'];

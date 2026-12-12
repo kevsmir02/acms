@@ -2,8 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Enums\AccountAssistedVerificationMethod;
+use App\Enums\AccountChannelFailureReason;
 use App\Enums\AccountContactChannelOwnership;
 use App\Enums\AccountVerificationDecisionStatus;
+use App\Enums\AccountVerificationHandlingMode;
 use App\Enums\AccountVerificationPermittedUse;
 use App\Enums\AccountVerificationPurpose;
 use App\Models\AccountVerificationDecision;
@@ -26,10 +29,14 @@ class AccountVerificationDecisionFactory extends Factory
             'actor_user_id' => User::factory(),
             'purpose' => AccountVerificationPurpose::AccountActivation,
             'permitted_use' => AccountVerificationPermittedUse::SinglePasswordSetup,
+            'handling_mode' => AccountVerificationHandlingMode::SelfService,
             'target_email' => strtolower(fake()->unique()->safeEmail()),
             'channel_ownership' => AccountContactChannelOwnership::VerifiedMemberOwned,
+            'channel_failure_reason' => null,
+            'verification_method' => null,
             'status' => AccountVerificationDecisionStatus::Approved,
             'evidence_reference' => 'SYN-VERIFY-'.fake()->numerify('2026-####'),
+            'evidence_verified_at' => null,
             'is_synthetic' => true,
             'max_uses' => 1,
             'uses_count' => 0,
@@ -72,6 +79,22 @@ class AccountVerificationDecisionFactory extends Factory
         return $this->state(fn (): array => [
             'decided_at' => $decidedAt,
             'expires_at' => $decidedAt->addHour(),
+        ]);
+    }
+
+    public function assisted(
+        AccountChannelFailureReason $channelFailureReason = AccountChannelFailureReason::MissingEmail,
+        AccountAssistedVerificationMethod $verificationMethod = AccountAssistedVerificationMethod::InPersonIdAndRosterMatch,
+        ?CarbonImmutable $evidenceVerifiedAt = null,
+    ): static {
+        $verifiedAt = $evidenceVerifiedAt ?? CarbonImmutable::now('UTC')->subMinutes(5);
+
+        return $this->state(fn (): array => [
+            'handling_mode' => AccountVerificationHandlingMode::Assisted,
+            'channel_ownership' => $channelFailureReason->channelOwnership(),
+            'channel_failure_reason' => $channelFailureReason,
+            'verification_method' => $verificationMethod,
+            'evidence_verified_at' => $verifiedAt,
         ]);
     }
 

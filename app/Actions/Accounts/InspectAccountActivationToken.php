@@ -2,8 +2,8 @@
 
 namespace App\Actions\Accounts;
 
-use App\Enums\AccountContactChannelOwnership;
 use App\Enums\AccountVerificationDecisionStatus;
+use App\Enums\AccountVerificationHandlingMode;
 use App\Enums\AccountVerificationPurpose;
 use App\Models\AccountHandoffToken;
 use App\Models\AccountVerificationDecision;
@@ -26,6 +26,7 @@ class InspectAccountActivationToken
      *     verifiedEmail: string|null,
      *     expiresAt: string|null,
      *     isSynthetic: bool,
+     *     handlingMode: string|null,
      * }
      */
     public function execute(string $rawToken): array
@@ -73,7 +74,7 @@ class InspectAccountActivationToken
             || ! $decision->isActiveForPurpose(AccountVerificationPurpose::AccountActivation, $now)
             || $token->purpose !== AccountVerificationPurpose::AccountActivation
             || ! $token->permitted_use->allowsPasswordSetup()
-            || $decision->channel_ownership !== AccountContactChannelOwnership::VerifiedMemberOwned
+            || ! $decision->isChannelValidForHandlingMode()
             || $decision->status !== AccountVerificationDecisionStatus::Approved
             || $token->member_id !== $decision->member_id
             || $token->target_email !== $decision->target_email
@@ -84,6 +85,14 @@ class InspectAccountActivationToken
         $existingAccount = User::query()->where('member_id', $member->id)->first();
 
         if ($existingAccount !== null && $existingAccount->isActivated()) {
+            return $this->invalid();
+        }
+
+        if (
+            $decision->handling_mode === AccountVerificationHandlingMode::Assisted
+            && $existingAccount !== null
+            && $existingAccount->hasAnyStaffPermission()
+        ) {
             return $this->invalid();
         }
 
@@ -113,6 +122,7 @@ class InspectAccountActivationToken
             'verifiedEmail' => $decision->target_email,
             'expiresAt' => $token->expires_at->toIso8601String(),
             'isSynthetic' => $decision->is_synthetic,
+            'handlingMode' => $decision->handling_mode->value,
         ];
     }
 
@@ -122,6 +132,7 @@ class InspectAccountActivationToken
      *     verifiedEmail: null,
      *     expiresAt: null,
      *     isSynthetic: false,
+     *     handlingMode: null,
      * }
      */
     private function invalid(): array
@@ -131,6 +142,7 @@ class InspectAccountActivationToken
             'verifiedEmail' => null,
             'expiresAt' => null,
             'isSynthetic' => false,
+            'handlingMode' => null,
         ];
     }
 }

@@ -5,6 +5,7 @@ import { DetailField } from '@/components/detail-field';
 import { ObligationList } from '@/components/obligation-list';
 import { MemberAccountActivationCard } from '@/components/staff/member-account-activation-card';
 import { MemberAccountRecoveryCard } from '@/components/staff/member-account-recovery-card';
+import { MemberAssistedAccountAccessCard } from '@/components/staff/member-assisted-account-access-card';
 import { MemberStandingBadge, StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +45,7 @@ import type {
     AccountActivationState,
     AccountProvisioningState,
     AccountRecoveryState,
+    AssistedAccountAccessState,
     MemberAdminEventSummary,
     StaffMemberDetail,
 } from '@/types/member';
@@ -53,6 +55,7 @@ interface StaffMemberDetailPageProps {
     accountProvisioning: AccountProvisioningState | null;
     accountActivation: AccountActivationState | null;
     accountRecovery?: AccountRecoveryState | null;
+    assistedAccountAccess?: AssistedAccountAccessState | null;
     obligations: ObligationItem[];
     obligationManagement: MemberObligationManagementProps | null;
     adminEvents?: MemberAdminEventSummary[];
@@ -101,6 +104,8 @@ function formatAuditFieldLabel(field: string): string {
         sign_in_account: 'Sign-in account',
         account_activation: 'Account activation',
         account_recovery: 'Account recovery',
+        assisted_account_activation: 'Assisted account activation',
+        assisted_account_recovery: 'Assisted account recovery',
     };
 
     return labels[field] ?? field;
@@ -141,6 +146,7 @@ export default function StaffMemberDetailPage({
     accountProvisioning,
     accountActivation,
     accountRecovery = null,
+    assistedAccountAccess = null,
     obligations,
     obligationManagement,
     adminEvents = [],
@@ -704,6 +710,14 @@ export default function StaffMemberDetailPage({
                 <MemberAccountRecoveryCard
                     memberId={member.id}
                     accountRecovery={accountRecovery}
+                />
+            ) : null}
+
+            {assistedAccountAccess !== null ? (
+                <MemberAssistedAccountAccessCard
+                    memberId={member.id}
+                    memberFullName={member.fullName}
+                    assistedAccountAccess={assistedAccountAccess}
                 />
             ) : null}
 

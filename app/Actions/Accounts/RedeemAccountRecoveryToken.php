@@ -2,8 +2,8 @@
 
 namespace App\Actions\Accounts;
 
-use App\Enums\AccountContactChannelOwnership;
 use App\Enums\AccountVerificationDecisionStatus;
+use App\Enums\AccountVerificationHandlingMode;
 use App\Enums\AccountVerificationPurpose;
 use App\Models\AccountHandoffToken;
 use App\Models\AccountVerificationDecision;
@@ -45,7 +45,7 @@ class RedeemAccountRecoveryToken
 
         $gateGuard = $this->gateGuard;
 
-        /** @var array{user: User, member_id: int, decision_id: int, is_synthetic: bool, invalidated_sessions_count: int} $outcome */
+        /** @var array{user: User, member_id: int, decision_id: int, is_synthetic: bool, handling_mode: string, invalidated_sessions_count: int} $outcome */
         $outcome = DB::transaction(static function () use ($lookup, $tokenHash, $password, $gateGuard): array {
             $member = Member::query()
                 ->whereKey($lookup->member_id)
@@ -93,7 +93,7 @@ class RedeemAccountRecoveryToken
                 || ! $decision->isActiveForPurpose(AccountVerificationPurpose::AccountRecovery, $now)
                 || $token->purpose !== AccountVerificationPurpose::AccountRecovery
                 || ! $token->permitted_use->allowsPasswordReset()
-                || $decision->channel_ownership !== AccountContactChannelOwnership::VerifiedMemberOwned
+                || ! $decision->isChannelValidForHandlingMode()
                 || $decision->status !== AccountVerificationDecisionStatus::Approved
                 || $token->member_id !== $decision->member_id
                 || $decision->member_id !== $member->id
@@ -117,13 +117,15 @@ class RedeemAccountRecoveryToken
                 throw InvalidAccountRecoveryTokenException::generic();
             }
 
-            $emailSharedWithOtherMember = Member::query()
-                ->whereRaw('LOWER(BTRIM(contact_email)) = ?', [$decision->target_email])
-                ->where('id', '!=', $member->id)
-                ->exists();
+            if ($decision->handling_mode === AccountVerificationHandlingMode::SelfService) {
+                $emailSharedWithOtherMember = Member::query()
+                    ->whereRaw('LOWER(BTRIM(contact_email)) = ?', [$decision->target_email])
+                    ->where('id', '!=', $member->id)
+                    ->exists();
 
-            if ($emailSharedWithOtherMember) {
-                throw InvalidAccountRecoveryTokenException::generic();
+                if ($emailSharedWithOtherMember) {
+                    throw InvalidAccountRecoveryTokenException::generic();
+                }
             }
 
             $emailOwnedByOtherUser = User::query()
@@ -166,6 +168,7 @@ class RedeemAccountRecoveryToken
                 'member_id' => $member->id,
                 'decision_id' => $decision->id,
                 'is_synthetic' => $decision->is_synthetic,
+                'handling_mode' => $decision->handling_mode->value,
                 'invalidated_sessions_count' => $invalidatedSessionsCount,
             ];
         });
@@ -175,6 +178,7 @@ class RedeemAccountRecoveryToken
             'user_id' => $outcome['user']->id,
             'decision_id' => $outcome['decision_id'],
             'is_synthetic' => $outcome['is_synthetic'],
+            'handling_mode' => $outcome['handling_mode'],
             'invalidated_sessions_count' => $outcome['invalidated_sessions_count'],
         ]);
 
