@@ -141,7 +141,11 @@ class MonthlyOutstandingObligationsQuery
                 'paymentAllocation:id,obligation_id,confirmed_payment_id',
                 'paymentSubmissions' => static function ($query): void {
                     $query->orderByDesc('payment_submissions.id')
-                        ->with('currentAttempt');
+                        ->with([
+                            'currentAttempt',
+                            'confirmedPayment.allocationCorrections:id,confirmed_payment_id',
+                            'confirmedPaymentTransfer.confirmedPayment.allocationCorrections:id,confirmed_payment_id',
+                        ]);
                 },
             ])
             ->where('status', ObligationStatus::Active->value)
@@ -151,7 +155,9 @@ class MonthlyOutstandingObligationsQuery
             ->where('assigned_at', '<', $period->endsAtExclusiveUtcIso())
             ->whereDoesntHave('paymentAllocation')
             ->whereDoesntHave('paymentSubmissions', static function ($query): void {
-                $query->where('payment_submissions.status', PaymentSubmissionStatus::Confirmed->value);
+                $query->where('payment_submissions.status', PaymentSubmissionStatus::Confirmed->value)
+                    ->whereDoesntHave('confirmedPayment.allocationCorrections')
+                    ->whereDoesntHave('confirmedPaymentTransfer.confirmedPayment.allocationCorrections');
             })
             ->orderBy('assigned_at')
             ->orderBy('id')
@@ -297,7 +303,11 @@ class MonthlyOutstandingObligationsQuery
             ->with([
                 'paymentAllocation:id,obligation_id,confirmed_payment_id',
                 'paymentSubmissions' => static function ($query): void {
-                    $query->orderByDesc('payment_submissions.id');
+                    $query->orderByDesc('payment_submissions.id')
+                        ->with([
+                            'confirmedPayment.allocationCorrections:id,confirmed_payment_id',
+                            'confirmedPaymentTransfer.confirmedPayment.allocationCorrections:id,confirmed_payment_id',
+                        ]);
                 },
             ])
             ->where('status', ObligationStatus::Active->value)
@@ -307,7 +317,9 @@ class MonthlyOutstandingObligationsQuery
             })
             ->whereDoesntHave('paymentAllocation')
             ->whereDoesntHave('paymentSubmissions', static function ($query): void {
-                $query->where('payment_submissions.status', PaymentSubmissionStatus::Confirmed->value);
+                $query->where('payment_submissions.status', PaymentSubmissionStatus::Confirmed->value)
+                    ->whereDoesntHave('confirmedPayment.allocationCorrections')
+                    ->whereDoesntHave('confirmedPaymentTransfer.confirmedPayment.allocationCorrections');
             })
             ->orderBy('id')
             ->get(['id', 'status', 'amount_owed', 'assigned_at', 'assigned_date_unknown', 'provenance_source']);

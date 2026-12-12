@@ -396,7 +396,7 @@ export default function StaffWorkspaceLayout({
     }
 
     const financeItems: SidebarNavItem[] = [];
-    if (account?.canVerifyPayments) {
+    if (account?.canVerifyPayments || account?.canCorrectPaidAllocations) {
         financeItems.push({
             label: 'Payment Verification',
             href: staffVerificationsIndex.url(),

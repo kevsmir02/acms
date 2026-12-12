@@ -12,6 +12,7 @@ export interface AuthAccount {
     canManageFinanceSchedules: boolean;
     canManageFinanceAssessments: boolean;
     canVerifyPayments: boolean;
+    canCorrectPaidAllocations: boolean;
     canSubmitPaymentsOnBehalf: boolean;
     canViewFinancialReports: boolean;
     canViewMigrationReconciliation: boolean;

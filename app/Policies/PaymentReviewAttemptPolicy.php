@@ -12,6 +12,7 @@ class PaymentReviewAttemptPolicy
     {
         if (
             $user->hasPermission(Permission::VerifyPayments)
+            || $user->hasPermission(Permission::CorrectPaidAllocations)
             || $user->hasPermission(Permission::SubmitPaymentsOnBehalf)
         ) {
             return true;

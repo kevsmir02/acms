@@ -12,6 +12,7 @@ enum Permission: string
     case ManageFinanceSchedules = 'finance.schedules.manage';
     case ManageFinanceAssessments = 'finance.assessments.manage';
     case VerifyPayments = 'finance.payments.verify';
+    case CorrectPaidAllocations = 'finance.payments.correct_allocations';
     case SubmitPaymentsOnBehalf = 'finance.payments.submit_on_behalf';
     case ViewFinancialReports = 'finance.reports.view';
     case ViewMigrationReconciliation = 'migration.reconciliation.view';

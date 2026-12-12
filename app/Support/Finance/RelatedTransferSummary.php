@@ -281,7 +281,10 @@ class RelatedTransferSummary
         $targetLookup = array_fill_keys($targetIds, true);
 
         foreach ($memberSubmissions as $other) {
-            if ($other->status === PaymentSubmissionStatus::Confirmed) {
+            if (
+                $other->status === PaymentSubmissionStatus::Confirmed
+                && ! $other->hasReallocatedConfirmedPayment()
+            ) {
                 foreach ($other->obligationLinks as $link) {
                     if (isset($targetLookup[$link->obligation_id])) {
                         return [
