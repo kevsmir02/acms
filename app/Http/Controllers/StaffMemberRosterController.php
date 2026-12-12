@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ObligationProvenanceSource;
 use App\Enums\Permission;
 use App\Enums\SocietyDesignation;
+use App\Http\Presenters\AccountActivationPresenter;
 use App\Http\Presenters\BalanceDefinitionPresenter;
 use App\Http\Presenters\FeeSchedulePresenter;
 use App\Http\Presenters\MemberPresenter;
@@ -15,6 +16,7 @@ use App\Models\FeeSchedule;
 use App\Models\Member;
 use App\Models\MembershipClassification;
 use App\Models\Obligation;
+use App\Support\Accounts\AccountActivationGateGuard;
 use App\Support\SyntheticFixtures\SyntheticAccountProvisioningGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -146,6 +148,7 @@ class StaffMemberRosterController
         Request $request,
         string $member,
         SyntheticAccountProvisioningGuard $accountProvisioningGuard,
+        AccountActivationGateGuard $accountActivationGateGuard,
     ): Response {
         $user = $request->user();
 
@@ -193,6 +196,10 @@ class StaffMemberRosterController
             ]
             : null;
 
+        $accountActivation = $user->hasPermission(Permission::ProvisionAccounts)
+            ? AccountActivationPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
+            : null;
+
         $obligations = $record->obligations()
             ->with([
                 'member.classification:id,name',
@@ -231,6 +238,7 @@ class StaffMemberRosterController
         return Inertia::render('staff/members/show', [
             'member' => MemberPresenter::staffDetail($record),
             'accountProvisioning' => $accountProvisioning,
+            'accountActivation' => $accountActivation,
             'obligations' => $obligations,
             'obligationManagement' => $obligationManagement,
             'rosterReturnQuery' => $rosterReturnQuery,
