@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ElectionCertificationHoldStatus;
 use App\Enums\ElectionPreparationStatus;
 use App\Enums\ElectionVoterRollVersionStatus;
 use App\Enums\ElectionVotingStatus;
@@ -134,6 +135,35 @@ class Election extends Model
     public function ballots(): HasMany
     {
         return $this->hasMany(ElectionBallot::class, 'election_id');
+    }
+
+    /** @return HasMany<CertifiedElectionResult, $this> */
+    public function certifiedResults(): HasMany
+    {
+        return $this->hasMany(CertifiedElectionResult::class, 'election_id')
+            ->orderByDesc('version_number');
+    }
+
+    /** @return HasOne<CertifiedElectionResult, $this> */
+    public function currentCertifiedResult(): HasOne
+    {
+        return $this->hasOne(CertifiedElectionResult::class, 'election_id')
+            ->where('is_current', true);
+    }
+
+    /** @return HasMany<ElectionCertificationHold, $this> */
+    public function certificationHolds(): HasMany
+    {
+        return $this->hasMany(ElectionCertificationHold::class, 'election_id')
+            ->orderByDesc('opened_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return HasMany<ElectionCertificationHold, $this> */
+    public function openCertificationHolds(): HasMany
+    {
+        return $this->hasMany(ElectionCertificationHold::class, 'election_id')
+            ->where('status', ElectionCertificationHoldStatus::Open->value);
     }
 
     /** @return BelongsTo<User, $this> */

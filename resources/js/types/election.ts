@@ -304,6 +304,7 @@ export interface StaffElectionShowProps {
     canOpenCountsFiling: boolean;
     canCertifyResults: boolean;
     hasCertificationPermission: boolean;
+    certificationSummary: ElectionCertificationSummary;
     voterRollSummary: ElectionVoterRollSummary;
     memberOptions: MemberComboboxOption[];
     liveVotingClearance: ElectionLiveVotingClearance;
@@ -584,5 +585,169 @@ export interface StaffElectionCountsReportProps {
     tally: ElectionAggregateTallySummary | null;
     positions: ElectionPositionTallyGroup[];
     governance: ElectionReportGovernance;
+    liveVotingClearance: ElectionLiveVotingClearance;
+}
+
+export type ElectionCertificationHoldTypeValue =
+    | 'unresolved_tie'
+    | 'protest'
+    | 'recount_pending';
+
+export type ElectionCertificationHoldStatusValue = 'open' | 'resolved';
+
+export interface ElectionCertificationSummary {
+    currentResultId: string | null;
+    currentVersionNumber: number | null;
+    certificationDateLocal: string | null;
+    authorityReference: string | null;
+    totalVersionsCount: number;
+    openHoldsCount: number;
+}
+
+export interface ElectionCertificationGovernance extends ElectionReportGovernance {
+    externalPublicationNotice: string;
+}
+
+export interface ElectionCertificationReadiness {
+    isPrepared: boolean;
+    isWindowClosed: boolean;
+    hasAuthoritativeRoll: boolean;
+    openHoldsCount: number;
+    unresolvedTiesCount: number;
+    canCertifyInitial: boolean;
+    canSupersedeCurrent: boolean;
+    blockingReasons: string[];
+}
+
+export interface ElectionCertificationTurnoutBasis {
+    acceptedBallotsCount: number;
+    admittedDenominatorCount: number;
+    heldUnresolvedExcludedCount: number;
+    removedExcludedCount: number;
+    turnoutPercent: number | null;
+    turnoutPercentDisplay: string;
+    turnoutFormulaBasis: string;
+    abstentionAllowed: boolean;
+    abstentionBallotsCount: number | null;
+    ballotsWithSelectionsCount: number;
+    totalSelectionsCastCount: number;
+}
+
+export interface ElectionCertifiedPositionSnapshot extends ElectionPositionTallyGroup {
+    tieDetected: boolean;
+    tiedCutoffVoteCount: number | null;
+}
+
+export interface ElectionDetectedTie {
+    positionId: string;
+    positionTitle: string;
+    seatCount: number;
+    tiedCutoffVoteCount: number;
+    tiedCandidateIds: string[];
+    tiedCandidateNames: string[];
+    isAdjudicated: boolean;
+}
+
+export interface ElectionCertificationPreview {
+    turnoutBasis: ElectionCertificationTurnoutBasis;
+    positions: ElectionCertifiedPositionSnapshot[];
+    detectedTies: ElectionDetectedTie[];
+}
+
+export interface ElectionCertificationHoldDetail {
+    id: string;
+    holdType: ElectionCertificationHoldTypeValue;
+    holdTypeLabel: string;
+    status: ElectionCertificationHoldStatusValue;
+    statusLabel: string;
+    positionId: string | null;
+    positionTitle: string | null;
+    title: string;
+    summary: string;
+    authorityReference: string;
+    openedAt: string;
+    openedAtManila: string;
+    openedByEmail: string | null;
+    resolvedAt: string | null;
+    resolvedAtManila: string | null;
+    resolvedByEmail: string | null;
+    adjudicationAuthorityReference: string | null;
+    adjudicationDisposition: string | null;
+}
+
+export interface ElectionResolvedHoldSnapshot {
+    holdId: string;
+    holdType: string;
+    holdTypeLabel: string;
+    positionId: string | null;
+    title: string;
+    authorityReference: string;
+    adjudicationAuthorityReference: string;
+    adjudicationDisposition: string;
+    resolvedAt: string | null;
+}
+
+export interface CertifiedElectionResultDetail {
+    id: string;
+    versionNumber: number;
+    isCurrent: boolean;
+    supersedesResultId: string | null;
+    supersedesVersionNumber: number | null;
+    supersededByResultId: string | null;
+    supersededByVersionNumber: number | null;
+    supersededAt: string | null;
+    supersededAtManila: string | null;
+    authoritativeRollVersionId: string;
+    authoritativeRollVersionNumber: number;
+    authoritativeRollListSource: string;
+    authoritativeRollAuthorityReference: string;
+    authoritativeRollFrozenAt: string | null;
+    authorityReference: string;
+    certificationNotes: string | null;
+    supersessionAuthorityReference: string | null;
+    supersessionReason: string | null;
+    certifiedByEmail: string | null;
+    certifiedAt: string;
+    certifiedAtManila: string;
+    certificationDateLocal: string;
+    snapshotSha256: string;
+    integrityVerified: boolean;
+    turnoutBasis: ElectionCertificationTurnoutBasis;
+    positions: ElectionCertifiedPositionSnapshot[];
+    adjudication: {
+        externalAdjudicationApplied: boolean;
+        resolvedHolds: ElectionResolvedHoldSnapshot[];
+    };
+}
+
+export interface ElectionCertificationPositionOption {
+    id: string;
+    title: string;
+    seatCount: number;
+}
+
+export interface StaffElectionCertificationWorkspaceProps {
+    election: ElectionReportElectionMeta;
+    window: ElectionReportWindowMeta;
+    denominator: ElectionReportDenominator;
+    readiness: ElectionCertificationReadiness;
+    preview: ElectionCertificationPreview | null;
+    holds: ElectionCertificationHoldDetail[];
+    holdTypeOptions: VoterRollSelectOption[];
+    positionOptions: ElectionCertificationPositionOption[];
+    currentCertifiedResult: CertifiedElectionResultDetail | null;
+    certifiedResults: CertifiedElectionResultDetail[];
+    governance: ElectionCertificationGovernance;
+    liveVotingClearance: ElectionLiveVotingClearance;
+}
+
+export interface StaffElectionCertificationHandoffProps {
+    reportCode: string;
+    reportTitle: string;
+    election: ElectionReportElectionMeta;
+    window: ElectionReportWindowMeta;
+    denominator: ElectionReportDenominator;
+    certifiedResult: CertifiedElectionResultDetail;
+    governance: ElectionCertificationGovernance;
     liveVotingClearance: ElectionLiveVotingClearance;
 }
