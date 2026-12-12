@@ -29,4 +29,8 @@ enum Permission: string
     case ViewElections = 'elections.view';
     case ManageElectionSetup = 'elections.setup.manage';
     case ManageElectionVoterRoll = 'elections.voter_roll.manage';
+    case ViewElectionParticipation = 'elections.participation.view';
+    case ViewElectionCounts = 'elections.counts.view';
+    case ViewElectionInterimCounts = 'elections.counts.view_interim';
+    case CertifyElectionResults = 'elections.results.certify';
 }

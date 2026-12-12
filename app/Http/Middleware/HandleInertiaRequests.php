@@ -52,6 +52,10 @@ class HandleInertiaRequests extends Middleware
                     'canViewElections' => $user->hasPermission(Permission::ViewElections),
                     'canManageElectionSetup' => $user->hasPermission(Permission::ManageElectionSetup),
                     'canManageElectionVoterRoll' => $user->hasPermission(Permission::ManageElectionVoterRoll),
+                    'canViewElectionParticipation' => $user->hasPermission(Permission::ViewElectionParticipation),
+                    'canViewElectionCounts' => $user->hasPermission(Permission::ViewElectionCounts),
+                    'canViewElectionInterimCounts' => $user->hasPermission(Permission::ViewElectionInterimCounts),
+                    'canCertifyElectionResults' => $user->hasPermission(Permission::CertifyElectionResults),
                 ],
             ],
             'flash' => [

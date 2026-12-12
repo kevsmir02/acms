@@ -34,6 +34,11 @@ import {
     update as updateElection,
 } from '@/routes/staff/elections';
 import { store as storeCandidate } from '@/routes/staff/elections/candidates';
+import {
+    filing as showCountsFiling,
+    show as showCounts,
+} from '@/routes/staff/elections/counts';
+import { show as showParticipation } from '@/routes/staff/elections/participation';
 import { store as storePosition } from '@/routes/staff/elections/positions';
 import { show as showVoterRoll } from '@/routes/staff/elections/voter-roll';
 import type {
@@ -63,7 +68,13 @@ export default function StaffElectionShowPage({
     candidates,
     setupEvents,
     canManageSetup,
+    canViewVoterRoll,
     canManageVoterRoll,
+    canViewParticipation,
+    canViewCounts,
+    canViewInterimCounts,
+    canOpenCountsFiling,
+    hasCertificationPermission,
     voterRollSummary,
     memberOptions,
     liveVotingClearance,
@@ -266,18 +277,44 @@ export default function StaffElectionShowPage({
             ]}
             actions={
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                        asChild
-                        variant={canManageVoterRoll ? 'default' : 'outline'}
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
-                        <Link href={showVoterRoll.url(election.id)}>
-                            {canManageVoterRoll
-                                ? 'Manage Eligible Voter Roll'
-                                : 'View Eligible Voter Roll'}
-                        </Link>
-                    </Button>
+                    {canViewVoterRoll ? (
+                        <Button
+                            asChild
+                            variant={canManageVoterRoll ? 'default' : 'outline'}
+                            size="sm"
+                            className="min-h-11 lg:min-h-8"
+                        >
+                            <Link href={showVoterRoll.url(election.id)}>
+                                {canManageVoterRoll
+                                    ? 'Manage Eligible Voter Roll'
+                                    : 'View Eligible Voter Roll'}
+                            </Link>
+                        </Button>
+                    ) : null}
+                    {canViewParticipation ? (
+                        <Button
+                            asChild
+                            variant="default"
+                            size="sm"
+                            className="min-h-11 lg:min-h-8"
+                        >
+                            <Link href={showParticipation.url(election.id)}>
+                                Participation Report
+                            </Link>
+                        </Button>
+                    ) : null}
+                    {canViewCounts ? (
+                        <Button
+                            asChild
+                            variant="default"
+                            size="sm"
+                            className="min-h-11 lg:min-h-8"
+                        >
+                            <Link href={showCounts.url(election.id)}>
+                                Aggregate Counts
+                            </Link>
+                        </Button>
+                    ) : null}
                     <Button
                         asChild
                         variant="outline"
@@ -491,18 +528,20 @@ export default function StaffElectionShowPage({
                                 voter.
                             </CardDescription>
                         </div>
-                        <Button
-                            asChild
-                            variant="outline"
-                            size="sm"
-                            className="min-h-11 lg:min-h-9"
-                        >
-                            <Link href={showVoterRoll.url(election.id)}>
-                                {canManageVoterRoll
-                                    ? 'Open voter roll workspace'
-                                    : 'Inspect voter roll'}
-                            </Link>
-                        </Button>
+                        {canViewVoterRoll ? (
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="min-h-11 lg:min-h-9"
+                            >
+                                <Link href={showVoterRoll.url(election.id)}>
+                                    {canManageVoterRoll
+                                        ? 'Open voter roll workspace'
+                                        : 'Inspect voter roll'}
+                                </Link>
+                            </Button>
+                        ) : null}
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -539,6 +578,107 @@ export default function StaffElectionShowPage({
                                 voterRollSummary.draftVersionNumber !== null
                                     ? ` · Draft v${voterRollSummary.draftVersionNumber} open`
                                     : ''}
+                            </dd>
+                        </div>
+                    </dl>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1">
+                            <CardTitle className="text-lg">
+                                Scoped Reporting &amp; Certification Separation
+                                (ADR 0002)
+                            </CardTitle>
+                            <CardDescription>
+                                Participation logs, aggregate counts, interim
+                                disclosure, and result certification are
+                                enforced by separate server privileges. No
+                                reporting surface exposes voter-choice links.
+                            </CardDescription>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {canViewParticipation ? (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-11 lg:min-h-9"
+                                >
+                                    <Link
+                                        href={showParticipation.url(
+                                            election.id,
+                                        )}
+                                    >
+                                        Open participation report
+                                    </Link>
+                                </Button>
+                            ) : null}
+                            {canViewCounts ? (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-11 lg:min-h-9"
+                                >
+                                    <Link href={showCounts.url(election.id)}>
+                                        Open aggregate counts
+                                    </Link>
+                                </Button>
+                            ) : null}
+                            {canOpenCountsFiling ? (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-11 lg:min-h-9"
+                                >
+                                    <Link
+                                        href={showCountsFiling.url(election.id)}
+                                    >
+                                        Authorized filing / print view
+                                    </Link>
+                                </Button>
+                            ) : null}
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="rounded-lg border p-3">
+                            <dt className="text-xs text-muted-foreground">
+                                Participation Privilege
+                            </dt>
+                            <dd className="mt-1 text-sm font-medium">
+                                {canViewParticipation
+                                    ? 'Permitted (turnout & voter register only)'
+                                    : 'Restricted (requires elections.participation.view)'}
+                            </dd>
+                        </div>
+                        <div className="rounded-lg border p-3">
+                            <dt className="text-xs text-muted-foreground">
+                                Aggregate Counts &amp; Interim Policy
+                            </dt>
+                            <dd className="mt-1 text-sm font-medium">
+                                {canViewCounts
+                                    ? election.interimCountsAuthorized
+                                        ? canViewInterimCounts
+                                            ? `Permitted · Interim authorized (${election.interimCountsAuthorityReference ?? 'ref recorded'})`
+                                            : 'Permitted post-close · Interim requires interim privilege'
+                                        : 'Permitted post-close · Interim suppressed by default'
+                                    : 'Restricted (requires elections.counts.view)'}
+                            </dd>
+                        </div>
+                        <div className="rounded-lg border p-3">
+                            <dt className="text-xs text-muted-foreground">
+                                Result Certification (E5 · GATE-01)
+                            </dt>
+                            <dd className="mt-1 text-sm font-medium">
+                                {hasCertificationPermission
+                                    ? 'Privilege held · Certification action unavailable pending E5'
+                                    : 'Separate authority · Unavailable pending E5'}
                             </dd>
                         </div>
                     </dl>

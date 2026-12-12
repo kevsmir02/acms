@@ -36,6 +36,8 @@ class ElectionFactory extends Factory
             'is_synthetic_rehearsal' => false,
             'ballot_max_selections' => 15,
             'ballot_min_selections' => 1,
+            'interim_counts_authorized' => false,
+            'interim_counts_authority_reference' => null,
             'prepared_at' => null,
             'prepared_by_user_id' => null,
             'created_by_user_id' => User::factory(),

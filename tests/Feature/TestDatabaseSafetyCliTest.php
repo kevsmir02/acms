@@ -92,7 +92,7 @@ class TestDatabaseSafetyCliTest extends TestCase
 
             $this->assertTrue($process->isSuccessful(), $process->getOutput().$process->getErrorOutput());
             $this->assertSame(2, Member::query()->count());
-            $this->assertSame(26, User::query()->count());
+            $this->assertSame(30, User::query()->count());
             $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::PRIMARY_MEMBER_EMAIL]);
             $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_MEMBERS_EMAIL]);
             $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_ACCOUNTS_HELPER_EMAIL]);
@@ -115,6 +115,10 @@ class TestDatabaseSafetyCliTest extends TestCase
             $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_ELECTION_OPERATOR_EMAIL]);
             $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_ELECTION_ROLL_OFFICER_EMAIL]);
             $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_ELECTION_OBSERVER_EMAIL]);
+            $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_ELECTION_PARTICIPATION_OFFICER_EMAIL]);
+            $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_ELECTION_COUNTS_OFFICER_EMAIL]);
+            $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_ELECTION_INTERIM_COUNTS_OFFICER_EMAIL]);
+            $this->assertDatabaseHas('users', ['email' => SyntheticFixtureSeeder::STAFF_ELECTION_CERTIFIER_EMAIL]);
         } finally {
             $this->artisan('acms:prepare-test-database')->assertSuccessful();
         }
