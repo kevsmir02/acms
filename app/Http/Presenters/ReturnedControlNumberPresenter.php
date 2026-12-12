@@ -66,6 +66,8 @@ class ReturnedControlNumberPresenter
         Collection $conflictingControls,
         bool $canViewFilings,
         bool $canBrowseRoster,
+        bool $canViewCertificates = false,
+        bool $canIssueCertificates = false,
     ): array {
         $member = $record->member;
         $fiscalYear = $record->fiscalYear;
@@ -73,6 +75,7 @@ class ReturnedControlNumberPresenter
         $cogsRequest = $record->cogsRequest;
         $cogsRequestLink = $record->cogsRequestLink;
         $diagnostics = $record->match_diagnostics;
+        $issuedCertificate = $record->cogsCertificate;
 
         $detectedCompoundTokens = [];
         if (isset($diagnostics['detected_compound_tokens']) && is_array($diagnostics['detected_compound_tokens'])) {
@@ -174,6 +177,23 @@ class ReturnedControlNumberPresenter
             ])->values()->all(),
             'operationalContext' => $member !== null
                 ? self::buildOperationalMemberContext($member, $record->fiscal_year_id)
+                : null,
+            'issuedCertificate' => $issuedCertificate !== null ? [
+                'id' => (string) $issuedCertificate->id,
+                'isReleased' => $issuedCertificate->isReleased(),
+                'releaseStatusLabel' => $issuedCertificate->isReleased()
+                    ? 'Released'
+                    : 'Awaiting release authorization',
+                'detailUrl' => $canViewCertificates
+                    ? route('staff.cogs.certificates.show', ['certificate' => $issuedCertificate->id], false)
+                    : null,
+            ] : null,
+            'issueActionUrl' => (
+                $issuedCertificate === null
+                && $canIssueCertificates
+                && $record->staging_status === ReturnedControlStagingStatus::StagedForReview
+            )
+                ? route('staff.cogs.certificates.create', ['returned_control' => $record->id], false)
                 : null,
         ];
     }

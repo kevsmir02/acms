@@ -88,6 +88,7 @@ export default function StaffCogsEligibilityShowPage({
     fiscalYearOptions,
     selectedFiscalYear,
     evaluation,
+    issuedCertificate,
     prcVerificationStatusOptions,
     authorityLimitsNotice,
 }: StaffCogsEligibilityShowProps) {
@@ -217,6 +218,30 @@ export default function StaffCogsEligibilityShowPage({
                 <AlertTitle>Authority Limits (GATE-03)</AlertTitle>
                 <AlertDescription>{authorityLimitsNotice}</AlertDescription>
             </Alert>
+
+            {issuedCertificate ? (
+                <Alert>
+                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                    <AlertTitle>
+                        COGS Issued ({issuedCertificate.releaseStatusLabel})
+                    </AlertTitle>
+                    <AlertDescription>
+                        Control number{' '}
+                        <span translate="no" className="font-mono font-medium">
+                            {issuedCertificate.controlNumberLiteral}
+                        </span>{' '}
+                        has been assigned and preserved for this fiscal year.{' '}
+                        {issuedCertificate.detailUrl ? (
+                            <Link
+                                href={issuedCertificate.detailUrl}
+                                className="font-medium underline underline-offset-4"
+                            >
+                                View issued COGS certificate
+                            </Link>
+                        ) : null}
+                    </AlertDescription>
+                </Alert>
+            ) : null}
 
             <Card>
                 <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

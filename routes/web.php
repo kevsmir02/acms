@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\AccountActivationController;
+use App\Http\Controllers\CogsCertificateDownloadController;
 use App\Http\Controllers\MemberCogsStatusController;
 use App\Http\Controllers\MemberObligationController;
 use App\Http\Controllers\MemberPaymentSubmissionController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\StaffBalanceDefinitionController;
+use App\Http\Controllers\StaffCogsCertificateController;
 use App\Http\Controllers\StaffCogsControlNumberRequestLinkController;
 use App\Http\Controllers\StaffCogsEligibilityController;
 use App\Http\Controllers\StaffElectionCandidateController;
@@ -72,6 +74,10 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/payment-proofs/{attempt}', [PaymentProofController::class, 'show'])
         ->whereNumber('attempt')
         ->name('payment-proofs.show');
+
+    Route::get('/cogs-certificates/{certificate}/download', [CogsCertificateDownloadController::class, 'show'])
+        ->whereNumber('certificate')
+        ->name('cogs-certificates.download');
 
     Route::get('/staff/members', [StaffMemberRosterController::class, 'index'])
         ->name('staff.members.index');
@@ -254,6 +260,23 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/staff/cogs/members/{member}/prc-verifications', [StaffCogsEligibilityController::class, 'storePrcVerification'])
         ->whereNumber('member')
         ->name('staff.cogs.members.prc-verifications.store');
+
+    Route::get('/staff/cogs/certificates', [StaffCogsCertificateController::class, 'index'])
+        ->name('staff.cogs.certificates.index');
+
+    Route::get('/staff/cogs/certificates/create', [StaffCogsCertificateController::class, 'create'])
+        ->name('staff.cogs.certificates.create');
+
+    Route::post('/staff/cogs/certificates', [StaffCogsCertificateController::class, 'store'])
+        ->name('staff.cogs.certificates.store');
+
+    Route::get('/staff/cogs/certificates/{certificate}', [StaffCogsCertificateController::class, 'show'])
+        ->whereNumber('certificate')
+        ->name('staff.cogs.certificates.show');
+
+    Route::post('/staff/cogs/certificates/{certificate}/release', [StaffCogsCertificateController::class, 'release'])
+        ->whereNumber('certificate')
+        ->name('staff.cogs.certificates.release');
 
     Route::get('/staff/elections', [StaffElectionController::class, 'index'])
         ->name('staff.elections.index');

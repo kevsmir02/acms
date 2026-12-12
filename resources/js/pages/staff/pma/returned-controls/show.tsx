@@ -51,18 +51,47 @@ export default function StaffReturnedControlNumberShowPage({
                 { label: returnedControl.controlNumberLiteral },
             ]}
             actions={
-                canRecordControls ? (
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
-                        <Link href={createReturnedControl.url()}>
-                            Record another returned control
-                        </Link>
-                    </Button>
-                ) : null
+                <div className="flex flex-wrap items-center gap-2">
+                    {returnedControl.issueActionUrl ? (
+                        <Button
+                            asChild
+                            size="sm"
+                            className="min-h-11 lg:min-h-8"
+                        >
+                            <Link href={returnedControl.issueActionUrl}>
+                                Issue COGS from this control
+                            </Link>
+                        </Button>
+                    ) : null}
+                    {returnedControl.issuedCertificate?.detailUrl ? (
+                        <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="min-h-11 lg:min-h-8"
+                        >
+                            <Link
+                                href={
+                                    returnedControl.issuedCertificate.detailUrl
+                                }
+                            >
+                                View issued COGS
+                            </Link>
+                        </Button>
+                    ) : null}
+                    {canRecordControls ? (
+                        <Button
+                            asChild
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11 lg:min-h-8"
+                        >
+                            <Link href={createReturnedControl.url()}>
+                                Record another returned control
+                            </Link>
+                        </Button>
+                    ) : null}
+                </div>
             }
         >
             <Head
@@ -87,19 +116,43 @@ export default function StaffReturnedControlNumberShowPage({
                 </StatusBadge>
             </div>
 
-            <Alert>
-                <AlertTitle>
-                    Pre-Assignment Staging Boundary (Not Assigned / Not Issued)
-                </AlertTitle>
-                <AlertDescription>
-                    This returned PMA control number is staged for review only.
-                    Recording a return does not assign a Control number, does
-                    not issue or release a Certificate of Good Standing, and
-                    does not establish certificate availability. GATE-04
-                    authorizes final identifier, exception, and uniqueness
-                    rules.
-                </AlertDescription>
-            </Alert>
+            {returnedControl.issuedCertificate ? (
+                <Alert>
+                    <AlertTitle>
+                        Assigned to Issued COGS Certificate (
+                        {returnedControl.issuedCertificate.releaseStatusLabel})
+                    </AlertTitle>
+                    <AlertDescription>
+                        This returned control number has been assigned to a
+                        preserved COGS synthetic specimen.{' '}
+                        {returnedControl.issuedCertificate.detailUrl ? (
+                            <Link
+                                href={
+                                    returnedControl.issuedCertificate.detailUrl
+                                }
+                                className="font-medium underline underline-offset-4"
+                            >
+                                Open issued certificate record
+                            </Link>
+                        ) : null}
+                    </AlertDescription>
+                </Alert>
+            ) : (
+                <Alert>
+                    <AlertTitle>
+                        Pre-Assignment Staging Boundary (Not Assigned / Not
+                        Issued)
+                    </AlertTitle>
+                    <AlertDescription>
+                        This returned PMA control number is staged for review
+                        only. Recording a return does not assign a Control
+                        number, does not issue or release a Certificate of Good
+                        Standing, and does not establish certificate
+                        availability. GATE-04 authorizes final identifier,
+                        exception, and uniqueness rules.
+                    </AlertDescription>
+                </Alert>
+            )}
 
             {isHeld && returnedControl.holdReasons.length > 0 ? (
                 <Card className="border-[var(--status-warning-border)]">

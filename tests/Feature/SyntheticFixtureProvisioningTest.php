@@ -312,6 +312,36 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertFalse($cogsPrcVerifier->hasPermission(Permission::BrowseRoster));
         $this->assertNull($cogsPrcVerifier->member_id);
 
+        $cogsIssuer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_COGS_ISSUER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($cogsIssuer->isActivated());
+        $this->assertTrue($cogsIssuer->hasPermission(Permission::ViewCogsCertificates));
+        $this->assertTrue($cogsIssuer->hasPermission(Permission::IssueCogsCertificates));
+        $this->assertFalse($cogsIssuer->hasPermission(Permission::ReleaseCogsCertificates));
+        $this->assertNull($cogsIssuer->member_id);
+
+        $cogsReleaser = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_COGS_RELEASER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($cogsReleaser->isActivated());
+        $this->assertTrue($cogsReleaser->hasPermission(Permission::ViewCogsCertificates));
+        $this->assertTrue($cogsReleaser->hasPermission(Permission::ReleaseCogsCertificates));
+        $this->assertFalse($cogsReleaser->hasPermission(Permission::IssueCogsCertificates));
+        $this->assertNull($cogsReleaser->member_id);
+
+        $cogsAuthority = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_COGS_AUTHORITY_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($cogsAuthority->isActivated());
+        $this->assertTrue($cogsAuthority->hasPermission(Permission::ViewCogsCertificates));
+        $this->assertTrue($cogsAuthority->hasPermission(Permission::IssueCogsCertificates));
+        $this->assertTrue($cogsAuthority->hasPermission(Permission::ReleaseCogsCertificates));
+        $this->assertNull($cogsAuthority->member_id);
+
         $electionOperator = User::query()
             ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_OPERATOR_EMAIL)
             ->firstOrFail();
@@ -347,7 +377,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(21, User::query()->count());
+        $this->assertSame(24, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -382,7 +412,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(21, User::on('pgsql')->count());
+            $this->assertSame(24, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());
