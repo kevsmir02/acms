@@ -51,6 +51,13 @@ class MonthlyVerifiedCollectionsQuery
      *         confirmedAmount: string,
      *         allocatedTotal: string,
      *         assessedTotal: string,
+     *         transfers: list<array{
+     *             transferId: string,
+     *             submissionId: string,
+     *             attemptId: string,
+     *             transferAmount: string,
+     *             transferDate: string|null,
+     *         }>,
      *         allocations: list<array{
      *             allocationId: string,
      *             obligationId: string,
@@ -97,6 +104,7 @@ class MonthlyVerifiedCollectionsQuery
                 'approvedBy:id,email',
                 'allocations.obligation.fiscalYear:id,label',
                 'allocations.obligation.balanceDefinition:id,title',
+                'transfers',
             ])
             ->where('approval_date_unknown', false)
             ->whereNotNull('approved_at')
@@ -199,6 +207,18 @@ class MonthlyVerifiedCollectionsQuery
 
             $confirmedAmounts[] = $effectiveConfirmedAmount;
 
+            $presentedTransfers = [];
+
+            foreach ($payment->transfers as $transfer) {
+                $presentedTransfers[] = [
+                    'transferId' => (string) $transfer->id,
+                    'submissionId' => (string) $transfer->payment_submission_id,
+                    'attemptId' => (string) $transfer->payment_review_attempt_id,
+                    'transferAmount' => $transfer->transfer_amount->toDecimalString(),
+                    'transferDate' => $transfer->transfer_date?->toDateString(),
+                ];
+            }
+
             $rows[] = [
                 'confirmedPaymentId' => (string) $payment->id,
                 'paymentSubmissionId' => $payment->payment_submission_id !== null ? (string) $payment->payment_submission_id : null,
@@ -215,6 +235,7 @@ class MonthlyVerifiedCollectionsQuery
                 'confirmedAmount' => $effectiveConfirmedAmount->toDecimalString(),
                 'allocatedTotal' => $rowAllocatedTotal->toDecimalString(),
                 'assessedTotal' => $rowAssessedTotal->toDecimalString(),
+                'transfers' => $presentedTransfers,
                 'allocations' => $presentedAllocations,
             ];
         }

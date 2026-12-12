@@ -67,10 +67,12 @@ import type {
     PaymentDeclineReasonOption,
     PaymentVerificationQueueContext,
     PaymentVerificationSubmissionDetail,
+    RelatedTransfersDetail,
 } from '@/types/finance';
 
 interface StaffPaymentVerificationShowProps {
     submission: PaymentVerificationSubmissionDetail;
+    relatedTransfers: RelatedTransfersDetail;
     reviewAid: MultiYearReviewAidData;
     queueContext: PaymentVerificationQueueContext;
     declineReasons: PaymentDeclineReasonOption[];
@@ -81,8 +83,14 @@ interface ConfirmAllocationPayloadItem {
     allocated_amount: string;
 }
 
+interface ConfirmAdditionalTransferPayloadItem {
+    payment_submission_id: string;
+    payment_review_attempt_id: string;
+}
+
 interface ConfirmFormData {
     payment_review_attempt_id: string;
+    additional_transfers: ConfirmAdditionalTransferPayloadItem[];
     allocations: ConfirmAllocationPayloadItem[];
     decision_notes: string;
 }
@@ -95,6 +103,7 @@ interface DeclineFormData {
 
 function VerificationDetailWorkbench({
     submission,
+    relatedTransfers,
     reviewAid,
     queueContext,
     declineReasons,
@@ -103,6 +112,9 @@ function VerificationDetailWorkbench({
     const currentAttemptId = currentAttempt?.id ?? '';
 
     const [confirmedIds, setConfirmedIds] = useState<string[]>([]);
+    const [selectedCompanionIds, setSelectedCompanionIds] = useState<string[]>(
+        [],
+    );
     const [declineDialogOpen, setDeclineDialogOpen] = useState(false);
 
     const confirmFormRef = useRef<HTMLFormElement | null>(null);
@@ -110,6 +122,7 @@ function VerificationDetailWorkbench({
 
     const confirmForm = useForm<ConfirmFormData>({
         payment_review_attempt_id: currentAttemptId,
+        additional_transfers: [],
         allocations: [],
         decision_notes: '',
     });
@@ -123,6 +136,7 @@ function VerificationDetailWorkbench({
     const isDirty =
         submission.canDecide &&
         (confirmedIds.length > 0 ||
+            selectedCompanionIds.length > 0 ||
             confirmForm.data.decision_notes.trim() !== '' ||
             declineForm.data.decline_reason !== '' ||
             declineForm.data.decision_notes.trim() !== '');
@@ -152,6 +166,17 @@ function VerificationDetailWorkbench({
               )
             : null;
 
+    const selectedCompanions =
+        relatedTransfers.companionAwaitingTransfers.filter((transfer) =>
+            selectedCompanionIds.includes(transfer.submissionId),
+        );
+    const selectedTransferAmounts = [
+        submission.submittedAmount,
+        ...selectedCompanions.map((transfer) => transfer.submittedAmount),
+    ];
+    const selectedTransfersTotal =
+        sumMoneyStrings(selectedTransferAmounts) ?? submission.submittedAmount;
+
     const selectedObligations = submission.referencedObligations.filter(
         (obligation) => confirmedIds.includes(obligation.id),
     );
@@ -164,13 +189,41 @@ function VerificationDetailWorkbench({
               ) ?? '0.00')
             : '0.00';
 
-    const submittedMinor =
-        parseMoneyToMinorUnits(submission.submittedAmount) ?? 0n;
+    const submittedMinor = parseMoneyToMinorUnits(selectedTransfersTotal) ?? 0n;
     const confirmedMinor = parseMoneyToMinorUnits(confirmedTotal) ?? 0n;
     const selectedVarianceMinor = submittedMinor - confirmedMinor;
     const selectedVarianceFormatted = formatCurrencyNbsp(
         formatMinorUnitsToDecimal(selectedVarianceMinor),
     );
+
+    const toggleCompanionTransfer = (submissionId: string) => {
+        setSelectedCompanionIds((previous) => {
+            const next = previous.includes(submissionId)
+                ? previous.filter((id) => id !== submissionId)
+                : [...previous, submissionId];
+
+            const nextAdditionalTransfers =
+                relatedTransfers.companionAwaitingTransfers
+                    .filter((item) => next.includes(item.submissionId))
+                    .map((item) => ({
+                        payment_submission_id: item.submissionId,
+                        payment_review_attempt_id: item.attemptId,
+                    }));
+
+            confirmForm.setData(
+                'additional_transfers',
+                nextAdditionalTransfers,
+            );
+            if (confirmForm.errors.additional_transfers) {
+                confirmForm.clearErrors('additional_transfers');
+            }
+            if (confirmForm.errors.allocations) {
+                confirmForm.clearErrors('allocations');
+            }
+
+            return next;
+        });
+    };
 
     const toggleReferencedObligation = (obligationId: string) => {
         setConfirmedIds((previous) => {
@@ -204,9 +257,20 @@ function VerificationDetailWorkbench({
                 allocated_amount: item.amountOwed,
             }));
 
+        const additionalTransfersPayload =
+            relatedTransfers.companionAwaitingTransfers
+                .filter((item) =>
+                    selectedCompanionIds.includes(item.submissionId),
+                )
+                .map((item) => ({
+                    payment_submission_id: item.submissionId,
+                    payment_review_attempt_id: item.attemptId,
+                }));
+
         confirmForm.transform((data) => ({
             ...data,
             payment_review_attempt_id: currentAttemptId,
+            additional_transfers: additionalTransfersPayload,
             allocations,
         }));
 
@@ -215,7 +279,7 @@ function VerificationDetailWorkbench({
             preserveScroll: true,
             onError: (errors) => {
                 focusFirstError(
-                    ['allocations', 'decision_notes'],
+                    ['allocations', 'additional_transfers', 'decision_notes'],
                     errors,
                     confirmFormRef.current,
                 );
@@ -560,6 +624,345 @@ function VerificationDetailWorkbench({
                                         )}
                                     </TableBody>
                                 </Table>
+                                {submission.confirmedPayment.transfers.length >
+                                0 ? (
+                                    <div className="space-y-2 border-t pt-4">
+                                        <div className="text-sm font-semibold text-foreground">
+                                            Contributing Dated Transfers (
+                                            <span className="tabular-nums">
+                                                {
+                                                    submission.confirmedPayment
+                                                        .transfers.length
+                                                }
+                                            </span>
+                                            )
+                                        </div>
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>
+                                                        Transfer
+                                                    </TableHead>
+                                                    <TableHead>
+                                                        Transfer Date
+                                                    </TableHead>
+                                                    <TableHead>
+                                                        Per-Transfer Allocations
+                                                    </TableHead>
+                                                    <TableHead className="text-right">
+                                                        Amount
+                                                    </TableHead>
+                                                    <TableHead className="text-right">
+                                                        Proof
+                                                    </TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {submission.confirmedPayment.transfers.map(
+                                                    (transfer) => (
+                                                        <TableRow
+                                                            key={transfer.id}
+                                                        >
+                                                            <TableCell className="font-medium whitespace-nowrap tabular-nums">
+                                                                Submission #
+                                                                {
+                                                                    transfer.submissionId
+                                                                }{' '}
+                                                                · Attempt #
+                                                                {
+                                                                    transfer.attemptNumber
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="whitespace-nowrap">
+                                                                {formatDateOnly(
+                                                                    transfer.transferDate,
+                                                                    'Not provided',
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="text-xs text-muted-foreground">
+                                                                {transfer.allocations
+                                                                    .map(
+                                                                        (
+                                                                            alloc,
+                                                                        ) =>
+                                                                            `${alloc.title} (${formatCurrencyNbsp(alloc.allocatedAmount)})`,
+                                                                    )
+                                                                    .join(', ')}
+                                                            </TableCell>
+                                                            <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">
+                                                                {formatCurrencyNbsp(
+                                                                    transfer.transferAmount,
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="text-right whitespace-nowrap">
+                                                                {transfer.proofUrl ? (
+                                                                    <a
+                                                                        href={
+                                                                            transfer.proofUrl
+                                                                        }
+                                                                        target="_blank"
+                                                                        rel="noreferrer"
+                                                                        className="text-xs font-medium text-primary underline underline-offset-4"
+                                                                    >
+                                                                        Open
+                                                                        proof
+                                                                    </a>
+                                                                ) : (
+                                                                    <span className="text-xs text-muted-foreground">
+                                                                        Missing
+                                                                    </span>
+                                                                )}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ),
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                ) : null}
+                            </CardContent>
+                        </Card>
+                    ) : null}
+
+                    {submission.canDecide &&
+                    (relatedTransfers.awaitingTransfers.length > 1 ||
+                        submission.variance.varianceState === 'shortfall') ? (
+                        <Card>
+                            <CardHeader className="space-y-1.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <CardTitle>
+                                        Related Transfers for Same Obligation(s)
+                                    </CardTitle>
+                                    <VarianceStatusBadge
+                                        state={
+                                            relatedTransfers.aggregateVarianceState
+                                        }
+                                        label={
+                                            relatedTransfers.aggregateVarianceState ===
+                                            'exact_match'
+                                                ? 'Exact aggregate match'
+                                                : relatedTransfers.aggregateVarianceState ===
+                                                    'shortfall'
+                                                  ? `Residual ${formatCurrencyNbsp(relatedTransfers.remainingResidualAmount)}`
+                                                  : `Aggregate excess (${formatCurrencyNbsp(relatedTransfers.aggregateVarianceAmount)})`
+                                        }
+                                        className="tabular-nums"
+                                    />
+                                </div>
+                                <CardDescription>
+                                    Separate dated transfers claiming the exact
+                                    same obligation(s) are shown together.
+                                    Replacement proofs revise a declined
+                                    submission, whereas additional transfers
+                                    preserve separate dated money and proof
+                                    files.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <div className="rounded-md border p-3">
+                                        <dt className="text-xs text-muted-foreground">
+                                            Obligations Total Due
+                                        </dt>
+                                        <dd className="mt-1 text-base font-semibold tabular-nums">
+                                            {formatCurrencyNbsp(
+                                                relatedTransfers.coveredObligationsTotal,
+                                            )}
+                                        </dd>
+                                    </div>
+                                    <div className="rounded-md border p-3">
+                                        <dt className="text-xs text-muted-foreground">
+                                            Awaiting Transfers Total (
+                                            {
+                                                relatedTransfers
+                                                    .awaitingTransfers.length
+                                            }
+                                            )
+                                        </dt>
+                                        <dd className="mt-1 text-base font-semibold tabular-nums">
+                                            {formatCurrencyNbsp(
+                                                relatedTransfers.awaitingTransfersTotal,
+                                            )}
+                                        </dd>
+                                    </div>
+                                    <div className="rounded-md border p-3">
+                                        <dt className="text-xs text-muted-foreground">
+                                            Remaining Residual
+                                        </dt>
+                                        <dd className="mt-1 text-base font-semibold tabular-nums">
+                                            {formatCurrencyNbsp(
+                                                relatedTransfers.remainingResidualAmount,
+                                            )}
+                                        </dd>
+                                    </div>
+                                </dl>
+
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Submission</TableHead>
+                                            <TableHead>Transfer Date</TableHead>
+                                            <TableHead>Submitted By</TableHead>
+                                            <TableHead className="text-right">
+                                                Amount
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                Evidence
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {relatedTransfers.awaitingTransfers.map(
+                                            (transfer) => (
+                                                <TableRow
+                                                    key={transfer.submissionId}
+                                                >
+                                                    <TableCell className="whitespace-nowrap">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="font-medium tabular-nums">
+                                                                #
+                                                                {
+                                                                    transfer.submissionId
+                                                                }{' '}
+                                                                · Attempt #
+                                                                {
+                                                                    transfer.attemptNumber
+                                                                }
+                                                            </span>
+                                                            {transfer.isCurrentSubmission ? (
+                                                                <Badge variant="secondary">
+                                                                    Current view
+                                                                </Badge>
+                                                            ) : (
+                                                                <Link
+                                                                    href={showVerification.url(
+                                                                        transfer.submissionId,
+                                                                        statusQuery,
+                                                                    )}
+                                                                    className="text-xs font-medium text-primary underline underline-offset-4"
+                                                                >
+                                                                    Open review
+                                                                </Link>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="whitespace-nowrap">
+                                                        {formatDateOnly(
+                                                            transfer.transferDate,
+                                                            'Not provided',
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs text-muted-foreground">
+                                                        {
+                                                            transfer.submittedByRoleLabel
+                                                        }
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">
+                                                        {formatCurrencyNbsp(
+                                                            transfer.submittedAmount,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="text-right whitespace-nowrap">
+                                                        {transfer.proofUrl ? (
+                                                            <a
+                                                                href={
+                                                                    transfer.proofUrl
+                                                                }
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="text-xs font-medium text-primary underline underline-offset-4"
+                                                            >
+                                                                Open proof
+                                                            </a>
+                                                        ) : (
+                                                            <span className="text-xs text-muted-foreground">
+                                                                Missing
+                                                            </span>
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ),
+                                        )}
+                                    </TableBody>
+                                </Table>
+
+                                {relatedTransfers.hasDuplicateProofHash ? (
+                                    <Alert variant="destructive" role="alert">
+                                        <AlertTitle>
+                                            Duplicate Proof File Detected
+                                        </AlertTitle>
+                                        <AlertDescription>
+                                            Two or more related transfers share
+                                            the exact same proof file hash.
+                                            Aggregate confirmation is blocked
+                                            until each transfer carries distinct
+                                            supporting proof.
+                                        </AlertDescription>
+                                    </Alert>
+                                ) : relatedTransfers.aggregateVarianceState ===
+                                  'shortfall' ? (
+                                    <Alert role="note">
+                                        <AlertTitle>
+                                            Short Payment — Confirmation &amp;
+                                            Clearance Withheld
+                                        </AlertTitle>
+                                        <AlertDescription>
+                                            Combined awaiting transfers remain
+                                            short by{' '}
+                                            <strong className="tabular-nums">
+                                                {formatCurrencyNbsp(
+                                                    relatedTransfers.remainingResidualAmount,
+                                                )}
+                                            </strong>
+                                            . Obligations stay unsettled until
+                                            full settlement is verified. GATE-04
+                                            owns live grouping, approval timing,
+                                            and pre-cutoff policy.
+                                        </AlertDescription>
+                                    </Alert>
+                                ) : relatedTransfers.aggregateVarianceState ===
+                                  'excess' ? (
+                                    <Alert role="note">
+                                        <AlertTitle>
+                                            Aggregate Excess — Manual Variance
+                                            Hold
+                                        </AlertTitle>
+                                        <AlertDescription>
+                                            Combined awaiting transfers exceed
+                                            the obligation total by{' '}
+                                            <strong className="tabular-nums">
+                                                {formatCurrencyNbsp(
+                                                    relatedTransfers.aggregateVarianceAmount,
+                                                )}
+                                            </strong>
+                                            . Unallocated excess cannot be
+                                            confirmed automatically; decline or
+                                            hold per Finance policy (GATE-04).
+                                        </AlertDescription>
+                                    </Alert>
+                                ) : (
+                                    <Alert role="note">
+                                        <AlertTitle>
+                                            Exact Aggregate Available for
+                                            Synthetic Review
+                                        </AlertTitle>
+                                        <AlertDescription>
+                                            Combined awaiting transfers match
+                                            the exact obligation total of{' '}
+                                            <strong className="tabular-nums">
+                                                {formatCurrencyNbsp(
+                                                    relatedTransfers.coveredObligationsTotal,
+                                                )}
+                                            </strong>
+                                            . Explicitly select the companion
+                                            transfer(s) and obligation(s) below
+                                            to record one confirmed collection
+                                            while preserving each dated transfer
+                                            proof. GATE-04 governs production
+                                            grouping and approval timing rules.
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
                             </CardContent>
                         </Card>
                     ) : null}
@@ -995,6 +1398,109 @@ function VerificationDetailWorkbench({
                                             ) : null}
                                         </fieldset>
 
+                                        {relatedTransfers
+                                            .companionAwaitingTransfers.length >
+                                        0 ? (
+                                            <fieldset
+                                                data-error-target="additional_transfers"
+                                                className="space-y-2"
+                                            >
+                                                <legend className="text-sm font-medium">
+                                                    Related awaiting transfers
+                                                    to combine (optional
+                                                    aggregate settlement)
+                                                </legend>
+                                                <div className="space-y-2">
+                                                    {relatedTransfers.companionAwaitingTransfers.map(
+                                                        (transfer) => {
+                                                            const checked =
+                                                                selectedCompanionIds.includes(
+                                                                    transfer.submissionId,
+                                                                );
+                                                            const checkboxId = `confirm-companion-transfer-${transfer.submissionId}`;
+
+                                                            return (
+                                                                <label
+                                                                    key={
+                                                                        transfer.submissionId
+                                                                    }
+                                                                    htmlFor={
+                                                                        checkboxId
+                                                                    }
+                                                                    className="flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-3 transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+                                                                >
+                                                                    <span className="flex min-w-0 flex-1 items-start gap-3">
+                                                                        <input
+                                                                            id={
+                                                                                checkboxId
+                                                                            }
+                                                                            name="additional_transfers[]"
+                                                                            type="checkbox"
+                                                                            checked={
+                                                                                checked
+                                                                            }
+                                                                            onChange={() =>
+                                                                                toggleCompanionTransfer(
+                                                                                    transfer.submissionId,
+                                                                                )
+                                                                            }
+                                                                            className="mt-0.5 size-5 shrink-0 rounded border-input accent-primary sm:mt-1 sm:size-4"
+                                                                        />
+                                                                        <span className="min-w-0 flex-1 space-y-0.5">
+                                                                            <span className="block text-sm font-medium text-foreground tabular-nums">
+                                                                                Include
+                                                                                Submission
+                                                                                #
+                                                                                {
+                                                                                    transfer.submissionId
+                                                                                }{' '}
+                                                                                (Attempt
+                                                                                #
+                                                                                {
+                                                                                    transfer.attemptNumber
+                                                                                }
+                                                                                )
+                                                                            </span>
+                                                                            <span className="block text-xs text-muted-foreground">
+                                                                                Transfer
+                                                                                date:{' '}
+                                                                                {formatDateOnly(
+                                                                                    transfer.transferDate,
+                                                                                    'Not provided',
+                                                                                )}{' '}
+                                                                                ·{' '}
+                                                                                {
+                                                                                    transfer.submittedByRoleLabel
+                                                                                }
+                                                                            </span>
+                                                                        </span>
+                                                                    </span>
+                                                                    <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
+                                                                        {formatCurrencyNbsp(
+                                                                            transfer.submittedAmount,
+                                                                        )}
+                                                                    </span>
+                                                                </label>
+                                                            );
+                                                        },
+                                                    )}
+                                                </div>
+                                                {confirmForm.errors
+                                                    .additional_transfers ? (
+                                                    <p
+                                                        id="confirm-additional_transfers-error"
+                                                        role="alert"
+                                                        className="text-sm text-destructive"
+                                                    >
+                                                        {
+                                                            confirmForm.errors
+                                                                .additional_transfers
+                                                        }
+                                                    </p>
+                                                ) : null}
+                                            </fieldset>
+                                        ) : null}
+
                                         <div
                                             aria-live="polite"
                                             className="space-y-1 rounded-md bg-muted/50 p-3 text-sm tabular-nums"
@@ -1011,11 +1517,14 @@ function VerificationDetailWorkbench({
                                             </div>
                                             <div className="flex justify-between gap-2">
                                                 <span className="text-muted-foreground">
-                                                    Submitted amount:
+                                                    {selectedCompanions.length >
+                                                    0
+                                                        ? `Combined transfers total (${selectedCompanions.length + 1} transfers):`
+                                                        : 'Submitted amount:'}
                                                 </span>
                                                 <span className="font-semibold tabular-nums">
                                                     {formatCurrencyNbsp(
-                                                        submission.submittedAmount,
+                                                        selectedTransfersTotal,
                                                     )}
                                                 </span>
                                             </div>

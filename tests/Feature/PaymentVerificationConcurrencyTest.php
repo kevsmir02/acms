@@ -9,6 +9,8 @@ use App\Enums\PaymentSubmissionStatus;
 use App\Enums\Permission;
 use App\Models\BalanceDefinition;
 use App\Models\ConfirmedPayment;
+use App\Models\ConfirmedPaymentTransfer;
+use App\Models\ConfirmedPaymentTransferAllocation;
 use App\Models\Member;
 use App\Models\Obligation;
 use App\Models\PaymentAllocation;
@@ -484,6 +486,361 @@ class PaymentVerificationConcurrencyTest extends TestCase
                 $this->assertSame(PaymentReviewDecision::Declined, $attempt->decision);
                 $this->assertSame(0, ConfirmedPayment::query()->count());
                 $this->assertSame(0, PaymentAllocation::query()->count());
+            }
+        } catch (\Throwable $exception) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            throw $exception;
+        }
+    }
+
+    public function test_concurrent_aggregate_approvals_from_opposite_submissions_resolve_deterministically_without_deadlock_or_duplicate_collections(): void
+    {
+        $verifierOne = User::factory()->create(['member_id' => null]);
+        $verifierOne->grantPermission(Permission::VerifyPayments);
+        $verifierTwo = User::factory()->create(['member_id' => null]);
+        $verifierTwo->grantPermission(Permission::VerifyPayments);
+
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+        $balanceDef = BalanceDefinition::factory()->create();
+
+        $obligation = Obligation::factory()->historicalBalance($balanceDef)->create([
+            'member_id' => $member->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $submissionOne = PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $memberUser->id,
+            'submitted_amount' => '2000.00',
+            'transfer_date' => '2026-06-10',
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $submissionOne->id,
+            'obligation_id' => $obligation->id,
+        ]);
+        $attemptOne = PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $submissionOne->id,
+            'submitted_by_user_id' => $memberUser->id,
+            'submitted_amount' => '2000.00',
+            'transfer_date' => '2026-06-10',
+            'decision' => PaymentReviewDecision::Pending,
+        ]);
+
+        $submissionTwo = PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $memberUser->id,
+            'submitted_amount' => '900.00',
+            'transfer_date' => '2026-06-15',
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $submissionTwo->id,
+            'obligation_id' => $obligation->id,
+        ]);
+        $attemptTwo = PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $submissionTwo->id,
+            'submitted_by_user_id' => $memberUser->id,
+            'submitted_amount' => '900.00',
+            'transfer_date' => '2026-06-15',
+            'decision' => PaymentReviewDecision::Pending,
+        ]);
+
+        $aggregateScript = <<<'PHP'
+            require 'vendor/autoload.php';
+            $app = require 'bootstrap/app.php';
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            $actor = App\Models\User::query()->findOrFail((int) $argv[1]);
+            $primarySubmission = App\Models\PaymentSubmission::query()->findOrFail((int) $argv[2]);
+            $primaryAttemptId = (int) $argv[3];
+            $companionSubmissionId = (int) $argv[4];
+            $companionAttemptId = (int) $argv[5];
+            $obligationId = (int) $argv[6];
+            $action = $app->make(App\Actions\Finance\ConfirmPaymentSubmission::class);
+            try {
+                $action->execute(
+                    $actor,
+                    $primarySubmission,
+                    $primaryAttemptId,
+                    [[
+                        'obligation_id' => $obligationId,
+                        'allocated_amount' => App\Support\Money\Money::fromDecimalString('2900.00'),
+                    ]],
+                    'Racing aggregate approval test.',
+                    [[
+                        'payment_submission_id' => $companionSubmissionId,
+                        'payment_review_attempt_id' => $companionAttemptId,
+                    ]],
+                );
+                echo 'CONFIRMED';
+            } catch (App\Actions\Finance\StalePaymentReviewAttemptException) {
+                echo 'STALE_CONFLICT';
+            }
+        PHP;
+
+        DB::beginTransaction();
+
+        try {
+            PaymentSubmission::query()
+                ->whereKey($submissionOne->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $processOne = new Process(
+                [
+                    'php',
+                    '-r',
+                    $aggregateScript,
+                    (string) $verifierOne->id,
+                    (string) $submissionOne->id,
+                    (string) $attemptOne->id,
+                    (string) $submissionTwo->id,
+                    (string) $attemptTwo->id,
+                    (string) $obligation->id,
+                ],
+                base_path(),
+                $this->approvedChildEnv(),
+            );
+            $processOne->setTimeout(20);
+            $processOne->start();
+
+            $processTwo = new Process(
+                [
+                    'php',
+                    '-r',
+                    $aggregateScript,
+                    (string) $verifierTwo->id,
+                    (string) $submissionTwo->id,
+                    (string) $attemptTwo->id,
+                    (string) $submissionOne->id,
+                    (string) $attemptOne->id,
+                    (string) $obligation->id,
+                ],
+                base_path(),
+                $this->approvedChildEnv(),
+            );
+            $processTwo->setTimeout(20);
+            $processTwo->start();
+
+            usleep(350_000);
+            $this->assertTrue($processOne->isRunning());
+            $this->assertTrue($processTwo->isRunning());
+
+            DB::commit();
+
+            $processOne->wait();
+            $processTwo->wait();
+
+            $this->assertTrue($processOne->isSuccessful(), $processOne->getOutput().$processOne->getErrorOutput());
+            $this->assertTrue($processTwo->isSuccessful(), $processTwo->getOutput().$processTwo->getErrorOutput());
+
+            $outcomes = [
+                trim($processOne->getOutput()),
+                trim($processTwo->getOutput()),
+            ];
+            sort($outcomes);
+
+            $this->assertSame(['CONFIRMED', 'STALE_CONFLICT'], $outcomes);
+        } catch (\Throwable $exception) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            throw $exception;
+        }
+
+        $this->assertSame(1, ConfirmedPayment::query()->count());
+        $this->assertSame(1, PaymentAllocation::query()->count());
+        $this->assertSame(2, ConfirmedPaymentTransfer::query()->count());
+        $this->assertSame(2, ConfirmedPaymentTransferAllocation::query()->count());
+        $this->assertSame(PaymentSubmissionStatus::Confirmed, $submissionOne->fresh()?->status);
+        $this->assertSame(PaymentSubmissionStatus::Confirmed, $submissionTwo->fresh()?->status);
+        $this->assertSame(PaymentReviewDecision::Approved, $attemptOne->fresh()?->decision);
+        $this->assertSame(PaymentReviewDecision::Approved, $attemptTwo->fresh()?->decision);
+    }
+
+    public function test_concurrent_aggregate_approve_versus_companion_decline_resolves_atomically(): void
+    {
+        $verifierOne = User::factory()->create(['member_id' => null]);
+        $verifierOne->grantPermission(Permission::VerifyPayments);
+        $verifierTwo = User::factory()->create(['member_id' => null]);
+        $verifierTwo->grantPermission(Permission::VerifyPayments);
+
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+        $balanceDef = BalanceDefinition::factory()->create();
+
+        $obligation = Obligation::factory()->historicalBalance($balanceDef)->create([
+            'member_id' => $member->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $submissionOne = PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $memberUser->id,
+            'submitted_amount' => '2000.00',
+            'transfer_date' => '2026-06-10',
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $submissionOne->id,
+            'obligation_id' => $obligation->id,
+        ]);
+        $attemptOne = PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $submissionOne->id,
+            'submitted_by_user_id' => $memberUser->id,
+            'submitted_amount' => '2000.00',
+            'transfer_date' => '2026-06-10',
+            'decision' => PaymentReviewDecision::Pending,
+        ]);
+
+        $submissionTwo = PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $memberUser->id,
+            'submitted_amount' => '900.00',
+            'transfer_date' => '2026-06-15',
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $submissionTwo->id,
+            'obligation_id' => $obligation->id,
+        ]);
+        $attemptTwo = PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $submissionTwo->id,
+            'submitted_by_user_id' => $memberUser->id,
+            'submitted_amount' => '900.00',
+            'transfer_date' => '2026-06-15',
+            'decision' => PaymentReviewDecision::Pending,
+        ]);
+
+        $aggregateScript = <<<'PHP'
+            require 'vendor/autoload.php';
+            $app = require 'bootstrap/app.php';
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            $actor = App\Models\User::query()->findOrFail((int) $argv[1]);
+            $primarySubmission = App\Models\PaymentSubmission::query()->findOrFail((int) $argv[2]);
+            $primaryAttemptId = (int) $argv[3];
+            $companionSubmissionId = (int) $argv[4];
+            $companionAttemptId = (int) $argv[5];
+            $obligationId = (int) $argv[6];
+            $action = $app->make(App\Actions\Finance\ConfirmPaymentSubmission::class);
+            try {
+                $action->execute(
+                    $actor,
+                    $primarySubmission,
+                    $primaryAttemptId,
+                    [[
+                        'obligation_id' => $obligationId,
+                        'allocated_amount' => App\Support\Money\Money::fromDecimalString('2900.00'),
+                    ]],
+                    null,
+                    [[
+                        'payment_submission_id' => $companionSubmissionId,
+                        'payment_review_attempt_id' => $companionAttemptId,
+                    ]],
+                );
+                echo 'CONFIRMED';
+            } catch (App\Actions\Finance\StalePaymentReviewAttemptException) {
+                echo 'STALE_CONFLICT';
+            }
+        PHP;
+
+        $declineScript = <<<'PHP'
+            require 'vendor/autoload.php';
+            $app = require 'bootstrap/app.php';
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            $actor = App\Models\User::query()->findOrFail((int) $argv[1]);
+            $submission = App\Models\PaymentSubmission::query()->findOrFail((int) $argv[2]);
+            $attemptId = (int) $argv[3];
+            $action = $app->make(App\Actions\Finance\DeclinePaymentSubmission::class);
+            try {
+                $action->execute(
+                    $actor,
+                    $submission,
+                    $attemptId,
+                    App\Enums\PaymentDeclineReason::UnreadableOrWrongProof,
+                    'Concurrent companion decline.',
+                );
+                echo 'DECLINED';
+            } catch (App\Actions\Finance\StalePaymentReviewAttemptException) {
+                echo 'STALE_CONFLICT';
+            }
+        PHP;
+
+        DB::beginTransaction();
+
+        try {
+            PaymentSubmission::query()
+                ->whereIn('id', [$submissionOne->id, $submissionTwo->id])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $confirmProcess = new Process(
+                [
+                    'php',
+                    '-r',
+                    $aggregateScript,
+                    (string) $verifierOne->id,
+                    (string) $submissionOne->id,
+                    (string) $attemptOne->id,
+                    (string) $submissionTwo->id,
+                    (string) $attemptTwo->id,
+                    (string) $obligation->id,
+                ],
+                base_path(),
+                $this->approvedChildEnv(),
+            );
+            $confirmProcess->setTimeout(20);
+            $confirmProcess->start();
+
+            $declineProcess = new Process(
+                ['php', '-r', $declineScript, (string) $verifierTwo->id, (string) $submissionTwo->id, (string) $attemptTwo->id],
+                base_path(),
+                $this->approvedChildEnv(),
+            );
+            $declineProcess->setTimeout(20);
+            $declineProcess->start();
+
+            usleep(350_000);
+            $this->assertTrue($confirmProcess->isRunning());
+            $this->assertTrue($declineProcess->isRunning());
+
+            DB::commit();
+
+            $confirmProcess->wait();
+            $declineProcess->wait();
+
+            $this->assertTrue($confirmProcess->isSuccessful(), $confirmProcess->getOutput().$confirmProcess->getErrorOutput());
+            $this->assertTrue($declineProcess->isSuccessful(), $declineProcess->getOutput().$declineProcess->getErrorOutput());
+
+            $confirmOutcome = trim($confirmProcess->getOutput());
+            $declineOutcome = trim($declineProcess->getOutput());
+
+            $this->assertTrue(
+                ($confirmOutcome === 'CONFIRMED' && $declineOutcome === 'STALE_CONFLICT')
+                || ($confirmOutcome === 'STALE_CONFLICT' && $declineOutcome === 'DECLINED'),
+                sprintf('Unexpected race outcomes: confirm=%s decline=%s', $confirmOutcome, $declineOutcome),
+            );
+
+            if ($confirmOutcome === 'CONFIRMED') {
+                $this->assertSame(1, ConfirmedPayment::query()->count());
+                $this->assertSame(2, ConfirmedPaymentTransfer::query()->count());
+                $this->assertSame(PaymentSubmissionStatus::Confirmed, $submissionOne->fresh()?->status);
+                $this->assertSame(PaymentSubmissionStatus::Confirmed, $submissionTwo->fresh()?->status);
+            } else {
+                $this->assertSame(0, ConfirmedPayment::query()->count());
+                $this->assertSame(0, ConfirmedPaymentTransfer::query()->count());
+                $this->assertSame(PaymentSubmissionStatus::AwaitingReview, $submissionOne->fresh()?->status);
+                $this->assertSame(PaymentSubmissionStatus::Declined, $submissionTwo->fresh()?->status);
             }
         } catch (\Throwable $exception) {
             if (DB::transactionLevel() > 0) {

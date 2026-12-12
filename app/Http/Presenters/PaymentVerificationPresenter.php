@@ -11,6 +11,7 @@ use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
 use App\Support\Finance\MultiYearReviewAid;
+use App\Support\Finance\RelatedTransferSummary;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyTotal;
 use Illuminate\Support\Collection;
@@ -54,6 +55,10 @@ class PaymentVerificationPresenter
      *     }>,
      *     isSingleYearSettlementAcrossMultiYearArrears: bool,
      *     otherUnpaidObligationsCount: int,
+     *     relatedAwaitingTransfersCount: int,
+     *     relatedAggregateAmount: string,
+     *     relatedResidualAmount: string,
+     *     relatedAggregateState: string,
      * }|null
      */
     public static function queueRow(
@@ -89,6 +94,12 @@ class PaymentVerificationPresenter
             $memberActiveObligations,
             $memberSubmissions,
             $referencedIds,
+        );
+
+        $relatedQueueSummary = RelatedTransferSummary::forVerificationQueue(
+            $submission,
+            $referencedObligations,
+            $memberSubmissions,
         );
 
         $referencedSummary = [];
@@ -135,6 +146,10 @@ class PaymentVerificationPresenter
             'referencedObligationsSummary' => $referencedSummary,
             'isSingleYearSettlementAcrossMultiYearArrears' => $reviewAid['summary']['isSingleYearSettlementAcrossMultiYearArrears'],
             'otherUnpaidObligationsCount' => $reviewAid['summary']['otherUnpaidObligationsCount'],
+            'relatedAwaitingTransfersCount' => $relatedQueueSummary['relatedAwaitingTransfersCount'],
+            'relatedAggregateAmount' => $relatedQueueSummary['relatedAggregateAmount'],
+            'relatedResidualAmount' => $relatedQueueSummary['relatedResidualAmount'],
+            'relatedAggregateState' => $relatedQueueSummary['relatedAggregateState'],
         ];
     }
 
@@ -246,7 +261,7 @@ class PaymentVerificationPresenter
             $attempts[] = self::attemptRow($attempt, $attemptNumbersById);
         }
 
-        $confirmedPayment = $submission->confirmedPayment;
+        $confirmedPayment = $submission->resolveConfirmedPayment();
         $presentedConfirmedPayment = null;
 
         if ($confirmedPayment instanceof ConfirmedPayment) {
@@ -271,6 +286,58 @@ class PaymentVerificationPresenter
                 ];
             }
 
+            $confirmedTransfers = [];
+
+            foreach ($confirmedPayment->transfers as $transfer) {
+                $transferAttempt = $transfer->paymentReviewAttempt;
+                $proofUrl = (
+                    $transferAttempt instanceof PaymentReviewAttempt
+                    && ! $transferAttempt->proof_file_missing
+                    && $transferAttempt->proof_storage_key !== null
+                )
+                    ? route('payment-proofs.show', ['attempt' => $transferAttempt->id])
+                    : null;
+
+                $transferAllocations = [];
+
+                foreach ($transfer->allocations as $transferAllocation) {
+                    $targetObligation = $transferAllocation->obligation;
+                    $targetFiscalYear = $targetObligation?->fiscalYear;
+                    $targetFiscalYearLabel = $targetFiscalYear !== null
+                        ? $targetFiscalYear->label
+                        : ($targetObligation?->original_schedule_snapshot['fiscalYearLabel'] ?? null);
+
+                    $transferAllocations[] = [
+                        'id' => (string) $transferAllocation->id,
+                        'obligationId' => (string) $transferAllocation->obligation_id,
+                        'title' => $targetObligation !== null
+                            ? MultiYearReviewAid::resolveTitle($targetObligation)
+                            : 'Obligation #'.$transferAllocation->obligation_id,
+                        'fiscalYearLabel' => $targetFiscalYearLabel,
+                        'coveredPeriodLabel' => $targetObligation?->covered_period_label,
+                        'allocatedAmount' => $transferAllocation->allocated_amount->toDecimalString(),
+                    ];
+                }
+
+                $confirmedTransfers[] = [
+                    'id' => (string) $transfer->id,
+                    'submissionId' => (string) $transfer->payment_submission_id,
+                    'attemptId' => (string) $transfer->payment_review_attempt_id,
+                    'attemptNumber' => $transferAttempt instanceof PaymentReviewAttempt
+                        ? $transferAttempt->attempt_number
+                        : 1,
+                    'transferAmount' => $transfer->transfer_amount->toDecimalString(),
+                    'transferDate' => $transfer->transfer_date?->toDateString(),
+                    'submittedAt' => $transferAttempt?->submitted_at?->utc()->toIso8601String(),
+                    'submittedDateUnknown' => $transferAttempt instanceof PaymentReviewAttempt
+                        ? $transferAttempt->submitted_date_unknown
+                        : true,
+                    'proofUrl' => $proofUrl,
+                    'proofMimeType' => $transferAttempt?->proof_mime_type,
+                    'allocations' => $transferAllocations,
+                ];
+            }
+
             $presentedConfirmedPayment = [
                 'id' => (string) $confirmedPayment->id,
                 'confirmedAmount' => $confirmedPayment->confirmed_amount->toDecimalString(),
@@ -278,8 +345,15 @@ class PaymentVerificationPresenter
                 'approvedAt' => $confirmedPayment->approved_at?->utc()->toIso8601String(),
                 'approvalDateUnknown' => $confirmedPayment->approval_date_unknown,
                 'allocations' => $allocations,
+                'transfers' => $confirmedTransfers,
             ];
         }
+
+        $relatedTransfers = RelatedTransferSummary::forVerificationDetail(
+            $submission,
+            $referencedObligations,
+            $memberSubmissions,
+        );
 
         return [
             'submission' => [
@@ -316,6 +390,7 @@ class PaymentVerificationPresenter
                 'confirmedPayment' => $presentedConfirmedPayment,
                 'attempts' => $attempts,
             ],
+            'relatedTransfers' => $relatedTransfers,
             'reviewAid' => $reviewAid,
             'queueContext' => $queueContext,
             'declineReasons' => array_map(

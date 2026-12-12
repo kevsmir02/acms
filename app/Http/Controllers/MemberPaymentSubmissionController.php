@@ -35,11 +35,16 @@ class MemberPaymentSubmissionController
             $request->transferDate(),
             $request->obligationIds(),
             $request->proofFile(),
+            $request->additionalTransferForSubmissionId(),
         );
+
+        $statusMessage = $request->additionalTransferForSubmissionId() !== null
+            ? 'Your additional transfer proof has been submitted for review.'
+            : 'Your payment proof has been submitted for review.';
 
         return redirect()
             ->route('member.obligations.index')
-            ->with('status', 'Your payment proof has been submitted for review.');
+            ->with('status', $statusMessage);
     }
 
     public function replace(

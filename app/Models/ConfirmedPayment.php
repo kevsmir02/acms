@@ -69,4 +69,12 @@ class ConfirmedPayment extends Model
         return $this->hasMany(PaymentAllocation::class, 'confirmed_payment_id')
             ->orderBy('obligation_id');
     }
+
+    /** @return HasMany<ConfirmedPaymentTransfer, $this> */
+    public function transfers(): HasMany
+    {
+        return $this->hasMany(ConfirmedPaymentTransfer::class, 'confirmed_payment_id')
+            ->orderBy('transfer_date')
+            ->orderBy('payment_submission_id');
+    }
 }
