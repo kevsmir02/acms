@@ -313,6 +313,10 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/staff/pma/returned-control-batches/{batch}', [StaffReturnedControlBatchController::class, 'show'])
         ->name('staff.pma.returned-control-batches.show');
 
+    Route::post('/staff/pma/returned-control-batches/{batch}/apply', [StaffReturnedControlBatchController::class, 'apply'])
+        ->whereNumber('batch')
+        ->name('staff.pma.returned-control-batches.apply');
+
     Route::get('/staff/cogs/eligibility', [StaffCogsEligibilityController::class, 'index'])
         ->name('staff.cogs.eligibility.index');
 

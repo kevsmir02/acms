@@ -1,4 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
@@ -30,13 +31,18 @@ import {
     formatFileSizeNbsp,
     formatManilaDateTime,
 } from '@/lib/format';
+import { generateClientIdempotencyKey } from '@/lib/idempotency';
 import {
+    apply as applyBatchRows,
     create as createBatch,
     index as batchesIndex,
     show as showBatch,
 } from '@/routes/staff/pma/returned-control-batches';
 import { index as returnedControlsIndex } from '@/routes/staff/pma/returned-controls';
 import type {
+    ReturnedControlBatchApplyOutcomeValue,
+    ReturnedControlBatchApplyRunStatusValue,
+    ReturnedControlBatchRowApplyOutcome,
     ReturnedControlBatchRowDetail,
     ReturnedControlBatchRowEligibilityValue,
     ReturnedControlBatchShowProps,
@@ -54,6 +60,84 @@ function eligibilityBadgeRole(
     }
 
     return 'danger';
+}
+
+function applyOutcomeBadgeRole(
+    outcome: ReturnedControlBatchApplyOutcomeValue,
+): StatusRole {
+    if (outcome === 'applied') {
+        return 'success';
+    }
+
+    if (outcome === 'unchanged') {
+        return 'information';
+    }
+
+    if (outcome === 'conflicted') {
+        return 'warning';
+    }
+
+    return 'danger';
+}
+
+function applyRunStatusBadgeRole(
+    status: ReturnedControlBatchApplyRunStatusValue,
+): StatusRole {
+    if (status === 'completed') {
+        return 'success';
+    }
+
+    if (status === 'running') {
+        return 'information';
+    }
+
+    if (status === 'interrupted') {
+        return 'warning';
+    }
+
+    return 'danger';
+}
+
+function RowApplyOutcomeSummary({
+    outcome,
+}: {
+    outcome: ReturnedControlBatchRowApplyOutcome;
+}) {
+    return (
+        <div className="mt-2 space-y-1 rounded border bg-muted/30 p-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+                <StatusBadge role={applyOutcomeBadgeRole(outcome.outcome)}>
+                    {outcome.outcomeLabel}
+                </StatusBadge>
+                <span className="text-muted-foreground tabular-nums">
+                    Run #{outcome.applyRunId}
+                </span>
+            </div>
+            <p className="text-muted-foreground">{outcome.message}</p>
+            {outcome.certificate ? (
+                <div className="flex flex-wrap items-center gap-2">
+                    {outcome.certificate.detailUrl ? (
+                        <Link
+                            href={outcome.certificate.detailUrl}
+                            translate="no"
+                            className="font-mono font-medium text-foreground underline"
+                        >
+                            COGS #{outcome.certificate.id} (
+                            {outcome.certificate.controlNumberLiteral})
+                        </Link>
+                    ) : (
+                        <span translate="no" className="font-mono">
+                            COGS #{outcome.certificate.id} (
+                            {outcome.certificate.controlNumberLiteral})
+                        </span>
+                    )}
+                    <Badge variant="outline" className="text-[11px]">
+                        {outcome.certificate.releaseStatusLabel}
+                    </Badge>
+                </div>
+            ) : null}
+        </div>
+    );
 }
 
 function RowInspectionDetails({ row }: { row: ReturnedControlBatchRowDetail }) {
@@ -203,8 +287,11 @@ export default function StaffReturnedControlBatchShowPage({
     tabOptions,
     eligibilityOptions,
     fiscalYearOptions,
+    canApplyBatchRows,
+    applyRuns,
+    selectedApplyRun,
 }: ReturnedControlBatchShowProps) {
-    const { auth } = usePage().props;
+    const { auth, errors: pageErrors } = usePage().props;
     const canRecordControls =
         auth.account?.canRecordReturnedControlNumbers ?? false;
     const isDesktopOrPrint = useIsDesktopOrPrint();
@@ -219,6 +306,123 @@ export default function StaffReturnedControlBatchShowPage({
         filters.multiReportOnly,
     );
     const [repeatedOnly, setRepeatedOnly] = useState(filters.repeatedOnly);
+    const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
+    const [applyError, setApplyError] = useState<string | null>(null);
+    const [isApplying, setIsApplying] = useState(false);
+    const [applyIdempotencyKey, setApplyIdempotencyKey] = useState(() =>
+        generateClientIdempotencyKey('rcb-apply'),
+    );
+
+    const readyRowsOnPage = rows.filter(
+        (row) => row.reviewEligibility === 'ready_for_review',
+    );
+    const unappliedReadyRowsOnPage = readyRowsOnPage.filter(
+        (row) =>
+            row.latestApplyOutcome === null ||
+            (row.latestApplyOutcome.outcome !== 'applied' &&
+                row.latestApplyOutcome.outcome !== 'unchanged'),
+    );
+
+    const serverSelectionError =
+        typeof pageErrors?.selected_row_ids === 'string'
+            ? pageErrors.selected_row_ids
+            : typeof pageErrors?.idempotency_key === 'string'
+              ? pageErrors.idempotency_key
+              : null;
+
+    const visibleApplyError = applyError ?? serverSelectionError;
+
+    function toggleRowSelection(rowId: string) {
+        setApplyError(null);
+        setSelectedRowIds((current) =>
+            current.includes(rowId)
+                ? current.filter((id) => id !== rowId)
+                : [...current, rowId],
+        );
+    }
+
+    function handleSelectAllReadyOnPage() {
+        setApplyError(null);
+        const pageReadyIds = readyRowsOnPage.map((row) => row.id);
+        setSelectedRowIds((current) =>
+            Array.from(new Set([...current, ...pageReadyIds])),
+        );
+    }
+
+    function handleSelectUnappliedReadyOnPage() {
+        setApplyError(null);
+        setSelectedRowIds(unappliedReadyRowsOnPage.map((row) => row.id));
+    }
+
+    function handleClearSelection() {
+        setApplyError(null);
+        setSelectedRowIds([]);
+    }
+
+    function handleApplySelectedRows() {
+        if (selectedRowIds.length === 0) {
+            setApplyError(
+                'Select at least one Ready for review row before applying through individual issuance.',
+            );
+            return;
+        }
+
+        setApplyError(null);
+        setIsApplying(true);
+
+        router.post(
+            applyBatchRows.url(batch.id),
+            {
+                selected_row_ids: selectedRowIds.map((id) => Number(id)),
+                idempotency_key: applyIdempotencyKey,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setSelectedRowIds([]);
+                    setApplyIdempotencyKey(
+                        generateClientIdempotencyKey('rcb-apply'),
+                    );
+                },
+                onFinish: () => {
+                    setIsApplying(false);
+                },
+            },
+        );
+    }
+
+    function handleSelectApplyRun(runId: string) {
+        const query: Record<string, string> = { apply_run: runId };
+        const trimmedSearch = filters.search.trim();
+
+        if (trimmedSearch !== '') {
+            query.search = trimmedSearch;
+        }
+        if (filters.sourceTab !== '' && filters.sourceTab !== 'all') {
+            query.source_tab = filters.sourceTab;
+        }
+        if (
+            filters.reviewEligibility !== '' &&
+            filters.reviewEligibility !== 'all'
+        ) {
+            query.review_eligibility = filters.reviewEligibility;
+        }
+        if (filters.fiscalYearId !== '' && filters.fiscalYearId !== 'all') {
+            query.fiscal_year_id = filters.fiscalYearId;
+        }
+        if (filters.multiReportOnly) {
+            query.multi_report_only = '1';
+        }
+        if (filters.repeatedOnly) {
+            query.repeated_only = '1';
+        }
+
+        router.get(showBatch.url(batch.id), query, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    }
 
     useEffect(() => {
         setSearch(filters.search);
@@ -344,20 +548,43 @@ export default function StaffReturnedControlBatchShowPage({
         >
             <Head title={`${batch.batchLabel} — Returned Control Batch`} />
 
-            <Alert>
-                <AlertTitle>
-                    GATE-04 Authority Hold — Inspection Only (No Apply or
-                    Assignment)
-                </AlertTitle>
-                <AlertDescription>
-                    This batch is staged for inspection only. Effective returned
-                    control numbers, COGS certificates, and releases remain
-                    completely unchanged. Neither worksheet tab names nor dates
-                    identify a fiscal period or canonical COGS request. Batch
-                    application and assignment actions remain unavailable until
-                    GATE-04 confirms production input and match rules.
-                </AlertDescription>
-            </Alert>
+            {canApplyBatchRows ? (
+                <Alert>
+                    <AlertTitle>
+                        GATE-03 / GATE-04 / Q14/22 — Reviewed Batch Issuance
+                        (Separate Release Milestone)
+                    </AlertTitle>
+                    <AlertDescription>
+                        Selected Ready for review rows are processed
+                        individually through returned-control recording, fresh
+                        COGS eligibility and PRC checks, synthetic specimen PDF
+                        verification, and PostgreSQL row-locked finalization.
+                        Batch apply never derives a historical release date from
+                        batch import or staging and never releases certificates
+                        to the Member Portal — release remains an independent
+                        affirmative authorization milestone on each issued COGS
+                        certificate. Official wording, signatories, and live
+                        production bulk issuance remain held pending GATE-03 /
+                        GATE-04 sign-off.
+                    </AlertDescription>
+                </Alert>
+            ) : (
+                <Alert>
+                    <AlertTitle>
+                        GATE-04 Authority Hold — Inspection Only (No Apply or
+                        Assignment)
+                    </AlertTitle>
+                    <AlertDescription>
+                        This batch is staged for inspection only. Effective
+                        returned control numbers, COGS certificates, and
+                        releases remain completely unchanged. Neither worksheet
+                        tab names nor dates identify a fiscal period or
+                        canonical COGS request. Batch application requires both
+                        returned-control recording and COGS issuance authority,
+                        and production bulk rules remain held under GATE-04.
+                    </AlertDescription>
+                </Alert>
+            )}
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
                 <Card>
@@ -611,6 +838,299 @@ export default function StaffReturnedControlBatchShowPage({
                 </CardContent>
             </Card>
 
+            {selectedApplyRun ? (
+                <Card>
+                    <CardHeader className="space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <CardTitle className="text-lg">
+                                    Batch Apply Run #{selectedApplyRun.id}{' '}
+                                    Outcome Breakdown
+                                </CardTitle>
+                                <CardDescription>
+                                    Applied by{' '}
+                                    {selectedApplyRun.appliedByEmail ??
+                                        'Unknown'}{' '}
+                                    · Started{' '}
+                                    {formatManilaDateTime(
+                                        selectedApplyRun.startedAt,
+                                    )}
+                                    {selectedApplyRun.finishedAt
+                                        ? ` · Finished ${formatManilaDateTime(selectedApplyRun.finishedAt)}`
+                                        : ''}
+                                    {' · '}Processed{' '}
+                                    {selectedApplyRun.processedRowCount} of{' '}
+                                    {selectedApplyRun.selectedRowCount} selected
+                                    rows · Releases authorized by run: 0
+                                    (separate release milestone)
+                                </CardDescription>
+                            </div>
+                            <StatusBadge
+                                role={applyRunStatusBadgeRole(
+                                    selectedApplyRun.status,
+                                )}
+                            >
+                                {selectedApplyRun.statusLabel}
+                            </StatusBadge>
+                        </div>
+
+                        {applyRuns.length > 1 ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs font-medium text-muted-foreground">
+                                    Apply runs:
+                                </span>
+                                {applyRuns.map((runSummary) => (
+                                    <Button
+                                        key={runSummary.id}
+                                        type="button"
+                                        size="sm"
+                                        variant={
+                                            runSummary.id ===
+                                            selectedApplyRun.id
+                                                ? 'default'
+                                                : 'outline'
+                                        }
+                                        className="min-h-9 lg:min-h-8"
+                                        onClick={() =>
+                                            handleSelectApplyRun(runSummary.id)
+                                        }
+                                    >
+                                        Run #{runSummary.id} (
+                                        {runSummary.statusLabel})
+                                    </Button>
+                                ))}
+                            </div>
+                        ) : null}
+
+                        {selectedApplyRun.interruptionReason ? (
+                            <Alert>
+                                <AlertTitle>
+                                    Run interrupted before all selected rows
+                                    completed
+                                </AlertTitle>
+                                <AlertDescription>
+                                    {selectedApplyRun.interruptionReason}{' '}
+                                    Already-committed certificates and PDFs
+                                    remain preserved; retry safely to process
+                                    remaining rows without reissuing.
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
+                    </CardHeader>
+
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div className="rounded-lg border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Applied
+                                </p>
+                                <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                    {selectedApplyRun.appliedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-lg border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Unchanged
+                                </p>
+                                <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                    {selectedApplyRun.unchangedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-lg border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Conflicted
+                                </p>
+                                <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                    {selectedApplyRun.conflictedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-lg border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Failed
+                                </p>
+                                <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                    {selectedApplyRun.failedCount}
+                                </p>
+                            </div>
+                        </div>
+
+                        {selectedApplyRun.items.length > 0 ? (
+                            <div className="overflow-x-auto rounded-lg border">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Source</TableHead>
+                                            <TableHead>
+                                                Control &amp; Member
+                                            </TableHead>
+                                            <TableHead>Outcome</TableHead>
+                                            <TableHead>
+                                                Details &amp; Issued Certificate
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {selectedApplyRun.items.map((item) => (
+                                            <TableRow key={item.id}>
+                                                <TableCell className="align-top text-xs whitespace-nowrap">
+                                                    <div className="font-medium text-foreground">
+                                                        {item.sourceTab ??
+                                                            'Batch row'}
+                                                    </div>
+                                                    {item.sourceRowNumber !==
+                                                    null ? (
+                                                        <div className="text-muted-foreground tabular-nums">
+                                                            Row #
+                                                            {
+                                                                item.sourceRowNumber
+                                                            }
+                                                        </div>
+                                                    ) : null}
+                                                </TableCell>
+                                                <TableCell className="align-top text-xs">
+                                                    <div
+                                                        translate="no"
+                                                        className="font-mono font-medium text-foreground"
+                                                    >
+                                                        {item.controlNumberLiteral ??
+                                                            'Unknown control'}
+                                                    </div>
+                                                    <div className="text-muted-foreground">
+                                                        {item.memberFullName ??
+                                                            'Unknown member'}
+                                                        {item.fiscalYearLabel
+                                                            ? ` · ${item.fiscalYearLabel}`
+                                                            : ''}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="align-top whitespace-nowrap">
+                                                    <StatusBadge
+                                                        role={applyOutcomeBadgeRole(
+                                                            item.outcome,
+                                                        )}
+                                                    >
+                                                        {item.outcomeLabel}
+                                                    </StatusBadge>
+                                                </TableCell>
+                                                <TableCell className="align-top text-xs">
+                                                    <p className="text-foreground">
+                                                        {item.message}
+                                                    </p>
+                                                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                                        {item.certificate ? (
+                                                            <>
+                                                                {item
+                                                                    .certificate
+                                                                    .detailUrl ? (
+                                                                    <Link
+                                                                        href={
+                                                                            item
+                                                                                .certificate
+                                                                                .detailUrl
+                                                                        }
+                                                                        className="font-medium text-foreground underline"
+                                                                    >
+                                                                        View
+                                                                        COGS
+                                                                        Certificate
+                                                                        #
+                                                                        {
+                                                                            item
+                                                                                .certificate
+                                                                                .id
+                                                                        }
+                                                                    </Link>
+                                                                ) : (
+                                                                    <span className="font-medium">
+                                                                        COGS
+                                                                        Certificate
+                                                                        #
+                                                                        {
+                                                                            item
+                                                                                .certificate
+                                                                                .id
+                                                                        }
+                                                                    </span>
+                                                                )}
+                                                                <Badge variant="outline">
+                                                                    {
+                                                                        item
+                                                                            .certificate
+                                                                            .releaseStatusLabel
+                                                                    }
+                                                                </Badge>
+                                                            </>
+                                                        ) : null}
+                                                        {item.returnedControl
+                                                            ?.detailUrl ? (
+                                                            <Link
+                                                                href={
+                                                                    item
+                                                                        .returnedControl
+                                                                        .detailUrl
+                                                                }
+                                                                className="text-muted-foreground underline hover:text-foreground"
+                                                            >
+                                                                Returned Control
+                                                                #
+                                                                {
+                                                                    item
+                                                                        .returnedControl
+                                                                        .id
+                                                                }
+                                                            </Link>
+                                                        ) : null}
+                                                        {item.conflictingCertificate ? (
+                                                            item
+                                                                .conflictingCertificate
+                                                                .detailUrl ? (
+                                                                <Link
+                                                                    href={
+                                                                        item
+                                                                            .conflictingCertificate
+                                                                            .detailUrl
+                                                                    }
+                                                                    className="text-foreground underline"
+                                                                >
+                                                                    Conflicting
+                                                                    COGS #
+                                                                    {
+                                                                        item
+                                                                            .conflictingCertificate
+                                                                            .id
+                                                                    }{' '}
+                                                                    (
+                                                                    {
+                                                                        item
+                                                                            .conflictingCertificate
+                                                                            .controlNumberLiteral
+                                                                    }
+                                                                    )
+                                                                </Link>
+                                                            ) : (
+                                                                <span className="text-muted-foreground">
+                                                                    Conflicting
+                                                                    COGS #
+                                                                    {
+                                                                        item
+                                                                            .conflictingCertificate
+                                                                            .id
+                                                                    }
+                                                                </span>
+                                                            )
+                                                        ) : null}
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        ) : null}
+                    </CardContent>
+                </Card>
+            ) : null}
+
             <Card>
                 <CardHeader>
                     <CardTitle className="text-lg">
@@ -623,6 +1143,94 @@ export default function StaffReturnedControlBatchShowPage({
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
+                    {canApplyBatchRows ? (
+                        <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="space-y-0.5">
+                                    <p className="text-sm font-medium text-foreground">
+                                        Reviewed Row Issuance Selection
+                                    </p>
+                                    <p className="text-xs text-muted-foreground tabular-nums">
+                                        {selectedRowIds.length} row(s) selected
+                                        · Only Ready for review rows can be
+                                        selected · Held and unsupported rows are
+                                        never auto-applied · 0 releases on apply
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="min-h-11 lg:min-h-8"
+                                        disabled={
+                                            isApplying ||
+                                            unappliedReadyRowsOnPage.length ===
+                                                0
+                                        }
+                                        onClick={
+                                            handleSelectUnappliedReadyOnPage
+                                        }
+                                    >
+                                        Select unapplied ready (
+                                        {unappliedReadyRowsOnPage.length})
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="min-h-11 lg:min-h-8"
+                                        disabled={
+                                            isApplying ||
+                                            readyRowsOnPage.length === 0
+                                        }
+                                        onClick={handleSelectAllReadyOnPage}
+                                    >
+                                        Select all ready on page (
+                                        {readyRowsOnPage.length})
+                                    </Button>
+                                    {selectedRowIds.length > 0 ? (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="min-h-11 lg:min-h-8"
+                                            disabled={isApplying}
+                                            onClick={handleClearSelection}
+                                        >
+                                            Clear selection
+                                        </Button>
+                                    ) : null}
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        className="min-h-11 lg:min-h-8"
+                                        disabled={isApplying}
+                                        onClick={handleApplySelectedRows}
+                                    >
+                                        {isApplying ? (
+                                            <Loader2
+                                                className="mr-1.5 size-4 animate-spin"
+                                                aria-hidden="true"
+                                            />
+                                        ) : null}
+                                        Apply selected rows through individual
+                                        issuance
+                                    </Button>
+                                </div>
+                            </div>
+
+                            {visibleApplyError ? (
+                                <p
+                                    role="alert"
+                                    aria-live="polite"
+                                    className="text-xs font-medium text-destructive"
+                                >
+                                    {visibleApplyError}
+                                </p>
+                            ) : null}
+                        </div>
+                    ) : null}
                     <form
                         onSubmit={handleFilterSubmit}
                         role="search"
@@ -783,6 +1391,11 @@ export default function StaffReturnedControlBatchShowPage({
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        {canApplyBatchRows ? (
+                                            <TableHead className="w-12">
+                                                Select
+                                            </TableHead>
+                                        ) : null}
                                         <TableHead>Source</TableHead>
                                         <TableHead>Control Number</TableHead>
                                         <TableHead>Member Match</TableHead>
@@ -800,6 +1413,36 @@ export default function StaffReturnedControlBatchShowPage({
                                 <TableBody>
                                     {rows.map((row) => (
                                         <TableRow key={row.id}>
+                                            {canApplyBatchRows ? (
+                                                <TableCell className="align-top">
+                                                    {row.reviewEligibility ===
+                                                    'ready_for_review' ? (
+                                                        <label className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center">
+                                                            <input
+                                                                type="checkbox"
+                                                                name="selected_row_ids[]"
+                                                                value={row.id}
+                                                                aria-label={`Select ${row.controlNumberLiteral ?? `row #${row.sourceRowNumber}`} for individual issuance`}
+                                                                checked={selectedRowIds.includes(
+                                                                    row.id,
+                                                                )}
+                                                                disabled={
+                                                                    isApplying
+                                                                }
+                                                                onChange={() =>
+                                                                    toggleRowSelection(
+                                                                        row.id,
+                                                                    )
+                                                                }
+                                                            />
+                                                        </label>
+                                                    ) : (
+                                                        <span className="text-[11px] text-muted-foreground">
+                                                            Not selectable
+                                                        </span>
+                                                    )}
+                                                </TableCell>
+                                            ) : null}
                                             <TableCell className="align-top text-xs whitespace-nowrap">
                                                 <div className="font-medium text-foreground">
                                                     {row.sourceTab}
@@ -1060,6 +1703,13 @@ export default function StaffReturnedControlBatchShowPage({
                                                 <RowInspectionDetails
                                                     row={row}
                                                 />
+                                                {row.latestApplyOutcome ? (
+                                                    <RowApplyOutcomeSummary
+                                                        outcome={
+                                                            row.latestApplyOutcome
+                                                        }
+                                                    />
+                                                ) : null}
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -1071,6 +1721,39 @@ export default function StaffReturnedControlBatchShowPage({
                             {rows.map((row) => (
                                 <Card key={row.id}>
                                     <CardContent className="space-y-3 p-4">
+                                        {canApplyBatchRows ? (
+                                            <div className="flex items-center justify-between border-b pb-2">
+                                                {row.reviewEligibility ===
+                                                'ready_for_review' ? (
+                                                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                                                        <input
+                                                            type="checkbox"
+                                                            name="selected_row_ids[]"
+                                                            value={row.id}
+                                                            aria-label={`Select ${row.controlNumberLiteral ?? `row #${row.sourceRowNumber}`} for individual issuance`}
+                                                            checked={selectedRowIds.includes(
+                                                                row.id,
+                                                            )}
+                                                            disabled={
+                                                                isApplying
+                                                            }
+                                                            onChange={() =>
+                                                                toggleRowSelection(
+                                                                    row.id,
+                                                                )
+                                                            }
+                                                        />
+                                                        Select for individual
+                                                        issuance
+                                                    </label>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Not selectable for batch
+                                                        issuance
+                                                    </span>
+                                                )}
+                                            </div>
+                                        ) : null}
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
                                                 <p className="text-xs text-muted-foreground">
@@ -1123,6 +1806,11 @@ export default function StaffReturnedControlBatchShowPage({
                                             </div>
                                         </div>
                                         <RowInspectionDetails row={row} />
+                                        {row.latestApplyOutcome ? (
+                                            <RowApplyOutcomeSummary
+                                                outcome={row.latestApplyOutcome}
+                                            />
+                                        ) : null}
                                     </CardContent>
                                 </Card>
                             ))}

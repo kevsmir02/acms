@@ -12,6 +12,8 @@ use App\Models\CogsControlNumberRequestLink;
 use App\Models\Member;
 use App\Models\PmaRemittanceFiling;
 use App\Models\ReturnedControlBatch;
+use App\Models\ReturnedControlBatchApplyItem;
+use App\Models\ReturnedControlBatchApplyRun;
 use App\Models\ReturnedControlBatchRow;
 use App\Models\ReturnedControlNumber;
 use Illuminate\Support\Collection;
@@ -322,6 +324,145 @@ class ReturnedControlBatchPresenter
             'unsupportedDetails' => self::extractStringList($evidence['unsupported_details'] ?? []),
             'returnSourceReference' => $row->return_source_reference,
             'provenanceNotes' => $row->provenance_notes,
+            'latestApplyOutcome' => self::rowLatestApplyOutcome(
+                item: $row->relationLoaded('latestApplyItem') ? $row->latestApplyItem : null,
+                canViewReturnedControls: $canViewReturnedControls,
+                canViewCertificates: $canViewCertificates,
+            ),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public static function rowLatestApplyOutcome(
+        ?ReturnedControlBatchApplyItem $item,
+        bool $canViewReturnedControls,
+        bool $canViewCertificates,
+    ): ?array {
+        if (! $item instanceof ReturnedControlBatchApplyItem) {
+            return null;
+        }
+
+        $certificate = $item->relationLoaded('cogsCertificate') ? $item->cogsCertificate : null;
+        $returnedControl = $item->relationLoaded('returnedControlNumber') ? $item->returnedControlNumber : null;
+
+        return [
+            'applyRunId' => (string) $item->apply_run_id,
+            'outcome' => $item->outcome->value,
+            'outcomeLabel' => $item->outcome->label(),
+            'reasonCode' => $item->reason_code,
+            'message' => $item->outcome_message,
+            'processedAt' => $item->processed_at->utc()->toIso8601String(),
+            'returnedControl' => $returnedControl instanceof ReturnedControlNumber ? [
+                'id' => (string) $returnedControl->id,
+                'controlNumberLiteral' => $returnedControl->control_number_literal,
+                'detailUrl' => $canViewReturnedControls
+                    ? route('staff.pma.returned-controls.show', ['returnedControl' => $returnedControl->id], false)
+                    : null,
+            ] : null,
+            'certificate' => $certificate instanceof CogsCertificate ? [
+                'id' => (string) $certificate->id,
+                'controlNumberLiteral' => $certificate->control_number_literal,
+                'isReleased' => $certificate->isReleased(),
+                'releaseStatusLabel' => $certificate->isReleased() ? 'Released' : 'Awaiting release authorization',
+                'detailUrl' => $canViewCertificates
+                    ? route('staff.cogs.certificates.show', ['certificate' => $certificate->id], false)
+                    : null,
+            ] : null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function applyRunSummary(ReturnedControlBatchApplyRun $run): array
+    {
+        return [
+            'id' => (string) $run->id,
+            'status' => $run->status->value,
+            'statusLabel' => $run->status->label(),
+            'appliedByEmail' => $run->appliedBy?->email,
+            'selectedRowCount' => $run->selected_row_count,
+            'processedRowCount' => $run->processed_row_count,
+            'appliedCount' => $run->applied_count,
+            'unchangedCount' => $run->unchanged_count,
+            'conflictedCount' => $run->conflicted_count,
+            'failedCount' => $run->failed_count,
+            'interruptionReason' => $run->interruption_reason,
+            'startedAt' => $run->started_at->utc()->toIso8601String(),
+            'finishedAt' => $run->finished_at?->utc()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, CogsCertificate>  $conflictingCertificatesById
+     * @return array<string, mixed>
+     */
+    public static function applyRunDetail(
+        ReturnedControlBatchApplyRun $run,
+        Collection $conflictingCertificatesById,
+        bool $canViewReturnedControls,
+        bool $canViewCertificates,
+    ): array {
+        $items = [];
+
+        foreach ($run->items as $item) {
+            $row = $item->relationLoaded('batchRow') ? $item->batchRow : null;
+            $certificate = $item->relationLoaded('cogsCertificate') ? $item->cogsCertificate : null;
+            $returnedControl = $item->relationLoaded('returnedControlNumber') ? $item->returnedControlNumber : null;
+
+            $conflictingCertId = $item->details['conflicting_cogs_certificate_id'] ?? null;
+            $conflictingCert = is_numeric($conflictingCertId)
+                ? $conflictingCertificatesById->get((int) $conflictingCertId)
+                : null;
+
+            $rowFiscalYear = $row?->fiscalYear;
+            $rowMember = $row?->member;
+
+            $items[] = [
+                'id' => (string) $item->id,
+                'batchRowId' => (string) $item->batch_row_id,
+                'sourceTab' => $row?->source_tab,
+                'sourceRowNumber' => $row?->source_row_number,
+                'controlNumberLiteral' => $row?->control_number_literal,
+                'memberFullName' => $rowMember !== null ? $rowMember->fullName() : $row?->reported_member_name,
+                'fiscalYearLabel' => $rowFiscalYear !== null ? $rowFiscalYear->label : $row?->reported_fiscal_period,
+                'outcome' => $item->outcome->value,
+                'outcomeLabel' => $item->outcome->label(),
+                'reasonCode' => $item->reason_code,
+                'message' => $item->outcome_message,
+                'processedAt' => $item->processed_at->utc()->toIso8601String(),
+                'returnedControl' => $returnedControl instanceof ReturnedControlNumber ? [
+                    'id' => (string) $returnedControl->id,
+                    'controlNumberLiteral' => $returnedControl->control_number_literal,
+                    'detailUrl' => $canViewReturnedControls
+                        ? route('staff.pma.returned-controls.show', ['returnedControl' => $returnedControl->id], false)
+                        : null,
+                ] : null,
+                'certificate' => $certificate instanceof CogsCertificate ? [
+                    'id' => (string) $certificate->id,
+                    'controlNumberLiteral' => $certificate->control_number_literal,
+                    'isReleased' => $certificate->isReleased(),
+                    'releaseStatusLabel' => $certificate->isReleased() ? 'Released' : 'Awaiting release authorization',
+                    'detailUrl' => $canViewCertificates
+                        ? route('staff.cogs.certificates.show', ['certificate' => $certificate->id], false)
+                        : null,
+                ] : null,
+                'conflictingCertificate' => $conflictingCert instanceof CogsCertificate ? [
+                    'id' => (string) $conflictingCert->id,
+                    'controlNumberLiteral' => $conflictingCert->control_number_literal,
+                    'detailUrl' => $canViewCertificates
+                        ? route('staff.cogs.certificates.show', ['certificate' => $conflictingCert->id], false)
+                        : null,
+                ] : null,
+            ];
+        }
+
+        return [
+            ...self::applyRunSummary($run),
+            'selectedRowIds' => array_map(static fn (int $id): string => (string) $id, $run->selected_row_ids),
+            'items' => $items,
         ];
     }
 
