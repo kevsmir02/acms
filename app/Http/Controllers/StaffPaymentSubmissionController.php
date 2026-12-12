@@ -7,6 +7,7 @@ use App\Actions\Finance\SubmitPaymentProof;
 use App\Contracts\Finance\ObligationSettlementGuard;
 use App\Enums\ObligationStatus;
 use App\Enums\PaymentSubmitterRole;
+use App\Enums\Permission;
 use App\Http\Presenters\MemberObligationPresenter;
 use App\Http\Requests\ReplaceStaffPaymentSubmissionRequest;
 use App\Http\Requests\StoreStaffPaymentSubmissionRequest;
@@ -33,6 +34,8 @@ class StaffPaymentSubmissionController
 
         Gate::forUser($user)->authorize('submitOnBehalf', PaymentSubmission::class);
 
+        $canBrowseRoster = $user->hasPermission(Permission::BrowseRoster);
+
         $memberOptions = Member::query()
             ->with('classification:id,name')
             ->select([
@@ -41,6 +44,7 @@ class StaffPaymentSubmissionController
                 'middle_name',
                 'last_name',
                 'pma_number',
+                'prc_number',
                 'membership_classification_id',
                 'membership_classification',
                 'standing',
@@ -58,7 +62,7 @@ class StaffPaymentSubmissionController
 
         $selectedMember = $requestedMemberId !== false && $requestedMemberId > 0
             ? $memberOptions->firstWhere('id', $requestedMemberId)
-            : $memberOptions->first();
+            : null;
 
         $presentedMember = null;
 
@@ -101,6 +105,7 @@ class StaffPaymentSubmissionController
                     'id' => (string) $member->id,
                     'fullName' => $member->fullName(),
                     'pmaNumber' => $member->pma_number,
+                    'prcNumber' => $canBrowseRoster ? $member->prc_number : null,
                     'membershipClassification' => $member->membershipClassificationLabel(),
                 ])
                 ->values()

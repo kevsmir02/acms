@@ -42,7 +42,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
-import AppLayout from '@/layouts/app-layout';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import {
     formatCurrencyNbsp,
     formatDateOnly,
@@ -287,7 +287,7 @@ function VerificationDetailWorkbench({
     }`;
 
     return (
-        <AppLayout
+        <StaffWorkspaceLayout
             width="wide"
             title={`Review Payment Submission #${submission.id}`}
             breadcrumbs={[
@@ -1479,7 +1479,7 @@ function VerificationDetailWorkbench({
                     </Card>
                 </div>
             </div>
-        </AppLayout>
+        </StaffWorkspaceLayout>
     );
 }
 

@@ -228,18 +228,13 @@ test.describe('Linked replacement review attempts and unified staff-on-behalf pa
         );
         expect(deniedQueueResponse.status()).toBe(403);
 
-        const memberSelect = page.getByLabel('Member', { exact: true });
-        const reyesOptionValue = await memberSelect
-            .locator('option', { hasText: 'Marco' })
-            .getAttribute('value');
-        expect(reyesOptionValue).toBeTruthy();
+        await expect(
+            page.getByText('Select a member to begin payment entry'),
+        ).toBeVisible();
 
-        if ((await memberSelect.inputValue()) !== (reyesOptionValue ?? '')) {
-            await memberSelect.selectOption(reyesOptionValue ?? '');
-            await expect(page).toHaveURL(
-                new RegExp(`member=${reyesOptionValue ?? ''}`),
-            );
-        }
+        await page.getByRole('combobox', { name: 'Member' }).click();
+        await page.getByRole('option', { name: /Marco/ }).click();
+        await expect(page).toHaveURL(/member=\d+/);
 
         const staffCheckboxes = page.locator('input[name="obligation_ids[]"]');
         await expect(staffCheckboxes).toHaveCount(1);

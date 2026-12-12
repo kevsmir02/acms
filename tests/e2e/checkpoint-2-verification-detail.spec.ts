@@ -180,6 +180,7 @@ test.describe('Checkpoint 2 Verification Detail split-pane ProofViewer and seque
             .locator(
                 `a[href="/staff/finance/verifications/${seededIds.sub1}?status=all"]`,
             )
+            .first()
             .click();
         await expect(page).toHaveURL(
             new RegExp(

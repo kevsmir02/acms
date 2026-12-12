@@ -30,7 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
-import AppLayout from '@/layouts/app-layout';
+import MemberPortalLayout from '@/layouts/member-portal-layout';
 import { focusFirstError } from '@/lib/form-errors';
 import {
     formatCurrencyNbsp,
@@ -359,7 +359,7 @@ export default function MemberObligationsPage({
     );
 
     return (
-        <AppLayout title="My Obligations">
+        <MemberPortalLayout title="My Obligations">
             <Head title="My Obligations" />
 
             <Card>
@@ -1282,6 +1282,6 @@ export default function MemberObligationsPage({
                     </Card>
                 </section>
             ) : null}
-        </AppLayout>
+        </MemberPortalLayout>
     );
 }

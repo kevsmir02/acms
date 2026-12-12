@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import FinancialReportShell from '@/components/financial-report-shell';
+import { ReviewAttemptDecisionBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -17,29 +18,13 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import AppLayout from '@/layouts/app-layout';
-import { formatPhpCurrency } from '@/lib/money';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { formatCurrencyNbsp, formatDateOnly } from '@/lib/format';
 import {
     recordedActivity,
     verifiedCollections,
 } from '@/routes/staff/finance/reports';
-import type {
-    PaymentReviewDecisionValue,
-    RecordedFeeActivityReportProps,
-} from '@/types/finance';
-
-function decisionBadgeVariant(
-    decision: PaymentReviewDecisionValue,
-): 'default' | 'secondary' | 'destructive' | 'outline' {
-    switch (decision) {
-        case 'approved':
-            return 'default';
-        case 'pending':
-            return 'secondary';
-        case 'declined':
-            return 'destructive';
-    }
-}
+import type { RecordedFeeActivityReportProps } from '@/types/finance';
 
 export default function StaffRecordedFeeActivityReport({
     reportCode,
@@ -54,10 +39,14 @@ export default function StaffRecordedFeeActivityReport({
     const buildReportUrl = (month: string) =>
         recordedActivity.url({ query: { month } });
 
-    const printFooterTotals = `Distinct submissions: ${summary.distinctSubmissionsCount} · Total attempts: ${summary.totalAttemptsCount} · Recorded attempt activity total (not recognized collections): ${formatPhpCurrency(summary.recordedAttemptAmountTotal)}`;
+    const printFooterTotals = `Distinct submissions: ${summary.distinctSubmissionsCount} · Total attempts: ${summary.totalAttemptsCount} · Recorded attempt activity total (not recognized collections): ${formatCurrencyNbsp(summary.recordedAttemptAmountTotal)}`;
 
     return (
-        <AppLayout title="Financial Reports">
+        <StaffWorkspaceLayout
+            title="Financial Reports"
+            description="Monthly recorded fee submission activity evaluated in Asia/Manila."
+            width="wide"
+        >
             <Head title={`${reportCode} ${reportTitle} — ${period.label}`} />
 
             <FinancialReportShell
@@ -77,7 +66,7 @@ export default function StaffRecordedFeeActivityReport({
                     <AlertTitle className="font-semibold">
                         Submission Activity Only — Not Recognized Collections
                     </AlertTitle>
-                    <AlertDescription>
+                    <AlertDescription className="block">
                         This report counts review attempts by proof submission
                         date, including declined and replacement uploads. For
                         recognized collections approved in {period.label},{' '}
@@ -85,26 +74,29 @@ export default function StaffRecordedFeeActivityReport({
                             href={verifiedCollections.url({
                                 query: { month: period.month },
                             })}
-                            className="font-medium underline underline-offset-4 print:no-underline"
+                            className="inline font-medium text-primary underline underline-offset-4 print:hidden"
                         >
                             open Verified Collections (FR-02)
                         </Link>
+                        <span className="hidden font-medium print:inline">
+                            refer to Verified Collections (FR-02)
+                        </span>
                         .
                     </AlertDescription>
                 </Alert>
 
                 <div
                     data-print-avoid-break=""
-                    className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
+                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
                 >
                     <Card className="print:shadow-none">
                         <CardHeader className="pb-2">
                             <CardDescription>
                                 Distinct Submissions
                             </CardDescription>
-                            <CardTitle className="text-2xl tabular-nums">
+                            <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
                                 {summary.distinctSubmissionsCount}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground print:text-black">
                             Unique payment submissions with activity in{' '}
@@ -117,9 +109,9 @@ export default function StaffRecordedFeeActivityReport({
                             <CardDescription>
                                 Total Review Attempts
                             </CardDescription>
-                            <CardTitle className="text-2xl tabular-nums">
+                            <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
                                 {summary.totalAttemptsCount}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground print:text-black">
                             Includes {summary.replacementAttemptsCount}{' '}
@@ -133,11 +125,29 @@ export default function StaffRecordedFeeActivityReport({
                     <Card className="print:shadow-none">
                         <CardHeader className="pb-2">
                             <CardDescription>Attempt Decisions</CardDescription>
-                            <CardTitle className="text-base tabular-nums">
-                                {summary.approvedAttemptsCount} Approved ·{' '}
-                                {summary.pendingAttemptsCount} Pending ·{' '}
-                                {summary.declinedAttemptsCount} Declined
-                            </CardTitle>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground tabular-nums">
+                                <span className="whitespace-nowrap">
+                                    {summary.approvedAttemptsCount} Approved
+                                </span>
+                                <span
+                                    aria-hidden="true"
+                                    className="text-muted-foreground"
+                                >
+                                    ·
+                                </span>
+                                <span className="whitespace-nowrap">
+                                    {summary.pendingAttemptsCount} Pending
+                                </span>
+                                <span
+                                    aria-hidden="true"
+                                    className="text-muted-foreground"
+                                >
+                                    ·
+                                </span>
+                                <span className="whitespace-nowrap">
+                                    {summary.declinedAttemptsCount} Declined
+                                </span>
+                            </div>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground print:text-black">
                             Decision status per recorded attempt
@@ -149,11 +159,11 @@ export default function StaffRecordedFeeActivityReport({
                             <CardDescription>
                                 Recorded Attempt Activity Total
                             </CardDescription>
-                            <CardTitle className="text-xl tabular-nums">
-                                {formatPhpCurrency(
+                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                                {formatCurrencyNbsp(
                                     summary.recordedAttemptAmountTotal,
                                 )}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground print:text-black">
                             Sum of attempt submitted amounts (not recognized
@@ -164,11 +174,11 @@ export default function StaffRecordedFeeActivityReport({
 
                 <Card className="print:border-0 print:shadow-none">
                     <CardHeader className="print:px-0">
-                        <CardTitle>
+                        <CardTitle as="h3" className="text-base">
                             Recorded Fee Submission Attempts ({rows.length})
                         </CardTitle>
                         <CardDescription className="print:text-black">
-                            Ordered chronologically by submitted_at in{' '}
+                            Ordered chronologically by submission date in{' '}
                             {period.timezone}.
                         </CardDescription>
                     </CardHeader>
@@ -183,21 +193,26 @@ export default function StaffRecordedFeeActivityReport({
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>
+                                            <TableHead scope="col">
                                                 Submission &amp; Attempt
                                             </TableHead>
-                                            <TableHead>
+                                            <TableHead scope="col">
                                                 Submitted ({period.timezone})
                                             </TableHead>
-                                            <TableHead>Member</TableHead>
-                                            <TableHead>
-                                                Referenced Obligations / Fiscal
-                                                Years
+                                            <TableHead scope="col">
+                                                Member
                                             </TableHead>
-                                            <TableHead className="text-right">
+                                            <TableHead scope="col">
+                                                Referenced Obligations &amp;
+                                                Kind
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
                                                 Submitted Amount
                                             </TableHead>
-                                            <TableHead>
+                                            <TableHead scope="col">
                                                 Review Decision
                                             </TableHead>
                                         </TableRow>
@@ -206,11 +221,11 @@ export default function StaffRecordedFeeActivityReport({
                                         {rows.map((row) => (
                                             <TableRow key={row.attemptId}>
                                                 <TableCell className="align-top whitespace-nowrap">
-                                                    <div className="font-medium">
+                                                    <div className="font-medium tabular-nums">
                                                         Submission #
                                                         {row.submissionId}
                                                     </div>
-                                                    <div className="text-xs text-muted-foreground print:text-black">
+                                                    <div className="text-xs text-muted-foreground tabular-nums print:text-black">
                                                         Attempt #
                                                         {row.attemptNumber}
                                                         {row.attemptNumber > 1
@@ -233,7 +248,7 @@ export default function StaffRecordedFeeActivityReport({
                                                 </TableCell>
 
                                                 <TableCell className="align-top whitespace-nowrap">
-                                                    <div className="font-mono text-xs">
+                                                    <div className="text-xs font-medium text-foreground tabular-nums">
                                                         {row.submittedAtManila}
                                                     </div>
                                                     <div className="text-xs text-muted-foreground print:text-black">
@@ -242,18 +257,20 @@ export default function StaffRecordedFeeActivityReport({
                                                         }
                                                     </div>
                                                     {row.transferDate ? (
-                                                        <div className="text-xs text-muted-foreground print:text-black">
+                                                        <div className="text-xs text-muted-foreground tabular-nums print:text-black">
                                                             Transfer:{' '}
-                                                            {row.transferDate}
+                                                            {formatDateOnly(
+                                                                row.transferDate,
+                                                            )}
                                                         </div>
                                                     ) : null}
                                                 </TableCell>
 
-                                                <TableCell className="align-top">
-                                                    <div className="font-medium">
+                                                <TableCell className="align-top whitespace-normal">
+                                                    <div className="font-medium text-foreground">
                                                         {row.member.fullName}
                                                     </div>
-                                                    <div className="text-xs text-muted-foreground print:text-black">
+                                                    <div className="text-xs text-muted-foreground tabular-nums print:text-black">
                                                         PMA:{' '}
                                                         {row.member.pmaNumber ??
                                                             '—'}{' '}
@@ -269,53 +286,70 @@ export default function StaffRecordedFeeActivityReport({
                                                     </div>
                                                 </TableCell>
 
-                                                <TableCell className="align-top">
-                                                    <div className="space-y-1 text-xs">
+                                                <TableCell className="align-top whitespace-normal">
+                                                    <div className="space-y-1.5 text-xs">
                                                         {row.referencedObligations.map(
-                                                            (obligation) => (
-                                                                <div
-                                                                    key={
-                                                                        obligation.obligationId
-                                                                    }
-                                                                >
-                                                                    <span className="font-medium">
-                                                                        {
-                                                                            obligation.title
+                                                            (obligation) => {
+                                                                const isHistoricalBalance =
+                                                                    obligation.obligationKind ===
+                                                                    'historical_balance';
+
+                                                                return (
+                                                                    <div
+                                                                        key={
+                                                                            obligation.obligationId
                                                                         }
-                                                                    </span>{' '}
-                                                                    <span className="text-muted-foreground tabular-nums print:text-black">
-                                                                        (
-                                                                        {obligation.fiscalYearLabel ??
-                                                                            obligation.coveredPeriodLabel ??
-                                                                            obligation.obligationKindLabel}{' '}
-                                                                        ·{' '}
-                                                                        {formatPhpCurrency(
-                                                                            obligation.amountOwed,
-                                                                        )}
-                                                                        )
-                                                                    </span>
-                                                                </div>
-                                                            ),
+                                                                        className="space-y-0.5"
+                                                                    >
+                                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                                            <span className="font-medium text-foreground">
+                                                                                {
+                                                                                    obligation.title
+                                                                                }
+                                                                            </span>
+                                                                            <Badge
+                                                                                variant={
+                                                                                    isHistoricalBalance
+                                                                                        ? 'secondary'
+                                                                                        : 'outline'
+                                                                                }
+                                                                            >
+                                                                                {isHistoricalBalance
+                                                                                    ? 'Historical balance'
+                                                                                    : 'Dues assessment'}
+                                                                            </Badge>
+                                                                        </div>
+                                                                        <div className="text-muted-foreground tabular-nums print:text-black">
+                                                                            {obligation.fiscalYearLabel ??
+                                                                                obligation.coveredPeriodLabel ??
+                                                                                obligation.obligationKindLabel}{' '}
+                                                                            ·{' '}
+                                                                            {formatCurrencyNbsp(
+                                                                                obligation.amountOwed,
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            },
                                                         )}
                                                     </div>
                                                 </TableCell>
 
-                                                <TableCell className="text-right align-top font-mono font-semibold whitespace-nowrap tabular-nums">
-                                                    {formatPhpCurrency(
+                                                <TableCell className="text-right align-top font-semibold whitespace-nowrap text-foreground tabular-nums">
+                                                    {formatCurrencyNbsp(
                                                         row.submittedAmount,
                                                     )}
                                                 </TableCell>
 
                                                 <TableCell className="align-top whitespace-nowrap">
-                                                    <Badge
-                                                        variant={decisionBadgeVariant(
-                                                            row.decision,
-                                                        )}
-                                                    >
-                                                        {row.decisionLabel}
-                                                    </Badge>
+                                                    <ReviewAttemptDecisionBadge
+                                                        decision={row.decision}
+                                                        label={
+                                                            row.decisionLabel
+                                                        }
+                                                    />
                                                     {row.declineReasonLabel ? (
-                                                        <div className="mt-1 text-xs text-muted-foreground print:text-black">
+                                                        <div className="mt-1 text-xs whitespace-normal text-muted-foreground print:text-black">
                                                             {
                                                                 row.declineReasonLabel
                                                             }
@@ -331,6 +365,6 @@ export default function StaffRecordedFeeActivityReport({
                     </CardContent>
                 </Card>
             </FinancialReportShell>
-        </AppLayout>
+        </StaffWorkspaceLayout>
     );
 }
