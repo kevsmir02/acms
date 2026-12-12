@@ -241,6 +241,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/staff/finance/verifications/{submission}/decline', [StaffPaymentVerificationController::class, 'decline'])
         ->name('staff.finance.verifications.decline');
 
+    Route::post('/staff/finance/verifications/{submission}/correct-allocation', [StaffPaymentVerificationController::class, 'correctAllocation'])
+        ->name('staff.finance.verifications.correct-allocation');
+
     Route::get('/staff/finance/reports', [StaffFinancialReportController::class, 'index'])
         ->name('staff.finance.reports.index');
 

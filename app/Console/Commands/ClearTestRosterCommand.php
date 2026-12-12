@@ -40,6 +40,7 @@ class ClearTestRosterCommand extends Command
         }
 
         DB::connection($connectionName)->transaction(static function () use ($connectionName): void {
+            DB::connection($connectionName)->table('paid_allocation_corrections')->delete();
             ConfirmedPaymentTransferAllocation::on($connectionName)->delete();
             ConfirmedPaymentTransfer::on($connectionName)->delete();
             PaymentAllocation::on($connectionName)->delete();

@@ -112,4 +112,19 @@ class PaymentSubmission extends Model
 
         return null;
     }
+
+    public function hasReallocatedConfirmedPayment(): bool
+    {
+        $confirmedPayment = $this->resolveConfirmedPayment();
+
+        if (! $confirmedPayment instanceof ConfirmedPayment) {
+            return false;
+        }
+
+        if ($confirmedPayment->relationLoaded('allocationCorrections')) {
+            return $confirmedPayment->allocationCorrections->isNotEmpty();
+        }
+
+        return $confirmedPayment->allocationCorrections()->exists();
+    }
 }

@@ -86,6 +86,21 @@ function renderPaymentMetaCell(row: VerifiedCollectionRow, rowSpan?: number) {
                     Submission #{row.paymentSubmissionId}
                 </div>
             ) : null}
+            {row.latestCorrection ? (
+                <div className="mt-1 space-y-0.5 text-xs text-muted-foreground print:text-black">
+                    <Badge variant="outline" className="text-[11px]">
+                        Reallocated ·{' '}
+                        {row.latestCorrection.correctionScopeLabel}
+                    </Badge>
+                    <div
+                        translate="no"
+                        className="text-[11px] [overflow-wrap:anywhere]"
+                    >
+                        Auth: {row.latestCorrection.externalAuthorityReference}{' '}
+                        ({row.latestCorrection.effectiveDateLocal})
+                    </div>
+                </div>
+            ) : null}
         </TableCell>
     );
 }

@@ -836,6 +836,34 @@ export default function MemberObligationsPage({
                                                 </div>
                                             </div>
 
+                                            {obligation.confirmedAllocation &&
+                                            !obligation.latestSubmission ? (
+                                                <div className="mt-3 border-t pt-3 text-xs text-muted-foreground tabular-nums">
+                                                    Settled by Confirmed Payment
+                                                    #
+                                                    {
+                                                        obligation
+                                                            .confirmedAllocation
+                                                            .confirmedPaymentId
+                                                    }{' '}
+                                                    (
+                                                    {formatCurrencyNbsp(
+                                                        obligation
+                                                            .confirmedAllocation
+                                                            .allocatedAmount,
+                                                    )}
+                                                    ) ·{' '}
+                                                    {formatManilaDateTime(
+                                                        obligation
+                                                            .confirmedAllocation
+                                                            .approvedAt,
+                                                        obligation
+                                                            .confirmedAllocation
+                                                            .approvalDateUnknown,
+                                                    )}
+                                                </div>
+                                            ) : null}
+
                                             {obligation.latestSubmission ? (
                                                 <div className="mt-3 space-y-1.5 border-t pt-3 text-xs text-muted-foreground">
                                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1293,7 +1321,12 @@ export default function MemberObligationsPage({
                                                     </span>
                                                 </div>
                                                 <p className="text-xs text-muted-foreground">
-                                                    Covers:{' '}
+                                                    {submission.allocationCorrections &&
+                                                    submission
+                                                        .allocationCorrections
+                                                        .length > 0
+                                                        ? 'Originally claimed: '
+                                                        : 'Covers: '}
                                                     {submission.claimedObligations
                                                         .map(
                                                             (item) =>
@@ -1301,6 +1334,23 @@ export default function MemberObligationsPage({
                                                         )
                                                         .join(', ')}
                                                 </p>
+                                                {submission.effectiveAllocations &&
+                                                submission.effectiveAllocations
+                                                    .length > 0 &&
+                                                submission.allocationCorrections &&
+                                                submission.allocationCorrections
+                                                    .length > 0 ? (
+                                                    <p className="text-xs font-medium text-foreground">
+                                                        Current effective
+                                                        allocation:{' '}
+                                                        {submission.effectiveAllocations
+                                                            .map(
+                                                                (item) =>
+                                                                    `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)}) — ${formatCurrencyNbsp(item.allocatedAmount)}`,
+                                                            )
+                                                            .join(', ')}
+                                                    </p>
+                                                ) : null}
                                                 <p
                                                     className="text-xs text-muted-foreground"
                                                     title={
@@ -1319,6 +1369,83 @@ export default function MemberObligationsPage({
                                                         ? ` · Transfer date: ${formatDateOnly(submission.transferDate)}`
                                                         : ''}
                                                 </p>
+                                                {submission.allocationCorrections &&
+                                                submission.allocationCorrections
+                                                    .length > 0 ? (
+                                                    <div
+                                                        data-testid={`member-submission-corrections-${submission.submissionId}`}
+                                                        className="mt-2 space-y-1.5 rounded-md border bg-muted/40 p-2.5 text-xs"
+                                                    >
+                                                        <p className="font-medium text-foreground">
+                                                            Paid Allocation
+                                                            Correction History (
+                                                            {
+                                                                submission
+                                                                    .allocationCorrections
+                                                                    .length
+                                                            }
+                                                            )
+                                                        </p>
+                                                        {submission.allocationCorrections.map(
+                                                            (correction) => (
+                                                                <div
+                                                                    key={
+                                                                        correction.id
+                                                                    }
+                                                                    className="space-y-0.5 text-muted-foreground"
+                                                                >
+                                                                    <p className="font-medium text-foreground">
+                                                                        {
+                                                                            correction.correctionScopeLabel
+                                                                        }{' '}
+                                                                        ·
+                                                                        Authority{' '}
+                                                                        <span translate="no">
+                                                                            {
+                                                                                correction.externalAuthorityReference
+                                                                            }
+                                                                        </span>{' '}
+                                                                        ·
+                                                                        Effective{' '}
+                                                                        {formatDateOnly(
+                                                                            correction.effectiveDateLocal,
+                                                                        )}
+                                                                    </p>
+                                                                    <p>
+                                                                        Before:{' '}
+                                                                        {correction.beforeAllocations
+                                                                            .map(
+                                                                                (
+                                                                                    item,
+                                                                                ) =>
+                                                                                    `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)})`,
+                                                                            )
+                                                                            .join(
+                                                                                ', ',
+                                                                            )}{' '}
+                                                                        → After:{' '}
+                                                                        {correction.afterAllocations
+                                                                            .map(
+                                                                                (
+                                                                                    item,
+                                                                                ) =>
+                                                                                    `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)})`,
+                                                                            )
+                                                                            .join(
+                                                                                ', ',
+                                                                            )}
+                                                                    </p>
+                                                                    <p>
+                                                                        Reason:{' '}
+                                                                        {
+                                                                            correction.reason
+                                                                        }
+                                                                    </p>
+                                                                </div>
+                                                            ),
+                                                        )}
+                                                    </div>
+                                                ) : null}
                                             </div>
 
                                             <div className="flex flex-wrap items-center gap-2">

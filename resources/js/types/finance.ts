@@ -107,7 +107,13 @@ export interface ObligationMemberClassificationSnapshot {
 
 export interface ObligationEventItem {
     id: string;
-    eventType: 'review_flagged' | 'review_dismissed' | 'revised' | 'voided';
+    eventType:
+        | 'review_flagged'
+        | 'review_dismissed'
+        | 'revised'
+        | 'voided'
+        | 'allocation_reallocated_out'
+        | 'allocation_reallocated_in';
     eventTypeLabel: string;
     actorEmail: string | null;
     occurredAt: string;
@@ -287,6 +293,12 @@ export interface MemberObligationItem {
     displayStatus: MemberObligationDisplayStatusValue;
     displayStatusLabel: string;
     canSelectForSubmission: boolean;
+    confirmedAllocation?: {
+        confirmedPaymentId: string;
+        allocatedAmount: string;
+        approvedAt: string | null;
+        approvalDateUnknown: boolean;
+    } | null;
     latestSubmission: MemberObligationSubmissionSummary | null;
 }
 
@@ -361,6 +373,28 @@ export interface MemberPaymentSubmissionItem {
     proofMimeType: string | null;
     coveredObligationIds: string[];
     claimedObligations: ClaimedObligationSnapshotItem[];
+    effectiveAllocations?: Array<{
+        allocationId: string;
+        obligationId: string;
+        title: string;
+        fiscalYearLabel: string | null;
+        coveredPeriodLabel: string | null;
+        allocatedAmount: string;
+    }>;
+    allocationCorrections?: Array<{
+        id: string;
+        correctionDisposition: PaidAllocationCorrectionDispositionValue;
+        correctionDispositionLabel: string;
+        correctionScope: PaidAllocationCorrectionScopeValue;
+        correctionScopeLabel: string;
+        externalAuthorityReference: string;
+        reason: string;
+        effectiveDateLocal: string;
+        occurredAt: string;
+        actorEmail: string | null;
+        beforeAllocations: PaidAllocationCorrectionSnapshotItem[];
+        afterAllocations: PaidAllocationCorrectionSnapshotItem[];
+    }>;
     attempts: PaymentSubmissionAttemptSummary[];
 }
 
@@ -519,10 +553,73 @@ export interface PaymentVerificationReferencedObligation {
     isEligibleForConfirmation: boolean;
 }
 
+export type PaidAllocationCorrectionDispositionValue =
+    'reallocate_wrong_year_obligation';
+
+export type PaidAllocationCorrectionScopeValue =
+    | 'member_allocation_error'
+    | 'pma_remittance_adjustment';
+
+export interface PaidAllocationCorrectionSnapshotItem {
+    obligationId: string;
+    title: string;
+    obligationKind: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    allocatedAmount: string;
+}
+
+export interface PaidAllocationCorrectionDetail {
+    id: string;
+    correctionDisposition: PaidAllocationCorrectionDispositionValue;
+    correctionDispositionLabel: string;
+    correctionScope: PaidAllocationCorrectionScopeValue;
+    correctionScopeLabel: string;
+    externalAuthorityReference: string;
+    reason: string;
+    effectiveDateLocal: string;
+    occurredAt: string;
+    actorEmail: string | null;
+    expectedAllocationVersion: number;
+    resultingAllocationVersion: number;
+    beforeAllocatedTotal: string;
+    afterAllocatedTotal: string;
+    beforeAllocations: PaidAllocationCorrectionSnapshotItem[];
+    afterAllocations: PaidAllocationCorrectionSnapshotItem[];
+}
+
+export interface PaidAllocationCorrectionTargetOption {
+    id: string;
+    title: string;
+    obligationKindLabel: string;
+    fiscalYearId: string | null;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    amountOwed: string;
+}
+
+export interface PaidAllocationCorrectionOptions {
+    dispositions: Array<{
+        value: PaidAllocationCorrectionDispositionValue;
+        label: string;
+    }>;
+    scopes: Array<{
+        value: PaidAllocationCorrectionScopeValue;
+        label: string;
+        description: string;
+    }>;
+    defaultEffectiveDateLocal: string;
+    openMonthStartLocal: string;
+    openMonthEndLocal: string;
+    openMonthLabel: string;
+    eligibleTargetObligations: PaidAllocationCorrectionTargetOption[];
+}
+
 export interface ConfirmedPaymentAllocationDetail {
     id: string;
     obligationId: string;
     title: string;
+    fiscalYearId?: string | null;
     fiscalYearLabel: string | null;
     coveredPeriodLabel: string | null;
     allocatedAmount: string;
@@ -557,8 +654,12 @@ export interface ConfirmedPaymentDetail {
     approvedByEmail: string | null;
     approvedAt: string | null;
     approvalDateUnknown: boolean;
+    allocationVersion: number;
+    isClosedPeriod: boolean;
+    closedPeriodReason: string | null;
     allocations: ConfirmedPaymentAllocationDetail[];
     transfers: ConfirmedPaymentTransferDetail[];
+    corrections: PaidAllocationCorrectionDetail[];
 }
 
 export interface RelatedAwaitingTransferItem {
@@ -597,6 +698,7 @@ export interface PaymentVerificationSubmissionDetail {
     status: PaymentSubmissionStatusValue;
     statusLabel: string;
     canDecide: boolean;
+    canCorrectPaidAllocation: boolean;
     submittedByRole: 'member' | 'staff_on_behalf';
     submittedByRoleLabel: string;
     submittedAmount: string;
@@ -796,6 +898,19 @@ export interface VerifiedCollectionRow {
     assessedTotal: string;
     transfers?: VerifiedCollectionTransferRow[];
     allocations: VerifiedCollectionAllocationRow[];
+    correctionsCount?: number;
+    latestCorrection?: {
+        id: string;
+        correctionDisposition: PaidAllocationCorrectionDispositionValue;
+        correctionDispositionLabel: string;
+        correctionScope: PaidAllocationCorrectionScopeValue;
+        correctionScopeLabel: string;
+        externalAuthorityReference: string;
+        effectiveDateLocal: string;
+        occurredAt: string;
+        occurredAtManila: string;
+        actorEmail: string | null;
+    } | null;
 }
 
 export interface VerifiedCollectionsSummary {

@@ -25,8 +25,11 @@ test.describe('Dual-role landing, branded HTTP 403 recovery, and login ergonomic
         await expect(emailInput).toHaveAttribute('spellcheck', 'false');
 
         await expect(
-            page.getByRole('link', { name: /activate|forgot|reset|recover/i }),
+            page.getByRole('link', { name: /register|sign up|activate/i }),
         ).toHaveCount(0);
+        await expect(
+            page.getByRole('link', { name: /recover/i }),
+        ).toHaveAttribute('href', '/account-recovery');
 
         const toggleButton = page.getByRole('button', {
             name: 'Show password',

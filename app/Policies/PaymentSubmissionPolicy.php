@@ -10,12 +10,14 @@ class PaymentSubmissionPolicy
 {
     public function viewVerificationQueue(User $user): bool
     {
-        return $user->hasPermission(Permission::VerifyPayments);
+        return $user->hasPermission(Permission::VerifyPayments)
+            || $user->hasPermission(Permission::CorrectPaidAllocations);
     }
 
     public function viewForVerification(User $user, PaymentSubmission $submission): bool
     {
-        return $user->hasPermission(Permission::VerifyPayments);
+        return $user->hasPermission(Permission::VerifyPayments)
+            || $user->hasPermission(Permission::CorrectPaidAllocations);
     }
 
     public function confirm(User $user, PaymentSubmission $submission): bool
@@ -26,6 +28,11 @@ class PaymentSubmissionPolicy
     public function decline(User $user, PaymentSubmission $submission): bool
     {
         return $user->hasPermission(Permission::VerifyPayments);
+    }
+
+    public function correctPaidAllocation(User $user, PaymentSubmission $submission): bool
+    {
+        return $user->hasPermission(Permission::CorrectPaidAllocations);
     }
 
     public function replaceOwn(User $user, PaymentSubmission $submission): bool
