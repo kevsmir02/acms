@@ -20,6 +20,7 @@ use App\Http\Controllers\StaffObligationController;
 use App\Http\Controllers\StaffPaymentSubmissionController;
 use App\Http\Controllers\StaffPaymentVerificationController;
 use App\Http\Controllers\StaffPmaRemittanceFilingController;
+use App\Http\Controllers\StaffReturnedControlNumberController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -222,4 +223,16 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/pma/remittance-filings/{filing}/cogs-requests/{requestLink}', [StaffCogsControlNumberRequestLinkController::class, 'show'])
         ->name('staff.pma.remittance-filings.cogs-requests.show');
+
+    Route::get('/staff/pma/returned-controls', [StaffReturnedControlNumberController::class, 'index'])
+        ->name('staff.pma.returned-controls.index');
+
+    Route::get('/staff/pma/returned-controls/create', [StaffReturnedControlNumberController::class, 'create'])
+        ->name('staff.pma.returned-controls.create');
+
+    Route::post('/staff/pma/returned-controls', [StaffReturnedControlNumberController::class, 'store'])
+        ->name('staff.pma.returned-controls.store');
+
+    Route::get('/staff/pma/returned-controls/{returnedControl}', [StaffReturnedControlNumberController::class, 'show'])
+        ->name('staff.pma.returned-controls.show');
 });

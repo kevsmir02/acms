@@ -75,3 +75,180 @@ export interface PmaRemittanceFilingIndexProps {
     };
     evidenceModeOptions: PmaEvidenceModeOption[];
 }
+
+export type ReturnedControlStagingStatusValue = 'staged_for_review' | 'held';
+
+export type PmaReturnedControlLinkageModeValue =
+    | 'evidenced_remittance'
+    | 'evidenced_no_remittance'
+    | 'unlinked_pending_evidence';
+
+export type PmaNoRemittanceReasonValue =
+    | 'exempt_membership_classification'
+    | 'approved_pma_dues_exemption'
+    | 'other_evidenced_exception';
+
+export interface PmaLabeledOption<T extends string = string> {
+    value: T;
+    label: string;
+}
+
+export interface ReturnedControlSelectOption {
+    id: string;
+    label: string;
+}
+
+export interface ReturnedControlRequestLinkOption {
+    id: string;
+    filingId: string;
+    requestId: string;
+    label: string;
+}
+
+export interface ReturnedControlSummary {
+    id: string;
+    controlNumberLiteral: string;
+    isCompoundReference: boolean;
+    stagingStatus: ReturnedControlStagingStatusValue;
+    stagingStatusLabel: string;
+    holdReasonsCount: number;
+    holdReasonLabels: string[];
+    returnSource: string;
+    memberId: string | null;
+    memberFullName: string | null;
+    memberPmaNumber: string | null;
+    reportedMemberName: string | null;
+    reportedPmaNumber: string | null;
+    fiscalYearId: string | null;
+    fiscalYearLabel: string | null;
+    reportedFiscalPeriod: string | null;
+    remittanceLinkageMode: PmaReturnedControlLinkageModeValue;
+    remittanceLinkageModeLabel: string;
+    filingReportReference: string | null;
+    cogsRequestReference: string | null;
+    externalReturnDate: string | null;
+    externalReturnDateUnknown: boolean;
+    externalIssuanceDate: string | null;
+    externalIssuanceDateUnknown: boolean;
+    encodedAt: string;
+    encodedByEmail: string | null;
+}
+
+export interface ReturnedControlHoldReasonDetail {
+    code: string;
+    label: string;
+    description: string;
+}
+
+export interface ReturnedControlCandidateMember {
+    id: string;
+    fullName: string;
+    pmaNumber: string | null;
+    prcNumber: string | null;
+    membershipClassification: string;
+    standing: string;
+}
+
+export interface ReturnedControlConflictSummary {
+    id: string;
+    controlNumberLiteral: string;
+    stagingStatus: ReturnedControlStagingStatusValue;
+    stagingStatusLabel: string;
+    memberFullName: string | null;
+    fiscalYearLabel: string | null;
+    encodedAt: string;
+    detailUrl: string;
+}
+
+export interface ReturnedControlOperationalContext {
+    standing: string;
+    membershipClassification: string;
+    prcLicenceExpiryDate: string | null;
+    activeObligationsCount: number;
+    unsettledObligationsCount: number;
+    fiscalYearObligationsCount: number;
+    fiscalYearSettledOrNoDueCount: number;
+    pmaDuesExemptForFiscalYear: boolean;
+}
+
+export interface ReturnedControlDetail {
+    id: string;
+    controlNumberLiteral: string;
+    controlNumberNormalized: string;
+    isCompoundReference: boolean;
+    detectedCompoundTokens: string[];
+    stagingStatus: ReturnedControlStagingStatusValue;
+    stagingStatusLabel: string;
+    holdReasons: ReturnedControlHoldReasonDetail[];
+    returnSource: string;
+    returnSourceReference: string | null;
+    member: {
+        id: string;
+        fullName: string;
+        pmaNumber: string | null;
+        prcNumber: string | null;
+        licenceExpiryDate: string | null;
+        membershipClassification: string;
+        standing: string;
+        detailUrl: string | null;
+    } | null;
+    reportedMemberName: string | null;
+    reportedPmaNumber: string | null;
+    fiscalYear: {
+        id: string;
+        label: string;
+    } | null;
+    reportedFiscalPeriod: string | null;
+    externalReturnDate: string | null;
+    externalReturnDateUnknown: boolean;
+    externalIssuanceDate: string | null;
+    externalIssuanceDateUnknown: boolean;
+    encodedAt: string;
+    encodedByEmail: string | null;
+    remittanceLinkageMode: PmaReturnedControlLinkageModeValue;
+    remittanceLinkageModeLabel: string;
+    filing: {
+        id: string;
+        reportReference: string;
+        detailUrl: string | null;
+    } | null;
+    cogsRequest: {
+        id: string;
+        requestReference: string;
+    } | null;
+    cogsRequestLink: {
+        id: string;
+        detailUrl: string | null;
+    } | null;
+    noRemittance: {
+        reason: PmaNoRemittanceReasonValue | null;
+        reasonLabel: string | null;
+        evidenceSource: string | null;
+        evidenceBasis: string | null;
+        confirmed: boolean;
+        operationalExemptionObserved: boolean | null;
+    } | null;
+    provenanceNotes: string | null;
+    candidateMembers: ReturnedControlCandidateMember[];
+    conflictingControls: ReturnedControlConflictSummary[];
+    operationalContext: ReturnedControlOperationalContext | null;
+}
+
+export interface ReturnedControlIndexProps {
+    returnedControls: ReturnedControlSummary[];
+    summaryCounts: {
+        total: number;
+        stagedForReview: number;
+        held: number;
+    };
+    pagination: PaginationMeta;
+    filters: {
+        search: string;
+        stagingStatus: string;
+        linkageMode: string;
+        fiscalYearId: string;
+    };
+    stagingStatusOptions: PmaLabeledOption<ReturnedControlStagingStatusValue>[];
+    linkageModeOptions: PmaLabeledOption<PmaReturnedControlLinkageModeValue>[];
+    fiscalYearOptions: ReturnedControlSelectOption[];
+}

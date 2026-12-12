@@ -118,6 +118,37 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
         await expect(stage2).toContainText(
             'Converted: 0 / 35 (Stage-only — no operational conversion executed)',
         );
+        await expect(stage2).toContainText('Staged rows');
+        await expect(stage2).toContainText('Resolved (triage)');
+        await expect(stage2).toContainText('Operational (converted)');
+        await expect(stage2).toContainText('payment_submissions');
+
+        const inventorySection = page.getByTestId(
+            'source-inventory-reconciliation',
+        );
+        await expect(inventorySection).toContainText(
+            'Source Collection Inventory Reconciliation',
+        );
+        await expect(inventorySection).toContainText(
+            '8 / 8 collections present',
+        );
+        await expect(inventorySection.locator('tbody tr')).toHaveCount(8);
+
+        const chronologySection = page.getByTestId(
+            'chronology-evidence-readiness',
+        );
+        await expect(chronologySection).toContainText(
+            'Chronology Evidence Readiness',
+        );
+        await expect(chronologySection).toContainText('Fabricated months: 0');
+        await expect(chronologySection).toContainText('user_payments');
+        await expect(chronologySection).toContainText(
+            'user_payments_archive_2024',
+        );
+        await expect(chronologySection).toContainText('user_balance');
+        await expect(chronologySection).toContainText(
+            'Payment-only dates (no submission)',
+        );
 
         const stage3 = page.getByTestId('stage-3-production-readiness');
         await expect(stage3).toContainText(
@@ -125,6 +156,9 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
         );
         await expect(stage3).toContainText('Not Ready');
         await expect(stage3).toContainText('Synthetic rehearsal dataset');
+        await expect(stage3).toContainText(
+            'Unresolved missing chronology evidence (ADR 0004 §5)',
+        );
         await expect(stage3).toContainText(
             'T-01 Production database extraction & cutover authorization',
         );
@@ -138,7 +172,7 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
         const filterForm = page.getByTestId('discrepancy-filter-form');
         await expect(
             filterForm.getByLabel('Anomaly code').locator('option'),
-        ).toHaveCount(19);
+        ).toHaveCount(22);
         await filterForm
             .getByLabel('Collection')
             .selectOption('user_payments_archive_2024');
@@ -212,6 +246,7 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
             .getByLabel('Disposition status')
             .selectOption('accepted_source_gap');
         await filterForm.getByRole('button', { name: 'Apply filters' }).click();
+        await expect(page).toHaveURL(/status=accepted_source_gap/);
 
         await expect(
             page.getByText('staff.reconciliation@synthetic.acms.test').first(),
@@ -222,5 +257,73 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
                 'Verified negative archive adjustment preserved verbatim from legacy 2024 ledger.',
             ),
         ).toBeVisible();
+
+        await expect(stage2).toContainText(
+            'Converted: 0 / 35 (Stage-only — no operational conversion executed)',
+        );
+
+        await filterForm
+            .getByLabel('Collection')
+            .selectOption('payments_archive_2024');
+        await filterForm
+            .getByLabel('Anomaly code')
+            .selectOption('negative_or_zero_archive_amount');
+        await filterForm.getByLabel('Disposition status').selectOption('all');
+        await filterForm.getByRole('button', { name: 'Apply filters' }).click();
+        await expect(page).toHaveURL(/collection=payments_archive_2024/);
+
+        const archiveFeeCards = page.locator(
+            '[data-discrepancy-collection="payments_archive_2024"][data-discrepancy-code="negative_or_zero_archive_amount"]',
+        );
+        await expect(archiveFeeCards).toHaveCount(2);
+
+        const archiveFeeCard = archiveFeeCards.first();
+        await archiveFeeCard
+            .getByRole('button', { name: 'Record disposition' })
+            .click();
+
+        const excludeDialog = page.getByRole('dialog', {
+            name: 'Record Discrepancy Disposition',
+        });
+        await excludeDialog
+            .getByLabel('Discrepancy classification')
+            .selectOption('conversion_defect');
+        await excludeDialog
+            .getByLabel('Disposition status')
+            .selectOption('explicitly_excluded');
+        await excludeDialog
+            .getByLabel('Rationale')
+            .fill('Attempt invalid defect exclusion.');
+        await excludeDialog
+            .getByRole('button', { name: 'Save disposition' })
+            .click();
+        await expect(excludeDialog.getByRole('alert').first()).toContainText(
+            'explicitly_excluded',
+        );
+
+        await excludeDialog
+            .getByLabel('Discrepancy classification')
+            .selectOption('source_gap');
+        await excludeDialog
+            .getByLabel('Disposition status')
+            .selectOption('explicitly_excluded');
+        await excludeDialog
+            .getByLabel('Rationale')
+            .fill(
+                'Archived zero fee explicitly excluded from live conversion.',
+            );
+        await excludeDialog
+            .getByRole('button', { name: 'Save disposition' })
+            .click();
+
+        await expect(page.getByRole('status')).toContainText(
+            'Discrepancy disposition recorded in audit history.',
+        );
+        await expect(stage2).toContainText(
+            'Converted: 0 / 35 (Stage-only — no operational conversion executed)',
+        );
+        await expect(stage2).toContainText(
+            'Disposition-only (not converted): 1',
+        );
     });
 });
