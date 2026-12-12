@@ -366,7 +366,7 @@ class LegacyStagingCliTest extends TestCase
             $byCode(LegacyDiscrepancyCode::MissingProofBinary),
         );
         $this->assertSame(
-            ['user_payments:5003', 'user_payments_archive_2024:5002'],
+            ['user_balance:8003', 'user_balance:8004', 'user_payments:5003', 'user_payments_archive_2024:5002'],
             $byCode(LegacyDiscrepancyCode::MissingApprovalTimestamp),
         );
         $this->assertSame(
@@ -394,11 +394,56 @@ class LegacyStagingCliTest extends TestCase
             $byCode(LegacyDiscrepancyCode::CrossDefinitionAnnualOverlap),
         );
         $this->assertSame(
-            ['user_payments:5006', 'user_payments_archive_2024:5002'],
+            [
+                'user_balance:8003',
+                'user_balance:8004',
+                'user_payments:5001',
+                'user_payments:5003',
+                'user_payments:5004',
+                'user_payments:5006',
+                'user_payments_archive_2024:5001',
+                'user_payments_archive_2024:5002',
+                'user_payments_archive_2024:5007',
+            ],
             $byCode(LegacyDiscrepancyCode::MissingSubmissionTimestamp),
         );
+        $this->assertSame(
+            [
+                'user_balance:8003',
+                'user_balance:8004',
+                'user_payments:5006',
+                'user_payments_archive_2024:5002',
+            ],
+            $byCode(LegacyDiscrepancyCode::MissingTransferDate),
+        );
+        $this->assertSame(
+            [
+                'user_balance:8001',
+                'user_balance:8002',
+                'user_balance:8003',
+                'user_balance:8004',
+                'user_payments:5001',
+                'user_payments:5002',
+                'user_payments:5003',
+                'user_payments:5004',
+                'user_payments:5005',
+                'user_payments:5006',
+                'user_payments_archive_2024:5001',
+                'user_payments_archive_2024:5002',
+                'user_payments_archive_2024:5007',
+            ],
+            $byCode(LegacyDiscrepancyCode::MissingAssignmentTimestamp),
+        );
+        $this->assertSame(
+            [
+                'user_payments_archive_2024:5001',
+                'user_payments_archive_2024:5002',
+                'user_payments_archive_2024:5007',
+            ],
+            $byCode(LegacyDiscrepancyCode::MissingCoverageEvidence),
+        );
 
-        $this->assertCount(18, LegacyDiscrepancyCode::cases());
+        $this->assertCount(21, LegacyDiscrepancyCode::cases());
 
         foreach (LegacyDiscrepancyCode::cases() as $code) {
             $this->assertNotEmpty($byCode($code), sprintf('Expected discrepancy code "%s" to be detected.', $code->value));
@@ -462,6 +507,19 @@ class LegacyStagingCliTest extends TestCase
         $this->assertSame(['5006'], $annualOverlap->details['conflicting_record_refs'] ?? null);
         $this->assertFalse($annualOverlap->details['duplicate_intent_inferred'] ?? true);
 
+        $paymentOnlySubmission = LegacyReconciliationDiscrepancy::query()
+            ->where('batch_id', $batch->id)
+            ->where('discrepancy_code', LegacyDiscrepancyCode::MissingSubmissionTimestamp)
+            ->where('legacy_source_collection', LegacySourceCollection::UserPayments)
+            ->where('legacy_source_record_ref', '5001')
+            ->sole();
+        $this->assertSame('2025-07-10 08:30:00', $paymentOnlySubmission->details['raw_paid_at'] ?? null);
+        $this->assertArrayHasKey('raw_submitted_at', $paymentOnlySubmission->details);
+        $this->assertNull($paymentOnlySubmission->details['raw_submitted_at']);
+        $this->assertFalse($paymentOnlySubmission->details['inferred_from_payment_date'] ?? true);
+        $this->assertArrayHasKey('fabricated_month', $paymentOnlySubmission->details);
+        $this->assertNull($paymentOnlySubmission->details['fabricated_month']);
+
         $missingSubmission = LegacyReconciliationDiscrepancy::query()
             ->where('batch_id', $batch->id)
             ->where('discrepancy_code', LegacyDiscrepancyCode::MissingSubmissionTimestamp)
@@ -474,6 +532,8 @@ class LegacyStagingCliTest extends TestCase
         $this->assertArrayHasKey('raw_paid_at', $missingSubmission->details);
         $this->assertNull($missingSubmission->details['raw_paid_at']);
         $this->assertFalse($missingSubmission->details['chronology_inferred'] ?? true);
+        $this->assertArrayHasKey('fabricated_month', $missingSubmission->details);
+        $this->assertNull($missingSubmission->details['fabricated_month']);
 
         $candidates = LegacyIdentityCandidate::query()
             ->where('legacy_source_dataset', $batch->dataset_id)
@@ -564,6 +624,187 @@ class LegacyStagingCliTest extends TestCase
         $this->assertNotNull($nullableRefAfter);
         $this->assertSame(LegacyDiscrepancyClassification::SourceGap, $nullableRefAfter->classification);
         $this->assertSame(LegacyDiscrepancyDispositionStatus::RequiresExternalAdjudication, $nullableRefAfter->disposition_status);
+    }
+
+    public function test_stages_chronology_manifest_with_payment_only_dates_sentinels_staff_dates_and_balances_without_fabricating_months(): void
+    {
+        $tempRoot = sys_get_temp_dir().'/acms-chronology-rehearsal-'.uniqid('', true);
+        mkdir($tempRoot, 0755, true);
+        $manifestPath = $tempRoot.'/synthetic-chronology-v1.json';
+
+        file_put_contents($manifestPath, json_encode([
+            'dataset_id' => 'synthetic-chronology-rehearsal-v1',
+            'source_label' => 'Synthetic Chronology Rehearsal Fixture',
+            'is_synthetic' => true,
+            'collections' => [
+                'users' => [
+                    [
+                        'id' => 11,
+                        'username' => 'syn_chrono_11',
+                        'first_name' => 'Sample',
+                        'last_name' => 'Chrono',
+                        'pma_number' => 'SYN-CHR-0011',
+                        'prc_number' => 'SYN-PRC-0011',
+                        'status' => 'ACTIVE',
+                    ],
+                ],
+                'payments' => [
+                    [
+                        'id' => 21,
+                        'title' => 'FY 2025-2026 Annual Dues',
+                        'amount' => '2500.00',
+                        'status' => 'ACTIVE',
+                        'is_bundled' => false,
+                        'components' => [
+                            ['type' => 'pma_dues', 'amount' => '2500.00'],
+                        ],
+                    ],
+                ],
+                'payments_archive_2024' => [
+                    [
+                        'id' => 22,
+                        'title' => 'Archived Unscoped Fee',
+                        'amount' => '1800.00',
+                        'status' => 'ARCHIVED',
+                        'is_bundled' => false,
+                        'components' => [
+                            ['type' => 'pma_dues', 'amount' => '1800.00'],
+                        ],
+                    ],
+                ],
+                'balance' => [
+                    [
+                        'id' => 31,
+                        'label' => 'FY 2023-2024 Historical Arrears',
+                        'period_start' => '2023-06-01',
+                        'period_end' => '2024-05-31',
+                        'amount' => '1200.00',
+                        'status' => 'ACTIVE',
+                        'fiscal_boundary_ambiguous' => false,
+                    ],
+                ],
+                'user_payments' => [
+                    [
+                        'id' => 101,
+                        'user_id' => 11,
+                        'payment_id' => 21,
+                        'amount_paid' => '2500.00',
+                        'status' => 'PAID',
+                        'proof_file' => 'synthetic/101.png',
+                        'proof_binary_present' => true,
+                        'paid_at' => '2025-07-10',
+                        'approved_at' => '2025-07-11 09:00:00',
+                        'encoded_at' => '2025-07-11 09:05:00',
+                    ],
+                    [
+                        'id' => 102,
+                        'user_id' => 11,
+                        'payment_id' => 21,
+                        'amount_paid' => '2500.00',
+                        'status' => 'PAID',
+                        'proof_file' => 'synthetic/102.png',
+                        'proof_binary_present' => true,
+                        'transfer_date' => '2025-07-12',
+                        'submitted_at' => '2025-07-12 08:00:00',
+                        'approved_at' => '2025-07-13 08:00:00',
+                        'assigned_at' => '2025-06-02 08:00:00',
+                    ],
+                ],
+                'user_payments_archive_2024' => [
+                    [
+                        'id' => 201,
+                        'user_id' => 11,
+                        'payment_id' => 22,
+                        'amount_paid' => '1800.00',
+                        'status' => 'VERIFIED',
+                        'proof_file' => 'synthetic/201.png',
+                        'proof_binary_present' => true,
+                        'paid_at' => '0000-00-00',
+                        'submitted_at' => '0000-00-00 00:00:00',
+                        'approved_at' => '0000-00-00 00:00:00',
+                        'assigned_at' => '0000-00-00',
+                        'updated_at' => '2024-09-01 12:00:00',
+                    ],
+                ],
+                'user_balance' => [
+                    [
+                        'id' => 301,
+                        'user_id' => 11,
+                        'balance_id' => 31,
+                        'period_start' => '2023-06-01',
+                        'period_end' => '2024-05-31',
+                        'amount' => '1200.00',
+                        'status' => 'PAID',
+                        'proof_file' => 'synthetic/301.png',
+                        'proof_binary_present' => true,
+                        'recorded_at' => '2024-05-20 10:00:00',
+                        'staff_date' => '2024-05-20',
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $originalRoot = config('acms.legacy_staging.approved_synthetic_root');
+        config()->set('acms.legacy_staging.approved_synthetic_root', $tempRoot);
+
+        try {
+            $this->artisan('acms:stage-legacy-dataset', [
+                'manifest' => $manifestPath,
+                '--dataset' => 'synthetic-chronology-rehearsal-v1',
+                '--synthetic' => true,
+            ])->assertSuccessful();
+
+            $batch = LegacyImportBatch::query()
+                ->where('dataset_id', 'synthetic-chronology-rehearsal-v1')
+                ->sole();
+
+            $discrepancies = LegacyReconciliationDiscrepancy::query()
+                ->where('batch_id', $batch->id)
+                ->get();
+
+            $byCode = static fn (LegacyDiscrepancyCode $code): array => $discrepancies
+                ->where('discrepancy_code', $code)
+                ->map(static fn (LegacyReconciliationDiscrepancy $item): string => $item->legacy_source_collection->value.':'.($item->legacy_source_record_ref ?? 'NULL'))
+                ->sort()
+                ->values()
+                ->all();
+
+            $this->assertSame(
+                ['user_balance:301', 'user_payments:101', 'user_payments_archive_2024:201'],
+                $byCode(LegacyDiscrepancyCode::MissingSubmissionTimestamp),
+            );
+            $this->assertSame(
+                ['user_balance:301', 'user_payments_archive_2024:201'],
+                $byCode(LegacyDiscrepancyCode::MissingTransferDate),
+            );
+            $this->assertSame(
+                ['user_balance:301', 'user_payments_archive_2024:201'],
+                $byCode(LegacyDiscrepancyCode::MissingApprovalTimestamp),
+            );
+            $this->assertSame(
+                ['user_balance:301', 'user_payments:101', 'user_payments_archive_2024:201'],
+                $byCode(LegacyDiscrepancyCode::MissingAssignmentTimestamp),
+            );
+            $this->assertSame(
+                ['user_payments_archive_2024:201'],
+                $byCode(LegacyDiscrepancyCode::MissingCoverageEvidence),
+            );
+            $this->assertSame(
+                ['user_payments_archive_2024:201'],
+                $byCode(LegacyDiscrepancyCode::SentinelZeroDate),
+            );
+
+            $cleanCurrentRecord = LegacyStagedRecord::query()
+                ->where('batch_id', $batch->id)
+                ->where('legacy_source_collection', LegacySourceCollection::UserPayments)
+                ->where('legacy_source_record_ref', '102')
+                ->sole();
+            $this->assertSame(LegacyConversionState::Unconverted, $cleanCurrentRecord->conversion_state);
+        } finally {
+            config()->set('acms.legacy_staging.approved_synthetic_root', $originalRoot);
+            @unlink($manifestPath);
+            @rmdir($tempRoot);
+        }
     }
 
     public function test_staging_writes_exclusively_to_guarded_explicit_connection_and_never_touches_default_connection(): void

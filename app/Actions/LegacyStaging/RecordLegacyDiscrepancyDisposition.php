@@ -34,10 +34,20 @@ class RecordLegacyDiscrepancyDisposition
 
         if (
             $classification === LegacyDiscrepancyClassification::ConversionDefect
-            && $dispositionStatus === LegacyDiscrepancyDispositionStatus::AcceptedSourceGap
+            && in_array(
+                $dispositionStatus,
+                [
+                    LegacyDiscrepancyDispositionStatus::AcceptedSourceGap,
+                    LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded,
+                ],
+                true,
+            )
         ) {
             throw ValidationException::withMessages([
-                'disposition_status' => 'A conversion_defect cannot be disposed as accepted_source_gap (Q25 requires resolving rewrite or staging defects rather than accepting them as historical source gaps).',
+                'disposition_status' => sprintf(
+                    'A conversion_defect cannot be disposed as %s (Q25 requires resolving rewrite or staging defects rather than accepting or excluding them as historical source gaps).',
+                    $dispositionStatus->value,
+                ),
             ]);
         }
 
