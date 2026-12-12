@@ -4,9 +4,12 @@ namespace App\Providers;
 
 use App\Actions\Finance\DatabaseObligationSettlementGuard;
 use App\Actions\Finance\FlagMemberAssessmentsForReview;
+use App\Contracts\Elections\ElectionBallotStore;
 use App\Contracts\Finance\ObligationSettlementGuard;
 use App\Contracts\Members\MemberClassificationChangeHook;
+use App\Policies\CogsEligibilityPolicy;
 use App\Policies\FinancialReportPolicy;
+use App\Support\Elections\DatabaseElectionBallotStore;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -23,10 +26,16 @@ class AppServiceProvider extends ServiceProvider
             MemberClassificationChangeHook::class,
             FlagMemberAssessmentsForReview::class,
         );
+
+        $this->app->bindIf(
+            ElectionBallotStore::class,
+            DatabaseElectionBallotStore::class,
+        );
     }
 
     public function boot(): void
     {
         Gate::define('viewFinancialReports', [FinancialReportPolicy::class, 'viewAny']);
+        Gate::define('viewCogsEligibility', [CogsEligibilityPolicy::class, 'viewAny']);
     }
 }

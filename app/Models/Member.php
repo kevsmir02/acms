@@ -32,6 +32,10 @@ class Member extends Model
         'historical_classification',
         'designations',
         'standing',
+        'closed_at',
+        'closed_by_user_id',
+        'closure_reason',
+        'closure_approval_reference',
         'legacy_source_dataset',
         'legacy_source_collection',
         'legacy_source_record_ref',
@@ -46,6 +50,7 @@ class Member extends Model
         'licence_expiry_date' => 'date',
         'designations' => 'array',
         'standing' => MemberStanding::class,
+        'closed_at' => 'immutable_datetime',
     ];
 
     protected static function booted(): void
@@ -71,6 +76,12 @@ class Member extends Model
     public function signInAccount(): HasOne
     {
         return $this->hasOne(User::class, 'member_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by_user_id');
     }
 
     /** @return HasMany<LegacyIdentityCandidate, $this> */
@@ -103,6 +114,32 @@ class Member extends Model
         return $this->hasMany(PaymentSubmission::class, 'member_id');
     }
 
+    /** @return HasMany<AccountVerificationDecision, $this> */
+    public function accountVerificationDecisions(): HasMany
+    {
+        return $this->hasMany(AccountVerificationDecision::class, 'member_id');
+    }
+
+    /** @return HasMany<PrcLicenceVerification, $this> */
+    public function prcLicenceVerifications(): HasMany
+    {
+        return $this->hasMany(PrcLicenceVerification::class, 'member_id')
+            ->orderByDesc('verified_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return HasOne<PrcLicenceVerification, $this> */
+    public function latestPrcLicenceVerification(): HasOne
+    {
+        return $this->hasOne(PrcLicenceVerification::class, 'member_id')
+            ->ofMany(
+                [
+                    'verified_at' => 'max',
+                    'id' => 'max',
+                ],
+            );
+    }
+
     public function membershipClassificationLabel(): string
     {
         if ($this->relationLoaded('classification') && $this->classification !== null) {
@@ -119,6 +156,18 @@ class Member extends Model
             $this->middle_name,
             $this->last_name,
         ], static fn (?string $part): bool => $part !== null && $part !== ''));
+    }
+
+    /** @return HasMany<CogsCertificate, $this> */
+    public function cogsCertificates(): HasMany
+    {
+        return $this->hasMany(CogsCertificate::class, 'member_id');
+    }
+
+    /** @return HasMany<ElectionVoterRollEntry, $this> */
+    public function electionVoterRollEntries(): HasMany
+    {
+        return $this->hasMany(ElectionVoterRollEntry::class, 'member_id');
     }
 
     private function syncClassificationAttributes(): void

@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\ConfirmedPayment;
+use App\Models\ConfirmedPaymentTransfer;
+use App\Models\ConfirmedPaymentTransferAllocation;
 use App\Models\Member;
 use App\Models\MemberAdminEvent;
 use App\Models\MemberProfileEvent;
@@ -38,6 +40,8 @@ class ClearTestRosterCommand extends Command
         }
 
         DB::connection($connectionName)->transaction(static function () use ($connectionName): void {
+            ConfirmedPaymentTransferAllocation::on($connectionName)->delete();
+            ConfirmedPaymentTransfer::on($connectionName)->delete();
             PaymentAllocation::on($connectionName)->delete();
             ConfirmedPayment::on($connectionName)->delete();
 

@@ -3,6 +3,9 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { ObligationList } from '@/components/obligation-list';
+import { MemberAccountActivationCard } from '@/components/staff/member-account-activation-card';
+import { MemberAccountRecoveryCard } from '@/components/staff/member-account-recovery-card';
+import { MemberAssistedAccountAccessCard } from '@/components/staff/member-assisted-account-access-card';
 import { MemberStandingBadge, StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -19,9 +22,14 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
-import { formatCurrencyNbsp, formatDateOnly } from '@/lib/format';
+import {
+    formatCurrencyNbsp,
+    formatDateOnly,
+    formatManilaDateTime,
+} from '@/lib/format';
 import { focusFirstError } from '@/lib/form-errors';
 import { sumMoneyStrings } from '@/lib/money';
+import { show as showMemberCogsEligibility } from '@/routes/staff/cogs/eligibility';
 import { index as assessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
 import {
@@ -34,15 +42,23 @@ import type {
     ObligationItem,
 } from '@/types/finance';
 import type {
+    AccountActivationState,
     AccountProvisioningState,
+    AccountRecoveryState,
+    AssistedAccountAccessState,
+    MemberAdminEventSummary,
     StaffMemberDetail,
 } from '@/types/member';
 
 interface StaffMemberDetailPageProps {
     member: StaffMemberDetail;
     accountProvisioning: AccountProvisioningState | null;
+    accountActivation: AccountActivationState | null;
+    accountRecovery?: AccountRecoveryState | null;
+    assistedAccountAccess?: AssistedAccountAccessState | null;
     obligations: ObligationItem[];
     obligationManagement: MemberObligationManagementProps | null;
+    adminEvents?: MemberAdminEventSummary[];
     rosterReturnQuery?: Record<string, string>;
 }
 
@@ -61,14 +77,79 @@ function formatStandingLabel(standing: string): string {
         return 'Resigned';
     }
 
+    if (standing === 'deceased') {
+        return 'Deceased (Closed)';
+    }
+
     return 'Active';
+}
+
+function formatAuditFieldLabel(field: string): string {
+    const labels: Record<string, string> = {
+        first_name: 'First name',
+        middle_name: 'Middle name',
+        last_name: 'Last name',
+        pma_number: 'PMA number',
+        prc_number: 'PRC number',
+        contact_email: 'Contact email',
+        phone: 'Phone',
+        mailing_address: 'Mailing address',
+        birth_date: 'Birth date',
+        field_of_practice: 'Field of practice',
+        licence_expiry_date: 'Licence expiry date',
+        membership_classification: 'Membership classification',
+        membership_classification_id: 'Membership classification ID',
+        designations: 'Society designations',
+        standing: 'Member standing',
+        sign_in_account: 'Sign-in account',
+        account_activation: 'Account activation',
+        account_recovery: 'Account recovery',
+        assisted_account_activation: 'Assisted account activation',
+        assisted_account_recovery: 'Assisted account recovery',
+    };
+
+    return labels[field] ?? field;
+}
+
+function formatAuditValue(value: unknown): string {
+    if (value === null || value === undefined || value === '') {
+        return 'Not set';
+    }
+
+    if (Array.isArray(value)) {
+        return value.length > 0
+            ? value
+                  .map((item) =>
+                      typeof item === 'string' ||
+                      typeof item === 'number' ||
+                      typeof item === 'boolean'
+                          ? String(item)
+                          : JSON.stringify(item),
+                  )
+                  .join(', ')
+            : 'None';
+    }
+
+    if (
+        typeof value === 'string' ||
+        typeof value === 'number' ||
+        typeof value === 'boolean'
+    ) {
+        return String(value);
+    }
+
+    return JSON.stringify(value);
 }
 
 export default function StaffMemberDetailPage({
     member,
     accountProvisioning,
+    accountActivation,
+    accountRecovery = null,
+    assistedAccountAccess = null,
     obligations,
     obligationManagement,
+    adminEvents = [],
     rosterReturnQuery = {},
 }: StaffMemberDetailPageProps) {
     const { auth } = usePage().props;
@@ -77,6 +158,8 @@ export default function StaffMemberDetailPage({
         auth.account?.canSubmitPaymentsOnBehalf ?? false;
     const canManageFinanceAssessments =
         auth.account?.canManageFinanceAssessments ?? false;
+    const canViewCogsEligibility =
+        auth.account?.canViewCogsEligibility ?? false;
 
     const accountFormRef = useRef<HTMLFormElement | null>(null);
 
@@ -171,6 +254,16 @@ export default function StaffMemberDetailPage({
                         </Button>
                     ) : null}
 
+                    {canViewCogsEligibility ? (
+                        <Button asChild variant="outline" size="sm">
+                            <Link
+                                href={showMemberCogsEligibility.url(member.id)}
+                            >
+                                COGS Eligibility
+                            </Link>
+                        </Button>
+                    ) : null}
+
                     {canSubmitPaymentsOnBehalf ? (
                         <Button asChild variant="outline" size="sm">
                             <Link
@@ -194,6 +287,49 @@ export default function StaffMemberDetailPage({
             }
         >
             <Head title={`${member.fullName} — Member Details`} />
+
+            {member.isClosed ? (
+                <Alert variant="destructive" role="status">
+                    <AlertDescription className="space-y-1.5">
+                        <p className="font-semibold">
+                            Membership Closed (Deceased)
+                        </p>
+                        <p>
+                            Sign-in access is suspended, pending activation
+                            handoffs are revoked, and future dues assessments
+                            are excluded. Historical obligations, payments, and
+                            audit records remain preserved. Re-entry or
+                            reactivation stays unavailable pending GATE-05
+                            authority.
+                        </p>
+                        <dl className="grid grid-cols-1 gap-2 pt-1 text-xs sm:grid-cols-2">
+                            <div>
+                                <dt className="font-medium">
+                                    Closure approval reference
+                                </dt>
+                                <dd translate="no">
+                                    {member.closureApprovalReference ?? '—'}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="font-medium">Closed at</dt>
+                                <dd>
+                                    {member.closedAt
+                                        ? formatManilaDateTime(member.closedAt)
+                                        : '—'}
+                                    {member.closedByEmail
+                                        ? ` · by ${member.closedByEmail}`
+                                        : ''}
+                                </dd>
+                            </div>
+                            <div className="sm:col-span-2">
+                                <dt className="font-medium">Closure reason</dt>
+                                <dd>{member.closureReason ?? '—'}</dd>
+                            </div>
+                        </dl>
+                    </AlertDescription>
+                </Alert>
+            ) : null}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Card>
@@ -409,6 +545,182 @@ export default function StaffMemberDetailPage({
                 </CardContent>
             </Card>
 
+            <Card>
+                <CardHeader className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <CardTitle className="text-lg">
+                            Administrative Change &amp; Audit History
+                        </CardTitle>
+                        <Badge variant="outline" className="tabular-nums">
+                            {adminEvents.length}{' '}
+                            {adminEvents.length === 1 ? 'event' : 'events'}
+                        </Badge>
+                    </div>
+                    <CardDescription>
+                        Attributable record of protected changes, closure
+                        decisions, external approval references, reasons, and
+                        before/after snapshots.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {adminEvents.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                            No administrative change events have been recorded
+                            for this member.
+                        </p>
+                    ) : (
+                        <ol className="space-y-3">
+                            {adminEvents.map((auditEvent) => {
+                                const snapshotKeys = Array.from(
+                                    new Set([
+                                        ...Object.keys(
+                                            auditEvent.priorValues ?? {},
+                                        ),
+                                        ...Object.keys(
+                                            auditEvent.newValues ?? {},
+                                        ),
+                                    ]),
+                                ).filter(
+                                    (key) =>
+                                        key !==
+                                            'membership_classification_id' ||
+                                        !(
+                                            auditEvent.priorValues &&
+                                            'membership_classification' in
+                                                auditEvent.priorValues
+                                        ),
+                                );
+
+                                return (
+                                    <li
+                                        key={auditEvent.id}
+                                        className="space-y-2 rounded-lg border bg-muted/20 p-3 text-sm"
+                                    >
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-medium text-foreground">
+                                                    {auditEvent.eventTypeLabel}
+                                                </span>
+                                                {auditEvent.eventType ===
+                                                'membership_closed' ? (
+                                                    <StatusBadge role="danger">
+                                                        Membership Closed
+                                                    </StatusBadge>
+                                                ) : auditEvent.isProtectedChange ? (
+                                                    <StatusBadge role="warning">
+                                                        Protected Change
+                                                    </StatusBadge>
+                                                ) : null}
+                                            </div>
+                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                {formatManilaDateTime(
+                                                    auditEvent.occurredAt,
+                                                )}
+                                                {auditEvent.actorEmail
+                                                    ? ` · ${auditEvent.actorEmail}`
+                                                    : ''}
+                                            </span>
+                                        </div>
+
+                                        {auditEvent.externalApprovalReference ||
+                                        auditEvent.changeReason ? (
+                                            <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                                                {auditEvent.externalApprovalReference ? (
+                                                    <div>
+                                                        <dt className="font-medium text-muted-foreground">
+                                                            Approval reference
+                                                        </dt>
+                                                        <dd
+                                                            translate="no"
+                                                            className="text-foreground"
+                                                        >
+                                                            {
+                                                                auditEvent.externalApprovalReference
+                                                            }
+                                                        </dd>
+                                                    </div>
+                                                ) : null}
+                                                {auditEvent.changeReason ? (
+                                                    <div className="sm:col-span-2">
+                                                        <dt className="font-medium text-muted-foreground">
+                                                            Reason
+                                                        </dt>
+                                                        <dd className="text-foreground">
+                                                            {
+                                                                auditEvent.changeReason
+                                                            }
+                                                        </dd>
+                                                    </div>
+                                                ) : null}
+                                            </dl>
+                                        ) : null}
+
+                                        {snapshotKeys.length > 0 ? (
+                                            <div className="space-y-1 border-t pt-2 text-xs">
+                                                {snapshotKeys.map((key) => (
+                                                    <div
+                                                        key={key}
+                                                        className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+                                                    >
+                                                        <span className="font-medium text-muted-foreground">
+                                                            {formatAuditFieldLabel(
+                                                                key,
+                                                            )}
+                                                            :
+                                                        </span>
+                                                        <span className="text-muted-foreground line-through">
+                                                            {formatAuditValue(
+                                                                auditEvent
+                                                                    .priorValues?.[
+                                                                    key
+                                                                ],
+                                                            )}
+                                                        </span>
+                                                        <span aria-hidden="true">
+                                                            →
+                                                        </span>
+                                                        <span className="font-medium text-foreground">
+                                                            {formatAuditValue(
+                                                                auditEvent
+                                                                    .newValues?.[
+                                                                    key
+                                                                ],
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : null}
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                    )}
+                </CardContent>
+            </Card>
+
+            {accountActivation !== null ? (
+                <MemberAccountActivationCard
+                    memberId={member.id}
+                    accountActivation={accountActivation}
+                />
+            ) : null}
+
+            {accountRecovery !== null ? (
+                <MemberAccountRecoveryCard
+                    memberId={member.id}
+                    accountRecovery={accountRecovery}
+                />
+            ) : null}
+
+            {assistedAccountAccess !== null ? (
+                <MemberAssistedAccountAccessCard
+                    memberId={member.id}
+                    memberFullName={member.fullName}
+                    assistedAccountAccess={assistedAccountAccess}
+                />
+            ) : null}
+
             {accountProvisioning !== null ? (
                 <Card>
                     <CardHeader className="space-y-1">
@@ -437,7 +749,14 @@ export default function StaffMemberDetailPage({
                     </CardHeader>
 
                     <CardContent>
-                        {accountProvisioning.hasSignInAccount ? (
+                        {accountProvisioning.isMemberClosed ? (
+                            <Alert role="note">
+                                <AlertDescription>
+                                    Sign-in accounts cannot be linked to a
+                                    closed (deceased) membership record.
+                                </AlertDescription>
+                            </Alert>
+                        ) : accountProvisioning.hasSignInAccount ? (
                             <p className="text-sm text-muted-foreground">
                                 This member already has a linked Sign-in
                                 account. Stored passwords are never displayed or

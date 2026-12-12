@@ -29,6 +29,8 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_MEMBERS_EMAIL = 'staff.members@synthetic.acms.test';
 
+    public const string STAFF_ACCOUNTS_HELPER_EMAIL = 'staff.accounts.helper@synthetic.acms.test';
+
     public const string STAFF_FINANCE_SCHEDULES_EMAIL = 'staff.finance@synthetic.acms.test';
 
     public const string STAFF_FINANCE_ASSESSMENTS_EMAIL = 'staff.assessments@synthetic.acms.test';
@@ -46,6 +48,34 @@ class SyntheticFixtureSeeder
     public const string STAFF_PMA_FILING_RECORDER_EMAIL = 'staff.pma.filings@synthetic.acms.test';
 
     public const string STAFF_PMA_FILING_REVIEWER_EMAIL = 'staff.pma.reviewer@synthetic.acms.test';
+
+    public const string STAFF_PMA_RETURNED_CONTROLS_EMAIL = 'staff.pma.controls@synthetic.acms.test';
+
+    public const string STAFF_PMA_RETURNED_CONTROLS_VIEWER_EMAIL = 'staff.pma.controls.viewer@synthetic.acms.test';
+
+    public const string STAFF_COGS_ELIGIBILITY_VIEWER_EMAIL = 'staff.cogs.viewer@synthetic.acms.test';
+
+    public const string STAFF_COGS_PRC_VERIFIER_EMAIL = 'staff.cogs.verifier@synthetic.acms.test';
+
+    public const string STAFF_COGS_ISSUER_EMAIL = 'staff.cogs.issuer@synthetic.acms.test';
+
+    public const string STAFF_COGS_RELEASER_EMAIL = 'staff.cogs.releaser@synthetic.acms.test';
+
+    public const string STAFF_COGS_AUTHORITY_EMAIL = 'staff.cogs.authority@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_OPERATOR_EMAIL = 'staff.elections@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_ROLL_OFFICER_EMAIL = 'staff.elections.roll@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_OBSERVER_EMAIL = 'staff.elections.viewer@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_PARTICIPATION_OFFICER_EMAIL = 'staff.elections.participation@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_COUNTS_OFFICER_EMAIL = 'staff.elections.counts@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_INTERIM_COUNTS_OFFICER_EMAIL = 'staff.elections.interim@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_CERTIFIER_EMAIL = 'staff.elections.certifier@synthetic.acms.test';
 
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
@@ -191,6 +221,19 @@ class SyntheticFixtureSeeder
             $membersManager->grantPermission(Permission::ManageMembers);
             $membersManager->grantPermission(Permission::ProvisionAccounts);
 
+            $accountsHelper = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ACCOUNTS_HELPER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $accountsHelper->setConnection($connectionName);
+            $accountsHelper->grantPermission(Permission::BrowseRoster);
+            $accountsHelper->grantPermission(Permission::AssistAccountAccess);
+
             $financeSchedulesManager = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_FINANCE_SCHEDULES_EMAIL],
                 [
@@ -302,6 +345,188 @@ class SyntheticFixtureSeeder
             );
             $pmaFilingReviewer->setConnection($connectionName);
             $pmaFilingReviewer->grantPermission(Permission::ViewPmaRemittanceFilings);
+
+            $pmaReturnedControlsRecorder = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_PMA_RETURNED_CONTROLS_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $pmaReturnedControlsRecorder->setConnection($connectionName);
+            $pmaReturnedControlsRecorder->grantPermission(Permission::ViewReturnedControlNumbers);
+            $pmaReturnedControlsRecorder->grantPermission(Permission::RecordReturnedControlNumbers);
+
+            $pmaReturnedControlsViewer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_PMA_RETURNED_CONTROLS_VIEWER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $pmaReturnedControlsViewer->setConnection($connectionName);
+            $pmaReturnedControlsViewer->grantPermission(Permission::ViewReturnedControlNumbers);
+
+            $cogsEligibilityViewer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_ELIGIBILITY_VIEWER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsEligibilityViewer->setConnection($connectionName);
+            $cogsEligibilityViewer->grantPermission(Permission::ViewCogsEligibility);
+
+            $cogsPrcVerifier = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_PRC_VERIFIER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsPrcVerifier->setConnection($connectionName);
+            $cogsPrcVerifier->grantPermission(Permission::ViewCogsEligibility);
+            $cogsPrcVerifier->grantPermission(Permission::VerifyPrcLicenceEvidence);
+
+            $cogsIssuer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_ISSUER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsIssuer->setConnection($connectionName);
+            $cogsIssuer->grantPermission(Permission::ViewCogsCertificates);
+            $cogsIssuer->grantPermission(Permission::IssueCogsCertificates);
+            $cogsIssuer->grantPermission(Permission::ViewCogsEligibility);
+            $cogsIssuer->grantPermission(Permission::ViewReturnedControlNumbers);
+
+            $cogsReleaser = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_RELEASER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsReleaser->setConnection($connectionName);
+            $cogsReleaser->grantPermission(Permission::ViewCogsCertificates);
+            $cogsReleaser->grantPermission(Permission::ReleaseCogsCertificates);
+            $cogsReleaser->grantPermission(Permission::ViewCogsEligibility);
+
+            $cogsAuthority = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_AUTHORITY_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsAuthority->setConnection($connectionName);
+            $cogsAuthority->grantPermission(Permission::ViewCogsCertificates);
+            $cogsAuthority->grantPermission(Permission::IssueCogsCertificates);
+            $cogsAuthority->grantPermission(Permission::ReleaseCogsCertificates);
+            $cogsAuthority->grantPermission(Permission::ViewCogsEligibility);
+            $cogsAuthority->grantPermission(Permission::ViewReturnedControlNumbers);
+
+            $electionOperator = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_OPERATOR_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionOperator->setConnection($connectionName);
+            $electionOperator->grantPermission(Permission::ViewElections);
+            $electionOperator->grantPermission(Permission::ManageElectionSetup);
+
+            $electionRollOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_ROLL_OFFICER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionRollOfficer->setConnection($connectionName);
+            $electionRollOfficer->grantPermission(Permission::ViewElections);
+            $electionRollOfficer->grantPermission(Permission::ManageElectionVoterRoll);
+
+            $electionObserver = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_OBSERVER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionObserver->setConnection($connectionName);
+            $electionObserver->grantPermission(Permission::ViewElections);
+
+            $electionParticipationOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_PARTICIPATION_OFFICER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionParticipationOfficer->setConnection($connectionName);
+            $electionParticipationOfficer->grantPermission(Permission::ViewElectionParticipation);
+
+            $electionCountsOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_COUNTS_OFFICER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionCountsOfficer->setConnection($connectionName);
+            $electionCountsOfficer->grantPermission(Permission::ViewElectionCounts);
+
+            $electionInterimCountsOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_INTERIM_COUNTS_OFFICER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionInterimCountsOfficer->setConnection($connectionName);
+            $electionInterimCountsOfficer->grantPermission(Permission::ViewElectionCounts);
+            $electionInterimCountsOfficer->grantPermission(Permission::ViewElectionInterimCounts);
+
+            $electionCertifier = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_CERTIFIER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionCertifier->setConnection($connectionName);
+            $electionCertifier->grantPermission(Permission::CertifyElectionResults);
 
             $fiscalYear = FiscalYear::on($connectionName)->firstOrCreate(
                 ['starts_on' => '2025-06-01'],

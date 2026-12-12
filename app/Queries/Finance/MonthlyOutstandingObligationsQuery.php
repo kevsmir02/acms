@@ -4,6 +4,7 @@ namespace App\Queries\Finance;
 
 use App\Enums\MemberObligationDisplayStatus;
 use App\Enums\ObligationKind;
+use App\Enums\ObligationProvenanceSource;
 use App\Enums\ObligationStatus;
 use App\Enums\OutstandingReportStatusFilter;
 use App\Enums\PaymentSubmissionStatus;
@@ -96,6 +97,12 @@ class MonthlyOutstandingObligationsQuery
      *         duesAssessmentsAmountTotal: string,
      *         historicalBalancesCount: int,
      *         historicalBalancesAmountTotal: string,
+     *         provenanceSubtotals: list<array{
+     *             source: string,
+     *             label: string,
+     *             count: int,
+     *             amountTotal: string,
+     *         }>,
      *         monthFilterCounts: array{
      *             allUnsettled: int,
      *             unpaidOrDeclined: int,
@@ -111,6 +118,12 @@ class MonthlyOutstandingObligationsQuery
      *         dateFieldLabel: string,
      *         recordKindLabel: string,
      *         summaryMessage: string,
+     *         provenanceSubtotals: list<array{
+     *             source: string,
+     *             label: string,
+     *             count: int,
+     *             amountTotal: string,
+     *         }>,
      *     },
      * }
      */
@@ -164,6 +177,11 @@ class MonthlyOutstandingObligationsQuery
         $duesAssessmentsAmounts = [];
         /** @var list<Money> $historicalBalancesAmounts */
         $historicalBalancesAmounts = [];
+        /** @var array<string, array{count: int, amounts: list<Money>}> $monthProvenanceBuckets */
+        $monthProvenanceBuckets = [];
+        foreach (ObligationProvenanceSource::cases() as $source) {
+            $monthProvenanceBuckets[$source->value] = ['count' => 0, 'amounts' => []];
+        }
 
         foreach ($obligations as $obligation) {
             $member = $obligation->member;
@@ -204,6 +222,12 @@ class MonthlyOutstandingObligationsQuery
             } else {
                 $duesAssessmentsCount++;
                 $duesAssessmentsAmounts[] = $obligation->amount_owed;
+            }
+
+            if ($obligation->provenance_source !== null) {
+                $sourceKey = $obligation->provenance_source->value;
+                $monthProvenanceBuckets[$sourceKey]['count']++;
+                $monthProvenanceBuckets[$sourceKey]['amounts'][] = $obligation->amount_owed;
             }
 
             if ($settlementState === MemberObligationDisplayStatus::AwaitingReview) {
@@ -286,11 +310,16 @@ class MonthlyOutstandingObligationsQuery
                 $query->where('payment_submissions.status', PaymentSubmissionStatus::Confirmed->value);
             })
             ->orderBy('id')
-            ->get(['id', 'status', 'amount_owed', 'assigned_at', 'assigned_date_unknown']);
+            ->get(['id', 'status', 'amount_owed', 'assigned_at', 'assigned_date_unknown', 'provenance_source']);
 
         $undatedCount = 0;
         /** @var list<Money> $undatedAmounts */
         $undatedAmounts = [];
+        /** @var array<string, array{count: int, amounts: list<Money>}> $undatedProvenanceBuckets */
+        $undatedProvenanceBuckets = [];
+        foreach (ObligationProvenanceSource::cases() as $source) {
+            $undatedProvenanceBuckets[$source->value] = ['count' => 0, 'amounts' => []];
+        }
 
         foreach ($undatedObligations as $undatedObligation) {
             /** @var list<PaymentSubmission> $undatedSubmissions */
@@ -306,9 +335,36 @@ class MonthlyOutstandingObligationsQuery
 
             $undatedCount++;
             $undatedAmounts[] = $undatedObligation->amount_owed;
+
+            if ($undatedObligation->provenance_source !== null) {
+                $sourceKey = $undatedObligation->provenance_source->value;
+                $undatedProvenanceBuckets[$sourceKey]['count']++;
+                $undatedProvenanceBuckets[$sourceKey]['amounts'][] = $undatedObligation->amount_owed;
+            }
         }
 
         $undatedTotal = MoneyTotal::sum($undatedAmounts);
+
+        $monthProvenanceSubtotals = [];
+        $undatedProvenanceSubtotals = [];
+
+        foreach (ObligationProvenanceSource::cases() as $source) {
+            $monthBucket = $monthProvenanceBuckets[$source->value];
+            $monthProvenanceSubtotals[] = [
+                'source' => $source->value,
+                'label' => $source->label(),
+                'count' => $monthBucket['count'],
+                'amountTotal' => MoneyTotal::sum($monthBucket['amounts'])->toDecimalString(),
+            ];
+
+            $undatedBucket = $undatedProvenanceBuckets[$source->value];
+            $undatedProvenanceSubtotals[] = [
+                'source' => $source->value,
+                'label' => $source->label(),
+                'count' => $undatedBucket['count'],
+                'amountTotal' => MoneyTotal::sum($undatedBucket['amounts'])->toDecimalString(),
+            ];
+        }
 
         return [
             'reportCode' => 'FR-03',
@@ -337,6 +393,7 @@ class MonthlyOutstandingObligationsQuery
                 'duesAssessmentsAmountTotal' => MoneyTotal::sum($duesAssessmentsAmounts)->toDecimalString(),
                 'historicalBalancesCount' => $historicalBalancesCount,
                 'historicalBalancesAmountTotal' => MoneyTotal::sum($historicalBalancesAmounts)->toDecimalString(),
+                'provenanceSubtotals' => $monthProvenanceSubtotals,
                 'monthFilterCounts' => [
                     'allUnsettled' => $monthAllUnsettledCount,
                     'unpaidOrDeclined' => $monthUnpaidOrDeclinedCount,
@@ -357,6 +414,7 @@ class MonthlyOutstandingObligationsQuery
                     $undatedCount === 1 ? 'obligation is' : 'obligations are',
                     $undatedTotal->toDecimalString(),
                 ),
+                'provenanceSubtotals' => $undatedProvenanceSubtotals,
             ],
         ];
     }

@@ -38,16 +38,20 @@ import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatCurrencyNbsp, formatManilaDateTime } from '@/lib/format';
 import { focusFirstError } from '@/lib/form-errors';
+import { show as showStaffMember } from '@/routes/staff/members';
 import { index, show } from '@/routes/staff/migration/reconciliation';
 import { store as storeDisposition } from '@/routes/staff/migration/reconciliation/dispositions';
 import type { PaginationMeta } from '@/types/member';
 import type {
     LegacyBatchDetailMeta,
+    LegacyChronologySummaryReport,
     LegacyConversionCompletenessReport,
+    LegacyConversionRunsReport,
     LegacyDiscrepancyFilters,
     LegacyDiscrepancyRow,
     LegacyDispositionOption,
     LegacyProductionMigrationReadinessReport,
+    LegacySourceInventoryReport,
     LegacyStagingCompletenessReport,
 } from '@/types/migration';
 
@@ -55,6 +59,9 @@ interface ReconciliationShowPageProps {
     batch: LegacyBatchDetailMeta;
     stagingCompleteness: LegacyStagingCompletenessReport;
     conversionCompleteness: LegacyConversionCompletenessReport;
+    conversionRuns: LegacyConversionRunsReport;
+    sourceInventory: LegacySourceInventoryReport;
+    chronologySummary: LegacyChronologySummaryReport;
     productionMigrationReadiness: LegacyProductionMigrationReadinessReport;
     discrepancies: LegacyDiscrepancyRow[];
     pagination: PaginationMeta;
@@ -70,6 +77,7 @@ interface ReconciliationShowPageProps {
         statuses: LegacyDispositionOption[];
     };
     canRecordDispositions: boolean;
+    canBrowseRoster: boolean;
 }
 
 function formatClassificationLabel(value: string): string {
@@ -89,10 +97,43 @@ function formatStatusLabel(value: string): string {
             return 'Accepted source gap';
         case 'requires_external_adjudication':
             return 'Requires external adjudication';
+        case 'explicitly_excluded':
+            return 'Explicitly excluded';
         case 'resolved':
             return 'Resolved';
         default:
             return 'Open';
+    }
+}
+
+function formatInventoryCoverageLabel(value: string): string {
+    switch (value) {
+        case 'missing_from_source':
+            return 'Missing from source';
+        case 'incomplete_staging':
+            return 'Incomplete staging';
+        case 'staged_unconverted':
+            return 'Staged (unconverted)';
+        case 'partially_mapped':
+            return 'Partially mapped';
+        case 'fully_mapped':
+            return 'Mapped to operational';
+        default:
+            return value;
+    }
+}
+
+function inventoryCoverageRole(value: string): StatusRole {
+    switch (value) {
+        case 'missing_from_source':
+        case 'incomplete_staging':
+            return 'danger';
+        case 'partially_mapped':
+            return 'warning';
+        case 'fully_mapped':
+            return 'information';
+        default:
+            return 'neutral';
     }
 }
 
@@ -137,10 +178,59 @@ function dispositionStatusRole(value: string): StatusRole {
             return 'success';
         case 'accepted_source_gap':
             return 'information';
+        case 'explicitly_excluded':
+            return 'information';
         case 'requires_external_adjudication':
             return 'warning';
         default:
             return 'neutral';
+    }
+}
+
+function conversionRunStatusRole(value: string): StatusRole {
+    switch (value) {
+        case 'completed':
+            return 'success';
+        case 'interrupted':
+        case 'running':
+            return 'warning';
+        case 'failed':
+            return 'danger';
+        default:
+            return 'neutral';
+    }
+}
+
+function conversionUnitStatusRole(value: string): StatusRole {
+    switch (value) {
+        case 'converted':
+            return 'success';
+        case 'reused':
+        case 'excluded':
+            return 'information';
+        case 'held':
+            return 'warning';
+        case 'failed':
+            return 'danger';
+        default:
+            return 'neutral';
+    }
+}
+
+function formatConversionUnitStatusLabel(value: string): string {
+    switch (value) {
+        case 'converted':
+            return 'Converted';
+        case 'reused':
+            return 'Reused (idempotent)';
+        case 'held':
+            return 'Held';
+        case 'excluded':
+            return 'Explicitly excluded';
+        case 'failed':
+            return 'Failed';
+        default:
+            return 'Pending';
     }
 }
 
@@ -703,6 +793,9 @@ export default function StaffLegacyReconciliationShowPage({
     batch,
     stagingCompleteness,
     conversionCompleteness,
+    conversionRuns,
+    sourceInventory,
+    chronologySummary,
     productionMigrationReadiness,
     discrepancies,
     pagination,
@@ -710,6 +803,7 @@ export default function StaffLegacyReconciliationShowPage({
     filterOptions,
     dispositionOptions,
     canRecordDispositions,
+    canBrowseRoster,
 }: ReconciliationShowPageProps) {
     const [collectionFilter, setCollectionFilter] = useState(
         filters.collection,
@@ -801,6 +895,12 @@ export default function StaffLegacyReconciliationShowPage({
                     </Button>
                     <Button asChild variant="outline" size="sm">
                         <a href="#stage-2-heading">Stage 2: Conversion</a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <a href="#inventory-heading">Source Inventory</a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <a href="#chronology-heading">Chronology</a>
                     </Button>
                     <Button asChild variant="outline" size="sm">
                         <a href="#stage-3-heading">Stage 3: Readiness</a>
@@ -1242,13 +1342,20 @@ export default function StaffLegacyReconciliationShowPage({
                                 </span>
                                 ,{' '}
                                 <span className="font-mono" translate="no">
+                                    payment_submissions
+                                </span>
+                                ,{' '}
+                                <span className="font-mono" translate="no">
                                     confirmed_payments
                                 </span>
                                 ) via{' '}
                                 <span className="font-mono" translate="no">
                                     legacy_source_*
                                 </span>{' '}
-                                provenance triples.
+                                provenance triples. Staged, resolved, and
+                                operational counts are tracked separately; a
+                                disposition alone never counts as a converted
+                                target.
                             </CardDescription>
                         </div>
                         <StatusBadge
@@ -1284,30 +1391,42 @@ export default function StaffLegacyReconciliationShowPage({
                             </AlertDescription>
                         </Alert>
 
-                        <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
-                                    Converted rows
+                                    Staged rows
                                 </p>
                                 <p className="text-xl font-semibold tabular-nums">
-                                    {conversionCompleteness.convertedCount}
+                                    {conversionCompleteness.stagedCount}
                                 </p>
-                                <p className="text-xs text-muted-foreground tabular-nums">
-                                    {formatCurrencyNbsp(
-                                        conversionCompleteness.convertedAmount,
-                                    )}
+                                <p className="text-xs text-muted-foreground">
+                                    Isolated in staging tables
                                 </p>
                             </div>
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
-                                    Unconverted rows
+                                    Resolved (triage)
                                 </p>
                                 <p className="text-xl font-semibold tabular-nums">
-                                    {conversionCompleteness.unconvertedCount}
+                                    {conversionCompleteness.resolvedCount}
+                                </p>
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    Disposition-only (not converted):{' '}
+                                    {
+                                        conversionCompleteness.dispositionOnlyNotConvertedCount
+                                    }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Operational (converted)
+                                </p>
+                                <p className="text-xl font-semibold tabular-nums">
+                                    {conversionCompleteness.operationalCount}
                                 </p>
                                 <p className="text-xs text-muted-foreground tabular-nums">
                                     {formatCurrencyNbsp(
-                                        conversionCompleteness.unconvertedAmount,
+                                        conversionCompleteness.convertedAmount,
                                     )}
                                 </p>
                             </div>
@@ -1404,6 +1523,48 @@ export default function StaffLegacyReconciliationShowPage({
                                             className="font-mono text-xs"
                                             translate="no"
                                         >
+                                            payment_submissions
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .paymentSubmissionsCount
+                                            }
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            N/A
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
+                                            payment_review_attempts
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .paymentReviewAttemptsCount
+                                            }
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            N/A
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
                                             confirmed_payments
                                         </TableCell>
                                         <TableCell
@@ -1427,6 +1588,1176 @@ export default function StaffLegacyReconciliationShowPage({
                                             )}
                                         </TableCell>
                                     </TableRow>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
+                                            payment_allocations
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .paymentAllocationsCount
+                                            }
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {formatCurrencyNbsp(
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .paymentAllocationsTotalAmount,
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+                        </div>
+
+                        <div
+                            className="space-y-2"
+                            data-testid="converted-obligations-by-provenance-source"
+                        >
+                            <h3 className="text-sm font-semibold">
+                                Converted Obligations by Provenance Source
+                            </h3>
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead scope="col">
+                                                Provenance source
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Total rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Dated rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Undated rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Undated subtotal
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Total amount owed
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {conversionCompleteness.operationalProvenance.obligationsByProvenanceSource.map(
+                                            (row) => (
+                                                <TableRow key={row.source}>
+                                                    <TableCell>
+                                                        <span className="font-medium">
+                                                            {row.label}
+                                                        </span>
+                                                        <span
+                                                            className="ml-2 font-mono text-xs text-muted-foreground"
+                                                            translate="no"
+                                                        >
+                                                            {row.source}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right tabular-nums"
+                                                    >
+                                                        {row.count}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right tabular-nums"
+                                                    >
+                                                        {row.datedCount}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right tabular-nums"
+                                                    >
+                                                        {row.undatedCount}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.undatedTotalAmount,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className={`text-right whitespace-nowrap tabular-nums ${
+                                                            row.hasNegativeAmount
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.totalAmount,
+                                                        )}
+                                                        {row.hasNegativeAmount ? (
+                                                            <span className="mt-0.5 block text-xs font-medium text-destructive">
+                                                                (includes signed
+                                                                balance)
+                                                            </span>
+                                                        ) : null}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ),
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </div>
+
+                        <div
+                            className="space-y-2"
+                            data-testid="converted-payments-by-source-collection"
+                        >
+                            <div>
+                                <h3 className="text-sm font-semibold">
+                                    Converted Payment History &amp; Unresolved
+                                    Residuals by Source Collection
+                                </h3>
+                                <p className="text-xs text-muted-foreground">
+                                    Signed source controls, allocated
+                                    collections, awaiting-review submissions,
+                                    and unresolved residuals are kept strictly
+                                    separate per collection with zero netting
+                                    across collections.
+                                </p>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead scope="col">
+                                                Source collection
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Signed source control
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Confirmed collections (undated)
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Allocated to obligations
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Awaiting review
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Unresolved residual
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {conversionCompleteness.operationalProvenance.paymentsBySourceCollection.map(
+                                            (row) => (
+                                                <TableRow
+                                                    key={row.collection}
+                                                    data-collection={
+                                                        row.collection
+                                                    }
+                                                >
+                                                    <TableCell>
+                                                        <span className="font-medium">
+                                                            {row.label}
+                                                        </span>
+                                                        <span
+                                                            className="ml-2 font-mono text-xs text-muted-foreground"
+                                                            translate="no"
+                                                        >
+                                                            {row.collection}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className={`text-right whitespace-nowrap tabular-nums ${
+                                                            row.sourceHasNegativeAmount
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.sourceSignedTotalAmount,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {row.sourceRowCount}{' '}
+                                                            rows
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.confirmedPaymentsTotalAmount,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {
+                                                                row.confirmedPaymentsCount
+                                                            }{' '}
+                                                            confirmed (
+                                                            {
+                                                                row.undatedConfirmedPaymentsCount
+                                                            }{' '}
+                                                            undated:{' '}
+                                                            {formatCurrencyNbsp(
+                                                                row.undatedConfirmedPaymentsTotalAmount,
+                                                            )}
+                                                            )
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.allocatedAmountTotal,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {
+                                                                row.allocatedObligationsCount
+                                                            }{' '}
+                                                            obligations
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.awaitingReviewAmountTotal,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {
+                                                                row.awaitingReviewSubmissionsCount
+                                                            }{' '}
+                                                            pending ·{' '}
+                                                            {
+                                                                row.declinedSubmissionsCount
+                                                            }{' '}
+                                                            declined
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className={`text-right whitespace-nowrap tabular-nums ${
+                                                            row.hasNegativeResidual
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.heldOrUnconvertedSignedResidualAmount,
+                                                        )}
+                                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                            {
+                                                                row.heldOrUnconvertedPaymentRowsCount
+                                                            }{' '}
+                                                            unresolved
+                                                            {row.hasNegativeResidual
+                                                                ? ' (negative — no netting)'
+                                                                : ''}
+                                                        </span>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ),
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </div>
+
+                        <Separator />
+
+                        <div
+                            className="space-y-4"
+                            data-testid="conversion-runs-ledger"
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="text-sm font-semibold">
+                                        Resumable Operational Conversion Runs
+                                    </h3>
+                                    <p className="text-xs text-muted-foreground">
+                                        Bound to immutable staged snapshots,
+                                        mapping versions, and reconciliation
+                                        dispositions. Synthetic conversion runs
+                                        confer no production authority and
+                                        import no credentials or inferred
+                                        contact verification.
+                                    </p>
+                                </div>
+                                <Badge
+                                    variant="outline"
+                                    className="tabular-nums"
+                                >
+                                    {conversionRuns.totalRunCount}{' '}
+                                    {conversionRuns.totalRunCount === 1
+                                        ? 'run'
+                                        : 'runs'}
+                                </Badge>
+                            </div>
+
+                            {conversionRuns.runs.length === 0 ? (
+                                <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+                                    No operational conversion runs executed yet
+                                    for this batch. Unconfirmed production
+                                    conversion remains unavailable.
+                                </p>
+                            ) : (
+                                <div className="space-y-4">
+                                    <div className="overflow-x-auto">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead scope="col">
+                                                        Run
+                                                    </TableHead>
+                                                    <TableHead scope="col">
+                                                        Scope &amp; mapping
+                                                    </TableHead>
+                                                    <TableHead scope="col">
+                                                        Status
+                                                    </TableHead>
+                                                    <TableHead scope="col">
+                                                        Authorization
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Converted
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Reused
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Held
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Excluded
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Failed
+                                                    </TableHead>
+                                                    <TableHead scope="col">
+                                                        Snapshots &amp; cursor
+                                                    </TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {conversionRuns.runs.map(
+                                                    (run) => (
+                                                        <TableRow key={run.id}>
+                                                            <TableCell className="align-top text-xs">
+                                                                <span
+                                                                    className="font-mono font-medium"
+                                                                    translate="no"
+                                                                >
+                                                                    #{run.id}
+                                                                </span>
+                                                                <span
+                                                                    className="mt-0.5 block text-muted-foreground tabular-nums"
+                                                                    title={
+                                                                        run.startedAt
+                                                                    }
+                                                                >
+                                                                    {formatManilaDateTime(
+                                                                        run.startedAt,
+                                                                    )}
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="align-top text-xs">
+                                                                <span className="font-medium">
+                                                                    {
+                                                                        run.scopeLabel
+                                                                    }
+                                                                </span>
+                                                                <span
+                                                                    className="mt-0.5 block font-mono text-muted-foreground"
+                                                                    translate="no"
+                                                                >
+                                                                    {
+                                                                        run.mappingVersion
+                                                                    }
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="align-top">
+                                                                <StatusBadge
+                                                                    role={conversionRunStatusRole(
+                                                                        run.status,
+                                                                    )}
+                                                                >
+                                                                    {
+                                                                        run.statusLabel
+                                                                    }
+                                                                </StatusBadge>
+                                                                {run.resumedCount >
+                                                                0 ? (
+                                                                    <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+                                                                        Resumed{' '}
+                                                                        {
+                                                                            run.resumedCount
+                                                                        }
+                                                                        ×
+                                                                    </span>
+                                                                ) : null}
+                                                            </TableCell>
+                                                            <TableCell className="align-top text-xs">
+                                                                <span
+                                                                    className="font-mono"
+                                                                    translate="no"
+                                                                >
+                                                                    {
+                                                                        run.authorizationReference
+                                                                    }
+                                                                </span>
+                                                                {run.initiatedByEmail ? (
+                                                                    <span className="mt-0.5 block text-muted-foreground">
+                                                                        {
+                                                                            run.initiatedByEmail
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.convertedUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.reusedUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.heldUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.excludedUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.failedUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="align-top text-xs">
+                                                                <span
+                                                                    className="block font-mono text-muted-foreground"
+                                                                    translate="no"
+                                                                >
+                                                                    In:{' '}
+                                                                    {run.inputSnapshotSha256.slice(
+                                                                        0,
+                                                                        12,
+                                                                    )}
+                                                                    …
+                                                                </span>
+                                                                <span
+                                                                    className="block font-mono text-muted-foreground"
+                                                                    translate="no"
+                                                                >
+                                                                    Disp:{' '}
+                                                                    {run.dispositionsSnapshotSha256.slice(
+                                                                        0,
+                                                                        12,
+                                                                    )}
+                                                                    …
+                                                                </span>
+                                                                {run.lastProcessedCursor ? (
+                                                                    <span
+                                                                        className="block font-mono text-muted-foreground"
+                                                                        translate="no"
+                                                                    >
+                                                                        Cursor:{' '}
+                                                                        {
+                                                                            run.lastProcessedCursor
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                                {run.failureSummary ? (
+                                                                    <span className="mt-1 block break-words text-destructive">
+                                                                        {
+                                                                            run.failureSummary
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ),
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+
+                                    {conversionRuns.runs[0] &&
+                                    conversionRuns.runs[0].units.length > 0 ? (
+                                        <div className="space-y-2">
+                                            <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                Latest Run Unit Mapping Ledger (
+                                                <span translate="no">
+                                                    Run #
+                                                    {conversionRuns.runs[0].id}
+                                                </span>
+                                                )
+                                            </h4>
+                                            <div className="overflow-x-auto">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead scope="col">
+                                                                Source unit key
+                                                            </TableHead>
+                                                            <TableHead scope="col">
+                                                                Outcome
+                                                            </TableHead>
+                                                            <TableHead scope="col">
+                                                                Linked target
+                                                            </TableHead>
+                                                            <TableHead scope="col">
+                                                                Hold / failure
+                                                                detail
+                                                            </TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {conversionRuns.runs[0].units.map(
+                                                            (unit) => (
+                                                                <TableRow
+                                                                    key={
+                                                                        unit.id
+                                                                    }
+                                                                >
+                                                                    <TableCell
+                                                                        className="font-mono text-xs"
+                                                                        translate="no"
+                                                                    >
+                                                                        {
+                                                                            unit.unitKey
+                                                                        }
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <StatusBadge
+                                                                            role={conversionUnitStatusRole(
+                                                                                unit.status,
+                                                                            )}
+                                                                        >
+                                                                            {formatConversionUnitStatusLabel(
+                                                                                unit.status,
+                                                                            )}
+                                                                        </StatusBadge>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-xs">
+                                                                        {unit.convertedTargetType &&
+                                                                        unit.convertedTargetId ? (
+                                                                            canBrowseRoster &&
+                                                                            unit.convertedTargetType ===
+                                                                                'member' ? (
+                                                                                <Link
+                                                                                    href={showStaffMember.url(
+                                                                                        unit.convertedTargetId,
+                                                                                    )}
+                                                                                    className="font-mono text-primary underline-offset-4 hover:underline"
+                                                                                    translate="no"
+                                                                                >
+                                                                                    member
+                                                                                    #
+                                                                                    {
+                                                                                        unit.convertedTargetId
+                                                                                    }
+                                                                                </Link>
+                                                                            ) : (
+                                                                                <span
+                                                                                    className="font-mono"
+                                                                                    translate="no"
+                                                                                >
+                                                                                    {
+                                                                                        unit.convertedTargetType
+                                                                                    }{' '}
+                                                                                    #
+                                                                                    {
+                                                                                        unit.convertedTargetId
+                                                                                    }
+                                                                                </span>
+                                                                            )
+                                                                        ) : (
+                                                                            <span className="text-muted-foreground">
+                                                                                None
+                                                                            </span>
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-xs">
+                                                                        {unit.holdOrFailureCode ? (
+                                                                            <div className="space-y-0.5">
+                                                                                <span
+                                                                                    className="font-mono text-muted-foreground"
+                                                                                    translate="no"
+                                                                                >
+                                                                                    {
+                                                                                        unit.holdOrFailureCode
+                                                                                    }
+                                                                                </span>
+                                                                                {unit.holdOrFailureReason ? (
+                                                                                    <p className="break-words text-muted-foreground">
+                                                                                        {
+                                                                                            unit.holdOrFailureReason
+                                                                                        }
+                                                                                    </p>
+                                                                                ) : null}
+                                                                            </div>
+                                                                        ) : (
+                                                                            <span className="text-muted-foreground">
+                                                                                —
+                                                                            </span>
+                                                                        )}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ),
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        </div>
+                                    ) : null}
+                                </div>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+            </section>
+
+            <section
+                aria-labelledby="inventory-heading"
+                className="space-y-4"
+                data-testid="source-inventory-reconciliation"
+            >
+                <Card>
+                    <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <CardTitle
+                                id="inventory-heading"
+                                className="scroll-mt-6 text-lg"
+                            >
+                                Source Collection Inventory Reconciliation
+                            </CardTitle>
+                            <CardDescription>
+                                Reconciles all{' '}
+                                {sourceInventory.expectedCollectionCount} legacy
+                                source collections against mapped operational
+                                rows, unresolved items, preserved records,
+                                missing source rows, and explicitly excluded
+                                records. Dispositions alone never count as
+                                converted operational targets.
+                            </CardDescription>
+                        </div>
+                        <StatusBadge
+                            role={
+                                sourceInventory.missingCollections.length > 0 ||
+                                sourceInventory.totals.missingCount > 0
+                                    ? 'warning'
+                                    : 'information'
+                            }
+                        >
+                            {sourceInventory.presentCollectionCount} /{' '}
+                            {sourceInventory.expectedCollectionCount}{' '}
+                            collections present
+                        </StatusBadge>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Staged
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.stagedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Resolved
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.resolvedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Operational
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.operationalCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Mapped
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.mappedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Unresolved
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.unresolvedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Preserved
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.preservedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Missing
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.missingCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Explicitly excluded
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {
+                                        sourceInventory.totals
+                                            .explicitlyExcludedCount
+                                    }
+                                </p>
+                            </div>
+                        </div>
+
+                        {sourceInventory.missingCollections.length > 0 ? (
+                            <Alert role="note">
+                                <AlertTitle>
+                                    Missing source collections in batch
+                                </AlertTitle>
+                                <AlertDescription>
+                                    No source or staged rows were present for:{' '}
+                                    <span
+                                        className="font-mono text-xs"
+                                        translate="no"
+                                    >
+                                        {sourceInventory.missingCollections.join(
+                                            ', ',
+                                        )}
+                                    </span>
+                                    .
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
+
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                            Identity candidates staged:{' '}
+                            {sourceInventory.identityCandidates.totalCount}{' '}
+                            (Unresolved:{' '}
+                            {sourceInventory.identityCandidates.unresolvedCount}{' '}
+                            · Linked to member:{' '}
+                            {sourceInventory.identityCandidates.resolvedCount})
+                        </p>
+
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">
+                                            Collection
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Coverage
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Source
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Staged
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Resolved
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Operational (Mapped)
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Unresolved
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Preserved
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Missing
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Excluded
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {sourceInventory.collections.map((row) => (
+                                        <TableRow key={row.collection}>
+                                            <TableCell>
+                                                <span
+                                                    className="block font-mono text-xs font-medium"
+                                                    translate="no"
+                                                >
+                                                    {row.collection}
+                                                </span>
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {row.label}
+                                                </span>
+                                            </TableCell>
+                                            <TableCell>
+                                                <StatusBadge
+                                                    role={inventoryCoverageRole(
+                                                        row.coverageStatus,
+                                                    )}
+                                                >
+                                                    {formatInventoryCoverageLabel(
+                                                        row.coverageStatus,
+                                                    )}
+                                                </StatusBadge>
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.sourceCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.stagedCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.resolvedCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.operationalCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.unresolvedCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.preservedCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className={`text-right tabular-nums ${
+                                                    row.missingCount > 0
+                                                        ? 'font-semibold text-destructive'
+                                                        : ''
+                                                }`}
+                                            >
+                                                {row.missingCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.explicitlyExcludedCount}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            </section>
+
+            <section
+                aria-labelledby="chronology-heading"
+                className="space-y-4"
+                data-testid="chronology-evidence-readiness"
+            >
+                <Card>
+                    <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <CardTitle
+                                id="chronology-heading"
+                                className="scroll-mt-6 text-lg"
+                            >
+                                Chronology Evidence Readiness (Current, Archive
+                                &amp; Balance)
+                            </CardTitle>
+                            <CardDescription>
+                                {chronologySummary.policyNotice}
+                            </CardDescription>
+                        </div>
+                        <StatusBadge role="information">
+                            Fabricated months:{' '}
+                            {chronologySummary.fabricatedMonthsCount}
+                        </StatusBadge>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Rows with missing chronology
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {
+                                        chronologySummary.totals
+                                            .rowsWithMissingChronologyCount
+                                    }{' '}
+                                    /{' '}
+                                    {
+                                        chronologySummary.totals
+                                            .inspectedRowsCount
+                                    }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Payment-only dates (no submission)
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {
+                                        chronologySummary.totals
+                                            .submissionPaymentOnlyCount
+                                    }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Staff-date-only (no submission)
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {
+                                        chronologySummary.totals
+                                            .submissionStaffDateOnlyCount
+                                    }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Fabricated months
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {chronologySummary.fabricatedMonthsCount}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">
+                                            Collection
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Rows
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Transfer date
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Submission timestamp
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Approval timestamp
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Assignment timestamp
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Coverage evidence
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {chronologySummary.collections.map(
+                                        (row) => (
+                                            <TableRow key={row.collection}>
+                                                <TableCell>
+                                                    <span
+                                                        className="block font-mono text-xs font-medium"
+                                                        translate="no"
+                                                    >
+                                                        {row.collection}
+                                                    </span>
+                                                    <span className="block text-xs text-muted-foreground">
+                                                        {row.label}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell
+                                                    data-numeric="true"
+                                                    className="text-right tabular-nums"
+                                                >
+                                                    {row.inspectedRowsCount}
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    Present:{' '}
+                                                    {row.transferPresentCount} ·
+                                                    Missing:{' '}
+                                                    {row.transferMissingCount} ·
+                                                    Sentinel:{' '}
+                                                    {row.transferSentinelCount}
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    <span className="block">
+                                                        Present:{' '}
+                                                        {
+                                                            row.submissionPresentCount
+                                                        }{' '}
+                                                        · Missing:{' '}
+                                                        {
+                                                            row.submissionMissingCount
+                                                        }{' '}
+                                                        · Sentinel:{' '}
+                                                        {
+                                                            row.submissionSentinelCount
+                                                        }
+                                                    </span>
+                                                    <span className="block text-muted-foreground">
+                                                        Payment-only:{' '}
+                                                        {
+                                                            row.submissionPaymentOnlyCount
+                                                        }{' '}
+                                                        · Staff-only:{' '}
+                                                        {
+                                                            row.submissionStaffDateOnlyCount
+                                                        }
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    Present:{' '}
+                                                    {row.approvalPresentCount} ·
+                                                    Missing:{' '}
+                                                    {row.approvalMissingCount} ·
+                                                    Sentinel:{' '}
+                                                    {row.approvalSentinelCount}
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    Present:{' '}
+                                                    {row.assignmentPresentCount}{' '}
+                                                    · Missing:{' '}
+                                                    {row.assignmentMissingCount}{' '}
+                                                    · Sentinel:{' '}
+                                                    {
+                                                        row.assignmentSentinelCount
+                                                    }
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    Present:{' '}
+                                                    {row.coveragePresentCount} ·
+                                                    Ambiguous:{' '}
+                                                    {
+                                                        row.coverageAmbiguousBoundaryCount
+                                                    }{' '}
+                                                    · Missing:{' '}
+                                                    {row.coverageMissingCount}
+                                                </TableCell>
+                                            </TableRow>
+                                        ),
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>
@@ -1533,6 +2864,14 @@ export default function StaffLegacyReconciliationShowPage({
                                     {
                                         discrepancySummary.requiresExternalAdjudication
                                     }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Explicitly excluded
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.explicitlyExcluded}
                                 </p>
                             </div>
                             <div className="rounded-md border p-3">

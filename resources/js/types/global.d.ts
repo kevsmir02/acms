@@ -8,6 +8,7 @@ export interface AuthAccount {
     canManageClassifications: boolean;
     canManageMembers: boolean;
     canProvisionAccounts: boolean;
+    canAssistAccountAccess: boolean;
     canManageFinanceSchedules: boolean;
     canManageFinanceAssessments: boolean;
     canVerifyPayments: boolean;
@@ -18,6 +19,20 @@ export interface AuthAccount {
     canViewPmaRemittanceFilings: boolean;
     canRecordPmaRemittanceFilings: boolean;
     canLinkCogsControlNumberRequests: boolean;
+    canViewReturnedControlNumbers: boolean;
+    canRecordReturnedControlNumbers: boolean;
+    canViewCogsEligibility: boolean;
+    canVerifyPrcLicenceEvidence: boolean;
+    canViewCogsCertificates: boolean;
+    canIssueCogsCertificates: boolean;
+    canReleaseCogsCertificates: boolean;
+    canViewElections: boolean;
+    canManageElectionSetup: boolean;
+    canManageElectionVoterRoll: boolean;
+    canViewElectionParticipation: boolean;
+    canViewElectionCounts: boolean;
+    canViewElectionInterimCounts: boolean;
+    canCertifyElectionResults: boolean;
 }
 
 declare module '@inertiajs/core' {

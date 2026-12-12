@@ -123,6 +123,18 @@ class User extends Authenticatable
             [Permission::ViewMigrationReconciliation->value, 'staff.migration.reconciliation.index', 'Migration Reconciliation'],
             [Permission::ViewPmaRemittanceFilings->value, 'staff.pma.remittance-filings.index', 'PMA Filings'],
             [Permission::RecordPmaRemittanceFilings->value, 'staff.pma.remittance-filings.create', 'Record PMA Filing'],
+            [Permission::ViewCogsCertificates->value, 'staff.cogs.certificates.index', 'COGS Certificates'],
+            [Permission::IssueCogsCertificates->value, 'staff.cogs.certificates.create', 'Issue COGS'],
+            [Permission::ViewReturnedControlNumbers->value, 'staff.pma.returned-controls.index', 'Returned Controls'],
+            [Permission::RecordReturnedControlNumbers->value, 'staff.pma.returned-controls.create', 'Record Returned Control'],
+            [Permission::ViewCogsEligibility->value, 'staff.cogs.eligibility.index', 'COGS Eligibility'],
+            [Permission::ViewElections->value, 'staff.elections.index', 'Elections'],
+            [Permission::ManageElectionSetup->value, 'staff.elections.index', 'Elections'],
+            [Permission::ManageElectionVoterRoll->value, 'staff.elections.index', 'Elections'],
+            [Permission::ViewElectionParticipation->value, 'staff.elections.index', 'Elections'],
+            [Permission::ViewElectionCounts->value, 'staff.elections.index', 'Elections'],
+            [Permission::ViewElectionInterimCounts->value, 'staff.elections.index', 'Elections'],
+            [Permission::CertifyElectionResults->value, 'staff.elections.index', 'Elections'],
         ];
 
         foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {

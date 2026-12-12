@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\LogoutResponse;
+use App\Models\Member;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -45,6 +46,16 @@ class FortifyServiceProvider extends ServiceProvider
                 return null;
             }
 
+            if ($user->member_id !== null) {
+                $member = Member::query()
+                    ->select(['id', 'standing'])
+                    ->find($user->member_id);
+
+                if ($member !== null && ! $member->standing->allowsSignIn()) {
+                    return null;
+                }
+            }
+
             if (! Hash::check($password, $user->password)) {
                 return null;
             }
@@ -58,6 +69,18 @@ class FortifyServiceProvider extends ServiceProvider
             );
 
             return Limit::perMinute(5)->by($throttleKey);
+        });
+
+        RateLimiter::for('account-activation', function (Request $request): Limit {
+            return Limit::perMinute(10)->by((string) $request->ip());
+        });
+
+        RateLimiter::for('account-recovery-request', function (Request $request): Limit {
+            return Limit::perMinute(30)->by((string) $request->ip());
+        });
+
+        RateLimiter::for('account-recovery', function (Request $request): Limit {
+            return Limit::perMinute(10)->by((string) $request->ip());
         });
     }
 }

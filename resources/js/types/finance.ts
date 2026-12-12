@@ -168,11 +168,26 @@ export interface AssessmentMemberOption {
     standing: string;
 }
 
+export interface ObligationProvenanceSubtotal {
+    source: ObligationProvenanceSourceValue;
+    label: string;
+    count: number;
+    totalAmount: string;
+}
+
+export interface OutstandingProvenanceSubtotal {
+    source: ObligationProvenanceSourceValue;
+    label: string;
+    count: number;
+    amountTotal: string;
+}
+
 export interface AssessmentRegisterSummary {
     totalCount: number;
     activeCount: number;
     needsReviewCount: number;
     totalActiveAmountOwed: string;
+    provenanceSubtotals?: ObligationProvenanceSubtotal[];
 }
 
 export interface DuesAssessmentPreview {
@@ -264,6 +279,11 @@ export interface MemberObligationItem {
     fiscalYearLabel: string | null;
     coveredPeriodLabel: string | null;
     amountOwed: string;
+    provenanceSource?: ObligationProvenanceSourceValue | null;
+    provenanceSourceLabel?: string | null;
+    assignedAt?: string | null;
+    assignedDateUnknown?: boolean;
+    exemptionBasis?: FeeScheduleExemptionMetadata | null;
     displayStatus: MemberObligationDisplayStatusValue;
     displayStatusLabel: string;
     canSelectForSubmission: boolean;
@@ -309,11 +329,21 @@ export interface PaymentSubmissionAttemptSummary {
     proofMimeType: string | null;
 }
 
+export interface MemberSubmissionRelatedTransfersSummary {
+    coveredObligationsTotal: string;
+    pendingAggregateAmount: string;
+    remainingResidualAmount: string;
+    pendingTransferCount: number;
+    aggregateVarianceState: PaymentVarianceStateValue;
+}
+
 export interface MemberPaymentSubmissionItem {
     submissionId: string;
     status: PaymentSubmissionStatusValue;
     statusLabel: string;
     canReplace: boolean;
+    canSubmitAdditionalTransfer: boolean;
+    relatedTransfersSummary: MemberSubmissionRelatedTransfersSummary | null;
     submittedByRole: 'member' | 'staff_on_behalf';
     submittedByRoleLabel: string;
     submittedByEmail: string | null;
@@ -353,6 +383,7 @@ export interface MemberObligationsSummary {
     declinedCount: number;
     paidCount: number;
     totalUnpaidAmount: string;
+    provenanceSubtotals?: ObligationProvenanceSubtotal[];
 }
 
 export interface PaymentProofUploadConstraints {
@@ -439,6 +470,10 @@ export interface PaymentVerificationQueueItem {
     referencedObligationsSummary: PaymentVerificationQueueReferencedObligation[];
     isSingleYearSettlementAcrossMultiYearArrears: boolean;
     otherUnpaidObligationsCount: number;
+    relatedAwaitingTransfersCount: number;
+    relatedAggregateAmount: string;
+    relatedResidualAmount: string;
+    relatedAggregateState: PaymentVarianceStateValue;
 }
 
 export interface PaymentVerificationAttemptDetail {
@@ -493,6 +528,29 @@ export interface ConfirmedPaymentAllocationDetail {
     allocatedAmount: string;
 }
 
+export interface ConfirmedPaymentTransferAllocationDetail {
+    id: string;
+    obligationId: string;
+    title: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    allocatedAmount: string;
+}
+
+export interface ConfirmedPaymentTransferDetail {
+    id: string;
+    submissionId: string;
+    attemptId: string;
+    attemptNumber: number;
+    transferAmount: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    proofUrl: string | null;
+    proofMimeType: string | null;
+    allocations: ConfirmedPaymentTransferAllocationDetail[];
+}
+
 export interface ConfirmedPaymentDetail {
     id: string;
     confirmedAmount: string;
@@ -500,6 +558,38 @@ export interface ConfirmedPaymentDetail {
     approvedAt: string | null;
     approvalDateUnknown: boolean;
     allocations: ConfirmedPaymentAllocationDetail[];
+    transfers: ConfirmedPaymentTransferDetail[];
+}
+
+export interface RelatedAwaitingTransferItem {
+    submissionId: string;
+    attemptId: string;
+    attemptNumber: number;
+    isCurrentSubmission: boolean;
+    submittedByRole: 'member' | 'staff_on_behalf';
+    submittedByRoleLabel: string;
+    submittedByEmail: string | null;
+    submittedAmount: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    proofUrl: string | null;
+    proofMimeType: string | null;
+    proofSha256: string | null;
+    proofFileMissing: boolean;
+}
+
+export interface RelatedTransfersDetail {
+    coveredObligationsTotal: string;
+    awaitingTransfersTotal: string;
+    remainingResidualAmount: string;
+    aggregateVarianceAmount: string;
+    aggregateVarianceState: PaymentVarianceStateValue;
+    aggregateVarianceLabel: string;
+    canConfirmAggregate: boolean;
+    hasDuplicateProofHash: boolean;
+    awaitingTransfers: RelatedAwaitingTransferItem[];
+    companionAwaitingTransfers: RelatedAwaitingTransferItem[];
 }
 
 export interface PaymentVerificationSubmissionDetail {
@@ -605,6 +695,7 @@ export interface UndatedRecordsReconciliation {
     dateFieldLabel: string;
     recordKindLabel: string;
     summaryMessage: string;
+    provenanceSubtotals?: OutstandingProvenanceSubtotal[];
 }
 
 export interface FinancialReportMemberSummary {
@@ -685,6 +776,14 @@ export interface VerifiedCollectionAllocationRow {
     allocatedAmount: string;
 }
 
+export interface VerifiedCollectionTransferRow {
+    transferId: string;
+    submissionId: string;
+    attemptId: string;
+    transferAmount: string;
+    transferDate: string | null;
+}
+
 export interface VerifiedCollectionRow {
     confirmedPaymentId: string;
     paymentSubmissionId: string | null;
@@ -695,6 +794,7 @@ export interface VerifiedCollectionRow {
     confirmedAmount: string;
     allocatedTotal: string;
     assessedTotal: string;
+    transfers?: VerifiedCollectionTransferRow[];
     allocations: VerifiedCollectionAllocationRow[];
 }
 
@@ -783,6 +883,7 @@ export interface OutstandingObligationsSummary {
     duesAssessmentsAmountTotal: string;
     historicalBalancesCount: number;
     historicalBalancesAmountTotal: string;
+    provenanceSubtotals?: OutstandingProvenanceSubtotal[];
     monthFilterCounts: {
         allUnsettled: number;
         unpaidOrDeclined: number;

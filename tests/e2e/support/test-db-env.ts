@@ -33,6 +33,9 @@ export function buildTestDatabaseEnv(
             process.env.ACMS_SYNTHETIC_FIXTURE_DATABASES ?? 'acms_test',
         ACMS_SYNTHETIC_FIXTURE_USERNAMES:
             process.env.ACMS_SYNTHETIC_FIXTURE_USERNAMES ?? 'acms_test',
+        ACMS_ELECTIONS_SYNTHETIC_BALLOT_REHEARSAL_ENABLED:
+            process.env.ACMS_ELECTIONS_SYNTHETIC_BALLOT_REHEARSAL_ENABLED ??
+            'true',
         ...extra,
     };
 }

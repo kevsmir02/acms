@@ -541,6 +541,30 @@ export default function StaffPaymentVerificationsIndex({
                                                         className="tabular-nums"
                                                     />
                                                 </div>
+                                                {item.relatedAwaitingTransfersCount >
+                                                1 ? (
+                                                    <div className="mt-1">
+                                                        <StatusBadge
+                                                            role={
+                                                                item.relatedAggregateState ===
+                                                                'exact_match'
+                                                                    ? 'success'
+                                                                    : item.relatedAggregateState ===
+                                                                        'shortfall'
+                                                                      ? 'danger'
+                                                                      : 'warning'
+                                                            }
+                                                        >
+                                                            {
+                                                                item.relatedAwaitingTransfersCount
+                                                            }{' '}
+                                                            related transfers ·{' '}
+                                                            {formatCurrencyNbsp(
+                                                                item.relatedAggregateAmount,
+                                                            )}
+                                                        </StatusBadge>
+                                                    </div>
+                                                ) : null}
                                             </TableCell>
 
                                             <TableCell className="align-top">
@@ -707,6 +731,31 @@ export default function StaffPaymentVerificationsIndex({
                                                 className="tabular-nums"
                                             />
                                         </div>
+
+                                        {item.relatedAwaitingTransfersCount >
+                                        1 ? (
+                                            <div>
+                                                <StatusBadge
+                                                    role={
+                                                        item.relatedAggregateState ===
+                                                        'exact_match'
+                                                            ? 'success'
+                                                            : item.relatedAggregateState ===
+                                                                'shortfall'
+                                                              ? 'danger'
+                                                              : 'warning'
+                                                    }
+                                                >
+                                                    {
+                                                        item.relatedAwaitingTransfersCount
+                                                    }{' '}
+                                                    related transfers ·{' '}
+                                                    {formatCurrencyNbsp(
+                                                        item.relatedAggregateAmount,
+                                                    )}
+                                                </StatusBadge>
+                                            </div>
+                                        ) : null}
 
                                         <Button
                                             asChild

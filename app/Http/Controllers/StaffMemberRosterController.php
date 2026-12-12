@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MemberStanding;
 use App\Enums\ObligationProvenanceSource;
 use App\Enums\Permission;
 use App\Enums\SocietyDesignation;
+use App\Http\Presenters\AccountActivationPresenter;
+use App\Http\Presenters\AccountRecoveryPresenter;
+use App\Http\Presenters\AssistedAccountAccessPresenter;
 use App\Http\Presenters\BalanceDefinitionPresenter;
 use App\Http\Presenters\FeeSchedulePresenter;
 use App\Http\Presenters\MemberPresenter;
@@ -13,8 +17,10 @@ use App\Http\Presenters\ObligationPresenter;
 use App\Models\BalanceDefinition;
 use App\Models\FeeSchedule;
 use App\Models\Member;
+use App\Models\MemberAdminEvent;
 use App\Models\MembershipClassification;
 use App\Models\Obligation;
+use App\Support\Accounts\AccountActivationGateGuard;
 use App\Support\SyntheticFixtures\SyntheticAccountProvisioningGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -48,6 +54,11 @@ class StaffMemberRosterController
         $rawDesignation = $request->query('designation');
         $designation = is_string($rawDesignation) && trim($rawDesignation) !== ''
             ? mb_substr(trim($rawDesignation), 0, 128)
+            : null;
+
+        $rawStanding = $request->query('standing');
+        $selectedStanding = is_string($rawStanding)
+            ? MemberStanding::tryFrom(trim($rawStanding))?->value
             : null;
 
         $query = Member::query()
@@ -89,6 +100,10 @@ class StaffMemberRosterController
                 'designations @> ?::jsonb',
                 [json_encode([$designation], JSON_THROW_ON_ERROR)],
             );
+        }
+
+        if ($selectedStanding !== null) {
+            $query->where('standing', $selectedStanding);
         }
 
         $paginator = $query
@@ -134,10 +149,12 @@ class StaffMemberRosterController
                 'search' => $search,
                 'classification' => $selectedClassificationId !== null ? (string) $selectedClassificationId : null,
                 'designation' => $designation,
+                'standing' => $selectedStanding,
             ],
             'filterOptions' => [
                 'classifications' => $classificationOptions,
                 'designations' => SocietyDesignation::values(),
+                'standings' => MemberStanding::options(),
             ],
         ]);
     }
@@ -146,6 +163,7 @@ class StaffMemberRosterController
         Request $request,
         string $member,
         SyntheticAccountProvisioningGuard $accountProvisioningGuard,
+        AccountActivationGateGuard $accountActivationGateGuard,
     ): Response {
         $user = $request->user();
 
@@ -162,7 +180,7 @@ class StaffMemberRosterController
         }
 
         $record = Member::query()
-            ->with('classification:id,name')
+            ->with(['classification:id,name', 'closedBy:id,email'])
             ->select([
                 'id',
                 'first_name',
@@ -181,6 +199,10 @@ class StaffMemberRosterController
                 'historical_classification',
                 'designations',
                 'standing',
+                'closed_at',
+                'closed_by_user_id',
+                'closure_reason',
+                'closure_approval_reference',
             ])
             ->findOrFail($memberId);
 
@@ -188,9 +210,22 @@ class StaffMemberRosterController
 
         $accountProvisioning = $user->hasPermission(Permission::ProvisionAccounts)
             ? [
-                'enabled' => $accountProvisioningGuard->isAllowed(),
+                'enabled' => $accountProvisioningGuard->isAllowed() && ! $record->standing->isClosed(),
                 'hasSignInAccount' => $record->signInAccount()->exists(),
+                'isMemberClosed' => $record->standing->isClosed(),
             ]
+            : null;
+
+        $accountActivation = $user->hasPermission(Permission::ProvisionAccounts)
+            ? AccountActivationPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
+            : null;
+
+        $accountRecovery = $user->hasPermission(Permission::ProvisionAccounts)
+            ? AccountRecoveryPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
+            : null;
+
+        $assistedAccountAccess = $user->hasPermission(Permission::AssistAccountAccess)
+            ? AssistedAccountAccessPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
             : null;
 
         $obligations = $record->obligations()
@@ -226,13 +261,26 @@ class StaffMemberRosterController
             ]
             : null;
 
+        $adminEvents = $record->adminEvents()
+            ->with('actor:id,email')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get()
+            ->map(static fn (MemberAdminEvent $event): array => MemberPresenter::adminEvent($event))
+            ->all();
+
         $rosterReturnQuery = $this->resolveRosterReturnQuery($request);
 
         return Inertia::render('staff/members/show', [
             'member' => MemberPresenter::staffDetail($record),
             'accountProvisioning' => $accountProvisioning,
+            'accountActivation' => $accountActivation,
+            'accountRecovery' => $accountRecovery,
+            'assistedAccountAccess' => $assistedAccountAccess,
             'obligations' => $obligations,
             'obligationManagement' => $obligationManagement,
+            'adminEvents' => $adminEvents,
             'rosterReturnQuery' => $rosterReturnQuery,
         ]);
     }
@@ -263,6 +311,15 @@ class StaffMemberRosterController
 
         if (is_string($rawDesignation) && trim($rawDesignation) !== '') {
             $query['designation'] = mb_substr(trim($rawDesignation), 0, 128);
+        }
+
+        $rawStanding = $request->query('standing');
+        $selectedStanding = is_string($rawStanding)
+            ? MemberStanding::tryFrom(trim($rawStanding))?->value
+            : null;
+
+        if ($selectedStanding !== null) {
+            $query['standing'] = $selectedStanding;
         }
 
         $rawPage = $request->query('page');

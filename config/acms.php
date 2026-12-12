@@ -41,4 +41,28 @@ return [
         'disk' => env('ACMS_PMA_REMITTANCE_FILINGS_DISK', 'pma_remittance_filings'),
         'max_size_bytes' => (int) env('ACMS_PMA_REMITTANCE_FILING_MAX_SIZE_BYTES', 15 * 1024 * 1024),
     ],
+    'cogs_certificates' => [
+        'disk' => env('ACMS_COGS_CERTIFICATES_DISK', 'cogs_certificates'),
+        'max_size_bytes' => (int) env('ACMS_COGS_CERTIFICATE_MAX_SIZE_BYTES', 5 * 1024 * 1024),
+    ],
+    'account_activation' => [
+        'token_ttl_minutes' => max(5, (int) env('ACMS_ACCOUNT_ACTIVATION_TTL_MINUTES', 60)),
+        'live_delivery_authorized' => filter_var(env('ACMS_GATE_05_LIVE_ACTIVATION_AUTHORIZED', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'account_recovery' => [
+        'token_ttl_minutes' => max(5, (int) env('ACMS_ACCOUNT_RECOVERY_TTL_MINUTES', 60)),
+    ],
+    'account_assistance' => [
+        'token_ttl_minutes' => max(5, (int) env('ACMS_ASSISTED_ACCOUNT_TTL_MINUTES', 30)),
+        'max_evidence_age_hours' => max(1, (int) env('ACMS_ASSISTED_ACCOUNT_MAX_EVIDENCE_AGE_HOURS', 24)),
+    ],
+    'elections' => [
+        'live_voting_enabled' => false,
+        'synthetic_ballot_rehearsal_enabled' => filter_var(
+            env('ACMS_ELECTIONS_SYNTHETIC_BALLOT_REHEARSAL_ENABLED', false),
+            FILTER_VALIDATE_BOOLEAN,
+        ),
+        'synthetic_ballot_allowed_environments' => ['local', 'testing'],
+        'default_max_ballot_selections' => 15,
+    ],
 ];

@@ -85,22 +85,31 @@ export default function StaffMemberRosterPage({
         filters.classification ?? '',
     );
     const [designation, setDesignation] = useState(filters.designation ?? '');
+    const [standing, setStanding] = useState(filters.standing ?? '');
 
     useEffect(() => {
         setSearch(filters.search);
         setClassification(filters.classification ?? '');
         setDesignation(filters.designation ?? '');
-    }, [filters.search, filters.classification, filters.designation]);
+        setStanding(filters.standing ?? '');
+    }, [
+        filters.search,
+        filters.classification,
+        filters.designation,
+        filters.standing,
+    ]);
 
     const hasActiveFilters =
         filters.search !== '' ||
         filters.classification !== null ||
-        filters.designation !== null;
+        filters.designation !== null ||
+        filters.standing !== null;
 
     function buildFilterQuery(next: {
         search: string;
         classification: string | null;
         designation: string | null;
+        standing: string | null;
     }): Record<string, string> {
         const query: Record<string, string> = {};
         const trimmedSearch = next.search.trim();
@@ -117,6 +126,10 @@ export default function StaffMemberRosterPage({
             query.designation = next.designation;
         }
 
+        if (next.standing !== null && next.standing !== '') {
+            query.standing = next.standing;
+        }
+
         return query;
     }
 
@@ -124,6 +137,7 @@ export default function StaffMemberRosterPage({
         search: string;
         classification: string;
         designation: string;
+        standing: string;
     }) {
         const query = buildFilterQuery(next);
 
@@ -135,13 +149,14 @@ export default function StaffMemberRosterPage({
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        visitWithFilters({ search, classification, designation });
+        visitWithFilters({ search, classification, designation, standing });
     }
 
     function handleClearFilters() {
         setSearch('');
         setClassification('');
         setDesignation('');
+        setStanding('');
         router.get(staffRosterIndex.url(), {}, { replace: true });
     }
 
@@ -180,7 +195,7 @@ export default function StaffMemberRosterPage({
                     <CardTitle className="text-lg">Society Members</CardTitle>
                     <CardDescription>
                         Search by name, PMA number, or PRC number, or filter by
-                        membership classification or designation.
+                        membership classification, designation, or standing.
                     </CardDescription>
                 </CardHeader>
 
@@ -191,7 +206,7 @@ export default function StaffMemberRosterPage({
                         aria-label="Search and filter member roster"
                         className="grid grid-cols-1 gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-12"
                     >
-                        <div className="space-y-1.5 sm:col-span-5">
+                        <div className="space-y-1.5 sm:col-span-4">
                             <Label htmlFor="roster-search">
                                 Search members
                             </Label>
@@ -207,7 +222,7 @@ export default function StaffMemberRosterPage({
                             />
                         </div>
 
-                        <div className="space-y-1.5 sm:col-span-4">
+                        <div className="space-y-1.5 sm:col-span-3">
                             <Label htmlFor="roster-classification">
                                 Classification
                             </Label>
@@ -246,6 +261,28 @@ export default function StaffMemberRosterPage({
                                 {filterOptions.designations.map((item) => (
                                     <option key={item} value={item}>
                                         {item}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </div>
+
+                        <div className="space-y-1.5 sm:col-span-2">
+                            <Label htmlFor="roster-standing">Standing</Label>
+                            <NativeSelect
+                                id="roster-standing"
+                                name="standing"
+                                value={standing}
+                                onChange={(event) =>
+                                    setStanding(event.target.value)
+                                }
+                            >
+                                <option value="">All standings</option>
+                                {filterOptions.standings.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
                                     </option>
                                 ))}
                             </NativeSelect>

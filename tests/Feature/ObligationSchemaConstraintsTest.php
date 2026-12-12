@@ -304,6 +304,73 @@ class ObligationSchemaConstraintsTest extends TestCase
         }
     }
 
+    public function test_database_allows_signed_negative_historical_balances_only_with_full_legacy_provenance_and_immutable_original_amount(): void
+    {
+        $member = Member::factory()->create();
+        $balanceDefinition = BalanceDefinition::factory()->create();
+
+        $signedLegacyBalance = Obligation::factory()->historicalBalance($balanceDefinition)->create([
+            'member_id' => $member->id,
+            'original_amount_owed' => '-350.00',
+            'amount_owed' => '-350.00',
+            'assigned_at' => null,
+            'assigned_date_unknown' => true,
+            'covered_period_label' => 'Archived 2024 Credit Reversal',
+            'provenance_source' => ObligationProvenanceSource::LegacyArchive,
+            'legacy_source_dataset' => 'synthetic-legacy-signed',
+            'legacy_source_collection' => 'user_payments_archive_2024',
+            'legacy_source_record_ref' => '5901',
+        ]);
+
+        $this->assertSame('-350.00', $signedLegacyBalance->original_amount_owed->toDecimalString());
+        $this->assertSame('-350.00', $signedLegacyBalance->amount_owed->toDecimalString());
+
+        $this->assertInsertFailsWithSqlState([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::HistoricalBalance->value,
+            'balance_definition_id' => $balanceDefinition->id,
+            'original_amount_owed' => '-350.00',
+            'amount_owed' => '-350.00',
+            'status' => ObligationStatus::Active->value,
+            'needs_review' => false,
+            'assigned_at' => null,
+            'assigned_date_unknown' => true,
+            'covered_period_label' => 'Manual Negative Rejected',
+            'provenance_source' => ObligationProvenanceSource::PaperRecord->value,
+        ], '23514');
+
+        $this->assertInsertFailsWithSqlState([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::HistoricalBalance->value,
+            'balance_definition_id' => $balanceDefinition->id,
+            'original_amount_owed' => '-350.00',
+            'amount_owed' => '-200.00',
+            'status' => ObligationStatus::Active->value,
+            'needs_review' => false,
+            'assigned_at' => null,
+            'assigned_date_unknown' => true,
+            'covered_period_label' => 'Mismatched Signed Rejected',
+            'provenance_source' => ObligationProvenanceSource::LegacyArchive->value,
+            'legacy_source_dataset' => 'synthetic-legacy-signed',
+            'legacy_source_collection' => 'user_payments_archive_2024',
+            'legacy_source_record_ref' => '5902',
+        ], '23514');
+
+        $this->assertInsertFailsWithSqlState([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues->value,
+            'original_amount_owed' => '-350.00',
+            'amount_owed' => '-350.00',
+            'status' => ObligationStatus::Active->value,
+            'needs_review' => false,
+            'assigned_at' => now()->utc(),
+            'assigned_date_unknown' => false,
+            'legacy_source_dataset' => 'synthetic-legacy-signed',
+            'legacy_source_collection' => 'user_payments',
+            'legacy_source_record_ref' => '5903',
+        ], '23514');
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */

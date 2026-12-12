@@ -12,9 +12,17 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { logout } from '@/routes';
+import { show as showMemberCogsStatus } from '@/routes/member/cogs-status';
+import { index as memberElectionsIndex } from '@/routes/member/elections';
 import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
+import {
+    create as createStaffCogsCertificate,
+    index as staffCogsCertificatesIndex,
+} from '@/routes/staff/cogs/certificates';
+import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
+import { index as staffElectionsIndex } from '@/routes/staff/elections';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
 import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
@@ -29,6 +37,10 @@ import {
     create as createStaffPmaFiling,
     index as staffPmaFilingsIndex,
 } from '@/routes/staff/pma/remittance-filings';
+import {
+    create as createStaffReturnedControl,
+    index as staffReturnedControlsIndex,
+} from '@/routes/staff/pma/returned-controls';
 import type { AuthAccount } from '@/types/global';
 
 export type MemberPortalWidth = 'focused' | 'standard' | 'wide';
@@ -104,6 +116,38 @@ export function resolveStaffWorkspaceHomeUrl(
         return createStaffPmaFiling.url();
     }
 
+    if (account.canViewCogsCertificates) {
+        return staffCogsCertificatesIndex.url();
+    }
+
+    if (account.canIssueCogsCertificates) {
+        return createStaffCogsCertificate.url();
+    }
+
+    if (account.canViewReturnedControlNumbers) {
+        return staffReturnedControlsIndex.url();
+    }
+
+    if (account.canRecordReturnedControlNumbers) {
+        return createStaffReturnedControl.url();
+    }
+
+    if (account.canViewCogsEligibility) {
+        return staffCogsEligibilityIndex.url();
+    }
+
+    if (
+        account.canViewElections ||
+        account.canManageElectionSetup ||
+        account.canManageElectionVoterRoll ||
+        account.canViewElectionParticipation ||
+        account.canViewElectionCounts ||
+        account.canViewElectionInterimCounts ||
+        account.canCertifyElectionResults
+    ) {
+        return staffElectionsIndex.url();
+    }
+
     return null;
 }
 
@@ -128,6 +172,12 @@ export default function MemberPortalLayout({
     const isObligationsActive = currentPath.startsWith(
         memberObligationsIndex.url(),
     );
+    const isCogsStatusActive = currentPath.startsWith(
+        showMemberCogsStatus.url(),
+    );
+    const isElectionsActive = currentPath.startsWith(
+        memberElectionsIndex.url(),
+    );
     const staffWorkspaceUrl = resolveStaffWorkspaceHomeUrl(account);
 
     const navItems = hasMemberProfile
@@ -141,6 +191,16 @@ export default function MemberPortalLayout({
                   label: 'My Obligations',
                   href: memberObligationsIndex.url(),
                   active: isObligationsActive,
+              },
+              {
+                  label: 'COGS Status',
+                  href: showMemberCogsStatus.url(),
+                  active: isCogsStatusActive,
+              },
+              {
+                  label: 'Elections',
+                  href: memberElectionsIndex.url(),
+                  active: isElectionsActive,
               },
           ]
         : [];

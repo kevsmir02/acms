@@ -6,6 +6,7 @@ export interface DiscrepancySummaryCounts {
     open: number;
     acceptedSourceGap: number;
     requiresExternalAdjudication: number;
+    explicitlyExcluded: number;
     resolved: number;
     unresolvedConversionDefects: number;
 }
@@ -28,10 +29,29 @@ export interface LegacyReconciliationBatchSummary {
     conversionCompleteness: {
         isStageOnly: boolean;
         stagedTotalCount: number;
+        stagedCount: number;
+        resolvedCount: number;
+        operationalCount: number;
         convertedCount: number;
         unconvertedCount: number;
         blockedByDiscrepancyCount: number;
         summaryBanner: string;
+    };
+    sourceInventory: {
+        expectedCollectionCount: number;
+        presentCollectionCount: number;
+        missingCount: number;
+        explicitlyExcludedCount: number;
+    };
+    chronologySummary: {
+        inspectedRowsCount: number;
+        rowsWithMissingChronologyCount: number;
+        fabricatedMonthsCount: number;
+    };
+    conversionRunSummary: {
+        totalRunCount: number;
+        latestRunStatus: string | null;
+        latestMappingVersion: string | null;
     };
     productionMigrationReadiness: {
         status: string;
@@ -76,13 +96,57 @@ export interface LegacyStagingCompletenessReport {
     controlTotalsByStatus: LegacyControlTotalByStatusRow[];
 }
 
+export interface LegacyOperationalObligationProvenanceRow {
+    source: string;
+    label: string;
+    count: number;
+    totalAmount: string;
+    datedCount: number;
+    datedTotalAmount: string;
+    undatedCount: number;
+    undatedTotalAmount: string;
+    hasNegativeAmount: boolean;
+}
+
+export interface LegacyOperationalPaymentCollectionRow {
+    collection: string;
+    label: string;
+    isArchiveCollection: boolean;
+    sourceRowCount: number;
+    sourceSignedTotalAmount: string;
+    sourceHasNegativeAmount: boolean;
+    confirmedPaymentsCount: number;
+    confirmedPaymentsTotalAmount: string;
+    datedConfirmedPaymentsCount: number;
+    datedConfirmedPaymentsTotalAmount: string;
+    undatedConfirmedPaymentsCount: number;
+    undatedConfirmedPaymentsTotalAmount: string;
+    allocatedObligationsCount: number;
+    allocatedAmountTotal: string;
+    awaitingReviewSubmissionsCount: number;
+    awaitingReviewAmountTotal: string;
+    declinedSubmissionsCount: number;
+    reviewAttemptsCount: number;
+    undatedReviewAttemptsCount: number;
+    undatedReviewAttemptsAmountTotal: string;
+    heldOrUnconvertedPaymentRowsCount: number;
+    heldOrUnconvertedSignedResidualAmount: string;
+    explicitlyExcludedRowsCount: number;
+    explicitlyExcludedSignedAmount: string;
+    hasNegativeResidual: boolean;
+}
+
 export interface LegacyConversionCompletenessReport {
     isStageOnly: boolean;
     hasProvenanceMismatch: boolean;
     stagedTotalCount: number;
+    stagedCount: number;
+    resolvedCount: number;
+    operationalCount: number;
     convertedCount: number;
     unconvertedCount: number;
     blockedByDiscrepancyCount: number;
+    dispositionOnlyNotConvertedCount: number;
     convertedAmount: string;
     unconvertedAmount: string;
     blockedAmount: string;
@@ -90,11 +154,94 @@ export interface LegacyConversionCompletenessReport {
     operationalProvenance: {
         membersCount: number;
         obligationsCount: number;
+        paymentSubmissionsCount: number;
+        paymentReviewAttemptsCount: number;
         confirmedPaymentsCount: number;
+        paymentAllocationsCount: number;
         totalMatchedOperationalRows: number;
         obligationsTotalAmount: string;
         confirmedPaymentsTotalAmount: string;
+        paymentAllocationsTotalAmount: string;
+        obligationsByProvenanceSource: LegacyOperationalObligationProvenanceRow[];
+        paymentsBySourceCollection: LegacyOperationalPaymentCollectionRow[];
     };
+}
+
+export interface LegacySourceInventoryTotals {
+    sourceCount: number;
+    stagedCount: number;
+    resolvedCount: number;
+    operationalCount: number;
+    mappedCount: number;
+    unresolvedCount: number;
+    preservedCount: number;
+    missingCount: number;
+    extraStagedCount: number;
+    explicitlyExcludedCount: number;
+}
+
+export interface LegacySourceInventoryCollectionRow extends LegacySourceInventoryTotals {
+    collection: string;
+    label: string;
+    scope: string;
+    isArchiveCollection: boolean;
+    isBalanceCollection: boolean;
+    isChronologyRelevant: boolean;
+    expectedOperationalTargets: string[];
+    coverageStatus: string;
+}
+
+export interface LegacySourceInventoryReport {
+    expectedCollectionCount: number;
+    presentCollectionCount: number;
+    missingCollections: string[];
+    identityCandidates: {
+        totalCount: number;
+        unresolvedCount: number;
+        resolvedCount: number;
+    };
+    totals: LegacySourceInventoryTotals;
+    collections: LegacySourceInventoryCollectionRow[];
+}
+
+export interface LegacyChronologyCounters {
+    inspectedRowsCount: number;
+    rowsWithMissingChronologyCount: number;
+    transferPresentCount: number;
+    transferMissingCount: number;
+    transferSentinelCount: number;
+    transferNotApplicableCount: number;
+    submissionPresentCount: number;
+    submissionMissingCount: number;
+    submissionSentinelCount: number;
+    submissionPaymentOnlyCount: number;
+    submissionStaffDateOnlyCount: number;
+    submissionNotApplicableCount: number;
+    approvalPresentCount: number;
+    approvalMissingCount: number;
+    approvalSentinelCount: number;
+    approvalNotApplicableCount: number;
+    assignmentPresentCount: number;
+    assignmentMissingCount: number;
+    assignmentSentinelCount: number;
+    assignmentNotApplicableCount: number;
+    coveragePresentCount: number;
+    coverageAmbiguousBoundaryCount: number;
+    coverageMissingCount: number;
+    coverageNotApplicableCount: number;
+}
+
+export interface LegacyChronologyCollectionRow extends LegacyChronologyCounters {
+    collection: string;
+    label: string;
+}
+
+export interface LegacyChronologySummaryReport {
+    noFabricatedMonths: boolean;
+    fabricatedMonthsCount: number;
+    policyNotice: string;
+    totals: LegacyChronologyCounters;
+    collections: LegacyChronologyCollectionRow[];
 }
 
 export interface LegacyReadinessBlockingReason {
@@ -172,4 +319,53 @@ export interface LegacyBatchDetailMeta {
     status: string;
     stagedAt: string | null;
     initiatedByEmail: string | null;
+}
+
+export interface LegacyConversionUnitSummary {
+    id: string;
+    unitKey: string;
+    collection: string;
+    recordRef: string;
+    status: string;
+    convertedTargetType: string | null;
+    convertedTargetId: string | null;
+    holdOrFailureCode: string | null;
+    holdOrFailureReason: string | null;
+    processedAt: string | null;
+}
+
+export interface LegacyConversionRunSummary {
+    id: string;
+    scope: string;
+    scopeLabel: string;
+    mappingVersion: string;
+    isSynthetic: boolean;
+    status: string;
+    statusLabel: string;
+    authorizationReference: string;
+    initiatedByEmail: string | null;
+    sourceSha256: string;
+    inputSnapshotSha256: string;
+    dispositionsSnapshotSha256: string;
+    totalUnitsCount: number;
+    convertedUnitsCount: number;
+    reusedUnitsCount: number;
+    heldUnitsCount: number;
+    excludedUnitsCount: number;
+    failedUnitsCount: number;
+    resumedCount: number;
+    lastProcessedCursor: string | null;
+    failureSummary: string | null;
+    startedAt: string;
+    interruptedAt: string | null;
+    completedAt: string | null;
+    failedAt: string | null;
+    units: LegacyConversionUnitSummary[];
+}
+
+export interface LegacyConversionRunsReport {
+    totalRunCount: number;
+    latestRunStatus: string | null;
+    latestMappingVersion: string | null;
+    runs: LegacyConversionRunSummary[];
 }
