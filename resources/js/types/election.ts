@@ -331,3 +331,96 @@ export interface StaffElectionVoterRollProps {
     contactChannelStatusOptions: VoterRollSelectOption[];
     liveVotingClearance: ElectionLiveVotingClearance;
 }
+
+export type MemberElectionWindowStateValue = 'before_open' | 'open' | 'closed';
+
+export interface MemberElectionWindowSummary {
+    state: MemberElectionWindowStateValue;
+    stateLabel: string;
+    opensAt: string;
+    closesAt: string;
+}
+
+export interface MemberElectionEligibilitySummary {
+    eligible: boolean;
+    currentVersionNumber: number | null;
+    entryStatus: ElectionVoterRollEntryStatusValue | null;
+    reason: string;
+}
+
+export interface MemberElectionParticipationReceipt {
+    receiptReference: string;
+    confirmedAt: string;
+    voterRollVersionNumber: number | null;
+}
+
+export interface MemberElectionSummaryItem {
+    id: string;
+    electionCode: string;
+    title: string;
+    scopeLabel: string | null;
+    isSyntheticRehearsal: boolean;
+    rehearsalAllowed: boolean;
+    preparationStatus: ElectionPreparationStatusValue;
+    preparationStatusLabel: string;
+    votingStatus: ElectionVotingStatusValue;
+    votingStatusLabel: string;
+    ballotMinSelections: number;
+    ballotMaxSelections: number;
+    window: MemberElectionWindowSummary;
+    eligibility: MemberElectionEligibilitySummary;
+    participation: MemberElectionParticipationReceipt | null;
+}
+
+export interface MemberBallotCandidateOption {
+    id: string;
+    displayName: string;
+    candidateCode: string | null;
+}
+
+export interface MemberBallotPositionGroup {
+    id: string;
+    title: string;
+    seatCount: number;
+    sortOrder: number;
+    candidates: MemberBallotCandidateOption[];
+}
+
+export interface MemberPortalElectionMemberSummary {
+    id: string;
+    fullName: string;
+    standing: string;
+    standingLabel: string;
+}
+
+export interface MemberElectionsIndexProps {
+    member: MemberPortalElectionMemberSummary;
+    elections: MemberElectionSummaryItem[];
+    liveVotingClearance: ElectionLiveVotingClearance;
+    rehearsalEnvironmentEnabled: boolean;
+}
+
+export interface MemberElectionBallotProps {
+    member: MemberPortalElectionMemberSummary;
+    election: {
+        id: string;
+        electionCode: string;
+        title: string;
+        scopeLabel: string | null;
+        isSyntheticRehearsal: boolean;
+        rehearsalAllowed: boolean;
+        preparationStatus: ElectionPreparationStatusValue;
+        preparationStatusLabel: string;
+        votingStatus: ElectionVotingStatusValue;
+        votingStatusLabel: string;
+        ballotMinSelections: number;
+        ballotMaxSelections: number;
+    };
+    window: MemberElectionWindowSummary;
+    eligibility: MemberElectionEligibilitySummary;
+    participation: MemberElectionParticipationReceipt | null;
+    canSubmitBallot: boolean;
+    denialReason: string | null;
+    positions: MemberBallotPositionGroup[];
+    liveVotingClearance: ElectionLiveVotingClearance;
+}

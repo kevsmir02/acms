@@ -43,6 +43,13 @@ class MemberPolicy
             && ! $member->standing->isClosed();
     }
 
+    public function accessBallotPortal(User $user, Member $member): bool
+    {
+        return $user->member_id !== null
+            && $user->member_id === $member->id
+            && ! $member->standing->isClosed();
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->hasPermission(Permission::BrowseRoster);

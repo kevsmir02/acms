@@ -22,6 +22,43 @@ class ElectionVoterRollEligibilityLookup
 
     /**
      * @return array{
+     *     version: ElectionVoterRollVersion|null,
+     *     entry: ElectionVoterRollEntry|null
+     * }
+     */
+    public function findLockedCurrentAdmittedEntry(Election $election, Member $member): array
+    {
+        $currentVersion = ElectionVoterRollVersion::query()
+            ->where('election_id', $election->id)
+            ->where('status', ElectionVoterRollVersionStatus::Frozen->value)
+            ->where('is_current', true)
+            ->sharedLock()
+            ->first();
+
+        if (! $currentVersion instanceof ElectionVoterRollVersion) {
+            return [
+                'version' => null,
+                'entry' => null,
+            ];
+        }
+
+        $admittedEntry = ElectionVoterRollEntry::query()
+            ->where('election_id', $election->id)
+            ->where('election_voter_roll_version_id', $currentVersion->id)
+            ->where('member_id', $member->id)
+            ->where('entry_status', ElectionVoterRollEntryStatus::Admitted->value)
+            ->where('grants_roll_eligibility', true)
+            ->sharedLock()
+            ->first();
+
+        return [
+            'version' => $currentVersion,
+            'entry' => $admittedEntry instanceof ElectionVoterRollEntry ? $admittedEntry : null,
+        ];
+    }
+
+    /**
+     * @return array{
      *     eligible: bool,
      *     liveVotingEnabled: bool,
      *     holdReference: string,

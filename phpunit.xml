@@ -41,5 +41,6 @@
         <env name="ACMS_SYNTHETIC_FIXTURE_PORTS" value="5433"/>
         <env name="ACMS_SYNTHETIC_FIXTURE_DATABASES" value="acms_test"/>
         <env name="ACMS_SYNTHETIC_FIXTURE_USERNAMES" value="acms_test"/>
+        <env name="ACMS_ELECTIONS_SYNTHETIC_BALLOT_REHEARSAL_ENABLED" value="true"/>
     </php>
 </phpunit>

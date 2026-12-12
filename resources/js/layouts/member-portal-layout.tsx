@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/sheet';
 import { logout } from '@/routes';
 import { show as showMemberCogsStatus } from '@/routes/member/cogs-status';
+import { index as memberElectionsIndex } from '@/routes/member/elections';
 import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
@@ -170,6 +171,9 @@ export default function MemberPortalLayout({
     const isCogsStatusActive = currentPath.startsWith(
         showMemberCogsStatus.url(),
     );
+    const isElectionsActive = currentPath.startsWith(
+        memberElectionsIndex.url(),
+    );
     const staffWorkspaceUrl = resolveStaffWorkspaceHomeUrl(account);
 
     const navItems = hasMemberProfile
@@ -188,6 +192,11 @@ export default function MemberPortalLayout({
                   label: 'COGS Status',
                   href: showMemberCogsStatus.url(),
                   active: isCogsStatusActive,
+              },
+              {
+                  label: 'Elections',
+                  href: memberElectionsIndex.url(),
+                  active: isElectionsActive,
               },
           ]
         : [];
