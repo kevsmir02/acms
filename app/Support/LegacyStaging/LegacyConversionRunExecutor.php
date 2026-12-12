@@ -247,6 +247,8 @@ class LegacyConversionRunExecutor
             $candidatesByRecordKey[$candidate->legacy_source_collection.'::'.$candidate->legacy_source_record_ref] = $candidate;
         }
 
+        $scopeValue = $converter->scope()->value;
+
         $priorUnits = LegacyConversionUnit::on($connectionName)
             ->where('legacy_source_dataset', $batch->dataset_id)
             ->whereIn('legacy_source_collection', $unitCollectionValues)
@@ -254,6 +256,9 @@ class LegacyConversionRunExecutor
                 LegacyConversionUnitStatus::Converted->value,
                 LegacyConversionUnitStatus::Reused->value,
             ])
+            ->whereHas('conversionRun', static function ($query) use ($scopeValue): void {
+                $query->where('conversion_scope', $scopeValue);
+            })
             ->orderByDesc('id')
             ->get();
 

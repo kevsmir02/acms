@@ -109,8 +109,11 @@ test.describe('Batch 2 integrated cross-slice smoke', () => {
 
         await page.getByLabel('Officer').uncheck();
         await page
-            .getByLabel('External approval reference (optional)')
+            .getByLabel(/External approval reference/)
             .fill('Q27-CROSS-SLICE-2026');
+        await page
+            .getByLabel(/Change reason/)
+            .fill('Synthetic officer term completion');
         await page.getByRole('button', { name: 'Save changes' }).click();
         await expect(
             page
