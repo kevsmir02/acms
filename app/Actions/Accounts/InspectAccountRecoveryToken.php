@@ -2,8 +2,8 @@
 
 namespace App\Actions\Accounts;
 
-use App\Enums\AccountContactChannelOwnership;
 use App\Enums\AccountVerificationDecisionStatus;
+use App\Enums\AccountVerificationHandlingMode;
 use App\Enums\AccountVerificationPurpose;
 use App\Models\AccountHandoffToken;
 use App\Models\AccountVerificationDecision;
@@ -26,6 +26,7 @@ class InspectAccountRecoveryToken
      *     verifiedEmail: string|null,
      *     expiresAt: string|null,
      *     isSynthetic: bool,
+     *     handlingMode: string|null,
      * }
      */
     public function execute(string $rawToken): array
@@ -73,7 +74,7 @@ class InspectAccountRecoveryToken
             || ! $decision->isActiveForPurpose(AccountVerificationPurpose::AccountRecovery, $now)
             || $token->purpose !== AccountVerificationPurpose::AccountRecovery
             || ! $token->permitted_use->allowsPasswordReset()
-            || $decision->channel_ownership !== AccountContactChannelOwnership::VerifiedMemberOwned
+            || ! $decision->isChannelValidForHandlingMode()
             || $decision->status !== AccountVerificationDecisionStatus::Approved
             || $token->member_id !== $decision->member_id
             || $token->target_email !== $decision->target_email
@@ -92,13 +93,15 @@ class InspectAccountRecoveryToken
             return $this->invalid();
         }
 
-        $emailSharedWithOtherMember = Member::query()
-            ->whereRaw('LOWER(BTRIM(contact_email)) = ?', [$decision->target_email])
-            ->where('id', '!=', $member->id)
-            ->exists();
+        if ($decision->handling_mode === AccountVerificationHandlingMode::SelfService) {
+            $emailSharedWithOtherMember = Member::query()
+                ->whereRaw('LOWER(BTRIM(contact_email)) = ?', [$decision->target_email])
+                ->where('id', '!=', $member->id)
+                ->exists();
 
-        if ($emailSharedWithOtherMember) {
-            return $this->invalid();
+            if ($emailSharedWithOtherMember) {
+                return $this->invalid();
+            }
         }
 
         $emailOwnedByOtherUser = User::query()
@@ -115,6 +118,7 @@ class InspectAccountRecoveryToken
             'verifiedEmail' => $decision->target_email,
             'expiresAt' => $token->expires_at->toIso8601String(),
             'isSynthetic' => $decision->is_synthetic,
+            'handlingMode' => $decision->handling_mode->value,
         ];
     }
 
@@ -124,6 +128,7 @@ class InspectAccountRecoveryToken
      *     verifiedEmail: null,
      *     expiresAt: null,
      *     isSynthetic: false,
+     *     handlingMode: null,
      * }
      */
     private function invalid(): array
@@ -133,6 +138,7 @@ class InspectAccountRecoveryToken
             'verifiedEmail' => null,
             'expiresAt' => null,
             'isSynthetic' => false,
+            'handlingMode' => null,
         ];
     }
 }

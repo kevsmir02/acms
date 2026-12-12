@@ -180,8 +180,21 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($membersManager->hasPermission(Permission::BrowseRoster));
         $this->assertTrue($membersManager->hasPermission(Permission::ManageMembers));
         $this->assertTrue($membersManager->hasPermission(Permission::ProvisionAccounts));
+        $this->assertFalse($membersManager->hasPermission(Permission::AssistAccountAccess));
         $this->assertFalse($membersManager->hasPermission(Permission::ManageFinanceSchedules));
         $this->assertNull($membersManager->member_id);
+
+        $accountsHelper = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_ACCOUNTS_HELPER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($accountsHelper->isActivated());
+        $this->assertTrue($accountsHelper->hasPermission(Permission::BrowseRoster));
+        $this->assertTrue($accountsHelper->hasPermission(Permission::AssistAccountAccess));
+        $this->assertFalse($accountsHelper->hasPermission(Permission::ProvisionAccounts));
+        $this->assertFalse($accountsHelper->hasPermission(Permission::ManageMembers));
+        $this->assertFalse($accountsHelper->hasPermission(Permission::ManageFinanceSchedules));
+        $this->assertNull($accountsHelper->member_id);
 
         $financeManager = User::query()
             ->where('email', SyntheticFixtureSeeder::STAFF_FINANCE_SCHEDULES_EMAIL)
@@ -390,7 +403,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(25, User::query()->count());
+        $this->assertSame(26, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -425,7 +438,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(25, User::on('pgsql')->count());
+            $this->assertSame(26, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());

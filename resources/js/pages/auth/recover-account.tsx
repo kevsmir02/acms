@@ -28,6 +28,7 @@ interface RecoverAccountProps {
     verifiedEmail: string | null;
     expiresAt: string | null;
     isSynthetic: boolean;
+    handlingMode?: string | null;
 }
 
 interface RecoverAccountFormData {
@@ -42,6 +43,7 @@ export default function RecoverAccount({
     verifiedEmail,
     expiresAt,
     isSynthetic,
+    handlingMode = null,
 }: RecoverAccountProps) {
     const formRef = useRef<HTMLFormElement | null>(null);
     const passwordInputRef = useRef<HTMLInputElement | null>(null);
@@ -95,11 +97,18 @@ export default function RecoverAccount({
                         <CardTitle as="h1" className="text-xl tracking-tight">
                             Reset Sign-in Password
                         </CardTitle>
-                        {tokenValid && isSynthetic ? (
-                            <Badge variant="outline">
-                                Synthetic verification
-                            </Badge>
-                        ) : null}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {tokenValid && handlingMode === 'assisted' ? (
+                                <Badge variant="secondary">
+                                    Assisted handoff
+                                </Badge>
+                            ) : null}
+                            {tokenValid && isSynthetic ? (
+                                <Badge variant="outline">
+                                    Synthetic verification
+                                </Badge>
+                            ) : null}
+                        </div>
                     </div>
                     <CardDescription>
                         {tokenValid
@@ -158,6 +167,17 @@ export default function RecoverAccount({
                                         </p>
                                     ) : null}
                                 </div>
+                            ) : null}
+
+                            {handlingMode === 'assisted' ? (
+                                <Alert role="note">
+                                    <AlertDescription>
+                                        Direct assisted recovery handoff: set
+                                        your new private password directly here.
+                                        Chapter staff never see, set, or store
+                                        your password.
+                                    </AlertDescription>
+                                </Alert>
                             ) : null}
 
                             {isSynthetic ? (

@@ -52,6 +52,10 @@ return [
     'account_recovery' => [
         'token_ttl_minutes' => max(5, (int) env('ACMS_ACCOUNT_RECOVERY_TTL_MINUTES', 60)),
     ],
+    'account_assistance' => [
+        'token_ttl_minutes' => max(5, (int) env('ACMS_ASSISTED_ACCOUNT_TTL_MINUTES', 30)),
+        'max_evidence_age_hours' => max(1, (int) env('ACMS_ASSISTED_ACCOUNT_MAX_EVIDENCE_AGE_HOURS', 24)),
+    ],
     'elections' => [
         'live_voting_enabled' => false,
         'synthetic_ballot_rehearsal_enabled' => filter_var(

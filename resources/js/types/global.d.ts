@@ -8,6 +8,7 @@ export interface AuthAccount {
     canManageClassifications: boolean;
     canManageMembers: boolean;
     canProvisionAccounts: boolean;
+    canAssistAccountAccess: boolean;
     canManageFinanceSchedules: boolean;
     canManageFinanceAssessments: boolean;
     canVerifyPayments: boolean;

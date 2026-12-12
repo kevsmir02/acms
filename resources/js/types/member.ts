@@ -68,12 +68,19 @@ export interface AccountVerificationDecisionSummary {
     purposeLabel: string;
     permittedUse: string;
     permittedUseLabel: string;
+    handlingMode?: string;
+    handlingModeLabel?: string;
     targetEmail: string;
     channelOwnership: string;
     channelOwnershipLabel: string;
+    channelFailureReason?: string | null;
+    channelFailureReasonLabel?: string | null;
+    verificationMethod?: string | null;
+    verificationMethodLabel?: string | null;
     status: string;
     statusLabel: string;
     evidenceReference: string;
+    evidenceVerifiedAt?: string | null;
     isSynthetic: boolean;
     actorEmail: string | null;
     decidedAt: string;
@@ -126,6 +133,39 @@ export interface AccountRecoveryState {
     activeDecision: AccountVerificationDecisionSummary | null;
     recentDecisions: AccountVerificationDecisionSummary[];
     issuedHandoff: IssuedRecoveryHandoff | null;
+}
+
+export interface IssuedAssistedAccountHandoff {
+    decisionId: string;
+    purpose: string;
+    purposeLabel: string;
+    handoffUrl: string;
+    targetEmail: string;
+    channelFailureReasonLabel: string;
+    verificationMethodLabel: string;
+    expiresAt: string;
+    isSynthetic: boolean;
+}
+
+export interface AssistedAccountAccessState {
+    canIssue: boolean;
+    isMemberClosed: boolean;
+    isSyntheticMode: boolean;
+    liveDeliveryAuthorized: boolean;
+    hasActivatedSignInAccount: boolean;
+    hasUnactivatedSignInAccount: boolean;
+    hasPrivilegedStaffPermissions: boolean;
+    linkedAccountEmail: string | null;
+    recommendedPurpose: string;
+    maxEvidenceAgeHours: number;
+    tokenTtlMinutes: number;
+    defaultEvidenceVerifiedAt: string;
+    purposeOptions: AccountContactChannelOwnershipOption[];
+    channelFailureReasonOptions: AccountContactChannelOwnershipOption[];
+    verificationMethodOptions: AccountContactChannelOwnershipOption[];
+    activeDecision: AccountVerificationDecisionSummary | null;
+    recentDecisions: AccountVerificationDecisionSummary[];
+    issuedHandoff: IssuedAssistedAccountHandoff | null;
 }
 
 export interface RosterMember {
