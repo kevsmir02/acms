@@ -71,10 +71,6 @@ interface PaymentSubmissionFormData {
 }
 
 function isGroupSettled(group: MemberObligationGroup): boolean {
-    if (group.totalOwed === '0.00') {
-        return true;
-    }
-
     return (
         group.obligations.length > 0 &&
         group.obligations.every((item) => item.displayStatus === 'paid')
@@ -174,11 +170,13 @@ export default function MemberObligationsPage({
     });
 
     const isSubmitFormDirty =
-        form.isDirty ||
-        form.data.obligation_ids.length > 0 ||
-        form.data.submitted_amount.trim() !== '' ||
-        form.data.transfer_date.trim() !== '' ||
-        form.data.proof_file !== null;
+        selectableObligations.length > 0 &&
+        !form.processing &&
+        (form.isDirty ||
+            form.data.obligation_ids.length > 0 ||
+            form.data.submitted_amount.trim() !== '' ||
+            form.data.transfer_date.trim() !== '' ||
+            form.data.proof_file !== null);
 
     const { confirmDiscard, bypassNextNavigation } = useUnsavedChangesGuard(
         isSubmitFormDirty || isReplacementDirty,
@@ -329,11 +327,11 @@ export default function MemberObligationsPage({
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
+        bypassNextNavigation();
         form.post(storePaymentSubmission.url(), {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                bypassNextNavigation();
                 form.reset();
                 if (fileInputRef.current !== null) {
                     fileInputRef.current.value = '';

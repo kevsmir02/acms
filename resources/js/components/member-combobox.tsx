@@ -3,6 +3,7 @@ import {
     type KeyboardEvent,
     useEffect,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -63,6 +64,8 @@ export function MemberCombobox({
 
     const searchInputRef = useRef<HTMLInputElement | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
+    const listboxRef = useRef<HTMLDivElement | null>(null);
+    const shouldScrollActiveRef = useRef(false);
     const listboxId = useId();
 
     const selectedOption = useMemo(
@@ -102,6 +105,7 @@ export function MemberCombobox({
         const selectedIndex = filteredOptions.findIndex(
             (option) => option.id === value,
         );
+        shouldScrollActiveRef.current = true;
         setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0);
 
         const frame = window.requestAnimationFrame(() => {
@@ -119,6 +123,51 @@ export function MemberCombobox({
         }
     }, [filteredOptions.length, highlightedIndex]);
 
+    const activeOption = filteredOptions[highlightedIndex] ?? null;
+
+    useLayoutEffect(() => {
+        if (!open || activeOption === null || !shouldScrollActiveRef.current) {
+            return;
+        }
+
+        const scrollActiveIntoView = (): boolean => {
+            const listbox = listboxRef.current;
+            const optionElement = document.getElementById(
+                `${listboxId}-option-${activeOption.id}`,
+            );
+
+            if (listbox === null || optionElement === null) {
+                return false;
+            }
+
+            const optionTop = optionElement.offsetTop;
+            const optionBottom = optionTop + optionElement.offsetHeight;
+
+            if (optionTop < listbox.scrollTop) {
+                listbox.scrollTop = optionTop;
+            } else if (
+                optionBottom >
+                listbox.scrollTop + listbox.clientHeight
+            ) {
+                listbox.scrollTop = optionBottom - listbox.clientHeight;
+            }
+
+            shouldScrollActiveRef.current = false;
+
+            return true;
+        };
+
+        if (scrollActiveIntoView()) {
+            return;
+        }
+
+        const frame = window.requestAnimationFrame(() => {
+            scrollActiveIntoView();
+        });
+
+        return () => window.cancelAnimationFrame(frame);
+    }, [open, highlightedIndex, activeOption, listboxId]);
+
     const selectOption = (optionId: string) => {
         onValueChange(optionId);
         setOpen(false);
@@ -131,6 +180,7 @@ export function MemberCombobox({
         if (event.key === 'ArrowDown') {
             event.preventDefault();
             if (filteredOptions.length > 0) {
+                shouldScrollActiveRef.current = true;
                 setHighlightedIndex((previous) =>
                     previous + 1 >= filteredOptions.length ? 0 : previous + 1,
                 );
@@ -138,6 +188,7 @@ export function MemberCombobox({
         } else if (event.key === 'ArrowUp') {
             event.preventDefault();
             if (filteredOptions.length > 0) {
+                shouldScrollActiveRef.current = true;
                 setHighlightedIndex((previous) =>
                     previous - 1 < 0
                         ? filteredOptions.length - 1
@@ -153,14 +204,14 @@ export function MemberCombobox({
             }
         } else if (event.key === 'Home' && filteredOptions.length > 0) {
             event.preventDefault();
+            shouldScrollActiveRef.current = true;
             setHighlightedIndex(0);
         } else if (event.key === 'End' && filteredOptions.length > 0) {
             event.preventDefault();
+            shouldScrollActiveRef.current = true;
             setHighlightedIndex(filteredOptions.length - 1);
         }
     };
-
-    const activeOption = filteredOptions[highlightedIndex] ?? null;
 
     return (
         <div className="relative">
@@ -253,6 +304,7 @@ export function MemberCombobox({
                             value={query}
                             onChange={(event) => {
                                 setQuery(event.target.value);
+                                shouldScrollActiveRef.current = true;
                                 setHighlightedIndex(0);
                             }}
                             onKeyDown={handleSearchKeyDown}
@@ -269,10 +321,11 @@ export function MemberCombobox({
                     </div>
 
                     <div
+                        ref={listboxRef}
                         id={listboxId}
                         role="listbox"
                         aria-label="Matching members"
-                        className="max-h-60 overflow-y-auto overscroll-contain p-1"
+                        className="relative max-h-60 overflow-y-auto overscroll-contain p-1"
                     >
                         {filteredOptions.length === 0 ? (
                             <p className="px-3 py-4 text-center text-xs text-muted-foreground">
@@ -291,9 +344,10 @@ export function MemberCombobox({
                                         type="button"
                                         role="option"
                                         aria-selected={isSelected}
-                                        onMouseEnter={() =>
-                                            setHighlightedIndex(index)
-                                        }
+                                        onMouseEnter={() => {
+                                            shouldScrollActiveRef.current = false;
+                                            setHighlightedIndex(index);
+                                        }}
                                         onClick={() => selectOption(option.id)}
                                         className={cn(
                                             'flex min-h-11 w-full items-start gap-2 rounded-sm px-2.5 py-2 text-left text-sm transition-colors sm:min-h-9 sm:py-1.5',

@@ -113,8 +113,16 @@ export default function StaffPaymentSubmissionsPage({
         proof_file: null,
     });
 
-    const isAnyFormDirty =
-        (form.isDirty && !form.processing) || isReplacementDirty;
+    const isSubmitFormDirty =
+        selectableObligations.length > 0 &&
+        !form.processing &&
+        (form.isDirty ||
+            form.data.obligation_ids.length > 0 ||
+            form.data.submitted_amount.trim() !== '' ||
+            form.data.transfer_date.trim() !== '' ||
+            form.data.proof_file !== null);
+
+    const isAnyFormDirty = isSubmitFormDirty || isReplacementDirty;
 
     const { confirmDiscard, bypassNextNavigation } = useUnsavedChangesGuard(
         isAnyFormDirty,
@@ -157,8 +165,24 @@ export default function StaffPaymentSubmissionsPage({
         origin: 'top' | 'history',
     ) => {
         if (
+            replacingSubmissionId === submissionId &&
+            replaceOrigin === origin
+        ) {
+            if (typeof document !== 'undefined') {
+                const targetForm = document.getElementById(
+                    `replacement-form-${submissionId}`,
+                );
+                const firstControl = targetForm?.querySelector<HTMLElement>(
+                    'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)',
+                );
+                firstControl?.focus();
+            }
+
+            return;
+        }
+
+        if (
             replacingSubmissionId !== null &&
-            replacingSubmissionId !== submissionId &&
             isReplacementDirty &&
             !confirmDiscard()
         ) {

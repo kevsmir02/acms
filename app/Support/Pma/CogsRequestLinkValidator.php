@@ -27,6 +27,8 @@ class CogsRequestLinkValidator
             $errors['request_reference'] = 'Enter a COGS control-number request identifier, not a URL.';
         } elseif (self::isAmbiguousContainerOrDateOnlyReference($normalizedRequestReference)) {
             $errors['request_reference'] = 'Identify the specific logical COGS control-number request rather than a shared spreadsheet name, fiscal-year tab, or bare date alone.';
+        } elseif (self::isPlaceholderOrNonIdentifierReference($normalizedRequestReference)) {
+            $errors['request_reference'] = 'Enter a specific COGS control-number request identifier rather than a placeholder or unknown value.';
         }
 
         $trimmedSource = trim($relationshipEvidenceSource);
@@ -105,7 +107,40 @@ class CogsRequestLinkValidator
 
         $collapsed = trim((string) preg_replace('/\s+/', ' ', $normalized));
 
-        return mb_strtolower($collapsed, 'UTF-8');
+        if (preg_match('/^(https?):\/\/([^\/?#]+)([\/?#].*)?$/i', $collapsed, $matches) === 1) {
+            $scheme = strtolower($matches[1]);
+            $authority = $matches[2];
+            $rest = $matches[3] ?? '';
+
+            if (str_contains($authority, '@')) {
+                [$userInfo, $hostPort] = explode('@', $authority, 2);
+                $normalizedAuthority = $userInfo.'@'.strtolower($hostPort);
+            } else {
+                $normalizedAuthority = strtolower($authority);
+            }
+
+            return $scheme.'://'.$normalizedAuthority.$rest;
+        }
+
+        return $collapsed;
+    }
+
+    private static function isPlaceholderOrNonIdentifierReference(string $value): bool
+    {
+        $cleaned = trim($value, " \t\n\r\0\x0B.,;!?-_#/");
+
+        if ($cleaned === '' || preg_match('/[a-z0-9]/i', $cleaned) !== 1) {
+            return true;
+        }
+
+        if (self::isNonAttributablePlaceholderOrUncertaintyOnly($cleaned)) {
+            return true;
+        }
+
+        return preg_match(
+            '/^(?:pending(?:\s+(?:id|ref|reference|request|assignment))?|placeholder|unassigned|null|nil|blank|empty|same|ditto|to\s+be\s+(?:determined|assigned|confirmed|provided)|not\s+(?:applicable|available|assigned|confirmed|yet)|no\s+(?:id|ref|reference|request)|none\s+yet|not\s+yet|missing(?:\s+(?:id|ref|reference))?|unknown(?:\s+(?:id|ref|reference))?|tba|tbc)$/i',
+            $cleaned,
+        ) === 1;
     }
 
     private static function isAmbiguousContainerOrDateOnlyReference(string $value): bool

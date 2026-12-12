@@ -70,6 +70,14 @@ test.describe('Authoritative batch and cohort dues assessment preview and drift 
                     'last_name' => 'Bautista',
                     'pma_number' => 'PMA-SYN-1003',
                     'standing' => App\\Enums\\MemberStanding::Inactive,
+                    'designations' => [],
+                ]);
+                App\\Models\\Member::factory()->forClassification($regular)->create([
+                    'first_name' => 'Carla',
+                    'last_name' => 'Lim',
+                    'pma_number' => 'PMA-SYN-1005',
+                    'standing' => App\\Enums\\MemberStanding::Active,
+                    'designations' => [],
                 ]);
                 `,
             ],
@@ -270,6 +278,14 @@ test.describe('Authoritative batch and cohort dues assessment preview and drift 
 
         await expect(
             cohortDialog.getByText('Excluded by standing'),
+        ).toBeVisible();
+        await expect(
+            cohortDialog.getByText('Separated by society designation'),
+        ).toBeVisible();
+        await expect(
+            cohortDialog.getByText(
+                'Separated for explicit designation-aware assignment: Marco Dizon Reyes (Past President, Officer)',
+            ),
         ).toBeVisible();
         await expect(
             cohortDialog.getByText(

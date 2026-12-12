@@ -47,6 +47,10 @@ class AssignDuesAssessments
      *     activeMemberCount: int,
      *     excludedByStandingCount: int,
      *     excludedByClassificationCount: int,
+     *     excludedByDesignationCount: int,
+     *     excludedByDesignationNames: list<string>,
+     *     designatedEligibleCount: int,
+     *     designatedEligibleNames: list<string>,
      *     mismatchedMemberNames: list<string>,
      *     duplicateCount: int,
      *     duplicateMemberIds: list<string>,
@@ -93,6 +97,10 @@ class AssignDuesAssessments
             'activeMemberCount' => $evaluation['activeMemberCount'],
             'excludedByStandingCount' => $evaluation['excludedByStandingCount'],
             'excludedByClassificationCount' => $evaluation['excludedByClassificationCount'],
+            'excludedByDesignationCount' => $evaluation['excludedByDesignationCount'],
+            'excludedByDesignationNames' => $evaluation['excludedByDesignationNames'],
+            'designatedEligibleCount' => $evaluation['designatedEligibleCount'],
+            'designatedEligibleNames' => $evaluation['designatedEligibleNames'],
             'mismatchedMemberNames' => $evaluation['mismatchedMemberNames'],
             'duplicateCount' => $evaluation['duplicateCount'],
             'duplicateMemberIds' => array_map(
@@ -263,6 +271,10 @@ class AssignDuesAssessments
      *     activeMemberCount: int,
      *     excludedByStandingCount: int,
      *     excludedByClassificationCount: int,
+     *     excludedByDesignationCount: int,
+     *     excludedByDesignationNames: list<string>,
+     *     designatedEligibleCount: int,
+     *     designatedEligibleNames: list<string>,
      *     mismatchedMemberNames: list<string>,
      *     duplicateCount: int,
      *     duplicateMemberIds: list<int>,
@@ -296,6 +308,14 @@ class AssignDuesAssessments
             $blockingException = ValidationException::withMessages([
                 'fee_schedule_id' => 'Select an active fee schedule.',
             ]);
+        }
+
+        if ($schedule->kind->requiresFiscalYear() && $schedule->fiscal_year_id === null) {
+            $blockingException = $this->throwOrRecordScheduleError(
+                'Annual dues and new-member assessments require a fee schedule assigned to a fiscal year.',
+                $allowInactiveSchedule,
+                $blockingException,
+            );
         }
 
         $schedule->load(['fiscalYear', 'membershipClassification', 'components']);
@@ -376,18 +396,50 @@ class AssignDuesAssessments
             $excludedByStandingCount = $matchingMemberCount - $activeMemberCount;
             $excludedByClassificationCount = 0;
             $mismatchedMemberNames = [];
+            $excludedByDesignationMembers = new Collection;
+            $cohortCandidateMembers = $activeMembers;
 
-            $duplicateSummary = $this->resolveDuplicateAssessmentMembers($schedule, $activeMembers, 'active');
+            if ($schedule->kind->requiresFiscalYear()) {
+                /** @var Collection<int, Member> $excludedByDesignationMembers */
+                $excludedByDesignationMembers = $activeMembers
+                    ->filter(static fn (Member $member): bool => SocietyDesignation::canonicalize($member->designations ?? []) !== [])
+                    ->values();
+
+                /** @var Collection<int, Member> $cohortCandidateMembers */
+                $cohortCandidateMembers = $activeMembers
+                    ->filter(static fn (Member $member): bool => SocietyDesignation::canonicalize($member->designations ?? []) === [])
+                    ->values();
+            }
+
+            $excludedByDesignationMemberIds = $this->extractMemberIds($excludedByDesignationMembers);
+            $excludedByDesignationNames = $this->extractMemberNamesWithDesignations($excludedByDesignationMembers);
+            $excludedByDesignationCount = count($excludedByDesignationMemberIds);
+
+            $duplicateSummary = $this->resolveDuplicateAssessmentMembers($schedule, $cohortCandidateMembers, 'active');
             $duplicateMemberIds = $duplicateSummary['duplicateMemberIds'];
             $duplicateMemberNames = $duplicateSummary['duplicateMemberNames'];
 
             /** @var Collection<int, Member> $eligibleMembers */
-            $eligibleMembers = $activeMembers
+            $eligibleMembers = $cohortCandidateMembers
                 ->reject(static fn (Member $member): bool => in_array((int) $member->id, $duplicateMemberIds, true))
                 ->values();
 
+            $designatedEligibleCount = 0;
+            $designatedEligibleNames = [];
+
             if ($activeMemberCount === 0) {
                 $reason = sprintf('No active members currently hold classification "%s".', $classification->name);
+                $blockingReasons[] = $reason;
+                $blockingException ??= ValidationException::withMessages([
+                    'assessment' => $reason,
+                ]);
+            } elseif ($cohortCandidateMembers->isEmpty() && $excludedByDesignationCount > 0) {
+                $reason = sprintf(
+                    'All %d active %s in "%s" hold society designations (Past President / Officer) and must be assigned an explicit applicable schedule individually or by batch.',
+                    $excludedByDesignationCount,
+                    $excludedByDesignationCount === 1 ? 'member' : 'members',
+                    $classification->name,
+                );
                 $blockingReasons[] = $reason;
                 $blockingException ??= ValidationException::withMessages([
                     'assessment' => $reason,
@@ -460,6 +512,19 @@ class AssignDuesAssessments
                 )
                 ->values();
 
+            $excludedByDesignationMemberIds = [];
+            $excludedByDesignationCount = 0;
+            $excludedByDesignationNames = [];
+
+            /** @var Collection<int, Member> $designatedEligibleMembers */
+            $designatedEligibleMembers = $schedule->kind->requiresFiscalYear()
+                ? $eligibleMembers
+                    ->filter(static fn (Member $member): bool => SocietyDesignation::canonicalize($member->designations ?? []) !== [])
+                    ->values()
+                : new Collection;
+            $designatedEligibleNames = $this->extractMemberNamesWithDesignations($designatedEligibleMembers);
+            $designatedEligibleCount = count($designatedEligibleNames);
+
             $firstMismatchedMember = $mismatchedMembers->first();
 
             if ($firstMismatchedMember !== null) {
@@ -500,10 +565,12 @@ class AssignDuesAssessments
             $schedule,
             $componentBreakdown,
             $exemptionBasis,
+            $perMemberAmount,
             $payload['target_mode'],
             $cohortClassificationId,
             $cohortClassificationIsActive,
             $matchingMembers,
+            $excludedByDesignationMemberIds,
             $duplicateMemberIds,
             $eligibleMemberIds,
             $totalNewAmount,
@@ -522,6 +589,10 @@ class AssignDuesAssessments
             'activeMemberCount' => $activeMemberCount,
             'excludedByStandingCount' => $excludedByStandingCount,
             'excludedByClassificationCount' => $excludedByClassificationCount,
+            'excludedByDesignationCount' => $excludedByDesignationCount,
+            'excludedByDesignationNames' => $excludedByDesignationNames,
+            'designatedEligibleCount' => $designatedEligibleCount,
+            'designatedEligibleNames' => $designatedEligibleNames,
             'mismatchedMemberNames' => $mismatchedMemberNames,
             'duplicateCount' => count($duplicateMemberIds),
             'duplicateMemberIds' => $duplicateMemberIds,
@@ -728,6 +799,29 @@ class AssignDuesAssessments
     }
 
     /**
+     * @param  Collection<int, Member>  $members
+     * @return list<string>
+     */
+    private function extractMemberNamesWithDesignations(Collection $members): array
+    {
+        /** @var list<string> $names */
+        $names = $members
+            ->map(static function (Member $member): string {
+                $designations = SocietyDesignation::canonicalize($member->designations ?? []);
+
+                if ($designations === []) {
+                    return $member->fullName();
+                }
+
+                return sprintf('%s (%s)', $member->fullName(), implode(', ', $designations));
+            })
+            ->values()
+            ->all();
+
+        return $names;
+    }
+
+    /**
      * @param  list<array{
      *     componentType: string,
      *     label: string,
@@ -737,6 +831,7 @@ class AssignDuesAssessments
      * }>  $componentBreakdown
      * @param  array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null  $exemptionBasis
      * @param  Collection<int, Member>  $matchingMembers
+     * @param  list<int>  $excludedByDesignationMemberIds
      * @param  list<int>  $duplicateMemberIds
      * @param  list<int>  $eligibleMemberIds
      */
@@ -744,10 +839,12 @@ class AssignDuesAssessments
         FeeSchedule $schedule,
         array $componentBreakdown,
         ?array $exemptionBasis,
+        Money $perMemberAmount,
         string $targetMode,
         ?int $cohortClassificationId,
         ?bool $cohortClassificationIsActive,
         Collection $matchingMembers,
+        array $excludedByDesignationMemberIds,
         array $duplicateMemberIds,
         array $eligibleMemberIds,
         Money $totalNewAmount,
@@ -758,11 +855,15 @@ class AssignDuesAssessments
         $sortedDuplicateMemberIds = $duplicateMemberIds;
         sort($sortedDuplicateMemberIds);
 
+        $sortedExcludedByDesignationIds = $excludedByDesignationMemberIds;
+        sort($sortedExcludedByDesignationIds);
+
         $memberFingerprintRows = $matchingMembers
             ->map(static fn (Member $member): array => [
                 'id' => (int) $member->id,
                 'membership_classification_id' => (int) $member->membership_classification_id,
                 'standing' => $member->standing->value,
+                'designations' => SocietyDesignation::canonicalize($member->designations ?? []),
             ])
             ->values()
             ->all();
@@ -771,11 +872,18 @@ class AssignDuesAssessments
             'schedule' => [
                 'id' => (int) $schedule->id,
                 'is_active' => (bool) $schedule->is_active,
+                'name' => $schedule->name,
+                'description' => $schedule->description,
+                'kind' => $schedule->kind->value,
+                'obligation_kind' => ObligationKind::fromFeeScheduleKind($schedule->kind)->value,
                 'fiscal_year_id' => $schedule->fiscal_year_id !== null ? (int) $schedule->fiscal_year_id : null,
+                'fiscal_year_label' => $schedule->fiscalYear?->label,
                 'membership_classification_id' => $schedule->membership_classification_id !== null
                     ? (int) $schedule->membership_classification_id
                     : null,
+                'membership_classification_name' => $schedule->membershipClassification?->name,
                 'nominal_total' => $schedule->nominal_total->toDecimalString(),
+                'per_member_amount' => $perMemberAmount->toDecimalString(),
                 'components' => $componentBreakdown,
                 'exemption_basis' => $exemptionBasis,
             ],
@@ -783,6 +891,7 @@ class AssignDuesAssessments
             'classification_id' => $cohortClassificationId,
             'classification_is_active' => $cohortClassificationIsActive,
             'members' => $memberFingerprintRows,
+            'excluded_by_designation_member_ids' => $sortedExcludedByDesignationIds,
             'duplicate_member_ids' => $sortedDuplicateMemberIds,
             'eligible_member_ids' => $sortedEligibleMemberIds,
             'eligible_member_count' => count($sortedEligibleMemberIds),

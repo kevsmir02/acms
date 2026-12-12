@@ -1255,12 +1255,20 @@ export default function StaffLegacyReconciliationShowPage({
                             role={
                                 conversionCompleteness.isStageOnly
                                     ? 'information'
-                                    : 'success'
+                                    : conversionCompleteness.hasProvenanceMismatch ||
+                                        conversionCompleteness.convertedCount <
+                                            conversionCompleteness.stagedTotalCount
+                                      ? 'warning'
+                                      : 'information'
                             }
                         >
                             {conversionCompleteness.isStageOnly
                                 ? 'Stage-only mode'
-                                : 'Operational provenance verified'}
+                                : conversionCompleteness.hasProvenanceMismatch ||
+                                    conversionCompleteness.convertedCount <
+                                        conversionCompleteness.stagedTotalCount
+                                  ? 'Partial provenance match'
+                                  : 'Provenance keys matched (verification pending)'}
                         </StatusBadge>
                     </CardHeader>
 
@@ -1272,7 +1280,7 @@ export default function StaffLegacyReconciliationShowPage({
                             <AlertDescription>
                                 {conversionCompleteness.isStageOnly
                                     ? 'Staging records are isolated in staging tables. No operational rows have been written for this dataset.'
-                                    : 'Counts below reflect staged records matched against live operational provenance triples.'}
+                                    : 'Counts below reflect provenance-key presence across members, obligations, and confirmed_payments only. Matching a provenance key does not by itself verify per-source-class conversion completeness, payment settlement parity, or archive-only and held dispositions.'}
                             </AlertDescription>
                         </Alert>
 

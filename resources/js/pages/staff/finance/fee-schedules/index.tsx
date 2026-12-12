@@ -443,12 +443,17 @@ function FeeScheduleDialog({
 
                         <div className="space-y-2">
                             <Label htmlFor={`${idPrefix}_fiscal_year_id`}>
-                                Fiscal year (optional)
+                                {form.data.kind === 'special_assessment'
+                                    ? 'Fiscal year (optional)'
+                                    : 'Fiscal year'}
                             </Label>
                             <NativeSelect
                                 id={`${idPrefix}_fiscal_year_id`}
                                 name="fiscal_year_id"
                                 value={form.data.fiscal_year_id}
+                                required={
+                                    form.data.kind !== 'special_assessment'
+                                }
                                 onChange={(event) =>
                                     form.setData(
                                         'fiscal_year_id',

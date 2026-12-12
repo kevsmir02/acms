@@ -568,6 +568,410 @@ class DuesAssessmentPreviewAndDriftGuardTest extends TestCase
         $this->assertSame(0, Obligation::query()->count());
     }
 
+    public function test_drift_refuses_stale_execution_when_only_fee_schedule_kind_or_metadata_changes_between_preview_and_confirmation(): void
+    {
+        $regular = MembershipClassification::activeDefault();
+        $member = Member::factory()->forClassification($regular)->create(['standing' => MemberStanding::Active]);
+        $fy = FiscalYear::factory()->forStartYear(2025)->create(['label' => 'FY 2025-2026']);
+
+        $schedule = FeeSchedule::factory()->create([
+            'name' => 'Configurable Intake Schedule FY 2025-2026',
+            'description' => 'Initial new-member schedule.',
+            'kind' => FeeScheduleKind::NewMember,
+            'fiscal_year_id' => $fy->id,
+            'membership_classification_id' => $regular->id,
+            'nominal_total' => '3250.00',
+            'is_active' => true,
+            'deactivated_at' => null,
+        ]);
+
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $schedule->id,
+            'component_type' => FeeScheduleComponentType::PmaDues,
+            'label' => 'PMA Dues',
+            'amount' => '1500.00',
+            'is_exempt' => false,
+            'sort_order' => 0,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $schedule->id,
+            'component_type' => FeeScheduleComponentType::AcmsDues,
+            'label' => 'ACMS Dues',
+            'amount' => '900.00',
+            'is_exempt' => false,
+            'sort_order' => 1,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $schedule->id,
+            'component_type' => FeeScheduleComponentType::MutualAidDues,
+            'label' => 'Mutual Aid Dues',
+            'amount' => '500.00',
+            'is_exempt' => false,
+            'sort_order' => 2,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $schedule->id,
+            'component_type' => FeeScheduleComponentType::AdditionalFee,
+            'label' => 'Induction Fee',
+            'amount' => '350.00',
+            'is_exempt' => false,
+            'sort_order' => 3,
+        ]);
+
+        $operator = $this->createAssessmentsOperator();
+        $operator->grantPermission(Permission::ManageFinanceSchedules);
+
+        $previewBeforeKindEdit = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $schedule->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $member->id],
+            ])
+            ->assertOk();
+
+        $this->actingAs($operator)
+            ->patch("/staff/finance/fee-schedules/{$schedule->id}", [
+                'name' => $schedule->name,
+                'description' => $schedule->description,
+                'kind' => FeeScheduleKind::SpecialAssessment->value,
+                'fiscal_year_id' => (string) $fy->id,
+                'membership_classification_id' => (string) $regular->id,
+                'components' => [
+                    ['component_type' => FeeScheduleComponentType::PmaDues->value, 'label' => 'PMA Dues', 'amount' => '1500.00', 'is_exempt' => false],
+                    ['component_type' => FeeScheduleComponentType::AcmsDues->value, 'label' => 'ACMS Dues', 'amount' => '900.00', 'is_exempt' => false],
+                    ['component_type' => FeeScheduleComponentType::MutualAidDues->value, 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'is_exempt' => false],
+                    ['component_type' => FeeScheduleComponentType::AdditionalFee->value, 'label' => 'Induction Fee', 'amount' => '350.00', 'is_exempt' => false],
+                ],
+            ])
+            ->assertRedirect('/staff/finance/fee-schedules')
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $schedule->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $member->id],
+                'preview_fingerprint' => (string) $previewBeforeKindEdit->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasErrors('preview_fingerprint');
+
+        $this->assertSame(0, Obligation::query()->count());
+    }
+
+    public function test_cohort_annual_dues_separates_designated_members_and_refuses_designation_drift_across_evidenced_cycle_rates(): void
+    {
+        $regular = MembershipClassification::activeDefault();
+        $life = MembershipClassification::factory()->create([
+            'name' => 'Life Member',
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+        $emeritus = MembershipClassification::factory()->create([
+            'name' => 'Emeritus Member',
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+
+        $regularPlain = Member::factory()->forClassification($regular)->create([
+            'first_name' => 'Ana',
+            'last_name' => 'Reyes',
+            'standing' => MemberStanding::Active,
+            'designations' => [],
+        ]);
+        $regularOfficer = Member::factory()->forClassification($regular)->create([
+            'first_name' => 'Ben',
+            'last_name' => 'Santos',
+            'standing' => MemberStanding::Active,
+            'designations' => ['Officer'],
+        ]);
+        $regularPastPresident = Member::factory()->forClassification($regular)->create([
+            'first_name' => 'Cara',
+            'last_name' => 'Diaz',
+            'standing' => MemberStanding::Active,
+            'designations' => ['Past President'],
+        ]);
+        $lifePlain = Member::factory()->forClassification($life)->create([
+            'first_name' => 'Dante',
+            'last_name' => 'Cruz',
+            'standing' => MemberStanding::Active,
+            'designations' => [],
+        ]);
+        $lifePastPresident = Member::factory()->forClassification($life)->create([
+            'first_name' => 'Elena',
+            'last_name' => 'Ramos',
+            'standing' => MemberStanding::Active,
+            'designations' => ['Past President'],
+        ]);
+        $emeritusPlain = Member::factory()->forClassification($emeritus)->create([
+            'first_name' => 'Felix',
+            'last_name' => 'Torres',
+            'standing' => MemberStanding::Active,
+            'designations' => [],
+        ]);
+
+        $fy = FiscalYear::factory()->forStartYear(2025)->create(['label' => 'FY 2025-2026']);
+
+        $regularSchedule = $this->createAnnualScheduleForFiscalYear($fy, 'Regular Annual Dues FY 2025-2026', $regular, '1500.00', false, '900.00', false, '500.00', false);
+        $lifeSchedule = $this->createAnnualScheduleForFiscalYear($fy, 'Life Annual Dues FY 2025-2026', $life, '0.00', true, '900.00', false, '500.00', false);
+        $officerOrPastPresidentSchedule = $this->createAnnualScheduleForFiscalYear($fy, 'Past President / Qualifying Officer FY 2025-2026', $regular, '1500.00', false, '0.00', true, '200.00', false);
+        $emeritusSchedule = $this->createAnnualScheduleForFiscalYear($fy, 'Emeritus Annual Dues FY 2025-2026', $emeritus, '0.00', true, '0.00', true, '200.00', false);
+        $lifePastPresidentSchedule = $this->createAnnualScheduleForFiscalYear($fy, 'Life + Past President FY 2025-2026', $life, '0.00', true, '0.00', true, '200.00', false);
+
+        $operator = $this->createAssessmentsOperator();
+
+        $regularCohortPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $regularSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk();
+
+        $regularCohortPreview
+            ->assertJsonPath('activeMemberCount', 3)
+            ->assertJsonPath('excludedByDesignationCount', 2)
+            ->assertJsonPath('eligibleMemberCount', 1)
+            ->assertJsonPath('perMemberAmount', '2900.00')
+            ->assertJsonPath('totalNewAmount', '2900.00')
+            ->assertJsonPath('canExecute', true);
+        $this->assertEqualsCanonicalizing(
+            [
+                sprintf('%s (Officer)', $regularOfficer->fullName()),
+                sprintf('%s (Past President)', $regularPastPresident->fullName()),
+            ],
+            $regularCohortPreview->json('excludedByDesignationNames'),
+        );
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $regularSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+                'preview_fingerprint' => (string) $regularCohortPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHas('status', 'Assigned 1 dues assessment.');
+
+        $this->assertSame(
+            '2900.00',
+            Obligation::query()->where('member_id', $regularPlain->id)->sole()->amount_owed->toDecimalString(),
+        );
+        $this->assertSame(0, Obligation::query()->where('member_id', $regularOfficer->id)->count());
+        $this->assertSame(0, Obligation::query()->where('member_id', $regularPastPresident->id)->count());
+
+        $lifeCohortPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $lifeSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $life->id,
+            ])
+            ->assertOk();
+
+        $lifeCohortPreview
+            ->assertJsonPath('activeMemberCount', 2)
+            ->assertJsonPath('excludedByDesignationCount', 1)
+            ->assertJsonPath('eligibleMemberCount', 1)
+            ->assertJsonPath('totalNewAmount', '1400.00')
+            ->assertJsonPath('canExecute', true);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $lifeSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $life->id,
+                'preview_fingerprint' => (string) $lifeCohortPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            '1400.00',
+            Obligation::query()->where('member_id', $lifePlain->id)->sole()->amount_owed->toDecimalString(),
+        );
+        $this->assertSame(0, Obligation::query()->where('member_id', $lifePastPresident->id)->count());
+
+        $emeritusCohortPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $emeritusSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $emeritus->id,
+            ])
+            ->assertOk();
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $emeritusSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $emeritus->id,
+                'preview_fingerprint' => (string) $emeritusCohortPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            '200.00',
+            Obligation::query()->where('member_id', $emeritusPlain->id)->sole()->amount_owed->toDecimalString(),
+        );
+
+        $explicitDesignatedBatchPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $officerOrPastPresidentSchedule->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $regularOfficer->id, (string) $regularPastPresident->id],
+            ])
+            ->assertOk();
+
+        $explicitDesignatedBatchPreview
+            ->assertJsonPath('eligibleMemberCount', 2)
+            ->assertJsonPath('designatedEligibleCount', 2)
+            ->assertJsonPath('totalNewAmount', '3400.00')
+            ->assertJsonPath('canExecute', true);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $officerOrPastPresidentSchedule->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $regularOfficer->id, (string) $regularPastPresident->id],
+                'preview_fingerprint' => (string) $explicitDesignatedBatchPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            '1700.00',
+            Obligation::query()->where('member_id', $regularOfficer->id)->sole()->amount_owed->toDecimalString(),
+        );
+        $this->assertSame(
+            '1700.00',
+            Obligation::query()->where('member_id', $regularPastPresident->id)->sole()->amount_owed->toDecimalString(),
+        );
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $lifePastPresidentSchedule->id,
+                'target_mode' => 'individual',
+                'member_id' => (string) $lifePastPresident->id,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            '200.00',
+            Obligation::query()->where('member_id', $lifePastPresident->id)->sole()->amount_owed->toDecimalString(),
+        );
+
+        $fyNext = FiscalYear::factory()->forStartYear(2026)->create(['label' => 'FY 2026-2027']);
+        $regularNextSchedule = $this->createAnnualScheduleForFiscalYear($fyNext, 'Regular Annual Dues FY 2026-2027', $regular, '1500.00', false, '900.00', false, '500.00', false);
+
+        $driftPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $regularNextSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk();
+
+        $regularPlain->update(['designations' => ['Officer']]);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $regularNextSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+                'preview_fingerprint' => (string) $driftPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasErrors('preview_fingerprint');
+
+        $this->assertSame(0, Obligation::query()->where('fee_schedule_id', $regularNextSchedule->id)->count());
+
+        $allDesignatedPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $regularNextSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk();
+
+        $allDesignatedPreview
+            ->assertJsonPath('activeMemberCount', 3)
+            ->assertJsonPath('excludedByDesignationCount', 3)
+            ->assertJsonPath('eligibleMemberCount', 0)
+            ->assertJsonPath('canExecute', false);
+        $this->assertNotEmpty($allDesignatedPreview->json('blockingReasons'));
+    }
+
+    private function createAnnualScheduleForFiscalYear(
+        FiscalYear $fiscalYear,
+        string $name,
+        MembershipClassification $classification,
+        string $pmaAmount,
+        bool $pmaExempt,
+        string $acmsAmount,
+        bool $acmsExempt,
+        string $mutualAidAmount,
+        bool $mutualAidExempt,
+    ): FeeSchedule {
+        $nominalTotal = number_format(
+            (float) $pmaAmount + (float) $acmsAmount + (float) $mutualAidAmount,
+            2,
+            '.',
+            '',
+        );
+
+        $schedule = FeeSchedule::factory()->create([
+            'name' => $name,
+            'kind' => FeeScheduleKind::AnnualDues,
+            'fiscal_year_id' => $fiscalYear->id,
+            'membership_classification_id' => $classification->id,
+            'nominal_total' => $nominalTotal,
+            'exemption_metadata' => null,
+            'is_active' => true,
+            'deactivated_at' => null,
+        ]);
+
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $schedule->id,
+            'component_type' => FeeScheduleComponentType::PmaDues,
+            'label' => 'PMA Dues',
+            'amount' => $pmaAmount,
+            'is_exempt' => $pmaExempt,
+            'sort_order' => 0,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $schedule->id,
+            'component_type' => FeeScheduleComponentType::AcmsDues,
+            'label' => 'ACMS Dues',
+            'amount' => $acmsAmount,
+            'is_exempt' => $acmsExempt,
+            'sort_order' => 1,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $schedule->id,
+            'component_type' => FeeScheduleComponentType::MutualAidDues,
+            'label' => 'Mutual Aid Dues',
+            'amount' => $mutualAidAmount,
+            'is_exempt' => $mutualAidExempt,
+            'sort_order' => 2,
+        ]);
+
+        return $schedule;
+    }
+
     private function createAssessmentsOperator(): User
     {
         $operator = User::factory()->create(['member_id' => null]);

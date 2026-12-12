@@ -20,7 +20,8 @@ enum OutstandingReportStatusFilter: string
     public function matches(MemberObligationDisplayStatus $state): bool
     {
         return match ($this) {
-            self::AllUnsettled => $state !== MemberObligationDisplayStatus::Paid,
+            self::AllUnsettled => $state !== MemberObligationDisplayStatus::Paid
+                && $state !== MemberObligationDisplayStatus::NoPaymentDue,
             self::UnpaidOrDeclined => $state === MemberObligationDisplayStatus::Unpaid
                 || $state === MemberObligationDisplayStatus::Declined,
             self::AwaitingReview => $state === MemberObligationDisplayStatus::AwaitingReview,

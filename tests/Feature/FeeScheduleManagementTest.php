@@ -507,6 +507,59 @@ class FeeScheduleManagementTest extends TestCase
         $this->assertSame(0, FeeSchedule::query()->count());
     }
 
+    public function test_annual_dues_and_new_member_schedules_require_fiscal_year_while_special_assessments_may_omit_it(): void
+    {
+        $operator = User::factory()->create(['member_id' => null]);
+        $operator->grantPermission(Permission::ManageFinanceSchedules);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/fee-schedules')
+            ->post('/staff/finance/fee-schedules', [
+                'name' => 'Yearless Annual Dues',
+                'kind' => 'annual_dues',
+                'fiscal_year_id' => null,
+                'components' => [
+                    ['component_type' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'is_exempt' => false],
+                    ['component_type' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '900.00', 'is_exempt' => false],
+                    ['component_type' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'is_exempt' => false],
+                ],
+            ])
+            ->assertRedirect('/staff/finance/fee-schedules')
+            ->assertSessionHasErrors('fiscal_year_id');
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/fee-schedules')
+            ->post('/staff/finance/fee-schedules', [
+                'name' => 'Yearless New Member',
+                'kind' => 'new_member',
+                'fiscal_year_id' => null,
+                'components' => [
+                    ['component_type' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'is_exempt' => false],
+                    ['component_type' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '900.00', 'is_exempt' => false],
+                    ['component_type' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'is_exempt' => false],
+                    ['component_type' => 'additional_fee', 'label' => 'Induction Fee', 'amount' => '350.00', 'is_exempt' => false],
+                ],
+            ])
+            ->assertRedirect('/staff/finance/fee-schedules')
+            ->assertSessionHasErrors('fiscal_year_id');
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/fee-schedules')
+            ->post('/staff/finance/fee-schedules', [
+                'name' => 'Non-Annual Special Levy',
+                'kind' => 'special_assessment',
+                'fiscal_year_id' => null,
+                'components' => [
+                    ['component_type' => 'additional_fee', 'label' => 'Levy', 'amount' => '300.00', 'is_exempt' => false],
+                ],
+            ])
+            ->assertRedirect('/staff/finance/fee-schedules')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, FeeSchedule::query()->count());
+        $this->assertNull(FeeSchedule::query()->sole()->fiscal_year_id);
+    }
+
     public function test_finance_schedules_only_operator_lands_on_fee_schedules_after_login_and_home(): void
     {
         $operator = User::factory()->create([

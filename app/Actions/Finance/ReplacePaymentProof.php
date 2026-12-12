@@ -159,6 +159,12 @@ class ReplacePaymentProof
                         ]);
                     }
 
+                    if (! $obligation->amount_owed->isPositive()) {
+                        throw ValidationException::withMessages([
+                            'obligation_ids' => 'Obligations with PHP 0.00 amount owed cannot be included in a replacement payment proof.',
+                        ]);
+                    }
+
                     $settlementStatus = $this->settlementGuard->inspect($obligation);
 
                     if ($settlementStatus->hasConfirmedSettlement()) {

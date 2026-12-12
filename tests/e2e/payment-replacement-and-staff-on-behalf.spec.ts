@@ -74,9 +74,10 @@ test.describe('Linked replacement review attempts and unified staff-on-behalf pa
         const assignDialog = page.getByRole('dialog', {
             name: 'Assign Dues Assessment',
         });
+        await assignDialog.getByLabel('Assignment scope').selectOption('batch');
         await assignDialog
-            .getByLabel('Assignment scope')
-            .selectOption('cohort');
+            .getByLabel('Marco Dizon Reyes — Regular Member')
+            .check();
         await assignDialog
             .getByRole('button', { name: 'Preview impact' })
             .click();

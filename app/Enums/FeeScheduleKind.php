@@ -17,6 +17,14 @@ enum FeeScheduleKind: string
         };
     }
 
+    public function requiresFiscalYear(): bool
+    {
+        return match ($this) {
+            self::AnnualDues, self::NewMember => true,
+            self::SpecialAssessment => false,
+        };
+    }
+
     /** @return list<string> */
     public static function values(): array
     {

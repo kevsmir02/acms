@@ -866,4 +866,46 @@ class MonthlyOutstandingReportTest extends TestCase
             CarbonImmutable::setTestNow();
         }
     }
+
+    public function test_excludes_zero_amount_active_obligations_without_pending_proof_from_outstanding_arrears(): void
+    {
+        $reportsUser = User::factory()->create(['member_id' => null]);
+        $reportsUser->grantPermission(Permission::ViewFinancialReports);
+
+        $member = Member::factory()->create();
+        $fy2025 = FiscalYear::factory()->forStartYear(2025)->create(['label' => 'FY 2025-2026']);
+
+        Obligation::factory()->create([
+            'member_id' => $member->id,
+            'fiscal_year_id' => $fy2025->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'original_amount_owed' => '0.00',
+            'amount_owed' => '0.00',
+            'status' => ObligationStatus::Active,
+            'assigned_at' => CarbonImmutable::parse('2026-05-10 04:00:00', 'UTC'),
+            'assigned_date_unknown' => false,
+        ]);
+
+        $positive = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'fiscal_year_id' => $fy2025->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'original_amount_owed' => '1700.00',
+            'amount_owed' => '1700.00',
+            'status' => ObligationStatus::Active,
+            'assigned_at' => CarbonImmutable::parse('2026-05-11 04:00:00', 'UTC'),
+            'assigned_date_unknown' => false,
+        ]);
+
+        $this->actingAs($reportsUser)
+            ->get('/staff/finance/reports/outstanding?month=2026-05')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->has('rows', 1)
+                ->where('rows.0.obligationId', (string) $positive->id)
+                ->where('summary.totalUnsettledCount', 1)
+                ->where('summary.unpaidCount', 1)
+                ->where('summary.totalUnsettledAmountTotal', '1700.00')
+            );
+    }
 }

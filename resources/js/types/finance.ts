@@ -196,6 +196,10 @@ export interface DuesAssessmentPreview {
     activeMemberCount: number;
     excludedByStandingCount: number;
     excludedByClassificationCount: number;
+    excludedByDesignationCount: number;
+    excludedByDesignationNames: string[];
+    designatedEligibleCount: number;
+    designatedEligibleNames: string[];
     mismatchedMemberNames: string[];
     duplicateCount: number;
     duplicateMemberIds: string[];
@@ -223,7 +227,8 @@ export type MemberObligationDisplayStatusValue =
     | 'unpaid'
     | 'awaiting_review'
     | 'declined'
-    | 'paid';
+    | 'paid'
+    | 'no_payment_due';
 
 export type PaymentSubmissionStatusValue =
     | 'awaiting_review'

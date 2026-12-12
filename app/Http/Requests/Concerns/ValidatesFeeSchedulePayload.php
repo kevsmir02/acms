@@ -130,6 +130,20 @@ trait ValidatesFeeSchedulePayload
                     return;
                 }
 
+                $unchangedInactiveYearless = $existing !== null
+                    && ! $existing->is_active
+                    && $existing->fiscal_year_id === null
+                    && $resolvedFiscalYearId === null;
+
+                if (
+                    $kind->requiresFiscalYear()
+                    && $resolvedFiscalYearId === null
+                    && ! $unchangedInactiveYearless
+                    && ! $validator->errors()->has('fiscal_year_id')
+                ) {
+                    $validator->errors()->add('fiscal_year_id', 'Select a fiscal year for annual dues and new-member schedules.');
+                }
+
                 $seenStandardTypes = [];
                 $seenAdditionalLabels = [];
                 $additionalCount = 0;

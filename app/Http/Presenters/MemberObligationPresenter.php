@@ -196,14 +196,17 @@ class MemberObligationPresenter
                 $settlementGuard,
             );
 
-            $canSelect = $displayStatus === MemberObligationDisplayStatus::Unpaid
-                || $displayStatus === MemberObligationDisplayStatus::Declined;
+            $canSelect = (
+                $displayStatus === MemberObligationDisplayStatus::Unpaid
+                || $displayStatus === MemberObligationDisplayStatus::Declined
+            ) && $obligation->amount_owed->isPositive();
 
             match ($displayStatus) {
                 MemberObligationDisplayStatus::Unpaid => $unpaidCount++,
                 MemberObligationDisplayStatus::AwaitingReview => $awaitingReviewCount++,
                 MemberObligationDisplayStatus::Declined => $declinedCount++,
                 MemberObligationDisplayStatus::Paid => $paidCount++,
+                MemberObligationDisplayStatus::NoPaymentDue => null,
             };
 
             if ($canSelect) {
@@ -342,6 +345,10 @@ class MemberObligationPresenter
 
         if ($awaitingSubmission !== null || $settlementStatus->hasActiveAwaitingReviewSubmissions) {
             return [MemberObligationDisplayStatus::AwaitingReview, $awaitingSubmission];
+        }
+
+        if (! $obligation->amount_owed->isPositive()) {
+            return [MemberObligationDisplayStatus::NoPaymentDue, null];
         }
 
         $latestSubmission = $relatedSubmissions[0] ?? null;

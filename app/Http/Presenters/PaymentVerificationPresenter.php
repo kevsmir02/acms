@@ -214,6 +214,7 @@ class PaymentVerificationPresenter
 
             $isEligible = $obligation->status === ObligationStatus::Active
                 && $obligation->paymentAllocation === null
+                && $obligation->amount_owed->isPositive()
                 && $paymentState !== MemberObligationDisplayStatus::Paid;
 
             $presentedReferencedObligations[] = [

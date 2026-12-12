@@ -305,7 +305,7 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
                 'request_reference' => 'COGS-REQ-2026-07-CONSOL-01',
                 'relationship_evidence_source' => 'PMA COGS Sheet FY 2026-2027 rows 35-42',
                 'relationship_evidence_basis' => 'Rows 35-42 cite late-payer remittance report PMA-REM-2026-07-BATCH-3.',
-                'external_custody_reference' => '  secretariat shared   cogs workbook fy 2026-2027 tab 1 ',
+                'external_custody_reference' => '  Secretariat Shared   COGS Workbook FY 2026-2027 Tab 1 ',
                 'relationship_confirmed' => true,
             ])
             ->assertRedirect("/staff/pma/remittance-filings/{$filingThree->id}")
@@ -1018,5 +1018,120 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
         $this->assertStringNotContainsString('Confidential Recovery Source 554', $combinedLogs);
         $this->assertStringNotContainsString('sentinel 554', $combinedLogs);
         $this->assertSame(0, CogsControlNumberRequestLink::query()->count());
+    }
+
+    public function test_placeholder_request_identities_are_rejected_and_opaque_custody_references_preserve_significant_case_across_filings(): void
+    {
+        $actor = User::factory()->create(['member_id' => null]);
+        $actor->grantPermission(Permission::ViewPmaRemittanceFilings);
+        $actor->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+        $filingOne = PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-REM-2026-08-001',
+            'recorded_by_user_id' => $actor->id,
+        ]);
+        $filingTwo = PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-REM-2026-08-002',
+            'recorded_by_user_id' => $actor->id,
+        ]);
+
+        foreach (['unknown', 'TBD', 'N/A', 'na', 'none', 'pending', 'placeholder', 'unassigned', '---'] as $placeholderRef) {
+            $this->actingAs($actor)
+                ->postJson("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                    'request_reference' => $placeholderRef,
+                    'relationship_evidence_source' => 'PMA COGS Sheet FY 2026-2027',
+                    'relationship_evidence_basis' => 'Secretariat logbook entry 14 confirms this request belongs to the filing.',
+                    'external_custody_reference' => null,
+                    'relationship_confirmed' => true,
+                ])
+                ->assertStatus(422)
+                ->assertJsonValidationErrors('request_reference');
+        }
+
+        $this->assertSame(0, CogsControlNumberRequest::query()->count());
+        $this->assertSame(0, CogsControlNumberRequestLink::query()->count());
+
+        $this->actingAs($actor)
+            ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-08-CASE',
+                'relationship_evidence_source' => 'PMA COGS Sheet FY 2026-2027 Tab 2',
+                'relationship_evidence_basis' => 'Rows 1-10 reference filing PMA-REM-2026-08-001.',
+                'external_custody_reference' => 'https://external.invalid/secretariat/sheet/AbC',
+                'relationship_confirmed' => true,
+                'idempotency_key' => 'case-replay-key-01',
+            ])
+            ->assertRedirect("/staff/pma/remittance-filings/{$filingOne->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($actor)
+            ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-08-CASE',
+                'relationship_evidence_source' => 'PMA COGS Sheet FY 2026-2027 Tab 2',
+                'relationship_evidence_basis' => 'Rows 1-10 reference filing PMA-REM-2026-08-001.',
+                'external_custody_reference' => 'HTTPS://EXTERNAL.INVALID/secretariat/sheet/AbC',
+                'relationship_confirmed' => true,
+                'idempotency_key' => 'case-replay-key-01',
+            ])
+            ->assertRedirect("/staff/pma/remittance-filings/{$filingOne->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, CogsControlNumberRequestLink::query()->count());
+
+        $this->actingAs($actor)
+            ->postJson("/staff/pma/remittance-filings/{$filingTwo->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-08-CASE',
+                'relationship_evidence_source' => 'PMA COGS Sheet FY 2026-2027 Tab 2',
+                'relationship_evidence_basis' => 'Rows 11-20 reference filing PMA-REM-2026-08-002.',
+                'external_custody_reference' => 'https://external.invalid/secretariat/sheet/abc',
+                'relationship_confirmed' => true,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('external_custody_reference');
+
+        $this->assertSame(1, CogsControlNumberRequest::query()->count());
+        $this->assertSame(1, CogsControlNumberRequestLink::query()->count());
+
+        $this->actingAs($actor)
+            ->post("/staff/pma/remittance-filings/{$filingTwo->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-08-CASE',
+                'relationship_evidence_source' => 'PMA COGS Sheet FY 2026-2027 Tab 2',
+                'relationship_evidence_basis' => 'Rows 11-20 reference filing PMA-REM-2026-08-002.',
+                'external_custody_reference' => null,
+                'relationship_confirmed' => true,
+            ])
+            ->assertRedirect("/staff/pma/remittance-filings/{$filingTwo->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, CogsControlNumberRequest::query()->count());
+        $this->assertSame(2, CogsControlNumberRequestLink::query()->count());
+        $this->assertSame(
+            'https://external.invalid/secretariat/sheet/AbC',
+            CogsControlNumberRequest::query()->sole()->external_custody_reference,
+        );
+
+        $this->actingAs($actor)
+            ->post("/staff/pma/remittance-filings/{$filingOne->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-08-OPAQUE',
+                'relationship_evidence_source' => 'Secretariat Drive Register #12',
+                'relationship_evidence_basis' => 'Drive document token recorded for August batch 1.',
+                'external_custody_reference' => 'DriveFile:AbC123',
+                'relationship_confirmed' => true,
+            ])
+            ->assertRedirect("/staff/pma/remittance-filings/{$filingOne->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($actor)
+            ->postJson("/staff/pma/remittance-filings/{$filingTwo->id}/cogs-requests", [
+                'request_reference' => 'COGS-REQ-2026-08-OPAQUE',
+                'relationship_evidence_source' => 'Secretariat Drive Register #13',
+                'relationship_evidence_basis' => 'Drive document token recorded for August batch 2.',
+                'external_custody_reference' => 'DriveFile:abc123',
+                'relationship_confirmed' => true,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('external_custody_reference');
+
+        $this->assertSame(2, CogsControlNumberRequest::query()->count());
+        $this->assertSame(3, CogsControlNumberRequestLink::query()->count());
     }
 }

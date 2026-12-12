@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef } from 'react';
+import { logout } from '@/routes';
 
 const DEFAULT_UNSAVED_MESSAGE =
     'You have unsaved changes. Leave without saving?';
@@ -111,6 +112,15 @@ export function useUnsavedChangesGuard(
                 return;
             }
 
+            const isLogoutVisit =
+                event.detail.visit.method === 'post' &&
+                typeof window !== 'undefined' &&
+                new URL(
+                    event.detail.visit.url.toString(),
+                    window.location.origin,
+                ).pathname ===
+                    new URL(logout.url(), window.location.origin).pathname;
+
             if (bypassRef.current) {
                 if (event.detail.visit.method === 'get') {
                     resetBypass();
@@ -119,7 +129,7 @@ export function useUnsavedChangesGuard(
                 return;
             }
 
-            if (event.detail.visit.method !== 'get') {
+            if (event.detail.visit.method !== 'get' && !isLogoutVisit) {
                 return;
             }
 
@@ -127,6 +137,10 @@ export function useUnsavedChangesGuard(
                 event.preventDefault();
 
                 return false;
+            }
+
+            if (isLogoutVisit) {
+                bypassRef.current = true;
             }
         });
 

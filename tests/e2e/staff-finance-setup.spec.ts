@@ -104,6 +104,12 @@ test.describe('Staff finance setup smoke', () => {
             .getByLabel('Schedule name')
             .fill('New Member Centavo Schedule');
         await feeDialog.getByLabel('Schedule kind').selectOption('new_member');
+        const fySelect = feeDialog.getByLabel('Fiscal year', { exact: true });
+        const fy2026Value = await fySelect
+            .locator('option', { hasText: 'FY 2026-2027' })
+            .getAttribute('value');
+        expect(fy2026Value).not.toBeNull();
+        await fySelect.selectOption(fy2026Value as string);
         await feeDialog.getByLabel('PMA Dues amount (PHP)').fill('1500.10');
         await feeDialog.getByLabel('ACMS Dues amount (PHP)').fill('900.20');
         await feeDialog
@@ -140,6 +146,9 @@ test.describe('Staff finance setup smoke', () => {
         await feeDialog
             .getByLabel('Schedule name')
             .fill('Centavo Drift Check Schedule');
+        await feeDialog
+            .getByLabel('Fiscal year', { exact: true })
+            .selectOption(fy2026Value as string);
         await feeDialog.getByLabel('PMA Dues amount (PHP)').fill('0.10');
         await feeDialog
             .locator('label', { hasText: 'Exempt (0.00)' })

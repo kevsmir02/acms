@@ -1221,6 +1221,18 @@ export default function StaffFinanceAssessmentsPage({
                                             </dd>
                                         </div>
                                     ) : null}
+                                    {preview.excludedByDesignationCount > 0 ? (
+                                        <div>
+                                            <dt className="text-muted-foreground">
+                                                Separated by society designation
+                                            </dt>
+                                            <dd className="font-medium text-foreground tabular-nums">
+                                                {
+                                                    preview.excludedByDesignationCount
+                                                }
+                                            </dd>
+                                        </div>
+                                    ) : null}
                                     {preview.duplicateCount > 0 ? (
                                         <div>
                                             <dt className="text-muted-foreground">
@@ -1258,6 +1270,26 @@ export default function StaffFinanceAssessmentsPage({
                                     <p className="text-muted-foreground">
                                         Mismatched classification:{' '}
                                         {preview.mismatchedMemberNames.join(
+                                            ', ',
+                                        )}
+                                    </p>
+                                ) : null}
+                                {preview.excludedByDesignationNames.length >
+                                0 ? (
+                                    <p className="text-muted-foreground">
+                                        Separated for explicit designation-aware
+                                        assignment:{' '}
+                                        {preview.excludedByDesignationNames.join(
+                                            ', ',
+                                        )}
+                                    </p>
+                                ) : null}
+                                {preview.designatedEligibleNames.length > 0 ? (
+                                    <p className="text-muted-foreground">
+                                        Includes members with society
+                                        designations (verify schedule
+                                        applicability):{' '}
+                                        {preview.designatedEligibleNames.join(
                                             ', ',
                                         )}
                                     </p>

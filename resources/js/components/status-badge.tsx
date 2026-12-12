@@ -77,6 +77,7 @@ const OBLIGATION_DISPLAY_STATUS_CONFIG: Record<
     awaiting_review: { role: 'information', label: 'Awaiting Review' },
     declined: { role: 'danger', label: 'Declined' },
     unpaid: { role: 'warning', label: 'Unpaid' },
+    no_payment_due: { role: 'neutral', label: 'No Payment Due' },
     voided: { role: 'neutral', label: 'Voided' },
     superseded: { role: 'neutral', label: 'Superseded' },
 };
