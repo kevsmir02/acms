@@ -17,4 +17,10 @@ class LegacyImportBatchPolicy
     {
         return $user->hasPermission(Permission::ViewMigrationReconciliation);
     }
+
+    public function runConversion(User $user, LegacyImportBatch $batch): bool
+    {
+        return $user->isActivated()
+            && $user->hasPermission(Permission::RecordMigrationDispositions);
+    }
 }
