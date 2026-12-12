@@ -35,6 +35,7 @@ use App\Http\Controllers\StaffObligationController;
 use App\Http\Controllers\StaffPaymentSubmissionController;
 use App\Http\Controllers\StaffPaymentVerificationController;
 use App\Http\Controllers\StaffPmaRemittanceFilingController;
+use App\Http\Controllers\StaffReturnedControlBatchController;
 use App\Http\Controllers\StaffReturnedControlNumberController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -296,6 +297,18 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/pma/returned-controls/{returnedControl}', [StaffReturnedControlNumberController::class, 'show'])
         ->name('staff.pma.returned-controls.show');
+
+    Route::get('/staff/pma/returned-control-batches', [StaffReturnedControlBatchController::class, 'index'])
+        ->name('staff.pma.returned-control-batches.index');
+
+    Route::get('/staff/pma/returned-control-batches/create', [StaffReturnedControlBatchController::class, 'create'])
+        ->name('staff.pma.returned-control-batches.create');
+
+    Route::post('/staff/pma/returned-control-batches', [StaffReturnedControlBatchController::class, 'store'])
+        ->name('staff.pma.returned-control-batches.store');
+
+    Route::get('/staff/pma/returned-control-batches/{batch}', [StaffReturnedControlBatchController::class, 'show'])
+        ->name('staff.pma.returned-control-batches.show');
 
     Route::get('/staff/cogs/eligibility', [StaffCogsEligibilityController::class, 'index'])
         ->name('staff.cogs.eligibility.index');

@@ -10,6 +10,7 @@ import {
     FilePlus2,
     FileText,
     Hash,
+    Layers,
     Loader2,
     Menu,
     PanelLeftClose,
@@ -66,6 +67,10 @@ import {
     create as createStaffPmaFiling,
     index as staffPmaFilingsIndex,
 } from '@/routes/staff/pma/remittance-filings';
+import {
+    create as createStaffReturnedControlBatch,
+    index as staffReturnedControlBatchesIndex,
+} from '@/routes/staff/pma/returned-control-batches';
 import {
     create as createStaffReturnedControl,
     index as staffReturnedControlsIndex,
@@ -475,12 +480,26 @@ export default function StaffWorkspaceLayout({
             active: currentPath.startsWith(staffReturnedControlsIndex.url()),
             icon: ClipboardCheck,
         });
+        certificatesItems.push({
+            label: 'Control Batches',
+            href: staffReturnedControlBatchesIndex.url(),
+            active: currentPath.startsWith(
+                staffReturnedControlBatchesIndex.url(),
+            ),
+            icon: Layers,
+        });
     } else if (account?.canRecordReturnedControlNumbers) {
         certificatesItems.push({
             label: 'Record Returned Control',
             href: createStaffReturnedControl.url(),
             active: currentPath === createStaffReturnedControl.url(),
             icon: Hash,
+        });
+        certificatesItems.push({
+            label: 'Stage Control Batch',
+            href: createStaffReturnedControlBatch.url(),
+            active: currentPath === createStaffReturnedControlBatch.url(),
+            icon: Layers,
         });
     }
 

@@ -38,44 +38,22 @@ class ReturnedControlNumberValidator
         $errors = [];
 
         $trimmedLiteral = self::normalizeLiteral($controlNumberLiteral);
+        $literalError = self::validateControlNumberLiteral($controlNumberLiteral);
 
-        if ($trimmedLiteral === '') {
-            $errors['control_number_literal'] = 'Enter the returned PMA control number exactly as supplied.';
-        } elseif (mb_strlen($trimmedLiteral, 'UTF-8') > 255) {
-            $errors['control_number_literal'] = 'Returned control number must not exceed 255 characters.';
-        } elseif (self::containsUrlOrUnsafeScheme($trimmedLiteral)) {
-            $errors['control_number_literal'] = 'Enter a PMA control number value, not a URL or URI.';
-        } elseif (self::isPlaceholderValue($trimmedLiteral)) {
-            $errors['control_number_literal'] = 'Enter a literal returned control number rather than a placeholder or unknown value.';
-        } elseif (preg_match('/[a-z0-9]/i', $trimmedLiteral) !== 1) {
-            $errors['control_number_literal'] = 'Returned control number must include alphanumeric characters.';
+        if ($literalError !== null) {
+            $errors['control_number_literal'] = $literalError;
         }
 
-        $trimmedSource = trim($returnSource);
-        $collapsedSource = trim((string) preg_replace('/\s+/', ' ', $trimmedSource));
+        $sourceError = self::validateReturnSource($returnSource, $trimmedLiteral);
 
-        if ($collapsedSource === '') {
-            $errors['return_source'] = 'Identify the PMA return source (for example, the acknowledgment email or transmittal batch).';
-        } elseif (mb_strlen($trimmedSource, 'UTF-8') > 255) {
-            $errors['return_source'] = 'Return source must not exceed 255 characters.';
-        } elseif (self::isBareUrlOrUnsafeText($collapsedSource)) {
-            $errors['return_source'] = 'Name a verifiable return source rather than supplying a bare URL.';
-        } elseif (mb_strlen($collapsedSource, 'UTF-8') < 5) {
-            $errors['return_source'] = 'Enter at least 5 characters identifying the PMA return source.';
-        } elseif (self::isPlaceholderValue($collapsedSource)) {
-            $errors['return_source'] = 'Name an identifiable return source rather than a placeholder or guess.';
-        } elseif ($trimmedLiteral !== '' && self::alphanumericLower($collapsedSource) === self::alphanumericLower($trimmedLiteral)) {
-            $errors['return_source'] = 'Name the source record or channel rather than repeating the control number.';
+        if ($sourceError !== null) {
+            $errors['return_source'] = $sourceError;
         }
 
-        $normalizedSourceRef = PmaStringNormalizer::optionalString($returnSourceReference);
+        $sourceRefError = self::validateReturnSourceReference($returnSourceReference);
 
-        if ($normalizedSourceRef !== null) {
-            if (mb_strlen($normalizedSourceRef, 'UTF-8') > 500) {
-                $errors['return_source_reference'] = 'Return source reference must not exceed 500 characters.';
-            } elseif (self::hasUnsafeUriScheme($normalizedSourceRef)) {
-                $errors['return_source_reference'] = 'Return source reference cannot use an unsafe or unsupported URI scheme.';
-            }
+        if ($sourceRefError !== null) {
+            $errors['return_source_reference'] = $sourceRefError;
         }
 
         $normalizedMemberName = PmaStringNormalizer::optionalString($reportedMemberName);
@@ -137,42 +115,13 @@ class ReturnedControlNumberValidator
                 $errors['remittance_linkage_mode'] = 'An evidenced no-remittance case must not attach a PMA remittance filing or filing link.';
             }
 
-            if ($noRemittanceReason === null) {
-                $errors['no_remittance_reason'] = 'Select the documented reason no PMA remittance filing applies.';
-            }
-
-            $noRemSource = PmaStringNormalizer::optionalString($noRemittanceEvidenceSource);
-            $collapsedNoRemSource = $noRemSource !== null
-                ? trim((string) preg_replace('/\s+/', ' ', $noRemSource))
-                : '';
-
-            if ($noRemSource === null || $collapsedNoRemSource === '') {
-                $errors['no_remittance_evidence_source'] = 'Identify the authoritative source evidencing why no PMA remittance filing applies.';
-            } elseif (mb_strlen($noRemSource, 'UTF-8') > 255) {
-                $errors['no_remittance_evidence_source'] = 'No-remittance evidence source must not exceed 255 characters.';
-            } elseif (self::isBareUrlOrUnsafeText($collapsedNoRemSource)) {
-                $errors['no_remittance_evidence_source'] = 'Name a verifiable record or source rather than supplying a bare URL.';
-            } elseif (mb_strlen($collapsedNoRemSource, 'UTF-8') < 5 || self::isPlaceholderValue($collapsedNoRemSource)) {
-                $errors['no_remittance_evidence_source'] = 'Enter at least 5 characters naming a verifiable source for the no-remittance exception.';
-            }
-
-            $noRemBasis = PmaStringNormalizer::optionalString($noRemittanceEvidenceBasis);
-            $collapsedNoRemBasis = $noRemBasis !== null
-                ? trim((string) preg_replace('/\s+/', ' ', $noRemBasis))
-                : '';
-
-            if ($noRemBasis === null || $collapsedNoRemBasis === '') {
-                $errors['no_remittance_evidence_basis'] = 'Describe the supporting evidence establishing the no-remittance exception (for example, approved exempt classification or PMA dues exemption).';
-            } elseif (mb_strlen($noRemBasis, 'UTF-8') > 2000) {
-                $errors['no_remittance_evidence_basis'] = 'No-remittance evidence basis must not exceed 2000 characters.';
-            } elseif (self::isBareUrlOrUnsafeText($collapsedNoRemBasis)) {
-                $errors['no_remittance_evidence_basis'] = 'Provide descriptive evidence rather than a bare URL.';
-            } elseif (mb_strlen($collapsedNoRemBasis, 'UTF-8') < 10 || self::isPlaceholderValue($collapsedNoRemBasis)) {
-                $errors['no_remittance_evidence_basis'] = 'Enter at least 10 characters of descriptive evidence for the no-remittance exception.';
-            }
-
-            if (! $noRemittanceConfirmed) {
-                $errors['no_remittance_confirmed'] = 'Confirm that explicit evidence supports recording this returned control without a PMA remittance filing.';
+            foreach (self::validateNoRemittanceEvidence(
+                reason: $noRemittanceReason,
+                evidenceSource: $noRemittanceEvidenceSource,
+                evidenceBasis: $noRemittanceEvidenceBasis,
+                confirmed: $noRemittanceConfirmed,
+            ) as $field => $message) {
+                $errors[$field] = $message;
             }
         } else {
             if (
@@ -198,6 +147,138 @@ class ReturnedControlNumberValidator
 
         if ($normalizedIdempotencyKey !== null && mb_strlen($normalizedIdempotencyKey, 'UTF-8') > 128) {
             $errors['idempotency_key'] = 'Submission key must not exceed 128 characters.';
+        }
+
+        return $errors;
+    }
+
+    public static function validateControlNumberLiteral(string $controlNumberLiteral): ?string
+    {
+        $trimmedLiteral = self::normalizeLiteral($controlNumberLiteral);
+
+        if ($trimmedLiteral === '') {
+            return 'Enter the returned PMA control number exactly as supplied.';
+        }
+
+        if (mb_strlen($trimmedLiteral, 'UTF-8') > 255) {
+            return 'Returned control number must not exceed 255 characters.';
+        }
+
+        if (self::containsUrlOrUnsafeScheme($trimmedLiteral)) {
+            return 'Enter a PMA control number value, not a URL or URI.';
+        }
+
+        if (self::isPlaceholderValue($trimmedLiteral)) {
+            return 'Enter a literal returned control number rather than a placeholder or unknown value.';
+        }
+
+        if (preg_match('/[a-z0-9]/i', $trimmedLiteral) !== 1) {
+            return 'Returned control number must include alphanumeric characters.';
+        }
+
+        return null;
+    }
+
+    public static function validateReturnSource(string $returnSource, ?string $controlNumberLiteral = null): ?string
+    {
+        $trimmedSource = trim($returnSource);
+        $collapsedSource = trim((string) preg_replace('/\s+/', ' ', $trimmedSource));
+
+        if ($collapsedSource === '') {
+            return 'Identify the PMA return source (for example, the acknowledgment email or transmittal batch).';
+        }
+
+        if (mb_strlen($trimmedSource, 'UTF-8') > 255) {
+            return 'Return source must not exceed 255 characters.';
+        }
+
+        if (self::isBareUrlOrUnsafeText($collapsedSource)) {
+            return 'Name a verifiable return source rather than supplying a bare URL.';
+        }
+
+        if (mb_strlen($collapsedSource, 'UTF-8') < 5) {
+            return 'Enter at least 5 characters identifying the PMA return source.';
+        }
+
+        if (self::isPlaceholderValue($collapsedSource)) {
+            return 'Name an identifiable return source rather than a placeholder or guess.';
+        }
+
+        $trimmedLiteral = $controlNumberLiteral !== null ? self::normalizeLiteral($controlNumberLiteral) : '';
+
+        if ($trimmedLiteral !== '' && self::alphanumericLower($collapsedSource) === self::alphanumericLower($trimmedLiteral)) {
+            return 'Name the source record or channel rather than repeating the control number.';
+        }
+
+        return null;
+    }
+
+    public static function validateReturnSourceReference(?string $returnSourceReference): ?string
+    {
+        $normalizedSourceRef = PmaStringNormalizer::optionalString($returnSourceReference);
+
+        if ($normalizedSourceRef === null) {
+            return null;
+        }
+
+        if (mb_strlen($normalizedSourceRef, 'UTF-8') > 500) {
+            return 'Return source reference must not exceed 500 characters.';
+        }
+
+        if (self::hasUnsafeUriScheme($normalizedSourceRef)) {
+            return 'Return source reference cannot use an unsafe or unsupported URI scheme.';
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function validateNoRemittanceEvidence(
+        ?PmaNoRemittanceReason $reason,
+        ?string $evidenceSource,
+        ?string $evidenceBasis,
+        bool $confirmed,
+    ): array {
+        $errors = [];
+
+        if ($reason === null) {
+            $errors['no_remittance_reason'] = 'Select the documented reason no PMA remittance filing applies.';
+        }
+
+        $noRemSource = PmaStringNormalizer::optionalString($evidenceSource);
+        $collapsedNoRemSource = $noRemSource !== null
+            ? trim((string) preg_replace('/\s+/', ' ', $noRemSource))
+            : '';
+
+        if ($noRemSource === null || $collapsedNoRemSource === '') {
+            $errors['no_remittance_evidence_source'] = 'Identify the authoritative source evidencing why no PMA remittance filing applies.';
+        } elseif (mb_strlen($noRemSource, 'UTF-8') > 255) {
+            $errors['no_remittance_evidence_source'] = 'No-remittance evidence source must not exceed 255 characters.';
+        } elseif (self::isBareUrlOrUnsafeText($collapsedNoRemSource)) {
+            $errors['no_remittance_evidence_source'] = 'Name a verifiable record or source rather than supplying a bare URL.';
+        } elseif (mb_strlen($collapsedNoRemSource, 'UTF-8') < 5 || self::isPlaceholderValue($collapsedNoRemSource)) {
+            $errors['no_remittance_evidence_source'] = 'Enter at least 5 characters naming a verifiable source for the no-remittance exception.';
+        }
+
+        $noRemBasis = PmaStringNormalizer::optionalString($evidenceBasis);
+        $collapsedNoRemBasis = $noRemBasis !== null
+            ? trim((string) preg_replace('/\s+/', ' ', $noRemBasis))
+            : '';
+
+        if ($noRemBasis === null || $collapsedNoRemBasis === '') {
+            $errors['no_remittance_evidence_basis'] = 'Describe the supporting evidence establishing the no-remittance exception (for example, approved exempt classification or PMA dues exemption).';
+        } elseif (mb_strlen($noRemBasis, 'UTF-8') > 2000) {
+            $errors['no_remittance_evidence_basis'] = 'No-remittance evidence basis must not exceed 2000 characters.';
+        } elseif (self::isBareUrlOrUnsafeText($collapsedNoRemBasis)) {
+            $errors['no_remittance_evidence_basis'] = 'Provide descriptive evidence rather than a bare URL.';
+        } elseif (mb_strlen($collapsedNoRemBasis, 'UTF-8') < 10 || self::isPlaceholderValue($collapsedNoRemBasis)) {
+            $errors['no_remittance_evidence_basis'] = 'Enter at least 10 characters of descriptive evidence for the no-remittance exception.';
+        }
+
+        if (! $confirmed) {
+            $errors['no_remittance_confirmed'] = 'Confirm that explicit evidence supports recording this returned control without a PMA remittance filing.';
         }
 
         return $errors;
@@ -334,7 +415,7 @@ class ReturnedControlNumberValidator
         }
     }
 
-    private static function isValidDateString(string $value): bool
+    public static function isValidDateString(string $value): bool
     {
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
             return false;
@@ -362,7 +443,7 @@ class ReturnedControlNumberValidator
         return self::hasUnsafeUriScheme($value);
     }
 
-    private static function isBareUrlOrUnsafeText(string $value): bool
+    public static function isBareUrlOrUnsafeText(string $value): bool
     {
         if (filter_var($value, FILTER_VALIDATE_URL) !== false) {
             return true;
@@ -386,7 +467,7 @@ class ReturnedControlNumberValidator
         return $withoutUrls !== $value && mb_strlen($remainingLettersOrDigits, 'UTF-8') < 10;
     }
 
-    private static function hasUnsafeUriScheme(string $value): bool
+    public static function hasUnsafeUriScheme(string $value): bool
     {
         $withoutControlChars = (string) preg_replace('/[\x00-\x1F\x7F]+/', '', $value);
         $collapsed = (string) preg_replace('/\s+/', '', $withoutControlChars);
@@ -408,7 +489,7 @@ class ReturnedControlNumberValidator
         return false;
     }
 
-    private static function isPlaceholderValue(string $value): bool
+    public static function isPlaceholderValue(string $value): bool
     {
         $cleaned = trim($value, " \t\n\r\0\x0B.,;!?-_#/");
 

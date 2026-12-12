@@ -24,6 +24,7 @@ import {
 import { useIsDesktopOrPrint } from '@/hooks/use-is-desktop-or-print';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatFilingDateDisplay, formatManilaDateTime } from '@/lib/format';
+import { index as returnedControlBatchesIndex } from '@/routes/staff/pma/returned-control-batches';
 import {
     create as createReturnedControl,
     index as returnedControlsIndex,
@@ -139,13 +140,29 @@ export default function StaffReturnedControlNumbersIndexPage({
             description="Pre-assignment control-number staging ledger for individual PMA National returns, match checks, no-remittance exceptions, and uniqueness holds."
             width="wide"
             actions={
-                canRecordControls ? (
-                    <Button asChild size="sm" className="min-h-11 lg:min-h-8">
-                        <Link href={createReturnedControl.url()}>
-                            Record returned control
+                <>
+                    <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 lg:min-h-8"
+                    >
+                        <Link href={returnedControlBatchesIndex.url()}>
+                            Returned control batches
                         </Link>
                     </Button>
-                ) : null
+                    {canRecordControls ? (
+                        <Button
+                            asChild
+                            size="sm"
+                            className="min-h-11 lg:min-h-8"
+                        >
+                            <Link href={createReturnedControl.url()}>
+                                Record returned control
+                            </Link>
+                        </Button>
+                    ) : null}
+                </>
             }
         >
             <Head title="Returned PMA Control Numbers" />
