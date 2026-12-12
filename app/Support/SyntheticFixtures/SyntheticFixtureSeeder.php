@@ -65,6 +65,8 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_COGS_AUTHORITY_EMAIL = 'staff.cogs.authority@synthetic.acms.test';
 
+    public const string STAFF_COGS_BATCH_ISSUER_EMAIL = 'staff.cogs.batch.issuer@synthetic.acms.test';
+
     public const string STAFF_ELECTION_OPERATOR_EMAIL = 'staff.elections@synthetic.acms.test';
 
     public const string STAFF_ELECTION_ROLL_OFFICER_EMAIL = 'staff.elections.roll@synthetic.acms.test';
@@ -454,6 +456,22 @@ class SyntheticFixtureSeeder
             $cogsAuthority->grantPermission(Permission::ReleaseCogsCertificates);
             $cogsAuthority->grantPermission(Permission::ViewCogsEligibility);
             $cogsAuthority->grantPermission(Permission::ViewReturnedControlNumbers);
+
+            $cogsBatchIssuer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_BATCH_ISSUER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsBatchIssuer->setConnection($connectionName);
+            $cogsBatchIssuer->grantPermission(Permission::ViewReturnedControlNumbers);
+            $cogsBatchIssuer->grantPermission(Permission::RecordReturnedControlNumbers);
+            $cogsBatchIssuer->grantPermission(Permission::ViewCogsCertificates);
+            $cogsBatchIssuer->grantPermission(Permission::IssueCogsCertificates);
+            $cogsBatchIssuer->grantPermission(Permission::ViewCogsEligibility);
 
             $electionOperator = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_ELECTION_OPERATOR_EMAIL],

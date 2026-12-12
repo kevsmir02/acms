@@ -269,6 +269,86 @@ export type ReturnedControlBatchRowEligibilityValue =
     | 'held'
     | 'unsupported';
 
+export type ReturnedControlBatchApplyRunStatusValue =
+    | 'running'
+    | 'completed'
+    | 'interrupted'
+    | 'failed';
+
+export type ReturnedControlBatchApplyOutcomeValue =
+    | 'applied'
+    | 'unchanged'
+    | 'conflicted'
+    | 'failed';
+
+export interface ReturnedControlBatchApplyLinkedControl {
+    id: string;
+    controlNumberLiteral: string;
+    detailUrl: string | null;
+}
+
+export interface ReturnedControlBatchApplyLinkedCertificate {
+    id: string;
+    controlNumberLiteral: string;
+    isReleased: boolean;
+    releaseStatusLabel: string;
+    detailUrl: string | null;
+}
+
+export interface ReturnedControlBatchRowApplyOutcome {
+    applyRunId: string;
+    outcome: ReturnedControlBatchApplyOutcomeValue;
+    outcomeLabel: string;
+    reasonCode: string | null;
+    message: string;
+    processedAt: string;
+    returnedControl: ReturnedControlBatchApplyLinkedControl | null;
+    certificate: ReturnedControlBatchApplyLinkedCertificate | null;
+}
+
+export interface ReturnedControlBatchApplyRunSummary {
+    id: string;
+    status: ReturnedControlBatchApplyRunStatusValue;
+    statusLabel: string;
+    appliedByEmail: string | null;
+    selectedRowCount: number;
+    processedRowCount: number;
+    appliedCount: number;
+    unchangedCount: number;
+    conflictedCount: number;
+    failedCount: number;
+    interruptionReason: string | null;
+    startedAt: string;
+    finishedAt: string | null;
+}
+
+export interface ReturnedControlBatchApplyItemDetail {
+    id: string;
+    batchRowId: string;
+    sourceTab: string | null;
+    sourceRowNumber: number | null;
+    controlNumberLiteral: string | null;
+    memberFullName: string | null;
+    fiscalYearLabel: string | null;
+    outcome: ReturnedControlBatchApplyOutcomeValue;
+    outcomeLabel: string;
+    reasonCode: string | null;
+    message: string;
+    processedAt: string;
+    returnedControl: ReturnedControlBatchApplyLinkedControl | null;
+    certificate: ReturnedControlBatchApplyLinkedCertificate | null;
+    conflictingCertificate: {
+        id: string;
+        controlNumberLiteral: string;
+        detailUrl: string | null;
+    } | null;
+}
+
+export interface ReturnedControlBatchApplyRunDetail extends ReturnedControlBatchApplyRunSummary {
+    selectedRowIds: string[];
+    items: ReturnedControlBatchApplyItemDetail[];
+}
+
 export interface ReturnedControlBatchSummary {
     id: string;
     batchLabel: string;
@@ -413,6 +493,7 @@ export interface ReturnedControlBatchRowDetail {
     unsupportedDetails: string[];
     returnSourceReference: string | null;
     provenanceNotes: string | null;
+    latestApplyOutcome: ReturnedControlBatchRowApplyOutcome | null;
 }
 
 export interface ReturnedControlBatchIndexProps {
@@ -453,4 +534,7 @@ export interface ReturnedControlBatchShowProps {
     tabOptions: string[];
     eligibilityOptions: PmaLabeledOption<ReturnedControlBatchRowEligibilityValue>[];
     fiscalYearOptions: ReturnedControlSelectOption[];
+    canApplyBatchRows: boolean;
+    applyRuns: ReturnedControlBatchApplyRunSummary[];
+    selectedApplyRun: ReturnedControlBatchApplyRunDetail | null;
 }

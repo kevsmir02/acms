@@ -368,6 +368,19 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($cogsAuthority->hasPermission(Permission::ReleaseCogsCertificates));
         $this->assertNull($cogsAuthority->member_id);
 
+        $cogsBatchIssuer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_COGS_BATCH_ISSUER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($cogsBatchIssuer->isActivated());
+        $this->assertTrue($cogsBatchIssuer->hasPermission(Permission::ViewReturnedControlNumbers));
+        $this->assertTrue($cogsBatchIssuer->hasPermission(Permission::RecordReturnedControlNumbers));
+        $this->assertTrue($cogsBatchIssuer->hasPermission(Permission::ViewCogsCertificates));
+        $this->assertTrue($cogsBatchIssuer->hasPermission(Permission::IssueCogsCertificates));
+        $this->assertTrue($cogsBatchIssuer->hasPermission(Permission::ViewCogsEligibility));
+        $this->assertFalse($cogsBatchIssuer->hasPermission(Permission::ReleaseCogsCertificates));
+        $this->assertNull($cogsBatchIssuer->member_id);
+
         $electionOperator = User::query()
             ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_OPERATOR_EMAIL)
             ->firstOrFail();
@@ -466,7 +479,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(31, User::query()->count());
+        $this->assertSame(32, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -501,7 +514,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(31, User::on('pgsql')->count());
+            $this->assertSame(32, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());

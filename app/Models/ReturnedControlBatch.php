@@ -77,4 +77,12 @@ class ReturnedControlBatch extends Model
             ->orderBy('row_sequence')
             ->orderBy('id');
     }
+
+    /** @return HasMany<ReturnedControlBatchApplyRun, $this> */
+    public function applyRuns(): HasMany
+    {
+        return $this->hasMany(ReturnedControlBatchApplyRun::class, 'batch_id')
+            ->orderByDesc('started_at')
+            ->orderByDesc('id');
+    }
 }

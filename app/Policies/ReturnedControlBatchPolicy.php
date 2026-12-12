@@ -22,4 +22,10 @@ class ReturnedControlBatchPolicy
     {
         return $user->hasPermission(Permission::RecordReturnedControlNumbers);
     }
+
+    public function apply(User $user, ReturnedControlBatch $batch): bool
+    {
+        return $user->hasPermission(Permission::RecordReturnedControlNumbers)
+            && $user->hasPermission(Permission::IssueCogsCertificates);
+    }
 }

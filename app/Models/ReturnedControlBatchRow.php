@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property bool $is_compound_reference
@@ -150,5 +152,20 @@ class ReturnedControlBatchRow extends Model
     public function fiscalYear(): BelongsTo
     {
         return $this->belongsTo(FiscalYear::class, 'fiscal_year_id');
+    }
+
+    /** @return HasMany<ReturnedControlBatchApplyItem, $this> */
+    public function applyItems(): HasMany
+    {
+        return $this->hasMany(ReturnedControlBatchApplyItem::class, 'batch_row_id')
+            ->orderByDesc('processed_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return HasOne<ReturnedControlBatchApplyItem, $this> */
+    public function latestApplyItem(): HasOne
+    {
+        return $this->hasOne(ReturnedControlBatchApplyItem::class, 'batch_row_id')
+            ->latestOfMany('id');
     }
 }

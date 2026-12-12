@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Pma\ApplyReturnedControlBatchRows;
 use App\Actions\Pma\StageReturnedControlBatch;
 use App\Enums\Permission;
+use App\Enums\ReturnedControlBatchApplyRunStatus;
 use App\Enums\ReturnedControlBatchRowConflictReason;
 use App\Enums\ReturnedControlBatchRowEligibility;
 use App\Http\Presenters\ReturnedControlBatchPresenter;
+use App\Http\Requests\ApplyReturnedControlBatchRowsRequest;
 use App\Http\Requests\StoreReturnedControlBatchRequest;
 use App\Models\CogsCertificate;
 use App\Models\CogsControlNumberRequest;
@@ -15,6 +18,7 @@ use App\Models\FiscalYear;
 use App\Models\Member;
 use App\Models\PmaRemittanceFiling;
 use App\Models\ReturnedControlBatch;
+use App\Models\ReturnedControlBatchApplyRun;
 use App\Models\ReturnedControlBatchRow;
 use App\Models\ReturnedControlNumber;
 use Illuminate\Database\Eloquent\Builder;
@@ -222,6 +226,8 @@ class StaffReturnedControlBatchController
             ->with([
                 'member.classification:id,name',
                 'fiscalYear:id,label',
+                'latestApplyItem.returnedControlNumber:id,control_number_literal',
+                'latestApplyItem.cogsCertificate.release',
             ])
             ->where('batch_id', $record->id);
 
@@ -291,6 +297,81 @@ class StaffReturnedControlBatchController
         $canViewFilings = $user->hasPermission(Permission::ViewPmaRemittanceFilings);
         $canViewReturnedControls = $user->hasPermission(Permission::ViewReturnedControlNumbers);
         $canViewCertificates = $user->hasPermission(Permission::ViewCogsCertificates);
+        $canApplyBatchRows = Gate::forUser($user)->allows('apply', $record);
+
+        $applyRunsCollection = ReturnedControlBatchApplyRun::query()
+            ->with('appliedBy:id,email')
+            ->where('batch_id', $record->id)
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get();
+
+        $rawApplyRunId = $request->query('apply_run');
+        $requestedApplyRunId = is_string($rawApplyRunId) && ctype_digit($rawApplyRunId)
+            ? (int) $rawApplyRunId
+            : null;
+
+        $selectedRunModel = $requestedApplyRunId !== null
+            ? ReturnedControlBatchApplyRun::query()
+                ->with([
+                    'appliedBy:id,email',
+                    'items.batchRow.member:id,first_name,middle_name,last_name',
+                    'items.batchRow.fiscalYear:id,label',
+                    'items.returnedControlNumber:id,control_number_literal',
+                    'items.cogsCertificate.release',
+                ])
+                ->where('batch_id', $record->id)
+                ->whereKey($requestedApplyRunId)
+                ->first()
+            : null;
+
+        if (! $selectedRunModel instanceof ReturnedControlBatchApplyRun && $applyRunsCollection->isNotEmpty()) {
+            $latestRun = $applyRunsCollection->first();
+
+            $selectedRunModel = ReturnedControlBatchApplyRun::query()
+                ->with([
+                    'appliedBy:id,email',
+                    'items.batchRow.member:id,first_name,middle_name,last_name',
+                    'items.batchRow.fiscalYear:id,label',
+                    'items.returnedControlNumber:id,control_number_literal',
+                    'items.cogsCertificate.release',
+                ])
+                ->find($latestRun->id);
+        }
+
+        $selectedApplyRun = null;
+
+        if ($selectedRunModel instanceof ReturnedControlBatchApplyRun) {
+            $conflictingCertIds = [];
+
+            foreach ($selectedRunModel->items as $item) {
+                $conflictId = $item->details['conflicting_cogs_certificate_id'] ?? null;
+
+                if (is_numeric($conflictId) && (int) $conflictId > 0) {
+                    $conflictingCertIds[(int) $conflictId] = (int) $conflictId;
+                }
+            }
+
+            $conflictingCertsById = $conflictingCertIds !== []
+                ? CogsCertificate::query()
+                    ->whereIn('id', array_values($conflictingCertIds))
+                    ->get(['id', 'control_number_literal'])
+                    ->keyBy('id')
+                : collect();
+
+            $selectedApplyRun = ReturnedControlBatchPresenter::applyRunDetail(
+                run: $selectedRunModel,
+                conflictingCertificatesById: $conflictingCertsById,
+                canViewReturnedControls: $canViewReturnedControls,
+                canViewCertificates: $canViewCertificates,
+            );
+        }
+
+        $applyRuns = $applyRunsCollection
+            ->map(static fn (ReturnedControlBatchApplyRun $run): array => ReturnedControlBatchPresenter::applyRunSummary($run))
+            ->values()
+            ->all();
 
         $rows = $pageRows
             ->map(static fn (ReturnedControlBatchRow $row): array => ReturnedControlBatchPresenter::rowDetail(
@@ -356,7 +437,84 @@ class StaffReturnedControlBatchController
             'tabOptions' => $tabOptions,
             'eligibilityOptions' => ReturnedControlBatchPresenter::eligibilityOptions(),
             'fiscalYearOptions' => $fiscalYearOptions,
+            'canApplyBatchRows' => $canApplyBatchRows,
+            'applyRuns' => $applyRuns,
+            'selectedApplyRun' => $selectedApplyRun,
         ]);
+    }
+
+    public function apply(
+        ApplyReturnedControlBatchRowsRequest $request,
+        string $batch,
+        ApplyReturnedControlBatchRows $applyBatchRows,
+    ): RedirectResponse {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $batchId = filter_var($batch, FILTER_VALIDATE_INT);
+
+        if ($batchId === false || $batchId <= 0) {
+            abort(404);
+        }
+
+        $record = ReturnedControlBatch::query()->findOrFail($batchId);
+        Gate::forUser($user)->authorize('apply', $record);
+
+        $result = $applyBatchRows->execute(
+            actor: $user,
+            batch: $record,
+            selectedRowIds: $request->selectedRowIds(),
+            idempotencyKey: $request->idempotencyKey(),
+        );
+
+        $run = $result->run;
+
+        if ($result->wasReplay) {
+            $statusMessage = sprintf(
+                'Matching batch apply run #%d was already processed (idempotent replay; %d applied, %d unchanged, %d conflicted, %d failed; 0 releases).',
+                $run->id,
+                $run->applied_count,
+                $run->unchanged_count,
+                $run->conflicted_count,
+                $run->failed_count,
+            );
+        } elseif ($run->status === ReturnedControlBatchApplyRunStatus::Interrupted) {
+            $statusMessage = sprintf(
+                'Batch apply run #%d interrupted after processing %d of %d selected rows (%d applied, %d unchanged, %d conflicted, %d failed; 0 releases). Committed certificates are preserved; retry safely without reissuing.',
+                $run->id,
+                $run->processed_row_count,
+                $run->selected_row_count,
+                $run->applied_count,
+                $run->unchanged_count,
+                $run->conflicted_count,
+                $run->failed_count,
+            );
+        } else {
+            $statusMessage = sprintf(
+                'Batch apply run #%d completed (%d applied, %d unchanged, %d conflicted, %d failed; 0 releases — Member Portal release remains a separate affirmative milestone).',
+                $run->id,
+                $run->applied_count,
+                $run->unchanged_count,
+                $run->conflicted_count,
+                $run->failed_count,
+            );
+        }
+
+        if (! $user->hasPermission(Permission::ViewReturnedControlNumbers)) {
+            return redirect()
+                ->route($user->defaultHomeRouteName())
+                ->with('status', $statusMessage);
+        }
+
+        return redirect()
+            ->route('staff.pma.returned-control-batches.show', [
+                'batch' => $record->id,
+                'apply_run' => $run->id,
+            ])
+            ->with('status', $statusMessage);
     }
 
     /**
