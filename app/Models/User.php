@@ -123,6 +123,7 @@ class User extends Authenticatable
             [Permission::ViewMigrationReconciliation->value, 'staff.migration.reconciliation.index', 'Migration Reconciliation'],
             [Permission::ViewPmaRemittanceFilings->value, 'staff.pma.remittance-filings.index', 'PMA Filings'],
             [Permission::RecordPmaRemittanceFilings->value, 'staff.pma.remittance-filings.create', 'Record PMA Filing'],
+            [Permission::ViewCogsEligibility->value, 'staff.cogs.eligibility.index', 'COGS Eligibility'],
         ];
 
         foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {

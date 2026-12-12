@@ -97,6 +97,33 @@ const VARIANCE_STATE_ROLES: Record<string, StatusRole> = {
     shortfall: 'danger',
 };
 
+const COGS_FINDING_STATE_CONFIG: Record<
+    string,
+    { role: StatusRole; label: string }
+> = {
+    satisfied: { role: 'success', label: 'Satisfied' },
+    review: { role: 'warning', label: 'Requires review' },
+    unsatisfied: { role: 'danger', label: 'Not satisfied' },
+};
+
+const COGS_OVERALL_STATUS_CONFIG: Record<
+    string,
+    { role: StatusRole; label: string }
+> = {
+    cleared: { role: 'success', label: 'Eligible' },
+    requires_review: { role: 'warning', label: 'Requires review' },
+    not_eligible: { role: 'danger', label: 'Not eligible' },
+};
+
+const PRC_VERIFICATION_STATUS_CONFIG: Record<
+    string,
+    { role: StatusRole; label: string }
+> = {
+    verified: { role: 'success', label: 'Verified' },
+    requires_review: { role: 'warning', label: 'Requires review' },
+    rejected: { role: 'danger', label: 'Rejected' },
+};
+
 function resolveStatusConfig(
     configMap: Record<string, { role: StatusRole; label: string }>,
     key: string,
@@ -209,6 +236,68 @@ export function VarianceStatusBadge({
     return (
         <StatusBadge role={role} className={className}>
             {label}
+        </StatusBadge>
+    );
+}
+
+export function CogsFindingStateBadge({
+    state,
+    label,
+    className,
+}: {
+    state: string;
+    label?: string;
+    className?: string;
+}) {
+    const config = resolveStatusConfig(COGS_FINDING_STATE_CONFIG, state, label);
+
+    return (
+        <StatusBadge role={config.role} className={className}>
+            {config.label}
+        </StatusBadge>
+    );
+}
+
+export function CogsOverallStatusBadge({
+    status,
+    label,
+    className,
+}: {
+    status: string;
+    label?: string;
+    className?: string;
+}) {
+    const config = resolveStatusConfig(
+        COGS_OVERALL_STATUS_CONFIG,
+        status,
+        label,
+    );
+
+    return (
+        <StatusBadge role={config.role} className={className}>
+            {config.label}
+        </StatusBadge>
+    );
+}
+
+export function PrcVerificationStatusBadge({
+    status,
+    label,
+    className,
+}: {
+    status: string;
+    label?: string;
+    className?: string;
+}) {
+    const config = resolveStatusConfig(
+        PRC_VERIFICATION_STATUS_CONFIG,
+        status,
+        label,
+    );
+
+    return (
+        <StatusBadge role={config.role} className={className}>
+            {config.label}
         </StatusBadge>
     );
 }

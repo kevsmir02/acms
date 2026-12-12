@@ -103,6 +103,26 @@ class Member extends Model
         return $this->hasMany(PaymentSubmission::class, 'member_id');
     }
 
+    /** @return HasMany<PrcLicenceVerification, $this> */
+    public function prcLicenceVerifications(): HasMany
+    {
+        return $this->hasMany(PrcLicenceVerification::class, 'member_id')
+            ->orderByDesc('verified_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return HasOne<PrcLicenceVerification, $this> */
+    public function latestPrcLicenceVerification(): HasOne
+    {
+        return $this->hasOne(PrcLicenceVerification::class, 'member_id')
+            ->ofMany(
+                [
+                    'verified_at' => 'max',
+                    'id' => 'max',
+                ],
+            );
+    }
+
     public function membershipClassificationLabel(): string
     {
         if ($this->relationLoaded('classification') && $this->classification !== null) {

@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\MemberCogsStatusController;
 use App\Http\Controllers\MemberObligationController;
 use App\Http\Controllers\MemberPaymentSubmissionController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\StaffBalanceDefinitionController;
 use App\Http\Controllers\StaffCogsControlNumberRequestLinkController;
+use App\Http\Controllers\StaffCogsEligibilityController;
 use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
@@ -41,6 +43,9 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/obligations', [MemberObligationController::class, 'index'])
         ->name('member.obligations.index');
+
+    Route::get('/cogs-status', [MemberCogsStatusController::class, 'show'])
+        ->name('member.cogs-status.show');
 
     Route::post('/obligations/submissions', [MemberPaymentSubmissionController::class, 'store'])
         ->name('member.payment-submissions.store');
@@ -204,4 +209,15 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/pma/remittance-filings/{filing}/cogs-requests/{requestLink}', [StaffCogsControlNumberRequestLinkController::class, 'show'])
         ->name('staff.pma.remittance-filings.cogs-requests.show');
+
+    Route::get('/staff/cogs/eligibility', [StaffCogsEligibilityController::class, 'index'])
+        ->name('staff.cogs.eligibility.index');
+
+    Route::get('/staff/cogs/eligibility/members/{member}', [StaffCogsEligibilityController::class, 'show'])
+        ->whereNumber('member')
+        ->name('staff.cogs.eligibility.show');
+
+    Route::post('/staff/cogs/members/{member}/prc-verifications', [StaffCogsEligibilityController::class, 'storePrcVerification'])
+        ->whereNumber('member')
+        ->name('staff.cogs.members.prc-verifications.store');
 });

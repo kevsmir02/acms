@@ -23,6 +23,11 @@ class MemberPolicy
         return $user->member_id !== null && $user->member_id === $member->id;
     }
 
+    public function viewOwnCogsStatus(User $user, Member $member): bool
+    {
+        return $user->member_id !== null && $user->member_id === $member->id;
+    }
+
     public function submitOwnPaymentProof(User $user, Member $member): bool
     {
         return $user->member_id !== null && $user->member_id === $member->id;
