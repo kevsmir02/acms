@@ -47,6 +47,10 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_PMA_FILING_REVIEWER_EMAIL = 'staff.pma.reviewer@synthetic.acms.test';
 
+    public const string STAFF_PMA_RETURNED_CONTROLS_EMAIL = 'staff.pma.controls@synthetic.acms.test';
+
+    public const string STAFF_PMA_RETURNED_CONTROLS_VIEWER_EMAIL = 'staff.pma.controls.viewer@synthetic.acms.test';
+
     public const string STAFF_ELECTION_OPERATOR_EMAIL = 'staff.elections@synthetic.acms.test';
 
     public const string STAFF_ELECTION_OBSERVER_EMAIL = 'staff.elections.viewer@synthetic.acms.test';
@@ -306,6 +310,31 @@ class SyntheticFixtureSeeder
             );
             $pmaFilingReviewer->setConnection($connectionName);
             $pmaFilingReviewer->grantPermission(Permission::ViewPmaRemittanceFilings);
+
+            $pmaReturnedControlsRecorder = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_PMA_RETURNED_CONTROLS_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $pmaReturnedControlsRecorder->setConnection($connectionName);
+            $pmaReturnedControlsRecorder->grantPermission(Permission::ViewReturnedControlNumbers);
+            $pmaReturnedControlsRecorder->grantPermission(Permission::RecordReturnedControlNumbers);
+
+            $pmaReturnedControlsViewer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_PMA_RETURNED_CONTROLS_VIEWER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $pmaReturnedControlsViewer->setConnection($connectionName);
+            $pmaReturnedControlsViewer->grantPermission(Permission::ViewReturnedControlNumbers);
 
             $electionOperator = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_ELECTION_OPERATOR_EMAIL],

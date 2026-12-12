@@ -10,6 +10,7 @@ use App\Models\Member;
 use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
+use App\Support\Finance\RelatedTransferSummary;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyTotal;
 use Illuminate\Support\Collection;
@@ -65,6 +66,14 @@ class MemberObligationPresenter
      *         status: string,
      *         statusLabel: string,
      *         canReplace: bool,
+     *         canSubmitAdditionalTransfer: bool,
+     *         relatedTransfersSummary: array{
+     *             coveredObligationsTotal: string,
+     *             pendingAggregateAmount: string,
+     *             remainingResidualAmount: string,
+     *             pendingTransferCount: int,
+     *             aggregateVarianceState: string,
+     *         }|null,
      *         submittedByRole: string,
      *         submittedByRoleLabel: string,
      *         submittedByEmail: string|null,
@@ -295,10 +304,17 @@ class MemberObligationPresenter
             ];
         }
 
+        $activeObligationsById = $activeObligations->keyBy('id');
         $presentedSubmissions = [];
 
         foreach ($submissions as $submission) {
-            $row = self::submissionRow($submission, $selectableObligationIds, $includeAttemptHistory);
+            $row = self::submissionRow(
+                $submission,
+                $selectableObligationIds,
+                $activeObligationsById,
+                $submissions,
+                $includeAttemptHistory,
+            );
 
             if ($row !== null) {
                 $presentedSubmissions[] = $row;
@@ -434,11 +450,21 @@ class MemberObligationPresenter
 
     /**
      * @param  array<int, true>  $selectableObligationIds
+     * @param  Collection<int, Obligation>  $activeObligationsById
+     * @param  Collection<int, PaymentSubmission>  $allMemberSubmissions
      * @return array{
      *     submissionId: string,
      *     status: string,
      *     statusLabel: string,
      *     canReplace: bool,
+     *     canSubmitAdditionalTransfer: bool,
+     *     relatedTransfersSummary: array{
+     *         coveredObligationsTotal: string,
+     *         pendingAggregateAmount: string,
+     *         remainingResidualAmount: string,
+     *         pendingTransferCount: int,
+     *         aggregateVarianceState: string,
+     *     }|null,
      *     submittedByRole: string,
      *     submittedByRoleLabel: string,
      *     submittedByEmail: string|null,
@@ -490,6 +516,8 @@ class MemberObligationPresenter
     private static function submissionRow(
         PaymentSubmission $submission,
         array $selectableObligationIds,
+        Collection $activeObligationsById,
+        Collection $allMemberSubmissions,
         bool $includeAttemptHistory = false,
     ): ?array {
         $attempt = $submission->currentAttempt;
@@ -508,6 +536,12 @@ class MemberObligationPresenter
                 $hasPayableCoveredObligation = true;
             }
         }
+
+        $additionalTransferMeta = RelatedTransferSummary::forMemberSubmission(
+            $submission,
+            $activeObligationsById,
+            $allMemberSubmissions,
+        );
 
         $attempts = [];
 
@@ -548,6 +582,8 @@ class MemberObligationPresenter
                 && $attempt->is_current
                 && $attempt->decision === PaymentReviewDecision::Declined
                 && $hasPayableCoveredObligation,
+            'canSubmitAdditionalTransfer' => $additionalTransferMeta['canSubmitAdditionalTransfer'],
+            'relatedTransfersSummary' => $additionalTransferMeta['relatedTransfersSummary'],
             'submittedByRole' => $attempt->submitted_by_role->value,
             'submittedByRoleLabel' => $attempt->submitted_by_role->label(),
             'submittedByEmail' => $includeAttemptHistory ? $attempt->submittedBy?->email : null,

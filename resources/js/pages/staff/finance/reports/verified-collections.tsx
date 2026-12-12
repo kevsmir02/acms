@@ -71,7 +71,17 @@ function renderPaymentMetaCell(row: VerifiedCollectionRow, rowSpan?: number) {
             <div className="text-xs text-muted-foreground tabular-nums print:text-black">
                 {row.approvedAtManila}
             </div>
-            {row.paymentSubmissionId ? (
+            {row.transfers && row.transfers.length > 1 ? (
+                <div className="text-xs text-muted-foreground tabular-nums print:text-black">
+                    {row.transfers.length} transfers:{' '}
+                    {row.transfers
+                        .map(
+                            (transfer) =>
+                                `#${transfer.submissionId} (${formatCurrencyNbsp(transfer.transferAmount)}${transfer.transferDate ? ` · ${transfer.transferDate}` : ''})`,
+                        )
+                        .join(', ')}
+                </div>
+            ) : row.paymentSubmissionId ? (
                 <div className="text-xs text-muted-foreground tabular-nums print:text-black">
                     Submission #{row.paymentSubmissionId}
                 </div>

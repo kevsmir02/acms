@@ -8,6 +8,7 @@ import {
     FileCheck2,
     FilePlus2,
     FileText,
+    Hash,
     Loader2,
     Menu,
     PanelLeftClose,
@@ -55,6 +56,10 @@ import {
     create as createStaffPmaFiling,
     index as staffPmaFilingsIndex,
 } from '@/routes/staff/pma/remittance-filings';
+import {
+    create as createStaffReturnedControl,
+    index as staffReturnedControlsIndex,
+} from '@/routes/staff/pma/returned-controls';
 
 export type StaffWorkspaceWidth = 'focused' | 'standard' | 'wide';
 
@@ -370,6 +375,21 @@ export default function StaffWorkspaceLayout({
             href: createStaffPmaFiling.url(),
             active: currentPath === createStaffPmaFiling.url(),
             icon: FilePlus2,
+        });
+    }
+    if (account?.canViewReturnedControlNumbers) {
+        certificatesItems.push({
+            label: 'Returned Controls',
+            href: staffReturnedControlsIndex.url(),
+            active: currentPath.startsWith(staffReturnedControlsIndex.url()),
+            icon: ClipboardCheck,
+        });
+    } else if (account?.canRecordReturnedControlNumbers) {
+        certificatesItems.push({
+            label: 'Record Returned Control',
+            href: createStaffReturnedControl.url(),
+            active: currentPath === createStaffReturnedControl.url(),
+            icon: Hash,
         });
     }
 

@@ -103,4 +103,10 @@ class PaymentReviewAttempt extends Model
     {
         return $this->hasOne(ConfirmedPayment::class, 'payment_review_attempt_id');
     }
+
+    /** @return HasOne<ConfirmedPaymentTransfer, $this> */
+    public function confirmedPaymentTransfer(): HasOne
+    {
+        return $this->hasOne(ConfirmedPaymentTransfer::class, 'payment_review_attempt_id');
+    }
 }

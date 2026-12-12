@@ -149,6 +149,86 @@ class LegacyDiscrepancyDispositionWorkflowTest extends TestCase
         $this->assertSame(0, LegacyDiscrepancyDisposition::query()->count());
         $this->assertSame(LegacyDiscrepancyClassification::Unclassified, $discrepancy->fresh()?->classification);
         $this->assertSame(LegacyDiscrepancyDispositionStatus::Open, $discrepancy->fresh()?->disposition_status);
+
+        $excludedDefectResponse = $this->actingAs($reviewer)
+            ->from('/staff/migration/reconciliation/'.$batch->id)
+            ->post(
+                '/staff/migration/reconciliation/'.$batch->id.'/discrepancies/'.$discrepancy->id.'/dispositions',
+                [
+                    'classification' => LegacyDiscrepancyClassification::ConversionDefect->value,
+                    'disposition_status' => LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded->value,
+                    'rationale' => 'Attempting to exclude a conversion defect without fixing it.',
+                ],
+            );
+
+        $excludedDefectResponse
+            ->assertRedirect('/staff/migration/reconciliation/'.$batch->id)
+            ->assertSessionHasErrors('disposition_status');
+
+        $excludedError = (string) session('errors')->first('disposition_status');
+        $this->assertStringContainsString('conversion_defect', $excludedError);
+        $this->assertStringContainsString('explicitly_excluded', $excludedError);
+        $this->assertSame(0, LegacyDiscrepancyDisposition::query()->count());
+        $this->assertSame(LegacyDiscrepancyClassification::Unclassified, $discrepancy->fresh()?->classification);
+        $this->assertSame(LegacyDiscrepancyDispositionStatus::Open, $discrepancy->fresh()?->disposition_status);
+    }
+
+    public function test_records_explicitly_excluded_source_gap_disposition_without_mutating_staged_records_or_counting_as_converted(): void
+    {
+        $this->artisan('acms:stage-legacy-dataset', ['--synthetic' => true])
+            ->assertSuccessful();
+
+        $batch = LegacyImportBatch::query()->sole();
+        $discrepancy = LegacyReconciliationDiscrepancy::query()
+            ->where('batch_id', $batch->id)
+            ->where('legacy_source_collection', LegacySourceCollection::PaymentsArchive2024)
+            ->where('discrepancy_code', LegacyDiscrepancyCode::NegativeOrZeroArchiveAmount)
+            ->where('legacy_source_record_ref', '1004')
+            ->sole();
+
+        $stagedBefore = $discrepancy->stagedRecord;
+        $this->assertNotNull($stagedBefore);
+        $conversionStateBefore = $stagedBefore->conversion_state;
+
+        $reviewer = User::factory()->create(['email' => 'reviewer.exclude@synthetic.acms.test']);
+        $reviewer->grantPermission(Permission::ViewMigrationReconciliation);
+        $reviewer->grantPermission(Permission::RecordMigrationDispositions);
+
+        $this->actingAs($reviewer)
+            ->from('/staff/migration/reconciliation/'.$batch->id)
+            ->post(
+                '/staff/migration/reconciliation/'.$batch->id.'/discrepancies/'.$discrepancy->id.'/dispositions',
+                [
+                    'classification' => LegacyDiscrepancyClassification::SourceGap->value,
+                    'disposition_status' => LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded->value,
+                    'rationale' => 'Archived credit reversal row explicitly excluded from live operational conversion pending finance sign-off.',
+                    'external_authority_reference' => 'FIN-ARCHIVE-EXCL-01',
+                ],
+            )
+            ->assertRedirect('/staff/migration/reconciliation/'.$batch->id)
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded, $discrepancy->fresh()?->disposition_status);
+        $this->assertSame($conversionStateBefore, $stagedBefore->fresh()?->conversion_state);
+        $this->assertSame(0, $batch->fresh()?->converted_record_count);
+        $this->assertSame(0, Member::query()->count());
+        $this->assertSame(0, Obligation::query()->count());
+        $this->assertSame(0, ConfirmedPayment::query()->count());
+
+        $this->actingAs($reviewer)
+            ->get('/staff/migration/reconciliation/'.$batch->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('conversionCompleteness.isStageOnly', true)
+                ->where('conversionCompleteness.stagedCount', 35)
+                ->where('conversionCompleteness.operationalCount', 0)
+                ->where('conversionCompleteness.convertedCount', 0)
+                ->where('conversionCompleteness.dispositionOnlyNotConvertedCount', 1)
+                ->where('sourceInventory.totals.mappedCount', 0)
+                ->where('sourceInventory.totals.explicitlyExcludedCount', 1)
+                ->where('productionMigrationReadiness.discrepancySummary.explicitlyExcluded', 1)
+                ->where('productionMigrationReadiness.status', 'not_ready')
+            );
     }
 
     public function test_validates_required_rationale_explicit_classification_and_batch_ownership(): void

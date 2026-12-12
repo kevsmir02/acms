@@ -41,6 +41,8 @@ class HandleInertiaRequests extends Middleware
                     'canViewPmaRemittanceFilings' => $user->hasPermission(Permission::ViewPmaRemittanceFilings),
                     'canRecordPmaRemittanceFilings' => $user->hasPermission(Permission::RecordPmaRemittanceFilings),
                     'canLinkCogsControlNumberRequests' => $user->hasPermission(Permission::LinkCogsControlNumberRequests),
+                    'canViewReturnedControlNumbers' => $user->hasPermission(Permission::ViewReturnedControlNumbers),
+                    'canRecordReturnedControlNumbers' => $user->hasPermission(Permission::RecordReturnedControlNumbers),
                     'canViewElections' => $user->hasPermission(Permission::ViewElections),
                     'canManageElectionSetup' => $user->hasPermission(Permission::ManageElectionSetup),
                 ],

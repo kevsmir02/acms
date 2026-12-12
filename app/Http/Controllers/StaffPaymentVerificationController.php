@@ -194,6 +194,15 @@ class StaffPaymentVerificationController
             'confirmedPayment.approvedBy:id,email',
             'confirmedPayment.allocations.obligation.fiscalYear:id,label',
             'confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+            'confirmedPayment.transfers.paymentReviewAttempt:id,payment_submission_id,attempt_number,proof_storage_key,proof_file_missing,proof_mime_type,submitted_at,submitted_date_unknown,submitted_by_role',
+            'confirmedPayment.transfers.allocations.obligation.fiscalYear:id,label',
+            'confirmedPayment.transfers.allocations.obligation.balanceDefinition:id,title',
+            'confirmedPaymentTransfer.confirmedPayment.approvedBy:id,email',
+            'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.fiscalYear:id,label',
+            'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+            'confirmedPaymentTransfer.confirmedPayment.transfers.paymentReviewAttempt:id,payment_submission_id,attempt_number,proof_storage_key,proof_file_missing,proof_mime_type,submitted_at,submitted_date_unknown,submitted_by_role',
+            'confirmedPaymentTransfer.confirmedPayment.transfers.allocations.obligation.fiscalYear:id,label',
+            'confirmedPaymentTransfer.confirmedPayment.transfers.allocations.obligation.balanceDefinition:id,title',
         ]);
 
         $memberActiveObligations = Obligation::query()
@@ -210,7 +219,7 @@ class StaffPaymentVerificationController
 
         $memberSubmissions = PaymentSubmission::query()
             ->with([
-                'currentAttempt',
+                'currentAttempt.submittedBy:id,email',
                 'obligationLinks:id,payment_submission_id,obligation_id',
             ])
             ->where('member_id', $record->member_id)
@@ -247,6 +256,8 @@ class StaffPaymentVerificationController
 
         Gate::forUser($user)->authorize('confirm', $record);
 
+        $additionalTransfers = $request->additionalTransfers();
+
         try {
             $confirmPaymentSubmission->execute(
                 $user,
@@ -254,14 +265,23 @@ class StaffPaymentVerificationController
                 $request->paymentReviewAttemptId(),
                 $request->confirmedAllocations(),
                 $request->decisionNotes(),
+                $additionalTransfers,
             );
         } catch (StalePaymentReviewAttemptException $exception) {
             return $this->staleAttemptResponse($request, $exception);
         }
 
+        $transferCount = count($additionalTransfers) + 1;
+        $statusMessage = $transferCount > 1
+            ? sprintf(
+                'Aggregate payment settlement confirmed across %d transfers and allocations recorded.',
+                $transferCount,
+            )
+            : 'Payment submission confirmed and allocations recorded.';
+
         return redirect()
             ->route('staff.finance.verifications.show', $this->detailRouteParameters($record, $returnQuery))
-            ->with('status', 'Payment submission confirmed and allocations recorded.');
+            ->with('status', $statusMessage);
     }
 
     public function decline(

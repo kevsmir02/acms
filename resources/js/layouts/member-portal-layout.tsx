@@ -30,6 +30,10 @@ import {
     create as createStaffPmaFiling,
     index as staffPmaFilingsIndex,
 } from '@/routes/staff/pma/remittance-filings';
+import {
+    create as createStaffReturnedControl,
+    index as staffReturnedControlsIndex,
+} from '@/routes/staff/pma/returned-controls';
 import type { AuthAccount } from '@/types/global';
 
 export type MemberPortalWidth = 'focused' | 'standard' | 'wide';
@@ -103,6 +107,14 @@ export function resolveStaffWorkspaceHomeUrl(
 
     if (account.canRecordPmaRemittanceFilings) {
         return createStaffPmaFiling.url();
+    }
+
+    if (account.canViewReturnedControlNumbers) {
+        return staffReturnedControlsIndex.url();
+    }
+
+    if (account.canRecordReturnedControlNumbers) {
+        return createStaffReturnedControl.url();
     }
 
     if (account.canViewElections || account.canManageElectionSetup) {

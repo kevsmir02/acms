@@ -43,11 +43,13 @@ import { store as storeDisposition } from '@/routes/staff/migration/reconciliati
 import type { PaginationMeta } from '@/types/member';
 import type {
     LegacyBatchDetailMeta,
+    LegacyChronologySummaryReport,
     LegacyConversionCompletenessReport,
     LegacyDiscrepancyFilters,
     LegacyDiscrepancyRow,
     LegacyDispositionOption,
     LegacyProductionMigrationReadinessReport,
+    LegacySourceInventoryReport,
     LegacyStagingCompletenessReport,
 } from '@/types/migration';
 
@@ -55,6 +57,8 @@ interface ReconciliationShowPageProps {
     batch: LegacyBatchDetailMeta;
     stagingCompleteness: LegacyStagingCompletenessReport;
     conversionCompleteness: LegacyConversionCompletenessReport;
+    sourceInventory: LegacySourceInventoryReport;
+    chronologySummary: LegacyChronologySummaryReport;
     productionMigrationReadiness: LegacyProductionMigrationReadinessReport;
     discrepancies: LegacyDiscrepancyRow[];
     pagination: PaginationMeta;
@@ -89,10 +93,43 @@ function formatStatusLabel(value: string): string {
             return 'Accepted source gap';
         case 'requires_external_adjudication':
             return 'Requires external adjudication';
+        case 'explicitly_excluded':
+            return 'Explicitly excluded';
         case 'resolved':
             return 'Resolved';
         default:
             return 'Open';
+    }
+}
+
+function formatInventoryCoverageLabel(value: string): string {
+    switch (value) {
+        case 'missing_from_source':
+            return 'Missing from source';
+        case 'incomplete_staging':
+            return 'Incomplete staging';
+        case 'staged_unconverted':
+            return 'Staged (unconverted)';
+        case 'partially_mapped':
+            return 'Partially mapped';
+        case 'fully_mapped':
+            return 'Mapped to operational';
+        default:
+            return value;
+    }
+}
+
+function inventoryCoverageRole(value: string): StatusRole {
+    switch (value) {
+        case 'missing_from_source':
+        case 'incomplete_staging':
+            return 'danger';
+        case 'partially_mapped':
+            return 'warning';
+        case 'fully_mapped':
+            return 'information';
+        default:
+            return 'neutral';
     }
 }
 
@@ -136,6 +173,8 @@ function dispositionStatusRole(value: string): StatusRole {
         case 'resolved':
             return 'success';
         case 'accepted_source_gap':
+            return 'information';
+        case 'explicitly_excluded':
             return 'information';
         case 'requires_external_adjudication':
             return 'warning';
@@ -703,6 +742,8 @@ export default function StaffLegacyReconciliationShowPage({
     batch,
     stagingCompleteness,
     conversionCompleteness,
+    sourceInventory,
+    chronologySummary,
     productionMigrationReadiness,
     discrepancies,
     pagination,
@@ -801,6 +842,12 @@ export default function StaffLegacyReconciliationShowPage({
                     </Button>
                     <Button asChild variant="outline" size="sm">
                         <a href="#stage-2-heading">Stage 2: Conversion</a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <a href="#inventory-heading">Source Inventory</a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <a href="#chronology-heading">Chronology</a>
                     </Button>
                     <Button asChild variant="outline" size="sm">
                         <a href="#stage-3-heading">Stage 3: Readiness</a>
@@ -1242,13 +1289,20 @@ export default function StaffLegacyReconciliationShowPage({
                                 </span>
                                 ,{' '}
                                 <span className="font-mono" translate="no">
+                                    payment_submissions
+                                </span>
+                                ,{' '}
+                                <span className="font-mono" translate="no">
                                     confirmed_payments
                                 </span>
                                 ) via{' '}
                                 <span className="font-mono" translate="no">
                                     legacy_source_*
                                 </span>{' '}
-                                provenance triples.
+                                provenance triples. Staged, resolved, and
+                                operational counts are tracked separately; a
+                                disposition alone never counts as a converted
+                                target.
                             </CardDescription>
                         </div>
                         <StatusBadge
@@ -1284,30 +1338,42 @@ export default function StaffLegacyReconciliationShowPage({
                             </AlertDescription>
                         </Alert>
 
-                        <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
-                                    Converted rows
+                                    Staged rows
                                 </p>
                                 <p className="text-xl font-semibold tabular-nums">
-                                    {conversionCompleteness.convertedCount}
+                                    {conversionCompleteness.stagedCount}
                                 </p>
-                                <p className="text-xs text-muted-foreground tabular-nums">
-                                    {formatCurrencyNbsp(
-                                        conversionCompleteness.convertedAmount,
-                                    )}
+                                <p className="text-xs text-muted-foreground">
+                                    Isolated in staging tables
                                 </p>
                             </div>
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
-                                    Unconverted rows
+                                    Resolved (triage)
                                 </p>
                                 <p className="text-xl font-semibold tabular-nums">
-                                    {conversionCompleteness.unconvertedCount}
+                                    {conversionCompleteness.resolvedCount}
+                                </p>
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    Disposition-only (not converted):{' '}
+                                    {
+                                        conversionCompleteness.dispositionOnlyNotConvertedCount
+                                    }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Operational (converted)
+                                </p>
+                                <p className="text-xl font-semibold tabular-nums">
+                                    {conversionCompleteness.operationalCount}
                                 </p>
                                 <p className="text-xs text-muted-foreground tabular-nums">
                                     {formatCurrencyNbsp(
-                                        conversionCompleteness.unconvertedAmount,
+                                        conversionCompleteness.convertedAmount,
                                     )}
                                 </p>
                             </div>
@@ -1404,6 +1470,27 @@ export default function StaffLegacyReconciliationShowPage({
                                             className="font-mono text-xs"
                                             translate="no"
                                         >
+                                            payment_submissions
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .paymentSubmissionsCount
+                                            }
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            N/A
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
                                             confirmed_payments
                                         </TableCell>
                                         <TableCell
@@ -1427,6 +1514,488 @@ export default function StaffLegacyReconciliationShowPage({
                                             )}
                                         </TableCell>
                                     </TableRow>
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            </section>
+
+            <section
+                aria-labelledby="inventory-heading"
+                className="space-y-4"
+                data-testid="source-inventory-reconciliation"
+            >
+                <Card>
+                    <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <CardTitle
+                                id="inventory-heading"
+                                className="scroll-mt-6 text-lg"
+                            >
+                                Source Collection Inventory Reconciliation
+                            </CardTitle>
+                            <CardDescription>
+                                Reconciles all{' '}
+                                {sourceInventory.expectedCollectionCount} legacy
+                                source collections against mapped operational
+                                rows, unresolved items, preserved records,
+                                missing source rows, and explicitly excluded
+                                records. Dispositions alone never count as
+                                converted operational targets.
+                            </CardDescription>
+                        </div>
+                        <StatusBadge
+                            role={
+                                sourceInventory.missingCollections.length > 0 ||
+                                sourceInventory.totals.missingCount > 0
+                                    ? 'warning'
+                                    : 'information'
+                            }
+                        >
+                            {sourceInventory.presentCollectionCount} /{' '}
+                            {sourceInventory.expectedCollectionCount}{' '}
+                            collections present
+                        </StatusBadge>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Staged
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.stagedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Resolved
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.resolvedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Operational
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.operationalCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Mapped
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.mappedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Unresolved
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.unresolvedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Preserved
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.preservedCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Missing
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {sourceInventory.totals.missingCount}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Explicitly excluded
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {
+                                        sourceInventory.totals
+                                            .explicitlyExcludedCount
+                                    }
+                                </p>
+                            </div>
+                        </div>
+
+                        {sourceInventory.missingCollections.length > 0 ? (
+                            <Alert role="note">
+                                <AlertTitle>
+                                    Missing source collections in batch
+                                </AlertTitle>
+                                <AlertDescription>
+                                    No source or staged rows were present for:{' '}
+                                    <span
+                                        className="font-mono text-xs"
+                                        translate="no"
+                                    >
+                                        {sourceInventory.missingCollections.join(
+                                            ', ',
+                                        )}
+                                    </span>
+                                    .
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
+
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                            Identity candidates staged:{' '}
+                            {sourceInventory.identityCandidates.totalCount}{' '}
+                            (Unresolved:{' '}
+                            {sourceInventory.identityCandidates.unresolvedCount}{' '}
+                            · Linked to member:{' '}
+                            {sourceInventory.identityCandidates.resolvedCount})
+                        </p>
+
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">
+                                            Collection
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Coverage
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Source
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Staged
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Resolved
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Operational (Mapped)
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Unresolved
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Preserved
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Missing
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Excluded
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {sourceInventory.collections.map((row) => (
+                                        <TableRow key={row.collection}>
+                                            <TableCell>
+                                                <span
+                                                    className="block font-mono text-xs font-medium"
+                                                    translate="no"
+                                                >
+                                                    {row.collection}
+                                                </span>
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {row.label}
+                                                </span>
+                                            </TableCell>
+                                            <TableCell>
+                                                <StatusBadge
+                                                    role={inventoryCoverageRole(
+                                                        row.coverageStatus,
+                                                    )}
+                                                >
+                                                    {formatInventoryCoverageLabel(
+                                                        row.coverageStatus,
+                                                    )}
+                                                </StatusBadge>
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.sourceCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.stagedCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.resolvedCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.operationalCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.unresolvedCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.preservedCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className={`text-right tabular-nums ${
+                                                    row.missingCount > 0
+                                                        ? 'font-semibold text-destructive'
+                                                        : ''
+                                                }`}
+                                            >
+                                                {row.missingCount}
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right tabular-nums"
+                                            >
+                                                {row.explicitlyExcludedCount}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            </section>
+
+            <section
+                aria-labelledby="chronology-heading"
+                className="space-y-4"
+                data-testid="chronology-evidence-readiness"
+            >
+                <Card>
+                    <CardHeader className="gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <CardTitle
+                                id="chronology-heading"
+                                className="scroll-mt-6 text-lg"
+                            >
+                                Chronology Evidence Readiness (Current, Archive
+                                &amp; Balance)
+                            </CardTitle>
+                            <CardDescription>
+                                {chronologySummary.policyNotice}
+                            </CardDescription>
+                        </div>
+                        <StatusBadge role="information">
+                            Fabricated months:{' '}
+                            {chronologySummary.fabricatedMonthsCount}
+                        </StatusBadge>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Rows with missing chronology
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {
+                                        chronologySummary.totals
+                                            .rowsWithMissingChronologyCount
+                                    }{' '}
+                                    /{' '}
+                                    {
+                                        chronologySummary.totals
+                                            .inspectedRowsCount
+                                    }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Payment-only dates (no submission)
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {
+                                        chronologySummary.totals
+                                            .submissionPaymentOnlyCount
+                                    }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Staff-date-only (no submission)
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {
+                                        chronologySummary.totals
+                                            .submissionStaffDateOnlyCount
+                                    }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Fabricated months
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {chronologySummary.fabricatedMonthsCount}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">
+                                            Collection
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Rows
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Transfer date
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Submission timestamp
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Approval timestamp
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Assignment timestamp
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Coverage evidence
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {chronologySummary.collections.map(
+                                        (row) => (
+                                            <TableRow key={row.collection}>
+                                                <TableCell>
+                                                    <span
+                                                        className="block font-mono text-xs font-medium"
+                                                        translate="no"
+                                                    >
+                                                        {row.collection}
+                                                    </span>
+                                                    <span className="block text-xs text-muted-foreground">
+                                                        {row.label}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell
+                                                    data-numeric="true"
+                                                    className="text-right tabular-nums"
+                                                >
+                                                    {row.inspectedRowsCount}
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    Present:{' '}
+                                                    {row.transferPresentCount} ·
+                                                    Missing:{' '}
+                                                    {row.transferMissingCount} ·
+                                                    Sentinel:{' '}
+                                                    {row.transferSentinelCount}
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    <span className="block">
+                                                        Present:{' '}
+                                                        {
+                                                            row.submissionPresentCount
+                                                        }{' '}
+                                                        · Missing:{' '}
+                                                        {
+                                                            row.submissionMissingCount
+                                                        }{' '}
+                                                        · Sentinel:{' '}
+                                                        {
+                                                            row.submissionSentinelCount
+                                                        }
+                                                    </span>
+                                                    <span className="block text-muted-foreground">
+                                                        Payment-only:{' '}
+                                                        {
+                                                            row.submissionPaymentOnlyCount
+                                                        }{' '}
+                                                        · Staff-only:{' '}
+                                                        {
+                                                            row.submissionStaffDateOnlyCount
+                                                        }
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    Present:{' '}
+                                                    {row.approvalPresentCount} ·
+                                                    Missing:{' '}
+                                                    {row.approvalMissingCount} ·
+                                                    Sentinel:{' '}
+                                                    {row.approvalSentinelCount}
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    Present:{' '}
+                                                    {row.assignmentPresentCount}{' '}
+                                                    · Missing:{' '}
+                                                    {row.assignmentMissingCount}{' '}
+                                                    · Sentinel:{' '}
+                                                    {
+                                                        row.assignmentSentinelCount
+                                                    }
+                                                </TableCell>
+                                                <TableCell className="text-xs tabular-nums">
+                                                    Present:{' '}
+                                                    {row.coveragePresentCount} ·
+                                                    Ambiguous:{' '}
+                                                    {
+                                                        row.coverageAmbiguousBoundaryCount
+                                                    }{' '}
+                                                    · Missing:{' '}
+                                                    {row.coverageMissingCount}
+                                                </TableCell>
+                                            </TableRow>
+                                        ),
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>
@@ -1533,6 +2102,14 @@ export default function StaffLegacyReconciliationShowPage({
                                     {
                                         discrepancySummary.requiresExternalAdjudication
                                     }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Explicitly excluded
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.explicitlyExcluded}
                                 </p>
                             </div>
                             <div className="rounded-md border p-3">

@@ -7,6 +7,8 @@ use App\Enums\ObligationStatus;
 use App\Enums\PaymentReviewDecision;
 use App\Enums\PaymentSubmissionStatus;
 use App\Enums\PaymentSubmitterRole;
+use App\Models\ConfirmedPayment;
+use App\Models\ConfirmedPaymentTransfer;
 use App\Models\Member;
 use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
@@ -16,6 +18,7 @@ use App\Models\User;
 use App\Support\Finance\PaymentProofStorage;
 use App\Support\Finance\StoredPaymentProof;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyTotal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +43,7 @@ class SubmitPaymentProof
         ?CarbonImmutable $transferDate,
         array $obligationIds,
         UploadedFile $proofFile,
+        ?int $additionalTransferForSubmissionId = null,
     ): PaymentSubmission {
         if (! $submittedAmount->isPositive()) {
             throw ValidationException::withMessages([
@@ -71,6 +75,7 @@ class SubmitPaymentProof
                 $transferDate,
                 $targetIds,
                 $validatedProof,
+                $additionalTransferForSubmissionId,
                 &$storedProof,
             ): PaymentSubmission {
                 $lockedObligations = Obligation::query()
@@ -91,6 +96,9 @@ class SubmitPaymentProof
                 ]);
 
                 $claimedSnapshot = [];
+                $hasAnyAwaitingReview = false;
+                /** @var list<Money> $owedAmounts */
+                $owedAmounts = [];
 
                 foreach ($lockedObligations as $obligation) {
                     if ($obligation->member_id !== $member->id) {
@@ -120,10 +128,10 @@ class SubmitPaymentProof
                     }
 
                     if ($settlementStatus->hasActiveAwaitingReviewSubmissions) {
-                        throw ValidationException::withMessages([
-                            'obligation_ids' => 'One or more selected obligations already have an active payment submission awaiting review.',
-                        ]);
+                        $hasAnyAwaitingReview = true;
                     }
+
+                    $owedAmounts[] = $obligation->amount_owed;
 
                     $balanceDefinition = $obligation->balanceDefinition;
                     $title = $obligation->original_schedule_snapshot['name']
@@ -142,6 +150,96 @@ class SubmitPaymentProof
                         'coveredPeriodLabel' => $obligation->covered_period_label,
                         'amountOwed' => $obligation->amount_owed->toDecimalString(),
                     ];
+                }
+
+                if ($this->proofMatchesConfirmedTransfer($member->id, $validatedProof->sha256)) {
+                    throw ValidationException::withMessages([
+                        'proof_file' => 'This payment proof file matches a previously confirmed payment transfer and cannot be reused.',
+                    ]);
+                }
+
+                if ($hasAnyAwaitingReview || $additionalTransferForSubmissionId !== null) {
+                    $activeSubmissions = PaymentSubmission::query()
+                        ->with([
+                            'currentAttempt',
+                            'obligationLinks:id,payment_submission_id,obligation_id',
+                        ])
+                        ->where('status', PaymentSubmissionStatus::AwaitingReview->value)
+                        ->whereHas('obligationLinks', static function ($query) use ($targetIds): void {
+                            $query->whereIn('obligation_id', $targetIds);
+                        })
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get();
+
+                    if ($activeSubmissions->isEmpty()) {
+                        throw ValidationException::withMessages([
+                            'obligation_ids' => 'Additional transfer proofs can only be linked to an active awaiting-review submission covering the exact same obligation(s).',
+                        ]);
+                    }
+
+                    if (
+                        $additionalTransferForSubmissionId !== null
+                        && ! $activeSubmissions->contains('id', $additionalTransferForSubmissionId)
+                    ) {
+                        throw ValidationException::withMessages([
+                            'obligation_ids' => 'Additional transfer proofs can only be linked to an active awaiting-review submission covering the exact same obligation(s).',
+                        ]);
+                    }
+
+                    /** @var list<Money> $pendingAmounts */
+                    $pendingAmounts = [];
+
+                    foreach ($activeSubmissions as $activeSubmission) {
+                        if ($activeSubmission->member_id !== $member->id) {
+                            throw ValidationException::withMessages([
+                                'obligation_ids' => 'One or more selected obligations already have an active payment submission awaiting review.',
+                            ]);
+                        }
+
+                        $activeObligationIds = $activeSubmission->obligationLinks
+                            ->pluck('obligation_id')
+                            ->map(static fn (mixed $id): int => (int) $id)
+                            ->all();
+                        sort($activeObligationIds, SORT_NUMERIC);
+
+                        if ($activeObligationIds !== $targetIds) {
+                            throw ValidationException::withMessages([
+                                'obligation_ids' => 'One or more selected obligations already have an active payment submission awaiting review.',
+                            ]);
+                        }
+
+                        $activeAttempt = $activeSubmission->currentAttempt;
+                        $activeAmount = $activeAttempt instanceof PaymentReviewAttempt
+                            ? $activeAttempt->submitted_amount
+                            : $activeSubmission->submitted_amount;
+
+                        $pendingAmounts[] = $activeAmount;
+                    }
+
+                    $totalOwed = MoneyTotal::sum($owedAmounts);
+                    $pendingAggregateTotal = MoneyTotal::sum($pendingAmounts);
+                    $remainingResidual = $totalOwed->subtract($pendingAggregateTotal);
+
+                    if (! $remainingResidual->isPositive()) {
+                        throw ValidationException::withMessages([
+                            'obligation_ids' => 'One or more selected obligations already have an active payment submission awaiting review.',
+                        ]);
+                    }
+
+                    foreach ($activeSubmissions as $activeSubmission) {
+                        $activeAttempt = $activeSubmission->currentAttempt;
+
+                        if (
+                            $activeAttempt instanceof PaymentReviewAttempt
+                            && $activeAttempt->proof_sha256 !== null
+                            && hash_equals($activeAttempt->proof_sha256, $validatedProof->sha256)
+                        ) {
+                            throw ValidationException::withMessages([
+                                'proof_file' => 'This payment proof file matches an existing submission for the same obligation(s). Upload the separate transfer receipt for the additional transfer instead.',
+                            ]);
+                        }
+                    }
                 }
 
                 $storedProof = $this->proofStorage->store($validatedProof);
@@ -195,5 +293,24 @@ class SubmitPaymentProof
 
             throw $exception;
         }
+    }
+
+    private function proofMatchesConfirmedTransfer(int $memberId, string $proofSha256): bool
+    {
+        $matchesTransfer = ConfirmedPaymentTransfer::query()
+            ->join('confirmed_payments', 'confirmed_payments.id', '=', 'confirmed_payment_transfers.confirmed_payment_id')
+            ->where('confirmed_payments.member_id', $memberId)
+            ->where('confirmed_payment_transfers.proof_sha256', $proofSha256)
+            ->exists();
+
+        if ($matchesTransfer) {
+            return true;
+        }
+
+        return ConfirmedPayment::query()
+            ->join('payment_review_attempts', 'payment_review_attempts.id', '=', 'confirmed_payments.payment_review_attempt_id')
+            ->where('confirmed_payments.member_id', $memberId)
+            ->where('payment_review_attempts.proof_sha256', $proofSha256)
+            ->exists();
     }
 }
