@@ -23,6 +23,7 @@ import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatCurrencyNbsp, formatDateOnly } from '@/lib/format';
 import { focusFirstError } from '@/lib/form-errors';
 import { sumMoneyStrings } from '@/lib/money';
+import { show as showMemberCogsEligibility } from '@/routes/staff/cogs/eligibility';
 import { index as assessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
 import {
@@ -81,6 +82,8 @@ export default function StaffMemberDetailPage({
         auth.account?.canSubmitPaymentsOnBehalf ?? false;
     const canManageFinanceAssessments =
         auth.account?.canManageFinanceAssessments ?? false;
+    const canViewCogsEligibility =
+        auth.account?.canViewCogsEligibility ?? false;
 
     const accountFormRef = useRef<HTMLFormElement | null>(null);
 
@@ -171,6 +174,16 @@ export default function StaffMemberDetailPage({
                         <Button asChild variant="outline" size="sm">
                             <Link href={assessmentsShortcutUrl}>
                                 Assessments &amp; Balances
+                            </Link>
+                        </Button>
+                    ) : null}
+
+                    {canViewCogsEligibility ? (
+                        <Button asChild variant="outline" size="sm">
+                            <Link
+                                href={showMemberCogsEligibility.url(member.id)}
+                            >
+                                COGS Eligibility
                             </Link>
                         </Button>
                     ) : null}

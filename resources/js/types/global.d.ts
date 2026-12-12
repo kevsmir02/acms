@@ -20,6 +20,8 @@ export interface AuthAccount {
     canLinkCogsControlNumberRequests: boolean;
     canViewReturnedControlNumbers: boolean;
     canRecordReturnedControlNumbers: boolean;
+    canViewCogsEligibility: boolean;
+    canVerifyPrcLicenceEvidence: boolean;
 }
 
 declare module '@inertiajs/core' {

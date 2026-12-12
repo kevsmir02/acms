@@ -292,6 +292,26 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertFalse($pmaFilingReviewer->hasPermission(Permission::ViewFinancialReports));
         $this->assertNull($pmaFilingReviewer->member_id);
 
+        $cogsEligibilityViewer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_COGS_ELIGIBILITY_VIEWER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($cogsEligibilityViewer->isActivated());
+        $this->assertTrue($cogsEligibilityViewer->hasPermission(Permission::ViewCogsEligibility));
+        $this->assertFalse($cogsEligibilityViewer->hasPermission(Permission::VerifyPrcLicenceEvidence));
+        $this->assertFalse($cogsEligibilityViewer->hasPermission(Permission::BrowseRoster));
+        $this->assertNull($cogsEligibilityViewer->member_id);
+
+        $cogsPrcVerifier = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_COGS_PRC_VERIFIER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($cogsPrcVerifier->isActivated());
+        $this->assertTrue($cogsPrcVerifier->hasPermission(Permission::ViewCogsEligibility));
+        $this->assertTrue($cogsPrcVerifier->hasPermission(Permission::VerifyPrcLicenceEvidence));
+        $this->assertFalse($cogsPrcVerifier->hasPermission(Permission::BrowseRoster));
+        $this->assertNull($cogsPrcVerifier->member_id);
+
         $outsider = User::query()
             ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
             ->firstOrFail();
@@ -307,7 +327,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(15, User::query()->count());
+        $this->assertSame(19, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -342,7 +362,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(15, User::on('pgsql')->count());
+            $this->assertSame(19, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());

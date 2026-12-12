@@ -15,6 +15,7 @@ import {
     PanelLeftOpen,
     Receipt,
     Settings2,
+    ShieldCheck,
     Tags,
     User,
     UserPlus,
@@ -33,9 +34,11 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { logout } from '@/routes';
+import { show as showMemberCogsStatus } from '@/routes/member/cogs-status';
 import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
+import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/balance-definitions';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
@@ -113,6 +116,9 @@ function SidebarNavContent({
     const isProfileActive = currentPath === showProfile.url();
     const isObligationsActive = currentPath.startsWith(
         memberObligationsIndex.url(),
+    );
+    const isCogsStatusActive = currentPath.startsWith(
+        showMemberCogsStatus.url(),
     );
 
     return (
@@ -251,6 +257,32 @@ function SidebarNavContent({
                                 My Obligations
                             </span>
                         </Link>
+                        <Link
+                            href={showMemberCogsStatus.url()}
+                            aria-current={
+                                isCogsStatusActive ? 'page' : undefined
+                            }
+                            aria-label="COGS Status"
+                            title={collapsed ? 'COGS Status' : undefined}
+                            onClick={onNavigate}
+                            className={`flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9 ${
+                                collapsed ? 'justify-center px-2' : ''
+                            } ${
+                                isCogsStatusActive
+                                    ? 'bg-accent text-accent-foreground'
+                                    : 'text-foreground/85 hover:bg-muted hover:text-foreground'
+                            }`}
+                        >
+                            <ShieldCheck
+                                className="size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span
+                                className={collapsed ? 'sr-only' : 'truncate'}
+                            >
+                                COGS Status
+                            </span>
+                        </Link>
                     </nav>
                 </div>
             ) : null}
@@ -361,6 +393,14 @@ export default function StaffWorkspaceLayout({
     }
 
     const certificatesItems: SidebarNavItem[] = [];
+    if (account?.canViewCogsEligibility) {
+        certificatesItems.push({
+            label: 'COGS Eligibility',
+            href: staffCogsEligibilityIndex.url(),
+            active: currentPath.startsWith(staffCogsEligibilityIndex.url()),
+            icon: ShieldCheck,
+        });
+    }
     if (account?.canViewPmaRemittanceFilings) {
         certificatesItems.push({
             label: 'PMA Filings',

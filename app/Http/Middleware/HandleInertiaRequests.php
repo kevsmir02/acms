@@ -43,6 +43,8 @@ class HandleInertiaRequests extends Middleware
                     'canLinkCogsControlNumberRequests' => $user->hasPermission(Permission::LinkCogsControlNumberRequests),
                     'canViewReturnedControlNumbers' => $user->hasPermission(Permission::ViewReturnedControlNumbers),
                     'canRecordReturnedControlNumbers' => $user->hasPermission(Permission::RecordReturnedControlNumbers),
+                    'canViewCogsEligibility' => $user->hasPermission(Permission::ViewCogsEligibility),
+                    'canVerifyPrcLicenceEvidence' => $user->hasPermission(Permission::VerifyPrcLicenceEvidence),
                 ],
             ],
             'flash' => [
