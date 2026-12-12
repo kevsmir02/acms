@@ -108,19 +108,43 @@ class StaffLegacyReconciliationController
             $discrepanciesQuery->where('disposition_status', $statusFilter);
         }
 
-        $discrepancies = $discrepanciesQuery
+        $paginator = $discrepanciesQuery
             ->orderBy('legacy_source_collection')
             ->orderBy('discrepancy_code')
             ->orderBy('legacy_source_record_ref')
             ->orderBy('id')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
+
+        $links = array_values(
+            $paginator->linkCollection()
+                ->map(static fn (array $link): array => [
+                    'url' => is_string($link['url'] ?? null) ? $link['url'] : null,
+                    'label' => is_string($link['label'] ?? null) ? $link['label'] : '',
+                    'active' => (bool) ($link['active'] ?? false),
+                ])
+                ->all(),
+        );
+
+        $pagination = [
+            'currentPage' => $paginator->currentPage(),
+            'lastPage' => $paginator->lastPage(),
+            'perPage' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
+            'prevPageUrl' => $paginator->previousPageUrl(),
+            'nextPageUrl' => $paginator->nextPageUrl(),
+            'links' => $links,
+        ];
 
         return Inertia::render(
             'staff/migration/reconciliation/show',
             LegacyReconciliationPresenter::batchDetailPage(
                 batch: $batchRecord,
                 reportBuilder: $reportBuilder,
-                discrepancies: $discrepancies,
+                discrepancies: $paginator->getCollection(),
+                pagination: $pagination,
                 filters: [
                     'collection' => $collectionFilter,
                     'code' => $codeFilter,
@@ -159,7 +183,7 @@ class StaffLegacyReconciliationController
         );
 
         return redirect()
-            ->route('staff.migration.reconciliation.show', ['batch' => $batchRecord->id])
+            ->back(fallback: route('staff.migration.reconciliation.show', ['batch' => $batchRecord->id]))
             ->with('status', 'Discrepancy disposition recorded in audit history.');
     }
 

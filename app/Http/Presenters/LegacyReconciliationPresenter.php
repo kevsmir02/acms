@@ -65,6 +65,17 @@ class LegacyReconciliationPresenter
 
     /**
      * @param  Collection<int, LegacyReconciliationDiscrepancy>  $discrepancies
+     * @param  array{
+     *     currentPage: int,
+     *     lastPage: int,
+     *     perPage: int,
+     *     total: int,
+     *     from: int|null,
+     *     to: int|null,
+     *     prevPageUrl: string|null,
+     *     nextPageUrl: string|null,
+     *     links: list<array{url: string|null, label: string, active: bool}>,
+     * }  $pagination
      * @param  array{collection: string, code: string, classification: string, status: string}  $filters
      * @return array<string, mixed>
      */
@@ -72,6 +83,7 @@ class LegacyReconciliationPresenter
         LegacyImportBatch $batch,
         LegacyReconciliationReportBuilder $reportBuilder,
         Collection $discrepancies,
+        array $pagination,
         array $filters,
         bool $canRecordDispositions,
     ): array {
@@ -95,6 +107,7 @@ class LegacyReconciliationPresenter
                 ->map(static fn (LegacyReconciliationDiscrepancy $discrepancy): array => self::discrepancyRow($discrepancy))
                 ->values()
                 ->all(),
+            'pagination' => $pagination,
             'filters' => $filters,
             'filterOptions' => [
                 'collections' => LegacySourceCollection::values(),
@@ -130,7 +143,7 @@ class LegacyReconciliationPresenter
                     ],
                     [
                         'value' => LegacyDiscrepancyDispositionStatus::RequiresExternalAdjudication->value,
-                        'label' => 'Requires external adjudication (Q27)',
+                        'label' => 'Requires external adjudication',
                     ],
                     [
                         'value' => LegacyDiscrepancyDispositionStatus::Resolved->value,

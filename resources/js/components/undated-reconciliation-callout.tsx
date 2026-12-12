@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { formatPhpCurrency } from '@/lib/money';
+import { formatCurrencyNbsp } from '@/lib/format';
 import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migration/reconciliation';
 import type { UndatedRecordsReconciliation } from '@/types/finance';
 
@@ -25,12 +25,12 @@ export default function UndatedReconciliationCallout({
             role="region"
             aria-label="Undated Historical Records Reconciliation Callout"
             data-print-avoid-break=""
-            className="border-amber-500/60 bg-amber-50/70 text-foreground dark:border-amber-400/50 dark:bg-amber-950/40 print:border-black print:bg-white"
+            className="border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] print:border-black print:bg-white print:text-black"
         >
-            <AlertTitle className="font-semibold">
+            <AlertTitle className="font-semibold text-[var(--status-warning-text)] print:text-black">
                 Undated Historical Records Reconciliation Callout
             </AlertTitle>
-            <AlertDescription className="space-y-1.5 text-foreground">
+            <AlertDescription className="space-y-1.5 text-foreground print:text-black">
                 <p>{reconciliation.summaryMessage}</p>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 pt-1 text-xs font-medium">
                     <span>
@@ -42,23 +42,30 @@ export default function UndatedReconciliationCallout({
                     <span>
                         Excluded monetary total:{' '}
                         <strong className="tabular-nums">
-                            {formatPhpCurrency(reconciliation.monetaryTotal)}
+                            {formatCurrencyNbsp(reconciliation.monetaryTotal)}
                         </strong>
                     </span>
                     <span>
                         Missing date basis:{' '}
-                        <strong>{reconciliation.dateFieldLabel}</strong> (no
-                        dates fabricated)
+                        <strong translate="no">
+                            {reconciliation.dateFieldLabel}
+                        </strong>{' '}
+                        (no dates fabricated)
                     </span>
                 </div>
                 <p className="pt-1 text-xs">
                     {canViewMigrationReconciliation ? (
-                        <Link
-                            href={staffMigrationReconciliationIndex.url()}
-                            className="font-medium underline underline-offset-4 print:no-underline"
-                        >
-                            Open Legacy Migration Reconciliation
-                        </Link>
+                        <>
+                            <Link
+                                href={staffMigrationReconciliationIndex.url()}
+                                className="font-medium underline underline-offset-4 print:hidden"
+                            >
+                                Open Legacy Migration Reconciliation
+                            </Link>
+                            <span className="hidden print:inline">
+                                Reference: Legacy Migration Reconciliation
+                            </span>
+                        </>
                     ) : (
                         <span>
                             Reference: Legacy Migration Reconciliation (requires

@@ -1,6 +1,8 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
-import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { PaginationBar } from '@/components/pagination-bar';
+import { StatusBadge, type StatusRole } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +13,14 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -24,10 +34,13 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import AppLayout from '@/layouts/app-layout';
-import { formatPhpCurrency } from '@/lib/money';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { formatCurrencyNbsp, formatManilaDateTime } from '@/lib/format';
+import { focusFirstError } from '@/lib/form-errors';
 import { index, show } from '@/routes/staff/migration/reconciliation';
 import { store as storeDisposition } from '@/routes/staff/migration/reconciliation/dispositions';
+import type { PaginationMeta } from '@/types/member';
 import type {
     LegacyBatchDetailMeta,
     LegacyConversionCompletenessReport,
@@ -44,6 +57,7 @@ interface ReconciliationShowPageProps {
     conversionCompleteness: LegacyConversionCompletenessReport;
     productionMigrationReadiness: LegacyProductionMigrationReadinessReport;
     discrepancies: LegacyDiscrepancyRow[];
+    pagination: PaginationMeta;
     filters: LegacyDiscrepancyFilters;
     filterOptions: {
         collections: string[];
@@ -82,58 +96,395 @@ function formatStatusLabel(value: string): string {
     }
 }
 
-interface DiscrepancyCardProps {
-    batchId: string;
-    discrepancy: LegacyDiscrepancyRow;
-    dispositionOptions: ReconciliationShowPageProps['dispositionOptions'];
-    canRecordDispositions: boolean;
+function formatKeyLabel(key: string): string {
+    return key
+        .split('_')
+        .filter((part) => part !== '')
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ');
 }
 
-function DiscrepancyCard({
+function formatDiagnosticValue(value: unknown): string {
+    if (value === null || value === undefined || value === '') {
+        return 'None';
+    }
+
+    if (typeof value === 'boolean') {
+        return value ? 'Yes' : 'No';
+    }
+
+    if (typeof value === 'string' || typeof value === 'number') {
+        return String(value);
+    }
+
+    return JSON.stringify(value);
+}
+
+function classificationStatusRole(value: string): StatusRole {
+    switch (value) {
+        case 'conversion_defect':
+            return 'danger';
+        case 'source_gap':
+            return 'warning';
+        default:
+            return 'neutral';
+    }
+}
+
+function dispositionStatusRole(value: string): StatusRole {
+    switch (value) {
+        case 'resolved':
+            return 'success';
+        case 'accepted_source_gap':
+            return 'information';
+        case 'requires_external_adjudication':
+            return 'warning';
+        default:
+            return 'neutral';
+    }
+}
+
+interface DispositionDialogProps {
+    batchId: string;
+    discrepancy: LegacyDiscrepancyRow | null;
+    dispositionOptions: ReconciliationShowPageProps['dispositionOptions'];
+    onClose: () => void;
+}
+
+function DiscrepancyDispositionDialog({
     batchId,
     discrepancy,
     dispositionOptions,
-    canRecordDispositions,
-}: DiscrepancyCardProps) {
-    const initialClassification =
-        discrepancy.classification === 'source_gap' ||
-        discrepancy.classification === 'conversion_defect'
-            ? discrepancy.classification
-            : 'source_gap';
+    onClose,
+}: DispositionDialogProps) {
+    const formRef = useRef<HTMLFormElement | null>(null);
 
-    const form = useForm({
-        classification: initialClassification,
-        disposition_status: discrepancy.dispositionStatus,
+    const resolveInitialData = (target: LegacyDiscrepancyRow | null) => ({
+        classification:
+            target?.classification === 'source_gap' ||
+            target?.classification === 'conversion_defect'
+                ? target.classification
+                : 'source_gap',
+        disposition_status: target?.dispositionStatus ?? 'open',
         rationale: '',
         external_authority_reference: '',
     });
 
-    function submitDisposition() {
+    const form = useForm(resolveInitialData(discrepancy));
+
+    useEffect(() => {
+        const next = resolveInitialData(discrepancy);
+        form.setData(next);
+        form.setDefaults(next);
+        form.clearErrors();
+    }, [discrepancy?.id]);
+
+    const { confirmDiscard, bypassNextNavigation } = useUnsavedChangesGuard(
+        discrepancy !== null && form.isDirty,
+        'You have unsaved discrepancy disposition notes. Close without saving?',
+    );
+
+    const requestClose = () => {
+        if (!confirmDiscard()) {
+            return;
+        }
+
+        onClose();
+    };
+
+    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        if (discrepancy === null) {
+            return;
+        }
+
+        bypassNextNavigation();
         form.post(storeDisposition.url([batchId, discrepancy.id]), {
             preserveScroll: true,
             onSuccess: () => {
-                form.setData('rationale', '');
-                form.setData('external_authority_reference', '');
+                form.reset();
+                onClose();
+            },
+            onError: (errors) => {
+                focusFirstError(
+                    [
+                        'classification',
+                        'disposition_status',
+                        'rationale',
+                        'external_authority_reference',
+                    ],
+                    errors,
+                    formRef.current,
+                );
             },
         });
-    }
+    };
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        submitDisposition();
-    }
+    return (
+        <Dialog
+            open={discrepancy !== null}
+            onOpenChange={(open) => {
+                if (!open) {
+                    requestClose();
+                }
+            }}
+        >
+            <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+                <DialogHeader>
+                    <DialogTitle>Record Discrepancy Disposition</DialogTitle>
+                    <DialogDescription>
+                        {discrepancy ? (
+                            <>
+                                Record an attributable single-record disposition
+                                for{' '}
+                                <span
+                                    translate="no"
+                                    className="font-mono font-medium text-foreground"
+                                >
+                                    {discrepancy.discrepancyCode}
+                                </span>{' '}
+                                on{' '}
+                                <span
+                                    translate="no"
+                                    className="font-mono text-foreground"
+                                >
+                                    {discrepancy.legacySourceCollection}
+                                    {discrepancy.legacySourceRecordRef !== null
+                                        ? ` #${discrepancy.legacySourceRecordRef}`
+                                        : ' (collection-level)'}
+                                </span>
+                                .
+                            </>
+                        ) : null}
+                    </DialogDescription>
+                </DialogHeader>
 
-    function handleRationaleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-            event.preventDefault();
-            submitDisposition();
-        }
-    }
+                {discrepancy ? (
+                    <form
+                        ref={formRef}
+                        onSubmit={handleSubmit}
+                        noValidate
+                        className="space-y-4"
+                    >
+                        {form.hasErrors ? (
+                            <Alert
+                                variant="destructive"
+                                role="alert"
+                                aria-live="polite"
+                            >
+                                <AlertDescription>
+                                    {form.errors.disposition_status ??
+                                        form.errors.classification ??
+                                        form.errors.rationale ??
+                                        form.errors
+                                            .external_authority_reference ??
+                                        'Please review the highlighted disposition fields.'}
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
 
-    const classificationFieldId = `discrepancy-${discrepancy.id}-classification`;
-    const statusFieldId = `discrepancy-${discrepancy.id}-status`;
-    const rationaleFieldId = `discrepancy-${discrepancy.id}-rationale`;
-    const authorityFieldId = `discrepancy-${discrepancy.id}-authority`;
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="disposition-classification">
+                                    Discrepancy classification
+                                </Label>
+                                <NativeSelect
+                                    id="disposition-classification"
+                                    name="classification"
+                                    value={form.data.classification}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'classification',
+                                            event.target.value,
+                                        )
+                                    }
+                                    aria-invalid={Boolean(
+                                        form.errors.classification,
+                                    )}
+                                    aria-describedby={
+                                        form.errors.classification
+                                            ? 'disposition-classification-error'
+                                            : undefined
+                                    }
+                                >
+                                    {dispositionOptions.classifications.map(
+                                        (option) => (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                                {form.errors.classification ? (
+                                    <p
+                                        id="disposition-classification-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {form.errors.classification}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="disposition-status">
+                                    Disposition status
+                                </Label>
+                                <NativeSelect
+                                    id="disposition-status"
+                                    name="disposition_status"
+                                    value={form.data.disposition_status}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'disposition_status',
+                                            event.target.value,
+                                        )
+                                    }
+                                    aria-invalid={Boolean(
+                                        form.errors.disposition_status,
+                                    )}
+                                    aria-describedby={
+                                        form.errors.disposition_status
+                                            ? 'disposition-status-error'
+                                            : undefined
+                                    }
+                                >
+                                    {dispositionOptions.statuses.map(
+                                        (option) => (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                                {form.errors.disposition_status ? (
+                                    <p
+                                        id="disposition-status-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {form.errors.disposition_status}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="disposition-rationale">
+                                Rationale
+                            </Label>
+                            <Textarea
+                                id="disposition-rationale"
+                                name="rationale"
+                                rows={3}
+                                value={form.data.rationale}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'rationale',
+                                        event.target.value,
+                                    )
+                                }
+                                placeholder="Document evidence supporting this classification and disposition status…"
+                                aria-invalid={Boolean(form.errors.rationale)}
+                                aria-describedby={
+                                    form.errors.rationale
+                                        ? 'disposition-rationale-error'
+                                        : undefined
+                                }
+                            />
+                            {form.errors.rationale ? (
+                                <p
+                                    id="disposition-rationale-error"
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {form.errors.rationale}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="disposition-authority-ref">
+                                External authority reference (optional)
+                            </Label>
+                            <Input
+                                id="disposition-authority-ref"
+                                name="external_authority_reference"
+                                type="text"
+                                spellCheck={false}
+                                value={form.data.external_authority_reference}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'external_authority_reference',
+                                        event.target.value,
+                                    )
+                                }
+                                placeholder="e.g., BOARD-2026-04…"
+                                aria-invalid={Boolean(
+                                    form.errors.external_authority_reference,
+                                )}
+                                aria-describedby={
+                                    form.errors.external_authority_reference
+                                        ? 'disposition-authority-ref-error'
+                                        : undefined
+                                }
+                            />
+                            {form.errors.external_authority_reference ? (
+                                <p
+                                    id="disposition-authority-ref-error"
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {form.errors.external_authority_reference}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={form.processing}
+                                onClick={requestClose}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={form.processing}>
+                                {form.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Save disposition
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                ) : null}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+interface DiscrepancyCardProps {
+    discrepancy: LegacyDiscrepancyRow;
+    canRecordDispositions: boolean;
+    onOpenDisposition: (discrepancy: LegacyDiscrepancyRow) => void;
+}
+
+function DiscrepancyCard({
+    discrepancy,
+    canRecordDispositions,
+    onOpenDisposition,
+}: DiscrepancyCardProps) {
+    const detailEntries = Object.entries(discrepancy.details ?? {});
 
     return (
         <Card
@@ -163,53 +514,57 @@ function DiscrepancyCard({
                         </Badge>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                            variant={
-                                discrepancy.classification ===
-                                'conversion_defect'
-                                    ? 'destructive'
-                                    : discrepancy.classification ===
-                                        'source_gap'
-                                      ? 'secondary'
-                                      : 'outline'
-                            }
+                        <StatusBadge
+                            role={classificationStatusRole(
+                                discrepancy.classification,
+                            )}
                         >
                             {formatClassificationLabel(
                                 discrepancy.classification,
                             )}
-                        </Badge>
-                        <Badge
-                            variant={
-                                discrepancy.dispositionStatus === 'open'
-                                    ? 'outline'
-                                    : discrepancy.dispositionStatus ===
-                                        'resolved'
-                                      ? 'default'
-                                      : 'secondary'
-                            }
+                        </StatusBadge>
+                        <StatusBadge
+                            role={dispositionStatusRole(
+                                discrepancy.dispositionStatus,
+                            )}
                         >
                             {formatStatusLabel(discrepancy.dispositionStatus)}
-                        </Badge>
+                        </StatusBadge>
                     </div>
                 </div>
-                <CardTitle className="text-base">
+                <CardTitle as="h3" className="text-base">
                     {discrepancy.summary}
                 </CardTitle>
-                <CardDescription>
-                    Detected at (UTC): {discrepancy.detectedAt}
+                <CardDescription title={discrepancy.detectedAt}>
+                    Detected: {formatManilaDateTime(discrepancy.detectedAt)}
                 </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-4">
-                <details className="rounded-md border bg-muted/20 p-3 text-sm">
+                {detailEntries.length > 0 ? (
+                    <dl className="grid gap-2 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                        {detailEntries.map(([key, value]) => (
+                            <div key={key} className="min-w-0">
+                                <dt className="font-medium text-muted-foreground">
+                                    {formatKeyLabel(key)}
+                                </dt>
+                                <dd className="mt-0.5 break-words text-foreground tabular-nums">
+                                    {formatDiagnosticValue(value)}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                ) : null}
+
+                <details className="rounded-md border bg-muted/15 p-3 text-sm">
                     <summary className="cursor-pointer rounded font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                        Inspect sanitized staging diagnostics (credentials
+                        Inspect raw sanitized staging payload (credentials
                         redacted)
                     </summary>
                     <div className="mt-3 space-y-3">
                         <div>
                             <p className="text-xs font-semibold text-muted-foreground uppercase">
-                                Sanitized anomaly details
+                                Raw anomaly details (JSON)
                             </p>
                             <pre className="mt-1 overflow-x-auto rounded bg-background p-2 font-mono text-xs">
                                 {JSON.stringify(discrepancy.details, null, 2)}
@@ -231,7 +586,7 @@ function DiscrepancyCard({
                                         {discrepancy.stagedRecord
                                             .recordedAmount === null
                                             ? 'N/A'
-                                            : formatPhpCurrency(
+                                            : formatCurrencyNbsp(
                                                   discrepancy.stagedRecord
                                                       .recordedAmount,
                                               )}
@@ -255,8 +610,11 @@ function DiscrepancyCard({
                 {discrepancy.dispositions.length > 0 ? (
                     <div className="space-y-2">
                         <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                            Attributable Q25 disposition history (
-                            {discrepancy.dispositions.length})
+                            Attributable disposition history (
+                            <span className="tabular-nums">
+                                {discrepancy.dispositions.length}
+                            </span>
+                            )
                         </h4>
                         <div className="space-y-2">
                             {discrepancy.dispositions.map((event) => (
@@ -268,19 +626,33 @@ function DiscrepancyCard({
                                         <span className="font-medium text-foreground">
                                             {event.actorEmail}
                                         </span>
-                                        <span className="font-mono text-muted-foreground">
-                                            {event.occurredAt}
+                                        <span
+                                            className="text-muted-foreground tabular-nums"
+                                            title={event.occurredAt}
+                                        >
+                                            {formatManilaDateTime(
+                                                event.occurredAt,
+                                            )}
                                         </span>
                                     </div>
                                     <p className="mt-1 text-muted-foreground">
                                         Classification:{' '}
-                                        {event.previousClassification} -&gt;{' '}
+                                        {formatClassificationLabel(
+                                            event.previousClassification,
+                                        )}{' '}
+                                        →{' '}
                                         <strong className="text-foreground">
-                                            {event.newClassification}
+                                            {formatClassificationLabel(
+                                                event.newClassification,
+                                            )}
                                         </strong>{' '}
-                                        · Status: {event.previousStatus} -&gt;{' '}
+                                        · Status:{' '}
+                                        {formatStatusLabel(
+                                            event.previousStatus,
+                                        )}{' '}
+                                        →{' '}
                                         <strong className="text-foreground">
-                                            {event.newStatus}
+                                            {formatStatusLabel(event.newStatus)}
                                         </strong>
                                     </p>
                                     <p className="mt-1 break-words text-foreground">
@@ -291,7 +663,7 @@ function DiscrepancyCard({
                                             className="mt-1 font-mono break-words text-muted-foreground"
                                             translate="no"
                                         >
-                                            Q27 External Authority Ref:{' '}
+                                            External Authority Ref:{' '}
                                             {event.externalAuthorityReference}
                                         </p>
                                     ) : null}
@@ -302,194 +674,24 @@ function DiscrepancyCard({
                 ) : null}
 
                 {canRecordDispositions ? (
-                    <form
-                        onSubmit={handleSubmit}
-                        noValidate
-                        className="space-y-3 rounded-md border bg-background p-4"
-                    >
-                        <h4 className="text-sm font-semibold">
-                            Record Q25 Discrepancy Disposition
-                        </h4>
-
-                        {form.hasErrors ? (
-                            <Alert
-                                variant="destructive"
-                                role="alert"
-                                aria-live="polite"
-                            >
-                                <AlertDescription>
-                                    {form.errors.disposition_status ??
-                                        form.errors.classification ??
-                                        form.errors.rationale ??
-                                        form.errors
-                                            .external_authority_reference ??
-                                        'Please review the highlighted disposition fields.'}
-                                </AlertDescription>
-                            </Alert>
-                        ) : null}
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor={classificationFieldId}>
-                                    Q25 classification
-                                </Label>
-                                <NativeSelect
-                                    id={classificationFieldId}
-                                    name="classification"
-                                    value={form.data.classification}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'classification',
-                                            event.target.value,
-                                        )
-                                    }
-                                    aria-invalid={Boolean(
-                                        form.errors.classification,
-                                    )}
-                                >
-                                    {dispositionOptions.classifications.map(
-                                        (option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ),
-                                    )}
-                                </NativeSelect>
-                                {form.errors.classification ? (
-                                    <p
-                                        role="alert"
-                                        className="text-xs text-destructive"
-                                    >
-                                        {form.errors.classification}
-                                    </p>
-                                ) : null}
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor={statusFieldId}>
-                                    Disposition status
-                                </Label>
-                                <NativeSelect
-                                    id={statusFieldId}
-                                    name="disposition_status"
-                                    value={form.data.disposition_status}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'disposition_status',
-                                            event.target.value,
-                                        )
-                                    }
-                                    aria-invalid={Boolean(
-                                        form.errors.disposition_status,
-                                    )}
-                                >
-                                    {dispositionOptions.statuses.map(
-                                        (option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ),
-                                    )}
-                                </NativeSelect>
-                                {form.errors.disposition_status ? (
-                                    <p
-                                        role="alert"
-                                        className="text-xs text-destructive"
-                                    >
-                                        {form.errors.disposition_status}
-                                    </p>
-                                ) : null}
-                            </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor={rationaleFieldId}>Rationale</Label>
-                            <Textarea
-                                id={rationaleFieldId}
-                                name="rationale"
-                                rows={2}
-                                value={form.data.rationale}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'rationale',
-                                        event.target.value,
-                                    )
-                                }
-                                onKeyDown={handleRationaleKeyDown}
-                                placeholder="Document evidence for Q25 classification and disposition status…"
-                                aria-invalid={Boolean(form.errors.rationale)}
-                            />
-                            {form.errors.rationale ? (
-                                <p
-                                    role="alert"
-                                    className="text-xs text-destructive"
-                                >
-                                    {form.errors.rationale}
-                                </p>
-                            ) : null}
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor={authorityFieldId}>
-                                External authority reference (Q27, optional)
-                            </Label>
-                            <Input
-                                id={authorityFieldId}
-                                name="external_authority_reference"
-                                type="text"
-                                spellCheck={false}
-                                value={form.data.external_authority_reference}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'external_authority_reference',
-                                        event.target.value,
-                                    )
-                                }
-                                placeholder="e.g. Q27-BOARD-2026-04…"
-                                aria-invalid={Boolean(
-                                    form.errors.external_authority_reference,
-                                )}
-                            />
-                            {form.errors.external_authority_reference ? (
-                                <p
-                                    role="alert"
-                                    className="text-xs text-destructive"
-                                >
-                                    {form.errors.external_authority_reference}
-                                </p>
-                            ) : null}
-                        </div>
-
-                        <div className="flex justify-end">
-                            <Button
-                                type="submit"
-                                size="sm"
-                                disabled={form.processing}
-                            >
-                                {form.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
-                                Record disposition
-                            </Button>
-                        </div>
-                    </form>
+                    <div className="flex items-center justify-between gap-2 border-t pt-3">
+                        <p className="text-xs text-muted-foreground">
+                            Single-record attributable disposition required per
+                            discrepancy.
+                        </p>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onOpenDisposition(discrepancy)}
+                        >
+                            Record disposition
+                        </Button>
+                    </div>
                 ) : (
                     <p className="text-xs text-muted-foreground">
-                        Read-only reconciliation access: recording dispositions
-                        requires the{' '}
-                        <span className="font-mono">
-                            migration.dispositions.record
-                        </span>{' '}
-                        permission.
+                        Read-only reconciliation access: recording discrepancy
+                        dispositions requires migration disposition authority.
                     </p>
                 )}
             </CardContent>
@@ -503,6 +705,7 @@ export default function StaffLegacyReconciliationShowPage({
     conversionCompleteness,
     productionMigrationReadiness,
     discrepancies,
+    pagination,
     filters,
     filterOptions,
     dispositionOptions,
@@ -516,6 +719,8 @@ export default function StaffLegacyReconciliationShowPage({
         filters.classification,
     );
     const [statusFilter, setStatusFilter] = useState(filters.status);
+    const [activeDiscrepancy, setActiveDiscrepancy] =
+        useState<LegacyDiscrepancyRow | null>(null);
 
     useEffect(() => {
         setCollectionFilter(filters.collection);
@@ -528,6 +733,12 @@ export default function StaffLegacyReconciliationShowPage({
         filters.classification,
         filters.status,
     ]);
+
+    const hasActiveFilters =
+        filters.collection !== 'all' ||
+        filters.code !== 'all' ||
+        filters.classification !== 'all' ||
+        filters.status !== 'all';
 
     function handleFilterSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -558,16 +769,49 @@ export default function StaffLegacyReconciliationShowPage({
         router.get(show.url(batch.id), {}, { preserveScroll: true });
     }
 
-    return (
-        <AppLayout title={`Reconciliation: ${batch.datasetId}`}>
-            <Head title={`Reconciliation: ${batch.datasetId}`} />
+    const discrepancySummary = productionMigrationReadiness.discrepancySummary;
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
+    return (
+        <StaffWorkspaceLayout
+            title={`Reconciliation: ${batch.datasetId}`}
+            description="Three-stage migration completeness report, readiness gates, and attributable discrepancy triage."
+            width="wide"
+            breadcrumbs={[
+                { label: 'Migration Reconciliation', href: index.url() },
+                { label: batch.datasetId },
+            ]}
+            actions={
                 <Button asChild variant="outline" size="sm">
                     <Link href={index.url()}>
+                        <ArrowLeft className="size-4" aria-hidden="true" />
                         Back to Reconciliation Dashboard
                     </Link>
                 </Button>
+            }
+        >
+            <Head title={`Reconciliation: ${batch.datasetId}`} />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <nav
+                    aria-label="Reconciliation stage navigation"
+                    className="flex flex-wrap items-center gap-2"
+                >
+                    <Button asChild variant="outline" size="sm">
+                        <a href="#stage-1-heading">Stage 1: Staging</a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <a href="#stage-2-heading">Stage 2: Conversion</a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <a href="#stage-3-heading">Stage 3: Readiness</a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <a href="#discrepancies-heading">
+                            Discrepancies ({discrepancySummary.total})
+                        </a>
+                    </Button>
+                </nav>
+
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge
                         variant={batch.isSynthetic ? 'secondary' : 'outline'}
@@ -576,10 +820,16 @@ export default function StaffLegacyReconciliationShowPage({
                             ? 'Synthetic rehearsal dataset'
                             : 'Non-synthetic dataset'}
                     </Badge>
-                    <Badge variant="destructive">
+                    <StatusBadge
+                        role={
+                            productionMigrationReadiness.status === 'ready'
+                                ? 'success'
+                                : 'danger'
+                        }
+                    >
                         Production readiness:{' '}
                         {productionMigrationReadiness.label}
-                    </Badge>
+                    </StatusBadge>
                 </div>
             </div>
 
@@ -589,14 +839,23 @@ export default function StaffLegacyReconciliationShowPage({
                         {batch.sourceLabel}
                     </CardTitle>
                     <CardDescription className="space-y-1">
-                        <span className="block font-mono text-xs break-all">
+                        <span
+                            className="block font-mono text-xs break-all"
+                            translate="no"
+                        >
                             Source SHA-256: {batch.sourceSha256}
                         </span>
                         <span className="block text-xs">
                             Batch #{batch.id} · Status: {batch.status}
-                            {batch.stagedAt
-                                ? ` · Staged at (UTC): ${batch.stagedAt}`
-                                : ''}
+                            {batch.stagedAt ? (
+                                <>
+                                    {' '}
+                                    · Staged:{' '}
+                                    <span title={batch.stagedAt}>
+                                        {formatManilaDateTime(batch.stagedAt)}
+                                    </span>
+                                </>
+                            ) : null}
                             {batch.initiatedByEmail
                                 ? ` · Initiated by: ${batch.initiatedByEmail}`
                                 : ''}
@@ -625,15 +884,15 @@ export default function StaffLegacyReconciliationShowPage({
                                 recorded status.
                             </CardDescription>
                         </div>
-                        <Badge
-                            variant={
+                        <StatusBadge
+                            role={
                                 stagingCompleteness.isComplete
-                                    ? 'default'
-                                    : 'destructive'
+                                    ? 'success'
+                                    : 'danger'
                             }
                         >
                             {stagingCompleteness.summaryLabel}
-                        </Badge>
+                        </StatusBadge>
                     </CardHeader>
 
                     <CardContent className="space-y-6">
@@ -668,208 +927,291 @@ export default function StaffLegacyReconciliationShowPage({
                             <h3 className="text-sm font-semibold">
                                 Collection Totals (Separated Namespaces)
                             </h3>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Source collection</TableHead>
-                                        <TableHead>Namespace</TableHead>
-                                        <TableHead className="text-right">
-                                            Source rows
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Staged rows
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Source total
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Staged total
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {stagingCompleteness.collectionTotals.map(
-                                        (row) => {
-                                            const hasCountMismatch =
-                                                row.stagedRecordCount !==
-                                                row.sourceRecordCount;
-                                            const hasAmountMismatch =
-                                                !row.amountsMatch;
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead scope="col">
+                                                Source collection
+                                            </TableHead>
+                                            <TableHead scope="col">
+                                                Namespace
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Source rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Staged rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Source total
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Staged total
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {stagingCompleteness.collectionTotals.map(
+                                            (row) => {
+                                                const hasCountMismatch =
+                                                    row.stagedRecordCount !==
+                                                    row.sourceRecordCount;
+                                                const hasAmountMismatch =
+                                                    !row.amountsMatch;
 
-                                            return (
-                                                <TableRow key={row.collection}>
-                                                    <TableCell
-                                                        className="font-mono text-xs"
-                                                        translate="no"
+                                                return (
+                                                    <TableRow
+                                                        key={row.collection}
                                                     >
-                                                        {row.collection}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Badge
-                                                            variant={
-                                                                row.isArchiveCollection
-                                                                    ? 'secondary'
-                                                                    : 'outline'
-                                                            }
+                                                        <TableCell
+                                                            className="font-mono text-xs"
+                                                            translate="no"
                                                         >
-                                                            {row.isArchiveCollection
-                                                                ? 'Archive 2024'
-                                                                : 'Current / Identity'}
-                                                        </Badge>
-                                                    </TableCell>
-                                                    <TableCell className="text-right font-mono tabular-nums">
-                                                        {row.sourceRecordCount}
-                                                    </TableCell>
-                                                    <TableCell
-                                                        className={`text-right font-mono tabular-nums ${
-                                                            hasCountMismatch
-                                                                ? 'font-semibold text-destructive'
-                                                                : ''
-                                                        }`}
-                                                    >
-                                                        {row.stagedRecordCount}
-                                                        {hasCountMismatch ? (
-                                                            <span className="ml-1.5 text-xs font-medium">
-                                                                (mismatch)
+                                                            {row.collection}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Badge
+                                                                variant={
+                                                                    row.isArchiveCollection
+                                                                        ? 'secondary'
+                                                                        : 'outline'
+                                                                }
+                                                            >
+                                                                {row.isArchiveCollection
+                                                                    ? 'Archive 2024'
+                                                                    : 'Current / Identity'}
+                                                            </Badge>
+                                                        </TableCell>
+                                                        <TableCell
+                                                            data-numeric="true"
+                                                            className="text-right tabular-nums"
+                                                        >
+                                                            {
+                                                                row.sourceRecordCount
+                                                            }
+                                                        </TableCell>
+                                                        <TableCell
+                                                            data-numeric="true"
+                                                            className={`text-right tabular-nums ${
+                                                                hasCountMismatch
+                                                                    ? 'font-semibold text-destructive'
+                                                                    : ''
+                                                            }`}
+                                                        >
+                                                            {
+                                                                row.stagedRecordCount
+                                                            }
+                                                            {hasCountMismatch ? (
+                                                                <span className="ml-1.5 text-xs font-medium">
+                                                                    (row count
+                                                                    mismatch)
+                                                                </span>
+                                                            ) : null}
+                                                        </TableCell>
+                                                        <TableCell
+                                                            data-numeric="true"
+                                                            className="text-right whitespace-nowrap tabular-nums"
+                                                        >
+                                                            {row.sourceTotalAmount ===
+                                                            null
+                                                                ? 'N/A'
+                                                                : formatCurrencyNbsp(
+                                                                      row.sourceTotalAmount,
+                                                                  )}
+                                                        </TableCell>
+                                                        <TableCell
+                                                            data-numeric="true"
+                                                            className={`text-right tabular-nums ${
+                                                                hasAmountMismatch ||
+                                                                row.hasNegativeAmount
+                                                                    ? 'font-semibold text-destructive'
+                                                                    : ''
+                                                            }`}
+                                                        >
+                                                            <span className="whitespace-nowrap">
+                                                                {row.totalAmount ===
+                                                                null
+                                                                    ? 'N/A'
+                                                                    : formatCurrencyNbsp(
+                                                                          row.totalAmount,
+                                                                      )}
                                                             </span>
-                                                        ) : null}
-                                                    </TableCell>
-                                                    <TableCell className="text-right font-mono tabular-nums">
-                                                        {row.sourceTotalAmount ===
-                                                        null
-                                                            ? 'N/A'
-                                                            : formatPhpCurrency(
-                                                                  row.sourceTotalAmount,
-                                                              )}
-                                                    </TableCell>
-                                                    <TableCell
-                                                        className={`text-right font-mono tabular-nums ${
-                                                            hasAmountMismatch ||
-                                                            row.hasNegativeAmount
-                                                                ? 'font-semibold text-destructive'
-                                                                : ''
-                                                        }`}
-                                                    >
-                                                        {row.totalAmount ===
-                                                        null
-                                                            ? 'N/A'
-                                                            : formatPhpCurrency(
-                                                                  row.totalAmount,
-                                                              )}
-                                                        {hasAmountMismatch ? (
-                                                            <span className="ml-1.5 text-xs font-medium">
-                                                                (mismatch)
-                                                            </span>
-                                                        ) : null}
-                                                    </TableCell>
-                                                </TableRow>
-                                            );
-                                        },
-                                    )}
-                                </TableBody>
-                            </Table>
+                                                            {hasAmountMismatch ? (
+                                                                <span className="ml-1.5 text-xs font-medium">
+                                                                    (total
+                                                                    mismatch)
+                                                                </span>
+                                                            ) : null}
+                                                            {row.hasNegativeAmount ? (
+                                                                <span className="mt-0.5 block text-xs font-medium text-destructive">
+                                                                    (contains
+                                                                    negative
+                                                                    source
+                                                                    amount)
+                                                                </span>
+                                                            ) : null}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            },
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
                         </div>
 
                         <div className="space-y-2">
                             <h3 className="text-sm font-semibold">
                                 Control Totals by Collection and Recorded Status
                             </h3>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Source collection</TableHead>
-                                        <TableHead>Recorded status</TableHead>
-                                        <TableHead className="text-right">
-                                            Source rows
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Staged rows
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Source total
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Staged total
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {stagingCompleteness.controlTotalsByStatus.map(
-                                        (row) => {
-                                            const hasCountMismatch =
-                                                row.recordCount !==
-                                                row.sourceRecordCount;
-                                            const hasAmountMismatch =
-                                                !row.amountsMatch;
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead scope="col">
+                                                Source collection
+                                            </TableHead>
+                                            <TableHead scope="col">
+                                                Recorded status
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Source rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Staged rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Source total
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Staged total
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {stagingCompleteness.controlTotalsByStatus.map(
+                                            (row) => {
+                                                const hasCountMismatch =
+                                                    row.recordCount !==
+                                                    row.sourceRecordCount;
+                                                const hasAmountMismatch =
+                                                    !row.amountsMatch;
 
-                                            return (
-                                                <TableRow
-                                                    key={`${row.collection}::${row.recordedStatus ?? 'NULL'}`}
-                                                >
-                                                    <TableCell
-                                                        className="font-mono text-xs"
-                                                        translate="no"
+                                                return (
+                                                    <TableRow
+                                                        key={`${row.collection}::${row.recordedStatus ?? 'NULL'}`}
                                                     >
-                                                        {row.collection}
-                                                    </TableCell>
-                                                    <TableCell
-                                                        className="font-mono text-xs"
-                                                        translate="no"
-                                                    >
-                                                        {row.recordedStatus ??
-                                                            '(none)'}
-                                                    </TableCell>
-                                                    <TableCell className="text-right font-mono tabular-nums">
-                                                        {row.sourceRecordCount}
-                                                    </TableCell>
-                                                    <TableCell
-                                                        className={`text-right font-mono tabular-nums ${
-                                                            hasCountMismatch
-                                                                ? 'font-semibold text-destructive'
-                                                                : ''
-                                                        }`}
-                                                    >
-                                                        {row.recordCount}
-                                                        {hasCountMismatch ? (
-                                                            <span className="ml-1.5 text-xs font-medium">
-                                                                (mismatch)
+                                                        <TableCell
+                                                            className="font-mono text-xs"
+                                                            translate="no"
+                                                        >
+                                                            {row.collection}
+                                                        </TableCell>
+                                                        <TableCell
+                                                            className="font-mono text-xs"
+                                                            translate="no"
+                                                        >
+                                                            {row.recordedStatus ??
+                                                                '(none)'}
+                                                        </TableCell>
+                                                        <TableCell
+                                                            data-numeric="true"
+                                                            className="text-right tabular-nums"
+                                                        >
+                                                            {
+                                                                row.sourceRecordCount
+                                                            }
+                                                        </TableCell>
+                                                        <TableCell
+                                                            data-numeric="true"
+                                                            className={`text-right tabular-nums ${
+                                                                hasCountMismatch
+                                                                    ? 'font-semibold text-destructive'
+                                                                    : ''
+                                                            }`}
+                                                        >
+                                                            {row.recordCount}
+                                                            {hasCountMismatch ? (
+                                                                <span className="ml-1.5 text-xs font-medium">
+                                                                    (row count
+                                                                    mismatch)
+                                                                </span>
+                                                            ) : null}
+                                                        </TableCell>
+                                                        <TableCell
+                                                            data-numeric="true"
+                                                            className="text-right whitespace-nowrap tabular-nums"
+                                                        >
+                                                            {row.sourceTotalAmount ===
+                                                            null
+                                                                ? 'N/A'
+                                                                : formatCurrencyNbsp(
+                                                                      row.sourceTotalAmount,
+                                                                  )}
+                                                        </TableCell>
+                                                        <TableCell
+                                                            data-numeric="true"
+                                                            className={`text-right tabular-nums ${
+                                                                hasAmountMismatch ||
+                                                                row.isNegative
+                                                                    ? 'font-semibold text-destructive'
+                                                                    : ''
+                                                            }`}
+                                                        >
+                                                            <span className="whitespace-nowrap">
+                                                                {row.totalAmount ===
+                                                                null
+                                                                    ? 'N/A'
+                                                                    : formatCurrencyNbsp(
+                                                                          row.totalAmount,
+                                                                      )}
                                                             </span>
-                                                        ) : null}
-                                                    </TableCell>
-                                                    <TableCell className="text-right font-mono tabular-nums">
-                                                        {row.sourceTotalAmount ===
-                                                        null
-                                                            ? 'N/A'
-                                                            : formatPhpCurrency(
-                                                                  row.sourceTotalAmount,
-                                                              )}
-                                                    </TableCell>
-                                                    <TableCell
-                                                        className={`text-right font-mono tabular-nums ${
-                                                            hasAmountMismatch ||
-                                                            row.isNegative
-                                                                ? 'font-semibold text-destructive'
-                                                                : ''
-                                                        }`}
-                                                    >
-                                                        {row.totalAmount ===
-                                                        null
-                                                            ? 'N/A'
-                                                            : formatPhpCurrency(
-                                                                  row.totalAmount,
-                                                              )}
-                                                        {hasAmountMismatch ? (
-                                                            <span className="ml-1.5 text-xs font-medium">
-                                                                (mismatch)
-                                                            </span>
-                                                        ) : null}
-                                                    </TableCell>
-                                                </TableRow>
-                                            );
-                                        },
-                                    )}
-                                </TableBody>
-                            </Table>
+                                                            {hasAmountMismatch ? (
+                                                                <span className="ml-1.5 text-xs font-medium">
+                                                                    (total
+                                                                    mismatch)
+                                                                </span>
+                                                            ) : null}
+                                                            {row.isNegative ? (
+                                                                <span className="mt-0.5 block text-xs font-medium text-destructive">
+                                                                    (negative
+                                                                    source
+                                                                    amount)
+                                                                </span>
+                                                            ) : null}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            },
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
                         </div>
                     </CardContent>
                 </Card>
@@ -891,27 +1233,39 @@ export default function StaffLegacyReconciliationShowPage({
                             </CardTitle>
                             <CardDescription>
                                 Cross-checked against live operational tables (
-                                <span className="font-mono">members</span>,{' '}
-                                <span className="font-mono">obligations</span>,{' '}
-                                <span className="font-mono">
+                                <span className="font-mono" translate="no">
+                                    members
+                                </span>
+                                ,{' '}
+                                <span className="font-mono" translate="no">
+                                    obligations
+                                </span>
+                                ,{' '}
+                                <span className="font-mono" translate="no">
                                     confirmed_payments
                                 </span>
                                 ) via{' '}
-                                <span className="font-mono">
+                                <span className="font-mono" translate="no">
                                     legacy_source_*
                                 </span>{' '}
                                 provenance triples.
                             </CardDescription>
                         </div>
-                        <Badge variant="outline">
+                        <StatusBadge
+                            role={
+                                conversionCompleteness.isStageOnly
+                                    ? 'information'
+                                    : 'success'
+                            }
+                        >
                             {conversionCompleteness.isStageOnly
                                 ? 'Stage-only mode'
                                 : 'Operational provenance verified'}
-                        </Badge>
+                        </StatusBadge>
                     </CardHeader>
 
                     <CardContent className="space-y-4">
-                        <Alert>
+                        <Alert role="note">
                             <AlertTitle>
                                 {conversionCompleteness.summaryBanner}
                             </AlertTitle>
@@ -930,8 +1284,8 @@ export default function StaffLegacyReconciliationShowPage({
                                 <p className="text-xl font-semibold tabular-nums">
                                     {conversionCompleteness.convertedCount}
                                 </p>
-                                <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                                    {formatPhpCurrency(
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    {formatCurrencyNbsp(
                                         conversionCompleteness.convertedAmount,
                                     )}
                                 </p>
@@ -943,8 +1297,8 @@ export default function StaffLegacyReconciliationShowPage({
                                 <p className="text-xl font-semibold tabular-nums">
                                     {conversionCompleteness.unconvertedCount}
                                 </p>
-                                <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                                    {formatPhpCurrency(
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    {formatCurrencyNbsp(
                                         conversionCompleteness.unconvertedAmount,
                                     )}
                                 </p>
@@ -958,82 +1312,116 @@ export default function StaffLegacyReconciliationShowPage({
                                         conversionCompleteness.blockedByDiscrepancyCount
                                     }
                                 </p>
-                                <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                                    {formatPhpCurrency(
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    {formatCurrencyNbsp(
                                         conversionCompleteness.blockedAmount,
                                     )}
                                 </p>
                             </div>
                         </div>
 
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Operational table</TableHead>
-                                    <TableHead className="text-right">
-                                        Matched provenance rows
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        Operational monetary total
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                <TableRow>
-                                    <TableCell className="font-mono text-xs">
-                                        members
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums">
-                                        {
-                                            conversionCompleteness
-                                                .operationalProvenance
-                                                .membersCount
-                                        }
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums">
-                                        N/A
-                                    </TableCell>
-                                </TableRow>
-                                <TableRow>
-                                    <TableCell className="font-mono text-xs">
-                                        obligations
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums">
-                                        {
-                                            conversionCompleteness
-                                                .operationalProvenance
-                                                .obligationsCount
-                                        }
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums">
-                                        {formatPhpCurrency(
-                                            conversionCompleteness
-                                                .operationalProvenance
-                                                .obligationsTotalAmount,
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                                <TableRow>
-                                    <TableCell className="font-mono text-xs">
-                                        confirmed_payments
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums">
-                                        {
-                                            conversionCompleteness
-                                                .operationalProvenance
-                                                .confirmedPaymentsCount
-                                        }
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums">
-                                        {formatPhpCurrency(
-                                            conversionCompleteness
-                                                .operationalProvenance
-                                                .confirmedPaymentsTotalAmount,
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            </TableBody>
-                        </Table>
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">
+                                            Operational table
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Matched provenance rows
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            className="text-right"
+                                        >
+                                            Operational monetary total
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
+                                            members
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .membersCount
+                                            }
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            N/A
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
+                                            obligations
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .obligationsCount
+                                            }
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {formatCurrencyNbsp(
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .obligationsTotalAmount,
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell
+                                            className="font-mono text-xs"
+                                            translate="no"
+                                        >
+                                            confirmed_payments
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .confirmedPaymentsCount
+                                            }
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric="true"
+                                            className="text-right tabular-nums"
+                                        >
+                                            {formatCurrencyNbsp(
+                                                conversionCompleteness
+                                                    .operationalProvenance
+                                                    .confirmedPaymentsTotalAmount,
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+                        </div>
                     </CardContent>
                 </Card>
             </section>
@@ -1053,49 +1441,71 @@ export default function StaffLegacyReconciliationShowPage({
                                 Stage 3 — Production Migration Readiness
                             </CardTitle>
                             <CardDescription>
-                                Honest cutover gate evaluation across dataset
-                                authenticity, Q25 discrepancy governance, and
+                                Cutover gate evaluation across dataset
+                                authenticity, discrepancy governance, and
                                 external production sign-offs.
                             </CardDescription>
                         </div>
-                        <Badge variant="destructive" className="text-sm">
+                        <StatusBadge
+                            role={
+                                productionMigrationReadiness.status === 'ready'
+                                    ? 'success'
+                                    : 'danger'
+                            }
+                        >
                             {productionMigrationReadiness.label}
-                        </Badge>
+                        </StatusBadge>
                     </CardHeader>
 
                     <CardContent className="space-y-4">
-                        <div className="grid gap-3 sm:grid-cols-4">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
                                     Total discrepancies
                                 </p>
-                                <p className="text-lg font-semibold">
-                                    {
-                                        productionMigrationReadiness
-                                            .discrepancySummary.total
-                                    }
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.total}
                                 </p>
                             </div>
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
                                     Open
                                 </p>
-                                <p className="text-lg font-semibold">
-                                    {
-                                        productionMigrationReadiness
-                                            .discrepancySummary.open
-                                    }
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.open}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Unclassified
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.unclassified}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Source gaps
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.sourceGap}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Conversion defects
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.conversionDefect}
                                 </p>
                             </div>
                             <div className="rounded-md border p-3">
                                 <p className="text-xs text-muted-foreground">
                                     Unresolved conversion defects
                                 </p>
-                                <p className="text-lg font-semibold">
+                                <p className="text-lg font-semibold tabular-nums">
                                     {
-                                        productionMigrationReadiness
-                                            .discrepancySummary
-                                            .unresolvedConversionDefects
+                                        discrepancySummary.unresolvedConversionDefects
                                     }
                                 </p>
                             </div>
@@ -1103,12 +1513,26 @@ export default function StaffLegacyReconciliationShowPage({
                                 <p className="text-xs text-muted-foreground">
                                     Accepted source gaps
                                 </p>
-                                <p className="text-lg font-semibold">
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.acceptedSourceGap}
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Requires adjudication
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
                                     {
-                                        productionMigrationReadiness
-                                            .discrepancySummary
-                                            .acceptedSourceGap
+                                        discrepancySummary.requiresExternalAdjudication
                                     }
+                                </p>
+                            </div>
+                            <div className="rounded-md border p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Resolved
+                                </p>
+                                <p className="text-lg font-semibold tabular-nums">
+                                    {discrepancySummary.resolved}
                                 </p>
                             </div>
                         </div>
@@ -1116,10 +1540,12 @@ export default function StaffLegacyReconciliationShowPage({
                         <div className="space-y-2">
                             <h3 className="text-sm font-semibold">
                                 Blocking Reasons (
-                                {
-                                    productionMigrationReadiness.blockingReasons
-                                        .length
-                                }
+                                <span className="tabular-nums">
+                                    {
+                                        productionMigrationReadiness
+                                            .blockingReasons.length
+                                    }
+                                </span>
                                 )
                             </h3>
                             <ul className="space-y-2">
@@ -1127,12 +1553,12 @@ export default function StaffLegacyReconciliationShowPage({
                                     (reason) => (
                                         <li
                                             key={reason.code}
-                                            className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"
+                                            className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3 text-sm"
                                         >
-                                            <p className="font-medium text-foreground">
+                                            <p className="font-medium text-[var(--status-danger-text)]">
                                                 {reason.label}
                                             </p>
-                                            <p className="text-xs text-muted-foreground">
+                                            <p className="text-xs text-foreground">
                                                 {reason.detail}
                                             </p>
                                         </li>
@@ -1177,15 +1603,12 @@ export default function StaffLegacyReconciliationShowPage({
                             id="discrepancies-heading"
                             className="scroll-mt-6 text-xl font-semibold tracking-tight"
                         >
-                            Detected Discrepancies &amp; Q25 Dispositions
+                            Detected Discrepancies &amp; Dispositions
                         </h2>
-                        <p className="text-sm text-muted-foreground">
-                            Showing {discrepancies.length} of{' '}
-                            {
-                                productionMigrationReadiness.discrepancySummary
-                                    .total
-                            }{' '}
-                            detected discrepancies.
+                        <p className="text-sm text-muted-foreground tabular-nums">
+                            {pagination.total > 0
+                                ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} matching discrepancies (${discrepancySummary.total} total in batch).`
+                                : `0 matching discrepancies (${discrepancySummary.total} total in batch).`}
                         </p>
                     </div>
                 </div>
@@ -1261,7 +1684,9 @@ export default function StaffLegacyReconciliationShowPage({
                                     {filterOptions.classifications.map(
                                         (item) => (
                                             <option key={item} value={item}>
-                                                {item}
+                                                {formatClassificationLabel(
+                                                    item,
+                                                )}
                                             </option>
                                         ),
                                     )}
@@ -1283,7 +1708,7 @@ export default function StaffLegacyReconciliationShowPage({
                                     <option value="all">All statuses</option>
                                     {filterOptions.statuses.map((item) => (
                                         <option key={item} value={item}>
-                                            {item}
+                                            {formatStatusLabel(item)}
                                         </option>
                                     ))}
                                 </NativeSelect>
@@ -1293,14 +1718,16 @@ export default function StaffLegacyReconciliationShowPage({
                                 <Button type="submit" size="sm">
                                     Apply filters
                                 </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={handleFilterReset}
-                                >
-                                    Reset filters
-                                </Button>
+                                {hasActiveFilters ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={handleFilterReset}
+                                    >
+                                        Reset filters
+                                    </Button>
+                                ) : null}
                             </div>
                         </form>
                     </CardContent>
@@ -1309,7 +1736,7 @@ export default function StaffLegacyReconciliationShowPage({
                 {discrepancies.length === 0 ? (
                     <Card>
                         <CardHeader>
-                            <CardTitle className="text-base">
+                            <CardTitle as="h3" className="text-base">
                                 No Discrepancies Match Current Filters
                             </CardTitle>
                             <CardDescription>
@@ -1323,15 +1750,28 @@ export default function StaffLegacyReconciliationShowPage({
                         {discrepancies.map((discrepancy) => (
                             <DiscrepancyCard
                                 key={discrepancy.id}
-                                batchId={batch.id}
                                 discrepancy={discrepancy}
-                                dispositionOptions={dispositionOptions}
                                 canRecordDispositions={canRecordDispositions}
+                                onOpenDisposition={setActiveDiscrepancy}
                             />
                         ))}
                     </div>
                 )}
+
+                <PaginationBar
+                    pagination={pagination}
+                    ariaLabel="Migration discrepancies pagination"
+                />
             </section>
-        </AppLayout>
+
+            {canRecordDispositions ? (
+                <DiscrepancyDispositionDialog
+                    batchId={batch.id}
+                    discrepancy={activeDiscrepancy}
+                    dispositionOptions={dispositionOptions}
+                    onClose={() => setActiveDiscrepancy(null)}
+                />
+            ) : null}
+        </StaffWorkspaceLayout>
     );
 }
