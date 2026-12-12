@@ -16,6 +16,7 @@ use App\Http\Controllers\StaffCogsEligibilityController;
 use App\Http\Controllers\StaffElectionCandidateController;
 use App\Http\Controllers\StaffElectionController;
 use App\Http\Controllers\StaffElectionPositionController;
+use App\Http\Controllers\StaffElectionReportController;
 use App\Http\Controllers\StaffElectionVoterRollController;
 use App\Http\Controllers\StaffElectionVoterRollEntryController;
 use App\Http\Controllers\StaffFeeScheduleController;
@@ -397,4 +398,16 @@ Route::middleware('auth')->group(function (): void {
         ->whereNumber('version')
         ->whereNumber('entry')
         ->name('staff.elections.voter-roll.entries.destroy');
+
+    Route::get('/staff/elections/{election}/participation', [StaffElectionReportController::class, 'participation'])
+        ->whereNumber('election')
+        ->name('staff.elections.participation.show');
+
+    Route::get('/staff/elections/{election}/counts', [StaffElectionReportController::class, 'counts'])
+        ->whereNumber('election')
+        ->name('staff.elections.counts.show');
+
+    Route::get('/staff/elections/{election}/counts/filing', [StaffElectionReportController::class, 'filing'])
+        ->whereNumber('election')
+        ->name('staff.elections.counts.filing');
 });

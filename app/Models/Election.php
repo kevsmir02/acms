@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property bool $is_synthetic_rehearsal
  * @property int $ballot_max_selections
  * @property int $ballot_min_selections
+ * @property bool $interim_counts_authorized
+ * @property string|null $interim_counts_authority_reference
  * @property CarbonImmutable|null $prepared_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -44,6 +46,8 @@ class Election extends Model
         'is_synthetic_rehearsal',
         'ballot_max_selections',
         'ballot_min_selections',
+        'interim_counts_authorized',
+        'interim_counts_authority_reference',
         'prepared_at',
         'prepared_by_user_id',
         'created_by_user_id',
@@ -60,6 +64,7 @@ class Election extends Model
             'is_synthetic_rehearsal' => 'boolean',
             'ballot_max_selections' => 'integer',
             'ballot_min_selections' => 'integer',
+            'interim_counts_authorized' => 'boolean',
             'prepared_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

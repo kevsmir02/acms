@@ -372,8 +372,58 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($electionObserver->hasPermission(Permission::ViewElections));
         $this->assertFalse($electionObserver->hasPermission(Permission::ManageElectionSetup));
         $this->assertFalse($electionObserver->hasPermission(Permission::ManageElectionVoterRoll));
+        $this->assertFalse($electionObserver->hasPermission(Permission::ViewElectionParticipation));
+        $this->assertFalse($electionObserver->hasPermission(Permission::ViewElectionCounts));
+        $this->assertFalse($electionObserver->hasPermission(Permission::ViewElectionInterimCounts));
+        $this->assertFalse($electionObserver->hasPermission(Permission::CertifyElectionResults));
         $this->assertFalse($electionObserver->hasPermission(Permission::BrowseRoster));
         $this->assertNull($electionObserver->member_id);
+
+        $electionParticipationOfficer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_PARTICIPATION_OFFICER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($electionParticipationOfficer->isActivated());
+        $this->assertTrue($electionParticipationOfficer->hasPermission(Permission::ViewElectionParticipation));
+        $this->assertFalse($electionParticipationOfficer->hasPermission(Permission::ViewElectionCounts));
+        $this->assertFalse($electionParticipationOfficer->hasPermission(Permission::ViewElectionInterimCounts));
+        $this->assertFalse($electionParticipationOfficer->hasPermission(Permission::CertifyElectionResults));
+        $this->assertFalse($electionParticipationOfficer->hasPermission(Permission::ManageElectionSetup));
+        $this->assertFalse($electionParticipationOfficer->hasPermission(Permission::ManageElectionVoterRoll));
+        $this->assertNull($electionParticipationOfficer->member_id);
+
+        $electionCountsOfficer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_COUNTS_OFFICER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($electionCountsOfficer->isActivated());
+        $this->assertTrue($electionCountsOfficer->hasPermission(Permission::ViewElectionCounts));
+        $this->assertFalse($electionCountsOfficer->hasPermission(Permission::ViewElectionParticipation));
+        $this->assertFalse($electionCountsOfficer->hasPermission(Permission::ViewElectionInterimCounts));
+        $this->assertFalse($electionCountsOfficer->hasPermission(Permission::CertifyElectionResults));
+        $this->assertNull($electionCountsOfficer->member_id);
+
+        $electionInterimCountsOfficer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_INTERIM_COUNTS_OFFICER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($electionInterimCountsOfficer->isActivated());
+        $this->assertTrue($electionInterimCountsOfficer->hasPermission(Permission::ViewElectionCounts));
+        $this->assertTrue($electionInterimCountsOfficer->hasPermission(Permission::ViewElectionInterimCounts));
+        $this->assertFalse($electionInterimCountsOfficer->hasPermission(Permission::ViewElectionParticipation));
+        $this->assertFalse($electionInterimCountsOfficer->hasPermission(Permission::CertifyElectionResults));
+        $this->assertNull($electionInterimCountsOfficer->member_id);
+
+        $electionCertifier = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_CERTIFIER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($electionCertifier->isActivated());
+        $this->assertTrue($electionCertifier->hasPermission(Permission::CertifyElectionResults));
+        $this->assertFalse($electionCertifier->hasPermission(Permission::ViewElectionParticipation));
+        $this->assertFalse($electionCertifier->hasPermission(Permission::ViewElectionCounts));
+        $this->assertFalse($electionCertifier->hasPermission(Permission::ViewElectionInterimCounts));
+        $this->assertNull($electionCertifier->member_id);
 
         $outsider = User::query()
             ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
@@ -390,7 +440,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(25, User::query()->count());
+        $this->assertSame(29, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -425,7 +475,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(25, User::on('pgsql')->count());
+            $this->assertSame(29, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());

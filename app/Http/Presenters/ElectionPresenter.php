@@ -110,6 +110,8 @@ class ElectionPresenter
             'preparationStatusLabel' => $election->preparation_status->label(),
             'votingStatus' => $election->voting_status->value,
             'votingStatusLabel' => $election->voting_status->label(),
+            'interimCountsAuthorized' => $election->interim_counts_authorized,
+            'interimCountsAuthorityReference' => $election->interim_counts_authority_reference,
             'preparedAt' => $election->prepared_at?->utc()->toIso8601String(),
             'preparedByEmail' => $election->preparedBy?->email,
             'createdAt' => $election->created_at->utc()->toIso8601String(),

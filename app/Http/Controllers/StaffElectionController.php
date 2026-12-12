@@ -8,6 +8,7 @@ use App\Actions\Elections\ReturnElectionToDraft;
 use App\Actions\Elections\UpdateElection;
 use App\Enums\ElectionCandidateStatus;
 use App\Enums\ElectionPreparationStatus;
+use App\Enums\Permission;
 use App\Http\Controllers\Concerns\ResolvesElection;
 use App\Http\Presenters\ElectionPresenter;
 use App\Http\Presenters\ElectionVoterRollPresenter;
@@ -18,6 +19,7 @@ use App\Models\Election;
 use App\Models\Member;
 use App\Support\Elections\ElectionLiveVotingGuard;
 use App\Support\Elections\ElectionWindowParser;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -223,7 +225,15 @@ class StaffElectionController
         ]);
 
         $canManageSetup = Gate::forUser($user)->allows('manageSetup', $electionModel);
+        $canViewVoterRoll = Gate::forUser($user)->allows('viewVoterRoll', $electionModel);
         $canManageVoterRoll = Gate::forUser($user)->allows('manageVoterRoll', $electionModel);
+        $canViewParticipation = Gate::forUser($user)->allows('viewParticipation', $electionModel);
+        $canViewCounts = Gate::forUser($user)->allows('viewCounts', $electionModel);
+        $canViewInterimCounts = Gate::forUser($user)->allows('viewInterimCounts', $electionModel);
+        $isWindowClosed = CarbonImmutable::now('UTC')->greaterThan($electionModel->voting_closes_at->utc());
+        $canOpenCountsFiling = $canViewCounts && ($isWindowClosed || $canViewInterimCounts);
+        $canCertifyResults = Gate::forUser($user)->allows('certifyResults', $electionModel);
+        $hasCertificationPermission = $user->hasPermission(Permission::CertifyElectionResults);
 
         $memberOptions = $canManageSetup
             ? ElectionPresenter::memberOptions(
@@ -265,7 +275,14 @@ class StaffElectionController
                 ->values()
                 ->all(),
             'canManageSetup' => $canManageSetup,
+            'canViewVoterRoll' => $canViewVoterRoll,
             'canManageVoterRoll' => $canManageVoterRoll,
+            'canViewParticipation' => $canViewParticipation,
+            'canViewCounts' => $canViewCounts,
+            'canViewInterimCounts' => $canViewInterimCounts,
+            'canOpenCountsFiling' => $canOpenCountsFiling,
+            'canCertifyResults' => $canCertifyResults,
+            'hasCertificationPermission' => $hasCertificationPermission,
             'voterRollSummary' => ElectionVoterRollPresenter::electionRollSummary($electionModel->voterRollVersions),
             'memberOptions' => $memberOptions,
             'liveVotingClearance' => $liveVotingGuard->statusSummary(),
