@@ -135,7 +135,11 @@ export function resolveStaffWorkspaceHomeUrl(
         return staffCogsEligibilityIndex.url();
     }
 
-    if (account.canViewElections || account.canManageElectionSetup) {
+    if (
+        account.canViewElections ||
+        account.canManageElectionSetup ||
+        account.canManageElectionVoterRoll
+    ) {
         return staffElectionsIndex.url();
     }
 

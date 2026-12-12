@@ -14,6 +14,8 @@ use App\Http\Controllers\StaffCogsEligibilityController;
 use App\Http\Controllers\StaffElectionCandidateController;
 use App\Http\Controllers\StaffElectionController;
 use App\Http\Controllers\StaffElectionPositionController;
+use App\Http\Controllers\StaffElectionVoterRollController;
+use App\Http\Controllers\StaffElectionVoterRollEntryController;
 use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
@@ -330,4 +332,34 @@ Route::middleware('auth')->group(function (): void {
         ->whereNumber('election')
         ->whereNumber('candidate')
         ->name('staff.elections.candidates.withdraw');
+
+    Route::get('/staff/elections/{election}/voter-roll', [StaffElectionVoterRollController::class, 'show'])
+        ->whereNumber('election')
+        ->name('staff.elections.voter-roll.show');
+
+    Route::post('/staff/elections/{election}/voter-roll/versions', [StaffElectionVoterRollController::class, 'storeVersion'])
+        ->whereNumber('election')
+        ->name('staff.elections.voter-roll.versions.store');
+
+    Route::post('/staff/elections/{election}/voter-roll/versions/{version}/freeze', [StaffElectionVoterRollController::class, 'freezeVersion'])
+        ->whereNumber('election')
+        ->whereNumber('version')
+        ->name('staff.elections.voter-roll.versions.freeze');
+
+    Route::post('/staff/elections/{election}/voter-roll/versions/{version}/entries', [StaffElectionVoterRollEntryController::class, 'store'])
+        ->whereNumber('election')
+        ->whereNumber('version')
+        ->name('staff.elections.voter-roll.entries.store');
+
+    Route::post('/staff/elections/{election}/voter-roll/versions/{version}/entries/{entry}/remove', [StaffElectionVoterRollEntryController::class, 'remove'])
+        ->whereNumber('election')
+        ->whereNumber('version')
+        ->whereNumber('entry')
+        ->name('staff.elections.voter-roll.entries.remove');
+
+    Route::delete('/staff/elections/{election}/voter-roll/versions/{version}/entries/{entry}', [StaffElectionVoterRollEntryController::class, 'destroy'])
+        ->whereNumber('election')
+        ->whereNumber('version')
+        ->whereNumber('entry')
+        ->name('staff.elections.voter-roll.entries.destroy');
 });

@@ -27,6 +27,7 @@ export interface AuthAccount {
     canReleaseCogsCertificates: boolean;
     canViewElections: boolean;
     canManageElectionSetup: boolean;
+    canManageElectionVoterRoll: boolean;
 }
 
 declare module '@inertiajs/core' {

@@ -35,6 +35,7 @@ import {
 } from '@/routes/staff/elections';
 import { store as storeCandidate } from '@/routes/staff/elections/candidates';
 import { store as storePosition } from '@/routes/staff/elections/positions';
+import { show as showVoterRoll } from '@/routes/staff/elections/voter-roll';
 import type {
     ElectionCandidateDetail,
     ElectionCandidateStatusValue,
@@ -62,6 +63,8 @@ export default function StaffElectionShowPage({
     candidates,
     setupEvents,
     canManageSetup,
+    canManageVoterRoll,
+    voterRollSummary,
     memberOptions,
     liveVotingClearance,
 }: StaffElectionShowProps) {
@@ -262,17 +265,31 @@ export default function StaffElectionShowPage({
                 { label: election.electionCode },
             ]}
             actions={
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-8"
-                >
-                    <Link href={electionsIndex.url()}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
-                        Back to Elections
-                    </Link>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        asChild
+                        variant={canManageVoterRoll ? 'default' : 'outline'}
+                        size="sm"
+                        className="min-h-11 lg:min-h-8"
+                    >
+                        <Link href={showVoterRoll.url(election.id)}>
+                            {canManageVoterRoll
+                                ? 'Manage Eligible Voter Roll'
+                                : 'View Eligible Voter Roll'}
+                        </Link>
+                    </Button>
+                    <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 lg:min-h-8"
+                    >
+                        <Link href={electionsIndex.url()}>
+                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            Back to Elections
+                        </Link>
+                    </Button>
+                </div>
             }
         >
             <Head title={`Election — ${election.electionCode}`} />
@@ -457,6 +474,74 @@ export default function StaffElectionShowPage({
                             .
                         </p>
                     ) : null}
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1">
+                            <CardTitle className="text-lg">
+                                Eligible Voter Roll (GATE-01)
+                            </CardTitle>
+                            <CardDescription>
+                                Versioned eligible voter roll managed separately
+                                from election setup (ADR 0002). Membership,
+                                payments, and COGS never automatically admit a
+                                voter.
+                            </CardDescription>
+                        </div>
+                        <Button
+                            asChild
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11 lg:min-h-9"
+                        >
+                            <Link href={showVoterRoll.url(election.id)}>
+                                {canManageVoterRoll
+                                    ? 'Open voter roll workspace'
+                                    : 'Inspect voter roll'}
+                            </Link>
+                        </Button>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="rounded-lg border p-3">
+                            <dt className="text-xs text-muted-foreground">
+                                Current Frozen Roll
+                            </dt>
+                            <dd className="mt-1 text-sm font-medium tabular-nums">
+                                {voterRollSummary.currentVersionNumber !== null
+                                    ? `v${voterRollSummary.currentVersionNumber} · ${voterRollSummary.currentAdmittedCount} admitted`
+                                    : 'None frozen yet'}
+                            </dd>
+                        </div>
+                        <div className="rounded-lg border p-3">
+                            <dt className="text-xs text-muted-foreground">
+                                Held / Unresolved (No Access)
+                            </dt>
+                            <dd className="mt-1 text-sm font-medium tabular-nums">
+                                {voterRollSummary.currentHeldCount} held ·{' '}
+                                {voterRollSummary.currentRemovedCount} removed
+                            </dd>
+                        </div>
+                        <div className="rounded-lg border p-3">
+                            <dt className="text-xs text-muted-foreground">
+                                Roll Revisions
+                            </dt>
+                            <dd className="mt-1 text-sm font-medium tabular-nums">
+                                {voterRollSummary.totalVersionsCount}{' '}
+                                {voterRollSummary.totalVersionsCount === 1
+                                    ? 'version'
+                                    : 'versions'}
+                                {voterRollSummary.hasDraftVersion &&
+                                voterRollSummary.draftVersionNumber !== null
+                                    ? ` · Draft v${voterRollSummary.draftVersionNumber} open`
+                                    : ''}
+                            </dd>
+                        </div>
+                    </dl>
                 </CardContent>
             </Card>
 

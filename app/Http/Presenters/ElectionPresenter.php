@@ -33,6 +33,14 @@ class ElectionPresenter
      */
     public static function summaryRow(Election $election): array
     {
+        $currentRoll = $election->relationLoaded('currentVoterRollVersion')
+            ? $election->currentVoterRollVersion
+            : null;
+        $draftRoll = $election->relationLoaded('draftVoterRollVersion')
+            ? $election->draftVoterRollVersion
+            : null;
+        $currentSnapshot = $currentRoll?->effective_changes_snapshot;
+
         return [
             'id' => (string) $election->id,
             'electionCode' => $election->election_code,
@@ -49,6 +57,9 @@ class ElectionPresenter
             'votingStatusLabel' => $election->voting_status->label(),
             'activePositionsCount' => (int) ($election->getAttribute('active_positions_count') ?? 0),
             'activeCandidatesCount' => (int) ($election->getAttribute('active_candidates_count') ?? 0),
+            'currentRollVersionNumber' => $currentRoll?->version_number,
+            'currentRollAdmittedCount' => is_array($currentSnapshot) ? (int) ($currentSnapshot['admitted_count'] ?? 0) : 0,
+            'draftRollVersionNumber' => $draftRoll?->version_number,
             'updatedAt' => $election->updated_at->utc()->toIso8601String(),
             'updatedByEmail' => $election->updatedBy?->email,
         ];

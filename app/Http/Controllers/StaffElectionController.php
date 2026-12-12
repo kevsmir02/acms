@@ -10,6 +10,7 @@ use App\Enums\ElectionCandidateStatus;
 use App\Enums\ElectionPreparationStatus;
 use App\Http\Controllers\Concerns\ResolvesElection;
 use App\Http\Presenters\ElectionPresenter;
+use App\Http\Presenters\ElectionVoterRollPresenter;
 use App\Http\Requests\ReturnElectionToDraftRequest;
 use App\Http\Requests\StoreElectionRequest;
 use App\Http\Requests\UpdateElectionRequest;
@@ -53,7 +54,11 @@ class StaffElectionController
             : 'all';
 
         $query = Election::query()
-            ->with('updatedBy:id,email')
+            ->with([
+                'updatedBy:id,email',
+                'currentVoterRollVersion:id,election_id,version_number,status,is_current,effective_changes_snapshot,frozen_at',
+                'draftVoterRollVersion:id,election_id,version_number,status',
+            ])
             ->withCount([
                 'positions as active_positions_count' => static function (Builder $builder): void {
                     $builder->where('is_active', true);
@@ -204,9 +209,21 @@ class StaffElectionController
                     ->orderByDesc('occurred_at')
                     ->orderByDesc('id');
             },
+            'voterRollVersions' => static function ($query): void {
+                $query->select([
+                    'id',
+                    'election_id',
+                    'version_number',
+                    'status',
+                    'is_current',
+                    'effective_changes_snapshot',
+                    'frozen_at',
+                ])->orderByDesc('version_number');
+            },
         ]);
 
         $canManageSetup = Gate::forUser($user)->allows('manageSetup', $electionModel);
+        $canManageVoterRoll = Gate::forUser($user)->allows('manageVoterRoll', $electionModel);
 
         $memberOptions = $canManageSetup
             ? ElectionPresenter::memberOptions(
@@ -248,6 +265,8 @@ class StaffElectionController
                 ->values()
                 ->all(),
             'canManageSetup' => $canManageSetup,
+            'canManageVoterRoll' => $canManageVoterRoll,
+            'voterRollSummary' => ElectionVoterRollPresenter::electionRollSummary($electionModel->voterRollVersions),
             'memberOptions' => $memberOptions,
             'liveVotingClearance' => $liveVotingGuard->statusSummary(),
         ]);
