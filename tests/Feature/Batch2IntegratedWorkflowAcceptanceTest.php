@@ -278,6 +278,7 @@ class Batch2IntegratedWorkflowAcceptanceTest extends TestCase
                     'designations' => [SocietyDesignation::Officer->value],
                     'standing' => MemberStanding::Active->value,
                     'external_approval_reference' => 'Q27-OFFICER-2026-01',
+                    'change_reason' => 'Approved officer designation assignment.',
                 ])
                 ->assertRedirect("/staff/members/{$memberA->id}")
                 ->assertSessionHasNoErrors();

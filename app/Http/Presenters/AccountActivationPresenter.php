@@ -63,6 +63,7 @@ class AccountActivationPresenter
     /**
      * @return array{
      *     canIssue: bool,
+     *     isMemberClosed: bool,
      *     isSyntheticMode: bool,
      *     liveDeliveryAuthorized: bool,
      *     hasActivatedSignInAccount: bool,
@@ -161,8 +162,11 @@ class AccountActivationPresenter
             ];
         }
 
+        $isClosed = $member->standing->isClosed();
+
         return [
-            'canIssue' => $gateGuard->canIssue(),
+            'canIssue' => $gateGuard->canIssue() && ! $isClosed,
+            'isMemberClosed' => $isClosed,
             'isSyntheticMode' => $gateGuard->isSyntheticModeAllowed() && ! $gateGuard->isLiveDeliveryAuthorized(),
             'liveDeliveryAuthorized' => $gateGuard->isLiveDeliveryAuthorized(),
             'hasActivatedSignInAccount' => $signInAccount !== null && $signInAccount->isActivated(),

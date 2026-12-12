@@ -64,13 +64,19 @@ class ObligationQ17ConcurrencyTest extends TestCase
             $action = $app->make(App\Actions\Members\UpdateMemberByStaff::class);
             $actor = App\Models\User::query()->findOrFail((int) $argv[1]);
             $member = App\Models\Member::query()->findOrFail((int) $argv[2]);
-            $action->execute($actor, $member, [
-                'first_name' => $member->first_name,
-                'last_name' => $member->last_name,
-                'membership_classification_id' => (int) $argv[3],
-                'designations' => [],
-                'standing' => 'active',
-            ]);
+            $action->execute(
+                $actor,
+                $member,
+                [
+                    'first_name' => $member->first_name,
+                    'last_name' => $member->last_name,
+                    'membership_classification_id' => (int) $argv[3],
+                    'designations' => [],
+                    'standing' => 'active',
+                ],
+                'SYN-CONC-Q17-01',
+                'Concurrent approved classification update.',
+            );
         PHP;
 
         DB::beginTransaction();

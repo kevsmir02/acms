@@ -32,6 +32,10 @@ class Member extends Model
         'historical_classification',
         'designations',
         'standing',
+        'closed_at',
+        'closed_by_user_id',
+        'closure_reason',
+        'closure_approval_reference',
         'legacy_source_dataset',
         'legacy_source_collection',
         'legacy_source_record_ref',
@@ -46,6 +50,7 @@ class Member extends Model
         'licence_expiry_date' => 'date',
         'designations' => 'array',
         'standing' => MemberStanding::class,
+        'closed_at' => 'immutable_datetime',
     ];
 
     protected static function booted(): void
@@ -71,6 +76,12 @@ class Member extends Model
     public function signInAccount(): HasOne
     {
         return $this->hasOne(User::class, 'member_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by_user_id');
     }
 
     /** @return HasMany<LegacyIdentityCandidate, $this> */
