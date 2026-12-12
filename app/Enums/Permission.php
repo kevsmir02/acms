@@ -27,4 +27,5 @@ enum Permission: string
     case ReleaseCogsCertificates = 'cogs.certificates.release';
     case ViewElections = 'elections.view';
     case ManageElectionSetup = 'elections.setup.manage';
+    case ManageElectionVoterRoll = 'elections.voter_roll.manage';
 }

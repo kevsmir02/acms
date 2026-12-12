@@ -349,8 +349,20 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($electionOperator->isActivated());
         $this->assertTrue($electionOperator->hasPermission(Permission::ViewElections));
         $this->assertTrue($electionOperator->hasPermission(Permission::ManageElectionSetup));
+        $this->assertFalse($electionOperator->hasPermission(Permission::ManageElectionVoterRoll));
         $this->assertFalse($electionOperator->hasPermission(Permission::BrowseRoster));
         $this->assertNull($electionOperator->member_id);
+
+        $electionRollOfficer = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_ROLL_OFFICER_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($electionRollOfficer->isActivated());
+        $this->assertTrue($electionRollOfficer->hasPermission(Permission::ViewElections));
+        $this->assertTrue($electionRollOfficer->hasPermission(Permission::ManageElectionVoterRoll));
+        $this->assertFalse($electionRollOfficer->hasPermission(Permission::ManageElectionSetup));
+        $this->assertFalse($electionRollOfficer->hasPermission(Permission::BrowseRoster));
+        $this->assertNull($electionRollOfficer->member_id);
 
         $electionObserver = User::query()
             ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_OBSERVER_EMAIL)
@@ -359,6 +371,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($electionObserver->isActivated());
         $this->assertTrue($electionObserver->hasPermission(Permission::ViewElections));
         $this->assertFalse($electionObserver->hasPermission(Permission::ManageElectionSetup));
+        $this->assertFalse($electionObserver->hasPermission(Permission::ManageElectionVoterRoll));
         $this->assertFalse($electionObserver->hasPermission(Permission::BrowseRoster));
         $this->assertNull($electionObserver->member_id);
 
@@ -377,7 +390,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(24, User::query()->count());
+        $this->assertSame(25, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -412,7 +425,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(24, User::on('pgsql')->count());
+            $this->assertSame(25, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());

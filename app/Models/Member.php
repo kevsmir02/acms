@@ -164,6 +164,12 @@ class Member extends Model
         return $this->hasMany(CogsCertificate::class, 'member_id');
     }
 
+    /** @return HasMany<ElectionVoterRollEntry, $this> */
+    public function electionVoterRollEntries(): HasMany
+    {
+        return $this->hasMany(ElectionVoterRollEntry::class, 'member_id');
+    }
+
     private function syncClassificationAttributes(): void
     {
         $connection = $this->getConnectionName();

@@ -454,7 +454,11 @@ export default function StaffWorkspaceLayout({
     }
 
     const electionsItems: SidebarNavItem[] = [];
-    if (account?.canViewElections || account?.canManageElectionSetup) {
+    if (
+        account?.canViewElections ||
+        account?.canManageElectionSetup ||
+        account?.canManageElectionVoterRoll
+    ) {
         electionsItems.push({
             label: 'Elections',
             href: staffElectionsIndex.url(),
