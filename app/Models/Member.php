@@ -103,6 +103,12 @@ class Member extends Model
         return $this->hasMany(PaymentSubmission::class, 'member_id');
     }
 
+    /** @return HasMany<AccountVerificationDecision, $this> */
+    public function accountVerificationDecisions(): HasMany
+    {
+        return $this->hasMany(AccountVerificationDecision::class, 'member_id');
+    }
+
     /** @return HasMany<PrcLicenceVerification, $this> */
     public function prcLicenceVerifications(): HasMany
     {

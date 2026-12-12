@@ -22,6 +22,20 @@ enum LegacyDiscrepancyCode: string
     case RepeatedVerifiedBalancePair = 'repeated_verified_balance_pair';
     case CrossDefinitionAnnualOverlap = 'cross_definition_annual_overlap';
     case MissingSubmissionTimestamp = 'missing_submission_timestamp';
+    case MissingTransferDate = 'missing_transfer_date';
+    case MissingAssignmentTimestamp = 'missing_assignment_timestamp';
+    case MissingCoverageEvidence = 'missing_coverage_evidence';
+
+    public function isChronologyCode(): bool
+    {
+        return in_array($this, [
+            self::MissingSubmissionTimestamp,
+            self::MissingTransferDate,
+            self::MissingApprovalTimestamp,
+            self::MissingAssignmentTimestamp,
+            self::MissingCoverageEvidence,
+        ], true);
+    }
 
     /** @return list<string> */
     public static function values(): array

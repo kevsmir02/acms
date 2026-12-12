@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountActivationController;
 use App\Http\Controllers\MemberCogsStatusController;
 use App\Http\Controllers\MemberObligationController;
 use App\Http\Controllers\MemberPaymentSubmissionController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
 use App\Http\Controllers\StaffLegacyReconciliationController;
+use App\Http\Controllers\StaffMemberAccountActivationController;
 use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
@@ -20,6 +22,7 @@ use App\Http\Controllers\StaffObligationController;
 use App\Http\Controllers\StaffPaymentSubmissionController;
 use App\Http\Controllers\StaffPaymentVerificationController;
 use App\Http\Controllers\StaffPmaRemittanceFilingController;
+use App\Http\Controllers\StaffReturnedControlNumberController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +36,15 @@ Route::get('/', function (Request $request): RedirectResponse {
 
     return redirect()->route('login');
 })->name('home');
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('/activate-account/{token}', [AccountActivationController::class, 'show'])
+        ->name('account.activation.show');
+
+    Route::post('/activate-account', [AccountActivationController::class, 'store'])
+        ->middleware('throttle:account-activation')
+        ->name('account.activation.store');
+});
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/profile', [MemberProfileController::class, 'show'])
@@ -78,6 +90,13 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/staff/members/{member}/sign-in-account', [StaffMemberSignInAccountController::class, 'store'])
         ->name('staff.members.sign-in-account.store');
+
+    Route::post('/staff/members/{member}/account-activation', [StaffMemberAccountActivationController::class, 'store'])
+        ->name('staff.members.account-activation.store');
+
+    Route::post('/staff/members/{member}/account-activation/{decision}/revoke', [StaffMemberAccountActivationController::class, 'revoke'])
+        ->whereNumber('decision')
+        ->name('staff.members.account-activation.revoke');
 
     Route::get('/staff/classifications', [StaffMembershipClassificationController::class, 'index'])
         ->name('staff.classifications.index');
@@ -209,6 +228,18 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/pma/remittance-filings/{filing}/cogs-requests/{requestLink}', [StaffCogsControlNumberRequestLinkController::class, 'show'])
         ->name('staff.pma.remittance-filings.cogs-requests.show');
+
+    Route::get('/staff/pma/returned-controls', [StaffReturnedControlNumberController::class, 'index'])
+        ->name('staff.pma.returned-controls.index');
+
+    Route::get('/staff/pma/returned-controls/create', [StaffReturnedControlNumberController::class, 'create'])
+        ->name('staff.pma.returned-controls.create');
+
+    Route::post('/staff/pma/returned-controls', [StaffReturnedControlNumberController::class, 'store'])
+        ->name('staff.pma.returned-controls.store');
+
+    Route::get('/staff/pma/returned-controls/{returnedControl}', [StaffReturnedControlNumberController::class, 'show'])
+        ->name('staff.pma.returned-controls.show');
 
     Route::get('/staff/cogs/eligibility', [StaffCogsEligibilityController::class, 'index'])
         ->name('staff.cogs.eligibility.index');

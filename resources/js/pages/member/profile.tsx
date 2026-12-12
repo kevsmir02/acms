@@ -88,6 +88,15 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
     const errors = form.errors as Record<string, string | undefined>;
     const hasErrors = Object.keys(errors).length > 0;
 
+    const missingProfileFields = [
+        !member.contactEmail ? 'contact email' : null,
+        !member.phone ? 'phone' : null,
+        !member.mailingAddress ? 'mailing address' : null,
+        !member.birthDate ? 'birth date' : null,
+        !member.fieldOfPractice ? 'field of practice' : null,
+        !member.licenceExpiryDate ? 'licence expiry date' : null,
+    ].filter((field): field is string => field !== null);
+
     return (
         <MemberPortalLayout
             title="My Profile"
@@ -95,6 +104,17 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
             width="standard"
         >
             <Head title="My Profile" />
+
+            {missingProfileFields.length > 0 ? (
+                <Alert role="note">
+                    <AlertDescription>
+                        Your profile is missing{' '}
+                        {missingProfileFields.join(', ')}. You can complete
+                        these details below whenever convenient; your portal
+                        access and obligations remain available right away.
+                    </AlertDescription>
+                </Alert>
+            ) : null}
 
             <Card>
                 <CardHeader className="space-y-1.5 py-4">

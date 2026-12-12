@@ -46,10 +46,24 @@ class LegacyReconciliationPresenter
                 'conversionCompleteness' => [
                     'isStageOnly' => $report['conversionCompleteness']['isStageOnly'],
                     'stagedTotalCount' => $report['conversionCompleteness']['stagedTotalCount'],
+                    'stagedCount' => $report['conversionCompleteness']['stagedCount'],
+                    'resolvedCount' => $report['conversionCompleteness']['resolvedCount'],
+                    'operationalCount' => $report['conversionCompleteness']['operationalCount'],
                     'convertedCount' => $report['conversionCompleteness']['convertedCount'],
                     'unconvertedCount' => $report['conversionCompleteness']['unconvertedCount'],
                     'blockedByDiscrepancyCount' => $report['conversionCompleteness']['blockedByDiscrepancyCount'],
                     'summaryBanner' => $report['conversionCompleteness']['summaryBanner'],
+                ],
+                'sourceInventory' => [
+                    'expectedCollectionCount' => $report['sourceInventory']['expectedCollectionCount'],
+                    'presentCollectionCount' => $report['sourceInventory']['presentCollectionCount'],
+                    'missingCount' => $report['sourceInventory']['totals']['missingCount'],
+                    'explicitlyExcludedCount' => $report['sourceInventory']['totals']['explicitlyExcludedCount'],
+                ],
+                'chronologySummary' => [
+                    'inspectedRowsCount' => $report['chronologySummary']['totals']['inspectedRowsCount'],
+                    'rowsWithMissingChronologyCount' => $report['chronologySummary']['totals']['rowsWithMissingChronologyCount'],
+                    'fabricatedMonthsCount' => $report['chronologySummary']['fabricatedMonthsCount'],
                 ],
                 'productionMigrationReadiness' => [
                     'status' => $report['productionMigrationReadiness']['status'],
@@ -102,6 +116,8 @@ class LegacyReconciliationPresenter
             ],
             'stagingCompleteness' => $report['stagingCompleteness'],
             'conversionCompleteness' => $report['conversionCompleteness'],
+            'sourceInventory' => $report['sourceInventory'],
+            'chronologySummary' => $report['chronologySummary'],
             'productionMigrationReadiness' => $report['productionMigrationReadiness'],
             'discrepancies' => $discrepancies
                 ->map(static fn (LegacyReconciliationDiscrepancy $discrepancy): array => self::discrepancyRow($discrepancy))
@@ -144,6 +160,10 @@ class LegacyReconciliationPresenter
                     [
                         'value' => LegacyDiscrepancyDispositionStatus::RequiresExternalAdjudication->value,
                         'label' => 'Requires external adjudication',
+                    ],
+                    [
+                        'value' => LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded->value,
+                        'label' => 'Explicitly excluded',
                     ],
                     [
                         'value' => LegacyDiscrepancyDispositionStatus::Resolved->value,

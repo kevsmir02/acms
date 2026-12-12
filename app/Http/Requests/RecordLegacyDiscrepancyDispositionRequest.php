@@ -66,11 +66,21 @@ class RecordLegacyDiscrepancyDispositionRequest extends FormRequest
 
             if (
                 $classification === LegacyDiscrepancyClassification::ConversionDefect->value
-                && $status === LegacyDiscrepancyDispositionStatus::AcceptedSourceGap->value
+                && in_array(
+                    $status,
+                    [
+                        LegacyDiscrepancyDispositionStatus::AcceptedSourceGap->value,
+                        LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded->value,
+                    ],
+                    true,
+                )
             ) {
                 $validator->errors()->add(
                     'disposition_status',
-                    'A conversion_defect cannot be disposed as accepted_source_gap (Q25 requires resolving rewrite or staging defects rather than accepting them as historical source gaps).',
+                    sprintf(
+                        'A conversion_defect cannot be disposed as %s (Q25 requires resolving rewrite or staging defects rather than accepting or excluding them as historical source gaps).',
+                        (string) $status,
+                    ),
                 );
             }
         });

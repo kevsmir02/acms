@@ -18,6 +18,8 @@ enum Permission: string
     case ViewPmaRemittanceFilings = 'pma.remittance_filings.view';
     case RecordPmaRemittanceFilings = 'pma.remittance_filings.record';
     case LinkCogsControlNumberRequests = 'pma.remittance_filings.link_requests';
+    case ViewReturnedControlNumbers = 'pma.returned_controls.view';
+    case RecordReturnedControlNumbers = 'pma.returned_controls.record';
     case ViewCogsEligibility = 'cogs.eligibility.view';
     case VerifyPrcLicenceEvidence = 'cogs.prc_evidence.verify';
 }
