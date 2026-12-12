@@ -59,6 +59,25 @@ export default function UndatedReconciliationCallout({
                         (no dates fabricated)
                     </span>
                 </div>
+                {reconciliation.provenanceSubtotals &&
+                reconciliation.provenanceSubtotals.some(
+                    (item) => item.count > 0,
+                ) ? (
+                    <div
+                        data-testid="undated-provenance-subtotals"
+                        className="flex flex-wrap gap-x-6 gap-y-1 text-xs tabular-nums"
+                    >
+                        {reconciliation.provenanceSubtotals.map((item) => (
+                            <span key={item.source}>
+                                {item.label}:{' '}
+                                <strong>
+                                    {formatCurrencyNbsp(item.amountTotal)}
+                                </strong>{' '}
+                                ({item.count})
+                            </span>
+                        ))}
+                    </div>
+                ) : null}
                 <p className="pt-1 text-xs">
                     {canViewMigrationReconciliation ? (
                         <>

@@ -200,10 +200,10 @@ class LegacyConversionRunExecutor
         foreach ($stagedRecords as $record) {
             $collectionValue = $record->legacy_source_collection->value;
             $stagedByCollectionAndRef[$collectionValue][$record->legacy_source_record_ref] = $record;
+            $recordInputHashes[$collectionValue.'::'.$record->legacy_source_record_ref] = $this->snapshotHasher->hashSingleRecordInput($record);
 
             if (in_array($collectionValue, $unitCollectionValues, true)) {
                 $unitRecords[] = $record;
-                $recordInputHashes[$collectionValue.'::'.$record->legacy_source_record_ref] = $this->snapshotHasher->hashSingleRecordInput($record);
             }
         }
 

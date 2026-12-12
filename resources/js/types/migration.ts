@@ -96,6 +96,18 @@ export interface LegacyStagingCompletenessReport {
     controlTotalsByStatus: LegacyControlTotalByStatusRow[];
 }
 
+export interface LegacyOperationalObligationProvenanceRow {
+    source: string;
+    label: string;
+    count: number;
+    totalAmount: string;
+    datedCount: number;
+    datedTotalAmount: string;
+    undatedCount: number;
+    undatedTotalAmount: string;
+    hasNegativeAmount: boolean;
+}
+
 export interface LegacyConversionCompletenessReport {
     isStageOnly: boolean;
     hasProvenanceMismatch: boolean;
@@ -119,6 +131,7 @@ export interface LegacyConversionCompletenessReport {
         totalMatchedOperationalRows: number;
         obligationsTotalAmount: string;
         confirmedPaymentsTotalAmount: string;
+        obligationsByProvenanceSource: LegacyOperationalObligationProvenanceRow[];
     };
 }
 

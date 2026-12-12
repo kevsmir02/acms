@@ -492,6 +492,37 @@ export default function MemberObligationsPage({
                             </dd>
                         </div>
                     </dl>
+
+                    {summary.provenanceSubtotals &&
+                    summary.provenanceSubtotals.some(
+                        (item) => item.count > 0,
+                    ) ? (
+                        <div
+                            data-testid="member-provenance-subtotals"
+                            className="mt-4 rounded-lg border bg-muted/30 p-3"
+                        >
+                            <p className="text-xs font-medium text-muted-foreground">
+                                Historical Obligations by Source
+                            </p>
+                            <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+                                {summary.provenanceSubtotals.map((item) => (
+                                    <div
+                                        key={item.source}
+                                        className="flex items-baseline justify-between gap-2 rounded border bg-background px-3 py-2 text-xs"
+                                    >
+                                        <dt className="text-muted-foreground">
+                                            {item.label} ({item.count})
+                                        </dt>
+                                        <dd className="font-semibold text-foreground tabular-nums">
+                                            {formatCurrencyNbsp(
+                                                item.totalAmount,
+                                            )}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </div>
+                    ) : null}
                 </CardContent>
             </Card>
 
@@ -763,7 +794,29 @@ export default function MemberObligationsPage({
                                                             obligation.fiscalYearLabel,
                                                             obligation.coveredPeriodLabel,
                                                         )}
+                                                        {obligation.provenanceSourceLabel
+                                                            ? ` · Source: ${obligation.provenanceSourceLabel}`
+                                                            : ''}
+                                                        {obligation.assignedDateUnknown
+                                                            ? ' · Assignment date unknown'
+                                                            : ''}
                                                     </p>
+                                                    {obligation.exemptionBasis
+                                                        ?.ruleLabel ? (
+                                                        <p className="text-xs text-muted-foreground">
+                                                            Exemption:{' '}
+                                                            {
+                                                                obligation
+                                                                    .exemptionBasis
+                                                                    .ruleLabel
+                                                            }
+                                                            {obligation
+                                                                .exemptionBasis
+                                                                .notes
+                                                                ? ` — ${obligation.exemptionBasis.notes}`
+                                                                : ''}
+                                                        </p>
+                                                    ) : null}
                                                 </div>
 
                                                 <div className="flex flex-wrap items-center gap-2">
