@@ -105,6 +105,12 @@ class SubmitPaymentProof
                         ]);
                     }
 
+                    if (! $obligation->amount_owed->isPositive()) {
+                        throw ValidationException::withMessages([
+                            'obligation_ids' => 'Obligations with PHP 0.00 amount owed cannot be included in a payment proof submission.',
+                        ]);
+                    }
+
                     $settlementStatus = $this->settlementGuard->inspect($obligation);
 
                     if ($settlementStatus->hasConfirmedSettlement()) {

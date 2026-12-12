@@ -157,38 +157,45 @@ test.describe('Legacy Reconciliation Dashboard, three-stage readiness reporting,
 
         const firstCard = matchingCards.first();
         await firstCard
-            .getByLabel('Q25 classification')
-            .selectOption('conversion_defect');
-        await firstCard
-            .getByLabel('Disposition status')
-            .selectOption('accepted_source_gap');
-        await firstCard
-            .getByLabel('Rationale')
-            .fill('Attempt invalid Q25 classification combination.');
-        await firstCard
             .getByRole('button', { name: 'Record disposition' })
             .click();
 
-        await expect(firstCard.getByRole('alert').first()).toContainText(
-            'conversion_defect',
-        );
-
-        await firstCard
-            .getByLabel('Q25 classification')
-            .selectOption('source_gap');
-        await firstCard
+        const dispositionDialog = page.getByRole('dialog', {
+            name: 'Record Discrepancy Disposition',
+        });
+        await dispositionDialog
+            .getByLabel('Discrepancy classification')
+            .selectOption('conversion_defect');
+        await dispositionDialog
             .getByLabel('Disposition status')
             .selectOption('accepted_source_gap');
-        await firstCard
+        await dispositionDialog
+            .getByLabel('Rationale')
+            .fill('Attempt invalid classification combination.');
+        await dispositionDialog
+            .getByRole('button', { name: 'Save disposition' })
+            .click();
+
+        await expect(
+            dispositionDialog.getByRole('alert').first(),
+        ).toContainText('conversion_defect');
+
+        await dispositionDialog
+            .getByLabel('Discrepancy classification')
+            .selectOption('source_gap');
+        await dispositionDialog
+            .getByLabel('Disposition status')
+            .selectOption('accepted_source_gap');
+        await dispositionDialog
             .getByLabel('Rationale')
             .fill(
                 'Verified negative archive adjustment preserved verbatim from legacy 2024 ledger.',
             );
-        await firstCard
-            .getByLabel('External authority reference (Q27, optional)')
+        await dispositionDialog
+            .getByLabel('External authority reference (optional)')
             .fill('Q27-ARCHIVE-2026-01');
-        await firstCard
-            .getByRole('button', { name: 'Record disposition' })
+        await dispositionDialog
+            .getByRole('button', { name: 'Save disposition' })
             .click();
 
         await expect(page.getByRole('status')).toContainText(

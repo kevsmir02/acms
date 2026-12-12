@@ -114,9 +114,25 @@ test.describe('Member self-service profile editing smoke', () => {
         await expect(statusNotice).toContainText(
             'Your profile has been updated.',
         );
-        await expect(
-            page.getByText('member.reyes@synthetic.acms.test'),
-        ).toBeVisible();
+
+        const mobileMenuButton = page.getByRole('button', {
+            name: 'Open navigation menu',
+        });
+        const openedMobileDrawer = await mobileMenuButton.isVisible();
+        if (openedMobileDrawer) {
+            await mobileMenuButton.click();
+            await expect(
+                page
+                    .getByRole('dialog')
+                    .getByText('member.reyes@synthetic.acms.test'),
+            ).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(mobileMenuButton).toBeFocused();
+        } else {
+            await expect(
+                page.getByText('member.reyes@synthetic.acms.test'),
+            ).toBeVisible();
+        }
 
         const postSaveOverflow = await page.evaluate(
             () => document.documentElement.scrollWidth > window.innerWidth,

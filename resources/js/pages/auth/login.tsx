@@ -1,5 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,12 +25,29 @@ interface LoginFormFields {
 }
 
 export default function Login({ status }: LoginProps) {
+    const emailInputRef = useRef<HTMLInputElement>(null);
+    const [showPassword, setShowPassword] = useState(false);
+
+    useEffect(() => {
+        const isDesktopFinePointer =
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(pointer: fine)').matches &&
+            window.innerWidth >= 768;
+
+        if (isDesktopFinePointer) {
+            emailInputRef.current?.focus();
+        }
+    }, []);
+
     return (
         <AuthLayout>
             <Head title="Sign in" />
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-xl">Sign in</CardTitle>
+            <Card className="border-border shadow-sm">
+                <CardHeader className="space-y-1">
+                    <CardTitle as="h1" className="text-xl tracking-tight">
+                        Sign in
+                    </CardTitle>
                     <CardDescription>
                         Sign in with your activated ACMS account credentials.
                     </CardDescription>
@@ -43,68 +61,133 @@ export default function Login({ status }: LoginProps) {
 
                     <Form<LoginFormFields>
                         {...store.form()}
+                        noValidate
                         resetOnError={['password']}
                         className="space-y-4"
                     >
-                        {({ errors, processing }) => (
-                            <>
-                                {errors.email ? (
-                                    <Alert variant="destructive" role="alert">
-                                        <AlertDescription>
-                                            {errors.email}
-                                        </AlertDescription>
-                                    </Alert>
-                                ) : null}
+                        {({ errors, processing }) => {
+                            const emailDescribedBy = errors.email
+                                ? 'login-error-alert'
+                                : undefined;
+                            const passwordDescribedBy =
+                                [
+                                    errors.email ? 'login-error-alert' : null,
+                                    errors.password ? 'password-error' : null,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' ') || undefined;
 
-                                <div className="space-y-2">
-                                    <Label htmlFor="email">Sign-in email</Label>
-                                    <Input
-                                        id="email"
-                                        name="email"
-                                        type="email"
-                                        required
-                                        autoFocus
-                                        autoComplete="username"
-                                        aria-invalid={Boolean(errors.email)}
-                                        placeholder="member@example.test"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="password">Password</Label>
-                                    <Input
-                                        id="password"
-                                        name="password"
-                                        type="password"
-                                        required
-                                        autoComplete="current-password"
-                                        aria-invalid={Boolean(errors.password)}
-                                    />
-                                    {errors.password ? (
-                                        <p
+                            return (
+                                <>
+                                    {errors.email ? (
+                                        <Alert
+                                            id="login-error-alert"
+                                            variant="destructive"
                                             role="alert"
-                                            className="text-sm text-destructive"
                                         >
-                                            {errors.password}
-                                        </p>
+                                            <AlertDescription>
+                                                {errors.email}
+                                            </AlertDescription>
+                                        </Alert>
                                     ) : null}
-                                </div>
 
-                                <Button
-                                    type="submit"
-                                    className="w-full"
-                                    disabled={processing}
-                                >
-                                    {processing ? (
-                                        <Loader2
-                                            className="mr-1.5 size-4 animate-spin"
-                                            aria-hidden="true"
+                                    <div className="space-y-2">
+                                        <Label htmlFor="email">
+                                            Sign-in email
+                                        </Label>
+                                        <Input
+                                            ref={emailInputRef}
+                                            id="email"
+                                            name="email"
+                                            type="email"
+                                            required
+                                            autoComplete="username"
+                                            autoCorrect="off"
+                                            autoCapitalize="none"
+                                            spellCheck={false}
+                                            aria-describedby={emailDescribedBy}
+                                            placeholder="member@example.test…"
                                         />
-                                    ) : null}
-                                    Sign in
-                                </Button>
-                            </>
-                        )}
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label htmlFor="password">
+                                            Password
+                                        </Label>
+                                        <div className="relative flex items-center">
+                                            <Input
+                                                id="password"
+                                                name="password"
+                                                type={
+                                                    showPassword
+                                                        ? 'text'
+                                                        : 'password'
+                                                }
+                                                required
+                                                autoComplete="current-password"
+                                                aria-invalid={Boolean(
+                                                    errors.password,
+                                                )}
+                                                aria-describedby={
+                                                    passwordDescribedBy
+                                                }
+                                                className="pr-12"
+                                            />
+                                            <button
+                                                type="button"
+                                                aria-pressed={showPassword}
+                                                onClick={() =>
+                                                    setShowPassword(
+                                                        (current) => !current,
+                                                    )
+                                                }
+                                                className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                            >
+                                                <span className="sr-only">
+                                                    {showPassword
+                                                        ? 'Hide password'
+                                                        : 'Show password'}
+                                                </span>
+                                                {showPassword ? (
+                                                    <EyeOff
+                                                        className="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                ) : (
+                                                    <Eye
+                                                        className="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                            </button>
+                                        </div>
+                                        {errors.password ? (
+                                            <p
+                                                id="password-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {errors.password}
+                                            </p>
+                                        ) : null}
+                                    </div>
+
+                                    <Button
+                                        type="submit"
+                                        className="min-h-11 w-full sm:min-h-9"
+                                        disabled={processing}
+                                    >
+                                        {processing ? (
+                                            <Loader2
+                                                className="mr-1.5 size-4 animate-spin"
+                                                aria-hidden="true"
+                                            />
+                                        ) : null}
+                                        Sign in
+                                    </Button>
+                                </>
+                            );
+                        }}
                     </Form>
                 </CardContent>
             </Card>

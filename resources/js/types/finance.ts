@@ -162,9 +162,54 @@ export interface AssessmentMemberOption {
     id: string;
     fullName: string;
     pmaNumber: string | null;
+    prcNumber?: string | null;
     membershipClassificationId: string;
     membershipClassification: string;
     standing: string;
+}
+
+export interface AssessmentRegisterSummary {
+    totalCount: number;
+    activeCount: number;
+    needsReviewCount: number;
+    totalActiveAmountOwed: string;
+}
+
+export interface DuesAssessmentPreview {
+    previewFingerprint: string;
+    targetMode: 'batch' | 'cohort';
+    feeSchedule: {
+        id: string;
+        name: string;
+        kind: FeeScheduleKindValue;
+        kindLabel: string;
+        fiscalYearId: string | null;
+        fiscalYearLabel: string | null;
+        membershipClassificationId: string | null;
+        membershipClassificationName: string | null;
+    };
+    targetClassification: {
+        id: string;
+        name: string;
+    } | null;
+    matchingMemberCount: number;
+    activeMemberCount: number;
+    excludedByStandingCount: number;
+    excludedByClassificationCount: number;
+    excludedByDesignationCount: number;
+    excludedByDesignationNames: string[];
+    designatedEligibleCount: number;
+    designatedEligibleNames: string[];
+    mismatchedMemberNames: string[];
+    duplicateCount: number;
+    duplicateMemberIds: string[];
+    duplicateMemberNames: string[];
+    eligibleMemberCount: number;
+    eligibleMemberIds: string[];
+    perMemberAmount: string;
+    totalNewAmount: string;
+    canExecute: boolean;
+    blockingReasons: string[];
 }
 
 export interface ProvenanceSourceOption {
@@ -182,7 +227,8 @@ export type MemberObligationDisplayStatusValue =
     | 'unpaid'
     | 'awaiting_review'
     | 'declined'
-    | 'paid';
+    | 'paid'
+    | 'no_payment_due';
 
 export type PaymentSubmissionStatusValue =
     | 'awaiting_review'
@@ -341,6 +387,28 @@ export interface PaymentVerificationQueueReferencedObligation {
     fiscalYearLabel: string | null;
     coveredPeriodLabel: string | null;
     amountOwed: string;
+}
+
+export interface PaymentVerificationQueueNextItem {
+    id: string;
+    memberName: string;
+    submittedAmount: string;
+    attemptNumber: number;
+}
+
+export type PaymentVerificationReviewFlagValue =
+    | 'variance'
+    | 'shortfall'
+    | 'excess'
+    | 'exact_match'
+    | 'multi_year_arrears';
+
+export interface PaymentVerificationQueueContext {
+    returnStatus: PaymentSubmissionStatusValue | 'all';
+    returnQuery?: Record<string, string>;
+    remainingAwaitingReviewCount: number;
+    otherAwaitingReviewCount: number;
+    nextAwaitingReview: PaymentVerificationQueueNextItem | null;
 }
 
 export interface PaymentVerificationQueueItem {

@@ -168,6 +168,7 @@ class MultiYearReviewAid
         $awaitingReviewCount = 0;
         $declinedCount = 0;
         $unpaidCount = 0;
+        $noPaymentDueCount = 0;
         $otherUnpaidObligationsCount = 0;
         $otherUnpaidAmounts = [];
 
@@ -229,6 +230,9 @@ class MultiYearReviewAid
                     $grouped[$groupKey]['unpaidCount']++;
                     $grouped[$groupKey]['unpaidAmounts'][] = $obligation->amount_owed;
                     $unpaidGroupKeys[$groupKey] = true;
+                })(),
+                MemberObligationDisplayStatus::NoPaymentDue => (function () use (&$noPaymentDueCount): void {
+                    $noPaymentDueCount++;
                 })(),
             };
 
@@ -331,7 +335,7 @@ class MultiYearReviewAid
         return [
             'groups' => $presentedGroups,
             'summary' => [
-                'totalActiveObligationsCount' => $paidCount + $awaitingReviewCount + $declinedCount + $unpaidCount,
+                'totalActiveObligationsCount' => $paidCount + $awaitingReviewCount + $declinedCount + $unpaidCount + $noPaymentDueCount,
                 'paidCount' => $paidCount,
                 'awaitingReviewCount' => $awaitingReviewCount,
                 'declinedCount' => $declinedCount,
@@ -361,6 +365,10 @@ class MultiYearReviewAid
 
         if ($awaitingSubmission !== null) {
             return [MemberObligationDisplayStatus::AwaitingReview, $awaitingSubmission];
+        }
+
+        if (! $obligation->amount_owed->isPositive()) {
+            return [MemberObligationDisplayStatus::NoPaymentDue, null];
         }
 
         $latestSubmission = $relatedSubmissions[0] ?? null;

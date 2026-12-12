@@ -44,6 +44,26 @@ export interface RosterMember {
     lastName: string;
     pmaNumber: string | null;
     membershipClassification: string;
+    standing: string;
+    designations: string[];
+}
+
+export interface PaginationLink {
+    url: string | null;
+    label: string;
+    active: boolean;
+}
+
+export interface PaginationMeta {
+    currentPage: number;
+    lastPage: number;
+    perPage: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    prevPageUrl: string | null;
+    nextPageUrl: string | null;
+    links: PaginationLink[];
 }
 
 export interface RosterFilters {

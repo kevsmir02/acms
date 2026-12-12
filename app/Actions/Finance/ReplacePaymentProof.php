@@ -159,6 +159,12 @@ class ReplacePaymentProof
                         ]);
                     }
 
+                    if (! $obligation->amount_owed->isPositive()) {
+                        throw ValidationException::withMessages([
+                            'obligation_ids' => 'Obligations with PHP 0.00 amount owed cannot be included in a replacement payment proof.',
+                        ]);
+                    }
+
                     $settlementStatus = $this->settlementGuard->inspect($obligation);
 
                     if ($settlementStatus->hasConfirmedSettlement()) {
@@ -190,6 +196,40 @@ class ReplacePaymentProof
                         'coveredPeriodLabel' => $obligation->covered_period_label,
                         'amountOwed' => $obligation->amount_owed->toDecimalString(),
                     ];
+                }
+
+                if ($requestedIds !== null) {
+                    $hasReplaceableCoveredObligation = false;
+
+                    foreach ($existingIds as $existingObligationId) {
+                        $existingObligation = $lockedObligations->get($existingObligationId);
+
+                        if (
+                            ! $existingObligation instanceof Obligation
+                            || $existingObligation->member_id !== $lockedSubmission->member_id
+                            || $existingObligation->status !== ObligationStatus::Active
+                            || ! $existingObligation->amount_owed->isPositive()
+                        ) {
+                            continue;
+                        }
+
+                        $existingSettlementStatus = $this->settlementGuard->inspect($existingObligation);
+
+                        if (
+                            ! $existingSettlementStatus->hasConfirmedSettlement()
+                            && ! $existingSettlementStatus->hasActiveAwaitingReviewSubmissions
+                        ) {
+                            $hasReplaceableCoveredObligation = true;
+
+                            break;
+                        }
+                    }
+
+                    if (! $hasReplaceableCoveredObligation) {
+                        throw ValidationException::withMessages([
+                            'submission' => 'This declined submission no longer has any payable covered obligations eligible for replacement.',
+                        ]);
+                    }
                 }
 
                 $storedProof = $this->proofStorage->store($validatedProof);

@@ -177,7 +177,10 @@ class MonthlyOutstandingObligationsQuery
             $relatedSubmissions = $obligation->paymentSubmissions->values()->all();
             [$settlementState, $primarySubmission] = MultiYearReviewAid::derivePaymentState($obligation, $relatedSubmissions);
 
-            if ($settlementState === MemberObligationDisplayStatus::Paid) {
+            if (
+                $settlementState === MemberObligationDisplayStatus::Paid
+                || $settlementState === MemberObligationDisplayStatus::NoPaymentDue
+            ) {
                 continue;
             }
 
@@ -294,7 +297,10 @@ class MonthlyOutstandingObligationsQuery
             $undatedSubmissions = $undatedObligation->paymentSubmissions->values()->all();
             [$undatedState] = MultiYearReviewAid::derivePaymentState($undatedObligation, $undatedSubmissions);
 
-            if ($undatedState === MemberObligationDisplayStatus::Paid) {
+            if (
+                $undatedState === MemberObligationDisplayStatus::Paid
+                || $undatedState === MemberObligationDisplayStatus::NoPaymentDue
+            ) {
                 continue;
             }
 

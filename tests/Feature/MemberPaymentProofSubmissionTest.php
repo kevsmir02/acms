@@ -25,6 +25,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -443,6 +444,132 @@ class MemberPaymentProofSubmissionTest extends TestCase
         $this->assertStringNotContainsString('Elena', $loggedMessages[0]);
         $this->assertStringNotContainsString('Santos', $loggedMessages[0]);
         $this->assertStringNotContainsString('secret-key', $loggedMessages[0]);
+    }
+
+    public function test_zero_value_active_obligations_are_not_prompted_as_unpaid_and_cannot_be_submitted_alone_or_in_mixed_claims(): void
+    {
+        Storage::fake('payment_proofs');
+
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+        $staff = User::factory()->create(['member_id' => null]);
+        $staff->grantPermission(Permission::SubmitPaymentsOnBehalf);
+
+        $fy = FiscalYear::factory()->forStartYear(2025)->create(['label' => 'FY 2025-2026']);
+
+        $zeroObligation = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy->id,
+            'original_amount_owed' => '0.00',
+            'amount_owed' => '0.00',
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $positiveObligation = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $this->actingAs($memberUser)
+            ->get('/obligations')
+            ->assertOk()
+            ->assertInertia(function (AssertableInertia $page) use ($zeroObligation, $positiveObligation): void {
+                $props = $page->toArray()['props'];
+                $obligationsById = [];
+
+                foreach ($props['groups'] as $group) {
+                    foreach ($group['obligations'] as $item) {
+                        $obligationsById[$item['id']] = $item;
+                    }
+                }
+
+                $zeroItem = $obligationsById[(string) $zeroObligation->id];
+                $positiveItem = $obligationsById[(string) $positiveObligation->id];
+
+                $this->assertSame('no_payment_due', $zeroItem['displayStatus']);
+                $this->assertSame('No Payment Due', $zeroItem['displayStatusLabel']);
+                $this->assertFalse($zeroItem['canSelectForSubmission']);
+                $this->assertSame('unpaid', $positiveItem['displayStatus']);
+                $this->assertTrue($positiveItem['canSelectForSubmission']);
+                $this->assertSame(1, $props['summary']['unpaidCount']);
+                $this->assertSame(0, $props['summary']['paidCount']);
+                $this->assertSame('2900.00', $props['summary']['totalUnpaidAmount']);
+            });
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post('/obligations/submissions', [
+                'obligation_ids' => [$zeroObligation->id],
+                'submitted_amount' => '100.00',
+                'transfer_date' => '2026-06-15',
+                'proof_file' => $this->validPdfUpload('zero-only.pdf'),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasErrors('obligation_ids');
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post('/obligations/submissions', [
+                'obligation_ids' => [$positiveObligation->id, $zeroObligation->id],
+                'submitted_amount' => '2900.00',
+                'transfer_date' => '2026-06-15',
+                'proof_file' => $this->validPdfUpload('mixed-claim.pdf'),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasErrors('obligation_ids');
+
+        $this->actingAs($staff)
+            ->from("/staff/finance/payment-submissions?member={$member->id}")
+            ->post("/staff/finance/members/{$member->id}/payment-submissions", [
+                'obligation_ids' => [$positiveObligation->id, $zeroObligation->id],
+                'submitted_amount' => '2900.00',
+                'transfer_date' => '2026-06-15',
+                'proof_file' => $this->validPdfUpload('staff-mixed.pdf'),
+            ])
+            ->assertRedirect("/staff/finance/payment-submissions?member={$member->id}")
+            ->assertSessionHasErrors('obligation_ids');
+
+        $this->assertSame(0, PaymentSubmission::query()->count());
+        $this->assertSame([], Storage::disk('payment_proofs')->allFiles());
+
+        $declinedSubmission = PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $memberUser->id,
+            'submitted_by_role' => PaymentSubmitterRole::Member,
+            'submitted_amount' => '2900.00',
+            'status' => PaymentSubmissionStatus::Declined,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $declinedSubmission->id,
+            'obligation_id' => $positiveObligation->id,
+        ]);
+        PaymentReviewAttempt::factory()->declined()->create([
+            'payment_submission_id' => $declinedSubmission->id,
+            'attempt_number' => 1,
+            'is_current' => true,
+            'submitted_by_user_id' => $memberUser->id,
+            'submitted_by_role' => PaymentSubmitterRole::Member,
+            'submitted_amount' => '2900.00',
+            'decided_by_user_id' => $staff->id,
+        ]);
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post("/obligations/submissions/{$declinedSubmission->id}/replace", [
+                'obligation_ids' => [$positiveObligation->id, $zeroObligation->id],
+                'submitted_amount' => '2900.00',
+                'transfer_date' => '2026-06-16',
+                'proof_file' => $this->validPdfUpload('replace-mixed.pdf'),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasErrors('obligation_ids');
+
+        $this->assertSame(1, PaymentReviewAttempt::query()->count());
     }
 
     private function validPdfUpload(string $filename): UploadedFile

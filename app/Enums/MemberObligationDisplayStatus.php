@@ -8,6 +8,7 @@ enum MemberObligationDisplayStatus: string
     case AwaitingReview = 'awaiting_review';
     case Declined = 'declined';
     case Paid = 'paid';
+    case NoPaymentDue = 'no_payment_due';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum MemberObligationDisplayStatus: string
             self::AwaitingReview => 'Awaiting Review',
             self::Declined => 'Declined',
             self::Paid => 'Paid',
+            self::NoPaymentDue => 'No Payment Due',
         };
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\MoneyCast;
+use App\Enums\FeeScheduleComponentType;
 use App\Enums\ObligationKind;
 use App\Enums\ObligationProvenanceSource;
 use App\Enums\ObligationStatus;
@@ -155,9 +156,26 @@ class Obligation extends Model
         return $this->hasOne(PaymentAllocation::class, 'obligation_id');
     }
 
+    public function containsAnnualDuesComponents(): bool
+    {
+        if (! is_array($this->component_breakdown)) {
+            return false;
+        }
+
+        foreach ($this->component_breakdown as $component) {
+            $type = FeeScheduleComponentType::tryFrom($component['componentType']);
+
+            if ($type !== null && $type->isAnnualDuesComponent()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function isClassificationDerived(): bool
     {
-        if ($this->obligation_kind->isDuesAssessment()) {
+        if ($this->obligation_kind->isDuesAssessment() || $this->containsAnnualDuesComponents()) {
             return true;
         }
 

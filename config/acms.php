@@ -37,4 +37,8 @@ return [
         'disk' => env('ACMS_PAYMENT_PROOFS_DISK', 'payment_proofs'),
         'max_size_bytes' => (int) env('ACMS_PAYMENT_PROOF_MAX_SIZE_BYTES', 10 * 1024 * 1024),
     ],
+    'pma_remittance_filings' => [
+        'disk' => env('ACMS_PMA_REMITTANCE_FILINGS_DISK', 'pma_remittance_filings'),
+        'max_size_bytes' => (int) env('ACMS_PMA_REMITTANCE_FILING_MAX_SIZE_BYTES', 15 * 1024 * 1024),
+    ],
 ];

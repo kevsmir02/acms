@@ -16,14 +16,22 @@ test.describe('Member sign-in, profile view, and sign-out smoke', () => {
 
         const emailInput = page.getByLabel('Sign-in email');
         const passwordInput = page.getByLabel('Password');
+        const togglePasswordButton = page.getByRole('button', {
+            name: 'Show password',
+        });
         const submitButton = page.getByRole('button', { name: 'Sign in' });
 
+        await expect(emailInput).not.toBeFocused();
+        await emailInput.focus();
         await expect(emailInput).toBeFocused();
         await emailInput.fill('member.santos@synthetic.acms.test');
 
         await page.keyboard.press('Tab');
         await expect(passwordInput).toBeFocused();
         await passwordInput.fill('WrongPassword!2026');
+
+        await page.keyboard.press('Tab');
+        await expect(togglePasswordButton).toBeFocused();
 
         await page.keyboard.press('Tab');
         await expect(submitButton).toBeFocused();

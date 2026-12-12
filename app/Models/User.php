@@ -71,48 +71,76 @@ class User extends Authenticatable
         );
     }
 
+    public function hasAnyStaffPermission(): bool
+    {
+        return $this->permissions()
+            ->whereIn(
+                'permission',
+                array_map(
+                    static fn (Permission $permission): string => $permission->value,
+                    Permission::cases(),
+                ),
+            )
+            ->exists();
+    }
+
+    public function permittedHomeRouteName(): ?string
+    {
+        return $this->permittedHomeDestination()['route'] ?? null;
+    }
+
+    public function permittedHomeLabel(): ?string
+    {
+        return $this->permittedHomeDestination()['label'] ?? null;
+    }
+
     public function defaultHomeRouteName(): string
     {
+        return $this->permittedHomeRouteName() ?? 'member.profile.show';
+    }
+
+    /**
+     * @return array{route: string, label: string}|null
+     */
+    private function permittedHomeDestination(): ?array
+    {
+        $grantedPermissions = array_map(
+            static fn (Permission|string $permission): string => $permission instanceof Permission
+                ? $permission->value
+                : $permission,
+            $this->permissions()->pluck('permission')->all(),
+        );
+
+        $staffPrecedence = [
+            [Permission::BrowseRoster->value, 'staff.members.index', 'Members'],
+            [Permission::ManageMembers->value, 'staff.members.create', 'Enroll Member'],
+            [Permission::ManageClassifications->value, 'staff.classifications.index', 'Classifications'],
+            [Permission::ManageFinanceSchedules->value, 'staff.finance.fee-schedules.index', 'Finance Setup'],
+            [Permission::ManageFinanceAssessments->value, 'staff.finance.assessments.index', 'Assessments & Balances'],
+            [Permission::VerifyPayments->value, 'staff.finance.verifications.index', 'Payment Verification'],
+            [Permission::SubmitPaymentsOnBehalf->value, 'staff.finance.payment-submissions.index', 'Payment Entry'],
+            [Permission::ViewFinancialReports->value, 'staff.finance.reports.verified-collections', 'Financial Reports'],
+            [Permission::ViewMigrationReconciliation->value, 'staff.migration.reconciliation.index', 'Migration Reconciliation'],
+            [Permission::ViewPmaRemittanceFilings->value, 'staff.pma.remittance-filings.index', 'PMA Filings'],
+            [Permission::RecordPmaRemittanceFilings->value, 'staff.pma.remittance-filings.create', 'Record PMA Filing'],
+        ];
+
+        foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {
+            if (in_array($permissionValue, $grantedPermissions, true)) {
+                return [
+                    'route' => $routeName,
+                    'label' => $label,
+                ];
+            }
+        }
+
         if ($this->member_id !== null) {
-            return 'member.profile.show';
+            return [
+                'route' => 'member.profile.show',
+                'label' => 'My Profile',
+            ];
         }
 
-        if ($this->hasPermission(Permission::BrowseRoster)) {
-            return 'staff.members.index';
-        }
-
-        if ($this->hasPermission(Permission::ManageMembers)) {
-            return 'staff.members.create';
-        }
-
-        if ($this->hasPermission(Permission::ManageClassifications)) {
-            return 'staff.classifications.index';
-        }
-
-        if ($this->hasPermission(Permission::ManageFinanceSchedules)) {
-            return 'staff.finance.fee-schedules.index';
-        }
-
-        if ($this->hasPermission(Permission::ManageFinanceAssessments)) {
-            return 'staff.finance.assessments.index';
-        }
-
-        if ($this->hasPermission(Permission::VerifyPayments)) {
-            return 'staff.finance.verifications.index';
-        }
-
-        if ($this->hasPermission(Permission::SubmitPaymentsOnBehalf)) {
-            return 'staff.finance.payment-submissions.index';
-        }
-
-        if ($this->hasPermission(Permission::ViewFinancialReports)) {
-            return 'staff.finance.reports.verified-collections';
-        }
-
-        if ($this->hasPermission(Permission::ViewMigrationReconciliation)) {
-            return 'staff.migration.reconciliation.index';
-        }
-
-        return 'member.profile.show';
+        return null;
     }
 }

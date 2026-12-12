@@ -242,12 +242,22 @@ class DuesAssessmentAssignmentTest extends TestCase
         $operator = User::factory()->create(['member_id' => null]);
         $operator->grantPermission(Permission::ManageFinanceAssessments);
 
+        $cohortPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $fySchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk();
+
         $this->actingAs($operator)
             ->from('/staff/finance/assessments')
             ->post('/staff/finance/assessments', [
                 'fee_schedule_id' => (string) $fySchedule->id,
                 'target_mode' => 'cohort',
                 'membership_classification_id' => (string) $regular->id,
+                'preview_fingerprint' => (string) $cohortPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
             ])
             ->assertRedirect('/staff/finance/assessments')
             ->assertSessionHas('status', 'Assigned 2 dues assessments.');
@@ -273,12 +283,24 @@ class DuesAssessmentAssignmentTest extends TestCase
             ->assertRedirect('/staff/finance/assessments')
             ->assertSessionHasNoErrors();
 
+        $blockedBatchPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $nonFySchedule->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $lifeActive->id, (string) $regularActiveA->id, (string) $regularActiveB->id],
+            ])
+            ->assertOk();
+
+        $blockedBatchPreview->assertJsonPath('canExecute', false);
+
         $this->actingAs($operator)
             ->from('/staff/finance/assessments')
             ->post('/staff/finance/assessments', [
                 'fee_schedule_id' => (string) $nonFySchedule->id,
                 'target_mode' => 'batch',
                 'member_ids' => [(string) $lifeActive->id, (string) $regularActiveA->id, (string) $regularActiveB->id],
+                'preview_fingerprint' => (string) $blockedBatchPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
             ])
             ->assertRedirect('/staff/finance/assessments')
             ->assertSessionHasErrors('assessment');
@@ -291,12 +313,24 @@ class DuesAssessmentAssignmentTest extends TestCase
                 ->all(),
         );
 
+        $cleanBatchPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $nonFySchedule->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $lifeActive->id, (string) $regularActiveB->id],
+            ])
+            ->assertOk();
+
+        $cleanBatchPreview->assertJsonPath('canExecute', true);
+
         $this->actingAs($operator)
             ->from('/staff/finance/assessments')
             ->post('/staff/finance/assessments', [
                 'fee_schedule_id' => (string) $nonFySchedule->id,
                 'target_mode' => 'batch',
                 'member_ids' => [(string) $lifeActive->id, (string) $regularActiveB->id],
+                'preview_fingerprint' => (string) $cleanBatchPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
             ])
             ->assertRedirect('/staff/finance/assessments')
             ->assertSessionHas('status', 'Assigned 2 dues assessments.');
@@ -369,6 +403,68 @@ class DuesAssessmentAssignmentTest extends TestCase
             ->assertSessionHasErrors('fee_schedule_id');
 
         $this->assertDatabaseMissing('obligations', ['member_id' => $memberB->id]);
+    }
+
+    public function test_assigning_annual_dues_schedule_without_fiscal_year_is_refused_while_special_assessment_without_fiscal_year_succeeds(): void
+    {
+        $regular = MembershipClassification::activeDefault();
+        $member = Member::factory()->forClassification($regular)->create(['standing' => MemberStanding::Active]);
+        $operator = User::factory()->create(['member_id' => null]);
+        $operator->grantPermission(Permission::ManageFinanceAssessments);
+
+        $yearlessAnnual = FeeSchedule::factory()->create([
+            'name' => 'Legacy Yearless Annual Schedule',
+            'kind' => FeeScheduleKind::AnnualDues,
+            'fiscal_year_id' => null,
+            'membership_classification_id' => $regular->id,
+            'nominal_total' => '2900.00',
+            'is_active' => true,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $yearlessAnnual->id,
+            'component_type' => FeeScheduleComponentType::PmaDues,
+            'label' => 'PMA Dues',
+            'amount' => '1500.00',
+            'is_exempt' => false,
+            'sort_order' => 0,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $yearlessAnnual->id,
+            'component_type' => FeeScheduleComponentType::AcmsDues,
+            'label' => 'ACMS Dues',
+            'amount' => '900.00',
+            'is_exempt' => false,
+            'sort_order' => 1,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $yearlessAnnual->id,
+            'component_type' => FeeScheduleComponentType::MutualAidDues,
+            'label' => 'Mutual Aid Dues',
+            'amount' => '500.00',
+            'is_exempt' => false,
+            'sort_order' => 2,
+        ]);
+
+        $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $yearlessAnnual->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('fee_schedule_id');
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $yearlessAnnual->id,
+                'target_mode' => 'individual',
+                'member_id' => (string) $member->id,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasErrors('fee_schedule_id');
+
+        $this->assertSame(0, Obligation::query()->count());
     }
 
     public function test_assessments_only_operator_lands_on_assessments_after_login_and_home(): void

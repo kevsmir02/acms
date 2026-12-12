@@ -59,6 +59,20 @@ class ReplacePaymentSubmissionRequest extends FormRequest
     /**
      * @return array<string, string>
      */
+    public function attributes(): array
+    {
+        return [
+            'obligation_ids' => 'selected obligations',
+            'obligation_ids.*' => 'selected obligation',
+            'submitted_amount' => 'replacement amount',
+            'transfer_date' => 'replacement transfer date',
+            'proof_file' => 'replacement payment proof file',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
     public function messages(): array
     {
         return [

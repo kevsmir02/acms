@@ -45,6 +45,20 @@ class StorePaymentSubmissionRequest extends FormRequest
     /**
      * @return array<string, string>
      */
+    public function attributes(): array
+    {
+        return [
+            'obligation_ids' => 'selected obligations',
+            'obligation_ids.*' => 'selected obligation',
+            'submitted_amount' => 'submitted amount',
+            'transfer_date' => 'transfer date',
+            'proof_file' => 'payment proof file',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
     public function messages(): array
     {
         return [

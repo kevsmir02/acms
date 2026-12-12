@@ -41,7 +41,7 @@ test.describe('Staff finance setup smoke', () => {
             primaryNav.getByRole('link', { name: 'Finance Setup' }),
         ).toHaveAttribute('aria-current', 'page');
         await expect(
-            primaryNav.getByRole('link', { name: 'Member Roster' }),
+            primaryNav.getByRole('link', { name: 'Members' }),
         ).toHaveCount(0);
         await expect(
             primaryNav.getByRole('link', { name: 'Classifications' }),
@@ -63,50 +63,74 @@ test.describe('Staff finance setup smoke', () => {
             page.getByRole('heading', { name: 'Fiscal Years', level: 1 }),
         ).toBeVisible();
 
-        await page.getByLabel('Fiscal year label').fill('Invalid 2027');
-        await page.getByLabel('Start date (June 1)').fill('2027-01-01');
-        await page.getByLabel('End date (May 31)').fill('2027-12-31');
         await page.getByRole('button', { name: 'Add fiscal year' }).click();
+        const fyDialog = page.getByRole('dialog', { name: 'Add Fiscal Year' });
+        await expect(fyDialog).toBeVisible();
+
+        await fyDialog.getByLabel('Fiscal year label').fill('Invalid 2027');
+        await fyDialog.getByLabel('Start date (June 1)').fill('2027-01-01');
+        await fyDialog.getByLabel('End date (May 31)').fill('2027-12-31');
+        await fyDialog.getByRole('button', { name: 'Add fiscal year' }).click();
 
         await expect(
-            page.getByText('A fiscal year must start on June 1 (YYYY-06-01).'),
+            fyDialog.getByText(
+                'A fiscal year must start on June 1 (YYYY-06-01).',
+            ),
         ).toBeVisible();
 
-        await page.getByLabel('Fiscal year label').fill('FY 2026-2027');
-        await page.getByLabel('Start date (June 1)').fill('2026-06-01');
-        await page.getByLabel('End date (May 31)').fill('2027-05-31');
-        await page.getByRole('button', { name: 'Add fiscal year' }).click();
+        await fyDialog.getByLabel('Fiscal year label').fill('FY 2026-2027');
+        await fyDialog.getByLabel('Start date (June 1)').fill('2026-06-01');
+        await fyDialog.getByLabel('End date (May 31)').fill('2027-05-31');
+        await fyDialog.getByRole('button', { name: 'Add fiscal year' }).click();
 
+        await expect(fyDialog).toHaveCount(0);
         await expect(page.getByRole('status')).toContainText(
             'Fiscal year "FY 2026-2027" has been created.',
         );
         await expect(
             page.locator('tbody tr', { hasText: 'FY 2026-2027' }),
-        ).toContainText('2026-06-01');
+        ).toContainText('Jun 1, 2026');
 
         await sectionNav.getByRole('link', { name: 'Fee Schedules' }).click();
         await expect(page).toHaveURL(/\/staff\/finance\/fee-schedules$/);
 
-        await page
+        await page.getByRole('button', { name: 'Add fee schedule' }).click();
+        const feeDialog = page.getByRole('dialog', {
+            name: 'Add Fee Schedule',
+        });
+        await expect(feeDialog).toBeVisible();
+
+        await feeDialog
             .getByLabel('Schedule name')
             .fill('New Member Centavo Schedule');
-        await page.getByLabel('Schedule kind').selectOption('new_member');
-        await page.getByLabel('PMA Dues amount (PHP)').fill('1500.10');
-        await page.getByLabel('ACMS Dues amount (PHP)').fill('900.20');
-        await page.getByLabel('Mutual Aid Dues amount (PHP)').fill('500.05');
-        await page
-            .getByLabel('Additional component 4 label')
+        await feeDialog.getByLabel('Schedule kind').selectOption('new_member');
+        const fySelect = feeDialog.getByLabel('Fiscal year', { exact: true });
+        const fy2026Value = await fySelect
+            .locator('option', { hasText: 'FY 2026-2027' })
+            .getAttribute('value');
+        expect(fy2026Value).not.toBeNull();
+        await fySelect.selectOption(fy2026Value as string);
+        await feeDialog.getByLabel('PMA Dues amount (PHP)').fill('1500.10');
+        await feeDialog.getByLabel('ACMS Dues amount (PHP)').fill('900.20');
+        await feeDialog
+            .getByLabel('Mutual Aid Dues amount (PHP)')
+            .fill('500.05');
+        await feeDialog
+            .getByLabel('Additional fee 1 label')
             .fill('Induction Fee');
-        await page
-            .getByLabel('Additional component 4 amount (PHP)')
+        await feeDialog
+            .getByLabel('Additional fee 1 amount (PHP)')
             .fill('349.65');
 
-        await expect(page.getByTestId('new_schedule-derived-total')).toHaveText(
-            'PHP 3,250.00',
-        );
+        await expect(
+            feeDialog.getByTestId('new_schedule-derived-total'),
+        ).toHaveText('PHP 3,250.00');
 
-        await page.getByRole('button', { name: 'Add fee schedule' }).click();
+        await feeDialog
+            .getByRole('button', { name: 'Add fee schedule' })
+            .click();
 
+        await expect(feeDialog).toHaveCount(0);
         await expect(page.getByRole('status')).toContainText(
             'Fee schedule "New Member Centavo Schedule" has been created.',
         );
@@ -116,25 +140,34 @@ test.describe('Staff finance setup smoke', () => {
         await expect(newMemberRow).toContainText('PHP 3,250.00');
         await expect(newMemberRow).toContainText('Induction Fee');
 
-        await page
+        await page.getByRole('button', { name: 'Add fee schedule' }).click();
+        await expect(feeDialog).toBeVisible();
+
+        await feeDialog
             .getByLabel('Schedule name')
             .fill('Centavo Drift Check Schedule');
-        await page.getByLabel('PMA Dues amount (PHP)').fill('0.10');
-        await page
+        await feeDialog
+            .getByLabel('Fiscal year', { exact: true })
+            .selectOption(fy2026Value as string);
+        await feeDialog.getByLabel('PMA Dues amount (PHP)').fill('0.10');
+        await feeDialog
             .locator('label', { hasText: 'Exempt (0.00)' })
             .nth(1)
             .locator('input[type="checkbox"]')
             .check();
-        await page.getByLabel('Mutual Aid Dues amount (PHP)').fill('0.20');
-        await page
+        await feeDialog.getByLabel('Mutual Aid Dues amount (PHP)').fill('0.20');
+        await feeDialog
             .getByLabel('Exemption rule label (optional)')
             .fill('Life Member ACMS Dues Exemption');
 
-        await expect(page.getByTestId('new_schedule-derived-total')).toHaveText(
-            'PHP 0.30',
-        );
+        await expect(
+            feeDialog.getByTestId('new_schedule-derived-total'),
+        ).toHaveText('PHP 0.30');
 
-        await page.getByRole('button', { name: 'Add fee schedule' }).click();
+        await feeDialog
+            .getByRole('button', { name: 'Add fee schedule' })
+            .click();
+        await expect(feeDialog).toHaveCount(0);
         await expect(page.getByRole('status')).toContainText(
             'Fee schedule "Centavo Drift Check Schedule" has been created.',
         );
@@ -146,9 +179,14 @@ test.describe('Staff finance setup smoke', () => {
         await expect(centavoRow).toContainText('ACMS Dues (Exempt)');
 
         await centavoRow.getByRole('button', { name: 'Deactivate' }).click();
-        await centavoRow
+        const deactivateFeeDialog = page.getByRole('alertdialog', {
+            name: 'Deactivate fee schedule?',
+        });
+        await expect(deactivateFeeDialog).toBeVisible();
+        await deactivateFeeDialog
             .getByRole('button', { name: 'Confirm deactivate' })
             .click();
+        await expect(deactivateFeeDialog).toHaveCount(0);
 
         await expect(page.getByRole('status')).toContainText(
             'Fee schedule "Centavo Drift Check Schedule" has been deactivated.',
@@ -167,43 +205,69 @@ test.describe('Staff finance setup smoke', () => {
         ).toBeVisible();
 
         await page
+            .getByRole('button', { name: 'Add balance definition' })
+            .click();
+        const balanceCreateDialog = page.getByRole('dialog', {
+            name: 'Add Balance Definition',
+        });
+        await expect(balanceCreateDialog).toBeVisible();
+        await balanceCreateDialog
             .getByLabel('New balance definition title')
             .fill('Paper Book Arrears');
-        await page
+        await balanceCreateDialog
             .getByLabel('Description (optional)')
             .fill('Transcribed from pre-2024 ledgers.');
-        await page
+        await balanceCreateDialog
             .getByRole('button', { name: 'Add balance definition' })
             .click();
 
+        await expect(balanceCreateDialog).toHaveCount(0);
         await expect(page.getByRole('status')).toContainText(
             'Balance definition "Paper Book Arrears" has been created.',
         );
 
         await page
+            .getByRole('button', { name: 'Add balance definition' })
+            .click();
+        await expect(balanceCreateDialog).toBeVisible();
+        await balanceCreateDialog
             .getByLabel('New balance definition title')
             .fill('  paper book arrears  ');
-        await page
+        await balanceCreateDialog
             .getByRole('button', { name: 'Add balance definition' })
             .click();
         await expect(
-            page.getByText(
+            balanceCreateDialog.getByText(
                 'A balance definition with this title already exists.',
             ),
         ).toBeVisible();
+        page.once('dialog', (dialog) => dialog.accept());
+        await balanceCreateDialog
+            .getByRole('button', { name: 'Cancel' })
+            .click();
+        await expect(balanceCreateDialog).toHaveCount(0);
 
         const balanceRow = page.locator('tbody tr', {
             hasText: 'Paper Book Arrears',
         });
         await balanceRow.getByRole('button', { name: 'Edit' }).click();
+        const balanceEditDialog = page.getByRole('dialog', {
+            name: 'Edit Balance Definition: Paper Book Arrears',
+        });
+        await expect(balanceEditDialog).toBeVisible();
         await expect(
-            page.getByLabel('Balance definition title', { exact: true }),
+            balanceEditDialog.getByLabel('Balance definition title', {
+                exact: true,
+            }),
         ).toBeFocused();
-        await page
+        await balanceEditDialog
             .getByLabel('Balance definition title', { exact: true })
             .fill('Pre-2024 Paper Arrears');
-        await page.getByRole('button', { name: 'Save changes' }).click();
+        await balanceEditDialog
+            .getByRole('button', { name: 'Save changes' })
+            .click();
 
+        await expect(balanceEditDialog).toHaveCount(0);
         await expect(page.getByRole('status')).toContainText(
             'Balance definition "Pre-2024 Paper Arrears" has been updated.',
         );
@@ -214,9 +278,14 @@ test.describe('Staff finance setup smoke', () => {
         await updatedBalanceRow
             .getByRole('button', { name: 'Deactivate' })
             .click();
-        await updatedBalanceRow
+        const deactivateBalanceDialog = page.getByRole('alertdialog', {
+            name: 'Deactivate balance definition?',
+        });
+        await expect(deactivateBalanceDialog).toBeVisible();
+        await deactivateBalanceDialog
             .getByRole('button', { name: 'Confirm deactivate' })
             .click();
+        await expect(deactivateBalanceDialog).toHaveCount(0);
 
         await expect(page.getByRole('status')).toContainText(
             'Balance definition "Pre-2024 Paper Arrears" has been deactivated.',

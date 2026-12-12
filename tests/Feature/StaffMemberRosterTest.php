@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\MemberStanding;
 use App\Enums\Permission;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\LegacyIdentityCandidate;
@@ -161,6 +162,14 @@ class StaffMemberRosterTest extends TestCase
                 ->missing('auth.account.password')
                 ->missing('auth.account.remember_token')
                 ->has('members', 4)
+                ->where('pagination.currentPage', 1)
+                ->where('pagination.lastPage', 1)
+                ->where('pagination.perPage', 25)
+                ->where('pagination.total', 4)
+                ->where('pagination.from', 1)
+                ->where('pagination.to', 4)
+                ->where('pagination.prevPageUrl', null)
+                ->where('pagination.nextPageUrl', null)
                 ->where('members.0', [
                     'id' => (string) $reyesMarco->id,
                     'firstName' => 'Marco',
@@ -168,6 +177,8 @@ class StaffMemberRosterTest extends TestCase
                     'lastName' => 'Reyes',
                     'pmaNumber' => 'PMA-SYN-3004',
                     'membershipClassification' => 'Regular Member',
+                    'standing' => 'active',
+                    'designations' => [],
                 ])
                 ->missing('members.0.fullName')
                 ->where('members.1', [
@@ -177,6 +188,8 @@ class StaffMemberRosterTest extends TestCase
                     'lastName' => 'Santos',
                     'pmaNumber' => 'PMA-SYN-3003',
                     'membershipClassification' => 'Emeritus Member',
+                    'standing' => 'active',
+                    'designations' => [],
                 ])
                 ->where('members.2', [
                     'id' => (string) $santosAnaMiddleB->id,
@@ -185,6 +198,8 @@ class StaffMemberRosterTest extends TestCase
                     'lastName' => 'Santos',
                     'pmaNumber' => 'PMA-SYN-3002',
                     'membershipClassification' => 'Regular Member',
+                    'standing' => 'active',
+                    'designations' => [],
                 ])
                 ->where('members.3', [
                     'id' => (string) $santosElena->id,
@@ -193,6 +208,8 @@ class StaffMemberRosterTest extends TestCase
                     'lastName' => 'Santos',
                     'pmaNumber' => 'PMA-SYN-3001',
                     'membershipClassification' => 'Life Member - Past President',
+                    'standing' => 'active',
+                    'designations' => ['Past President'],
                 ])
             );
 
@@ -224,6 +241,126 @@ class StaffMemberRosterTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('staff/members/index')
                 ->where('members', [])
+                ->where('pagination.total', 0)
+                ->where('pagination.from', null)
+                ->where('pagination.to', null)
+            );
+    }
+
+    public function test_authorized_operator_paginates_roster_deterministically_with_full_filtered_count_and_no_pii_leak_across_pages(): void
+    {
+        $created = [];
+        for ($index = 1; $index <= 28; $index++) {
+            $padded = str_pad((string) $index, 2, '0', STR_PAD_LEFT);
+            $created[] = Member::factory()->create([
+                'first_name' => $index >= 24 ? 'Tiebreak' : "Member{$padded}",
+                'middle_name' => $index >= 24 ? 'Same' : null,
+                'last_name' => $index >= 24 ? 'Zulu' : "Alpha{$padded}",
+                'pma_number' => "PMA-PAGE-{$padded}",
+                'prc_number' => "0088{$padded}",
+                'contact_email' => "page{$padded}.secret@synthetic.acms.test",
+                'phone' => "+63 917 555 88{$padded}",
+                'mailing_address' => "{$padded} Secret Street, Angeles City",
+                'standing' => $index === 28 ? MemberStanding::Inactive : MemberStanding::Active,
+                'designations' => $index === 27 ? ['Officer'] : [],
+            ]);
+        }
+
+        $tieMembers = array_slice($created, 23);
+        usort(
+            $tieMembers,
+            static fn (Member $a, Member $b): int => $a->id <=> $b->id,
+        );
+
+        $staffOperator = User::factory()->create([
+            'email' => 'operator.pagination@synthetic.acms.test',
+            'member_id' => null,
+        ]);
+        $staffOperator->grantPermission(Permission::BrowseRoster);
+
+        $pageOneResponse = $this->actingAs($staffOperator)->get('/staff/members');
+        $pageOneResponse
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('staff/members/index')
+                ->has('members', 25)
+                ->where('pagination.currentPage', 1)
+                ->where('pagination.lastPage', 2)
+                ->where('pagination.perPage', 25)
+                ->where('pagination.total', 28)
+                ->where('pagination.from', 1)
+                ->where('pagination.to', 25)
+                ->where('pagination.prevPageUrl', null)
+                ->where('members.23.id', (string) $tieMembers[0]->id)
+                ->where('members.24.id', (string) $tieMembers[1]->id)
+            );
+
+        $pageTwoResponse = $this->actingAs($staffOperator)->get('/staff/members?page=2');
+        $pageTwoResponse
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('staff/members/index')
+                ->has('members', 3)
+                ->where('pagination.currentPage', 2)
+                ->where('pagination.lastPage', 2)
+                ->where('pagination.total', 28)
+                ->where('pagination.from', 26)
+                ->where('pagination.to', 28)
+                ->where('pagination.nextPageUrl', null)
+                ->where('members.0.id', (string) $tieMembers[2]->id)
+                ->where('members.1.id', (string) $tieMembers[3]->id)
+                ->where('members.1.designations', ['Officer'])
+                ->where('members.2.id', (string) $tieMembers[4]->id)
+                ->where('members.2.standing', 'inactive')
+                ->missing('members.0.prcNumber')
+                ->missing('members.0.contactEmail')
+            );
+
+        $pageTwoResponse->assertDontSee('page28.secret@synthetic.acms.test');
+        $pageTwoResponse->assertDontSee('+63 917 555 8828');
+        $pageTwoResponse->assertDontSee('28 Secret Street, Angeles City');
+        $pageTwoResponse->assertDontSee('008828');
+    }
+
+    public function test_authorized_operator_paginates_filtered_roster_preserving_query_string_and_full_filtered_total(): void
+    {
+        for ($index = 1; $index <= 27; $index++) {
+            $padded = str_pad((string) $index, 2, '0', STR_PAD_LEFT);
+            Member::factory()->create([
+                'first_name' => "Cohort{$padded}",
+                'last_name' => "FilterMatch{$padded}",
+                'pma_number' => "PMA-FLT-{$padded}",
+            ]);
+        }
+
+        for ($index = 1; $index <= 3; $index++) {
+            Member::factory()->create([
+                'first_name' => "Excluded{$index}",
+                'last_name' => "Other{$index}",
+                'pma_number' => "PMA-OTH-{$index}",
+            ]);
+        }
+
+        $staffOperator = User::factory()->create([
+            'email' => 'operator.filtered.pagination@synthetic.acms.test',
+            'member_id' => null,
+        ]);
+        $staffOperator->grantPermission(Permission::BrowseRoster);
+
+        $response = $this->actingAs($staffOperator)->get('/staff/members?search=FilterMatch&page=2');
+
+        $response
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('staff/members/index')
+                ->where('filters.search', 'FilterMatch')
+                ->has('members', 2)
+                ->where('pagination.currentPage', 2)
+                ->where('pagination.lastPage', 2)
+                ->where('pagination.total', 27)
+                ->where('pagination.from', 26)
+                ->where('pagination.to', 27)
+                ->where('pagination.prevPageUrl', fn (string $url): bool => str_contains($url, 'search=FilterMatch') && str_contains($url, 'page=1'))
             );
     }
 
@@ -418,7 +555,7 @@ class StaffMemberRosterTest extends TestCase
             ->assertStatus(405);
     }
 
-    public function test_staff_only_operator_lands_on_roster_after_login_and_home_while_dual_role_member_lands_on_profile(): void
+    public function test_staff_only_and_dual_role_operators_land_on_roster_after_login_and_home_while_member_only_lands_on_profile(): void
     {
         $staffOnlyOperator = User::factory()->create([
             'email' => 'staff.only@synthetic.acms.test',
@@ -451,11 +588,11 @@ class StaffMemberRosterTest extends TestCase
         $this->post('/login', [
             'email' => 'dual.role@synthetic.acms.test',
             'password' => 'FreshSecret!2026',
-        ])->assertRedirect('/profile');
+        ])->assertRedirect('/staff/members');
 
         $this->actingAs($dualRoleUser)
             ->get('/')
-            ->assertRedirect('/profile');
+            ->assertRedirect('/staff/members');
 
         $this->actingAs($dualRoleUser)
             ->get('/staff/members')
@@ -466,6 +603,26 @@ class StaffMemberRosterTest extends TestCase
                 ->where('auth.account.canBrowseRoster', true)
                 ->has('members', 1)
             );
+
+        $this->post('/logout')->assertRedirect('/login');
+
+        $memberOnly = Member::factory()->create([
+            'first_name' => 'Marco',
+            'last_name' => 'Reyes',
+        ]);
+        $memberOnlyUser = User::factory()->forMember($memberOnly)->create([
+            'email' => 'member.only@synthetic.acms.test',
+            'password' => 'FreshSecret!2026',
+        ]);
+
+        $this->post('/login', [
+            'email' => 'member.only@synthetic.acms.test',
+            'password' => 'FreshSecret!2026',
+        ])->assertRedirect('/profile');
+
+        $this->actingAs($memberOnlyUser)
+            ->get('/')
+            ->assertRedirect('/profile');
     }
 
     private function assertResponseExcludesProtectedData(TestResponse $response, Member $member): void

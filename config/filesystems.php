@@ -26,6 +26,13 @@ return [
             'throw' => true,
             'report' => false,
         ],
+        'pma_remittance_filings' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/pma-remittance-filings'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
     ],
 
     'links' => [

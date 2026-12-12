@@ -1,7 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import FinancialReportShell from '@/components/financial-report-shell';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ObligationDisplayStatusBadge } from '@/components/status-badge';
 import { Badge } from '@/components/ui/badge';
 import {
     Card,
@@ -21,8 +21,8 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import AppLayout from '@/layouts/app-layout';
-import { formatPhpCurrency } from '@/lib/money';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { formatCurrencyNbsp } from '@/lib/format';
 import {
     outstanding,
     verifiedCollections,
@@ -30,21 +30,7 @@ import {
 import type {
     OutstandingObligationsReportProps,
     OutstandingReportStatusFilterValue,
-    OutstandingSettlementStateValue,
 } from '@/types/finance';
-
-function settlementStateBadgeVariant(
-    state: OutstandingSettlementStateValue,
-): 'default' | 'secondary' | 'destructive' | 'outline' {
-    switch (state) {
-        case 'awaiting_review':
-            return 'secondary';
-        case 'declined':
-            return 'destructive';
-        case 'unpaid':
-            return 'outline';
-    }
-}
 
 function filterOptionCount(
     value: OutstandingReportStatusFilterValue,
@@ -85,7 +71,7 @@ export default function StaffOutstandingObligationsReport({
         setStatusInput(filters.status);
     }
 
-    const buildReportUrl = (month: string) =>
+    const buildDraftReportUrl = (month: string) =>
         outstanding.url({
             query:
                 statusInput === 'all_unsettled'
@@ -93,7 +79,15 @@ export default function StaffOutstandingObligationsReport({
                     : { month, status: statusInput },
         });
 
-    const printFooterTotals = `Unpaid / Declined: ${summary.unpaidWithoutPendingProofCount} (${formatPhpCurrency(summary.unpaidWithoutPendingProofAmountTotal)}) · Proof Awaiting Review (non-collections): ${summary.awaitingReviewCount} (${formatPhpCurrency(summary.awaitingReviewAmountTotal)}) · Combined Unsettled Total: ${formatPhpCurrency(summary.totalUnsettledAmountTotal)}`;
+    const buildCommittedMonthUrl = (month: string) =>
+        outstanding.url({
+            query:
+                filters.status === 'all_unsettled'
+                    ? { month }
+                    : { month, status: filters.status },
+        });
+
+    const printFooterTotals = `Unpaid / Declined: ${summary.unpaidWithoutPendingProofCount} (${formatCurrencyNbsp(summary.unpaidWithoutPendingProofAmountTotal)}) · Proof Awaiting Review (non-collections): ${summary.awaitingReviewCount} (${formatCurrencyNbsp(summary.awaitingReviewAmountTotal)}) · Combined Unsettled Total: ${formatCurrencyNbsp(summary.totalUnsettledAmountTotal)}`;
 
     const statusFilterControl = (
         <div className="space-y-1.5">
@@ -125,8 +119,36 @@ export default function StaffOutstandingObligationsReport({
         </div>
     );
 
+    const headerNotice = (
+        <div className="space-y-1 text-xs text-muted-foreground print:text-black">
+            <p className="font-semibold text-foreground print:text-black">
+                Current Outstanding Obligations Assigned in {period.label} — Not
+                Historical Month-End Balances
+            </p>
+            <p>{currentStateNotice}</p>
+            <p className="print:hidden">
+                Proof awaiting review is pending verification and is not
+                recognized collections. For verified collections approved in{' '}
+                {period.label},{' '}
+                <Link
+                    href={verifiedCollections.url({
+                        query: { month: period.month },
+                    })}
+                    className="font-medium text-foreground underline underline-offset-4"
+                >
+                    open Verified Collections (FR-02)
+                </Link>
+                .
+            </p>
+        </div>
+    );
+
     return (
-        <AppLayout title="Financial Reports">
+        <StaffWorkspaceLayout
+            title="Financial Reports"
+            description="Operational monthly financial reports evaluated in Asia/Manila."
+            width="wide"
+        >
             <Head title={`${reportCode} ${reportTitle} — ${period.label}`} />
 
             <FinancialReportShell
@@ -134,54 +156,29 @@ export default function StaffOutstandingObligationsReport({
                 reportTitle={reportTitle}
                 dateBasisLabel={dateBasisLabel}
                 scopeNotice={scopeNotice}
+                headerNotice={headerNotice}
                 period={period}
                 reconciliation={reconciliation}
-                buildReportUrl={buildReportUrl}
+                buildReportUrl={buildDraftReportUrl}
+                buildCommittedMonthUrl={buildCommittedMonthUrl}
                 printFooterTotals={printFooterTotals}
                 printFooterNotice={printFooterScopeNotice}
                 extraFilters={statusFilterControl}
             >
-                <Alert
-                    data-print-avoid-break=""
-                    className="print:border-black print:bg-white"
-                >
-                    <AlertTitle className="font-semibold">
-                        Current Outstanding Obligations Assigned in{' '}
-                        {period.label} — Not Historical Month-End Balances
-                    </AlertTitle>
-                    <AlertDescription className="space-y-1">
-                        <p>{currentStateNotice}</p>
-                        <p>
-                            Proof awaiting review is pending verification and is
-                            not recognized collections. For verified collections
-                            approved in {period.label},{' '}
-                            <Link
-                                href={verifiedCollections.url({
-                                    query: { month: period.month },
-                                })}
-                                className="font-medium underline underline-offset-4 print:no-underline"
-                            >
-                                open Verified Collections (FR-02)
-                            </Link>
-                            .
-                        </p>
-                    </AlertDescription>
-                </Alert>
-
                 <div
                     data-print-avoid-break=""
                     className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
                 >
-                    <Card className="print:shadow-none">
+                    <Card className="print:border-black print:shadow-none">
                         <CardHeader className="pb-2">
-                            <CardDescription>
+                            <CardDescription className="print:text-black">
                                 Unpaid / Declined (No Pending Proof)
                             </CardDescription>
-                            <CardTitle className="text-xl tabular-nums">
-                                {formatPhpCurrency(
+                            <p className="text-xl font-semibold text-foreground tabular-nums print:text-black">
+                                {formatCurrencyNbsp(
                                     summary.unpaidWithoutPendingProofAmountTotal,
                                 )}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
                             {summary.unpaidWithoutPendingProofCount}{' '}
@@ -193,16 +190,16 @@ export default function StaffOutstandingObligationsReport({
                         </CardContent>
                     </Card>
 
-                    <Card className="print:shadow-none">
+                    <Card className="print:border-black print:shadow-none">
                         <CardHeader className="pb-2">
-                            <CardDescription>
+                            <CardDescription className="print:text-black">
                                 Proof Awaiting Review (Non-Collections)
                             </CardDescription>
-                            <CardTitle className="text-xl tabular-nums">
-                                {formatPhpCurrency(
+                            <p className="text-xl font-semibold text-foreground tabular-nums print:text-black">
+                                {formatCurrencyNbsp(
                                     summary.awaitingReviewAmountTotal,
                                 )}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
                             {summary.awaitingReviewCount}{' '}
@@ -213,16 +210,16 @@ export default function StaffOutstandingObligationsReport({
                         </CardContent>
                     </Card>
 
-                    <Card className="print:shadow-none">
+                    <Card className="print:border-black print:shadow-none">
                         <CardHeader className="pb-2">
-                            <CardDescription>
+                            <CardDescription className="print:text-black">
                                 Combined Unsettled Total ({filters.statusLabel})
                             </CardDescription>
-                            <CardTitle className="text-xl tabular-nums">
-                                {formatPhpCurrency(
+                            <p className="text-xl font-semibold text-foreground tabular-nums print:text-black">
+                                {formatCurrencyNbsp(
                                     summary.totalUnsettledAmountTotal,
                                 )}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
                             {summary.totalUnsettledCount} active unsettled{' '}
@@ -233,27 +230,27 @@ export default function StaffOutstandingObligationsReport({
                         </CardContent>
                     </Card>
 
-                    <Card className="print:shadow-none">
+                    <Card className="print:border-black print:shadow-none">
                         <CardHeader className="pb-2">
-                            <CardDescription>
+                            <CardDescription className="print:text-black">
                                 Dues Assessments vs. Historical Balances
                             </CardDescription>
-                            <CardTitle className="text-sm leading-snug tabular-nums">
+                            <div className="space-y-0.5 text-sm leading-snug font-semibold text-foreground tabular-nums print:text-black">
                                 <div>
                                     Dues:{' '}
-                                    {formatPhpCurrency(
+                                    {formatCurrencyNbsp(
                                         summary.duesAssessmentsAmountTotal,
                                     )}{' '}
                                     ({summary.duesAssessmentsCount})
                                 </div>
                                 <div>
                                     Balances:{' '}
-                                    {formatPhpCurrency(
+                                    {formatCurrencyNbsp(
                                         summary.historicalBalancesAmountTotal,
                                     )}{' '}
                                     ({summary.historicalBalancesCount})
                                 </div>
-                            </CardTitle>
+                            </div>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground print:text-black">
                             Snapshotted obligation amounts owed
@@ -263,7 +260,7 @@ export default function StaffOutstandingObligationsReport({
 
                 <Card className="print:border-0 print:shadow-none">
                     <CardHeader className="print:px-0">
-                        <CardTitle>
+                        <CardTitle as="h3" className="text-lg print:text-black">
                             Current Unsettled Obligations —{' '}
                             {filters.statusLabel} ({rows.length})
                         </CardTitle>
@@ -276,7 +273,10 @@ export default function StaffOutstandingObligationsReport({
                     </CardHeader>
                     <CardContent className="print:px-0">
                         {rows.length === 0 ? (
-                            <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground print:border-black print:text-black">
+                            <div
+                                role="status"
+                                className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground print:border-black print:text-black"
+                            >
                                 No currently unsettled obligations matching{' '}
                                 <strong>{filters.statusLabel}</strong> were
                                 assigned in {period.label} ({period.timezone}).
@@ -286,18 +286,23 @@ export default function StaffOutstandingObligationsReport({
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>
+                                            <TableHead scope="col">
                                                 Assigned / Encoded (
                                                 {period.timezone})
                                             </TableHead>
-                                            <TableHead>Member</TableHead>
-                                            <TableHead>
+                                            <TableHead scope="col">
+                                                Member
+                                            </TableHead>
+                                            <TableHead scope="col">
                                                 Obligation &amp; Category
                                             </TableHead>
-                                            <TableHead>
+                                            <TableHead scope="col">
                                                 Current Settlement State
                                             </TableHead>
-                                            <TableHead className="text-right">
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
                                                 Amount Owed (Snapshotted)
                                             </TableHead>
                                         </TableRow>
@@ -305,19 +310,19 @@ export default function StaffOutstandingObligationsReport({
                                     <TableBody>
                                         {rows.map((row) => (
                                             <TableRow key={row.obligationId}>
-                                                <TableCell className="align-top whitespace-nowrap">
-                                                    <div className="font-mono text-xs tabular-nums">
+                                                <TableCell className="align-top">
+                                                    <div className="text-xs font-medium text-foreground tabular-nums print:text-black">
                                                         {row.assignedAtManila}
                                                     </div>
                                                     <div
                                                         translate="no"
-                                                        className="text-xs text-muted-foreground print:text-black"
+                                                        className="text-xs text-muted-foreground tabular-nums print:whitespace-nowrap print:text-black"
                                                     >
                                                         Obligation #
                                                         {row.obligationId}
                                                     </div>
                                                     {row.assignedByEmail ? (
-                                                        <div className="text-xs text-muted-foreground print:text-black">
+                                                        <div className="text-xs break-all text-muted-foreground print:text-black">
                                                             By:{' '}
                                                             {
                                                                 row.assignedByEmail
@@ -327,12 +332,12 @@ export default function StaffOutstandingObligationsReport({
                                                 </TableCell>
 
                                                 <TableCell className="align-top">
-                                                    <div className="font-medium">
+                                                    <div className="font-medium text-foreground print:text-black">
                                                         {row.member.fullName}
                                                     </div>
                                                     <div
                                                         translate="no"
-                                                        className="text-xs text-muted-foreground print:text-black"
+                                                        className="text-xs text-muted-foreground tabular-nums print:whitespace-nowrap print:text-black"
                                                     >
                                                         PMA:{' '}
                                                         {row.member.pmaNumber ??
@@ -351,7 +356,7 @@ export default function StaffOutstandingObligationsReport({
 
                                                 <TableCell className="align-top">
                                                     <div className="flex flex-wrap items-center gap-1.5">
-                                                        <span className="font-medium">
+                                                        <span className="font-medium text-foreground print:text-black">
                                                             {row.title}
                                                         </span>
                                                         <Badge
@@ -379,20 +384,19 @@ export default function StaffOutstandingObligationsReport({
 
                                                 <TableCell className="align-top">
                                                     <div className="flex flex-wrap items-center gap-1.5">
-                                                        <Badge
-                                                            variant={settlementStateBadgeVariant(
-                                                                row.settlementState,
-                                                            )}
-                                                        >
-                                                            {
+                                                        <ObligationDisplayStatusBadge
+                                                            status={
+                                                                row.settlementState
+                                                            }
+                                                            label={
                                                                 row.settlementStateLabel
                                                             }
-                                                        </Badge>
+                                                        />
                                                     </div>
 
                                                     {row.latestSubmission ? (
                                                         <div className="mt-1 space-y-0.5 text-xs text-muted-foreground print:text-black">
-                                                            <div>
+                                                            <div className="tabular-nums">
                                                                 Submission #
                                                                 {
                                                                     row
@@ -406,8 +410,8 @@ export default function StaffOutstandingObligationsReport({
                                                                         .attemptNumber
                                                                 }{' '}
                                                                 · Submitted{' '}
-                                                                <span className="font-mono tabular-nums">
-                                                                    {formatPhpCurrency(
+                                                                <span className="font-medium text-foreground print:text-black">
+                                                                    {formatCurrencyNbsp(
                                                                         row
                                                                             .latestSubmission
                                                                             .submittedAmount,
@@ -455,8 +459,11 @@ export default function StaffOutstandingObligationsReport({
                                                     )}
                                                 </TableCell>
 
-                                                <TableCell className="text-right align-top font-mono font-semibold whitespace-nowrap tabular-nums">
-                                                    {formatPhpCurrency(
+                                                <TableCell
+                                                    data-numeric="true"
+                                                    className="text-right align-top font-semibold whitespace-nowrap tabular-nums print:text-black"
+                                                >
+                                                    {formatCurrencyNbsp(
                                                         row.amountOwed,
                                                     )}
                                                 </TableCell>
@@ -467,7 +474,7 @@ export default function StaffOutstandingObligationsReport({
                                         <TableRow>
                                             <TableCell
                                                 colSpan={4}
-                                                className="font-semibold"
+                                                className="font-semibold print:text-black"
                                             >
                                                 <div>
                                                     Monthly Current Unsettled
@@ -475,19 +482,27 @@ export default function StaffOutstandingObligationsReport({
                                                     {filters.statusLabel})
                                                 </div>
                                                 <div className="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums print:text-black">
-                                                    Unpaid / Declined:{' '}
-                                                    {formatPhpCurrency(
+                                                    Report-wide grand totals (
+                                                    {
+                                                        summary.totalUnsettledCount
+                                                    }{' '}
+                                                    unsettled) · Unpaid /
+                                                    Declined:{' '}
+                                                    {formatCurrencyNbsp(
                                                         summary.unpaidWithoutPendingProofAmountTotal,
                                                     )}{' '}
                                                     · Proof Awaiting Review
                                                     (non-collections):{' '}
-                                                    {formatPhpCurrency(
+                                                    {formatCurrencyNbsp(
                                                         summary.awaitingReviewAmountTotal,
                                                     )}
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
-                                                {formatPhpCurrency(
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="text-right font-semibold whitespace-nowrap tabular-nums print:text-black"
+                                            >
+                                                {formatCurrencyNbsp(
                                                     summary.totalUnsettledAmountTotal,
                                                 )}
                                             </TableCell>
@@ -499,6 +514,6 @@ export default function StaffOutstandingObligationsReport({
                     </CardContent>
                 </Card>
             </FinancialReportShell>
-        </AppLayout>
+        </StaffWorkspaceLayout>
     );
 }

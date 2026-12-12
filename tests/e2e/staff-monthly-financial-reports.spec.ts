@@ -336,6 +336,13 @@ test.describe('Monthly financial reports FR-01, FR-02, and FR-03 smoke', () => {
         await expect(
             page.getByText('Monthly Verified Collections Totals (June 2026)'),
         ).toBeVisible();
+        await expect(page.locator('tfoot')).toHaveCSS(
+            'display',
+            'table-row-group',
+        );
+        await expect(
+            page.getByText(/Report-wide grand totals across all/i),
+        ).toBeVisible();
 
         await page.emulateMedia({ media: 'screen' });
         execFileSync(
@@ -601,5 +608,10 @@ test.describe('Monthly financial reports FR-01, FR-02, and FR-03 smoke', () => {
                 name: 'Undated Historical Records Reconciliation Callout',
             }),
         ).toBeVisible();
+        await expect(page.locator('tfoot')).toHaveCSS(
+            'display',
+            'table-row-group',
+        );
+        await expect(page.getByText(/Report-wide grand totals/i)).toBeVisible();
     });
 });

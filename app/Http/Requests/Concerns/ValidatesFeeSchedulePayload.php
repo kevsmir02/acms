@@ -185,6 +185,22 @@ trait ValidatesFeeSchedulePayload
                     }
                 }
 
+                $requiresFiscalYear = $kind->requiresFiscalYear() || $seenStandardTypes !== [];
+                $unchangedInactiveYearless = $existing !== null
+                    && ! $existing->is_active
+                    && $existing->fiscal_year_id === null
+                    && $resolvedFiscalYearId === null
+                    && $existing->requiresFiscalYear();
+
+                if (
+                    $requiresFiscalYear
+                    && $resolvedFiscalYearId === null
+                    && ! $unchangedInactiveYearless
+                    && ! $validator->errors()->has('fiscal_year_id')
+                ) {
+                    $validator->errors()->add('fiscal_year_id', 'Select a fiscal year for schedules that include annual dues components.');
+                }
+
                 if ($kind === FeeScheduleKind::AnnualDues) {
                     foreach (FeeScheduleComponentType::annualDuesCases() as $requiredType) {
                         if (! isset($seenStandardTypes[$requiredType->value])) {

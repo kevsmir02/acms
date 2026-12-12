@@ -40,6 +40,16 @@ class DeclinePaymentSubmissionRequest extends FormRequest
         ];
     }
 
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'payment_review_attempt_id' => 'payment review attempt',
+            'decline_reason' => 'decline reason',
+            'decision_notes' => 'decision notes',
+        ];
+    }
+
     public function paymentReviewAttemptId(): int
     {
         return (int) $this->validated('payment_review_attempt_id');

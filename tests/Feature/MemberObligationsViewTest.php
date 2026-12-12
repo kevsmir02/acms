@@ -334,4 +334,226 @@ class MemberObligationsViewTest extends TestCase
         $response->assertDontSee('4444.44');
         $response->assertDontSee('Decoy Ledger');
     }
+
+    public function test_multiple_concurrent_declined_submissions_preserve_distinct_feedback_periods_and_replaceability(): void
+    {
+        $member = Member::factory()->create([
+            'first_name' => 'Elena',
+            'last_name' => 'Santos',
+        ]);
+        $user = User::factory()->forMember($member)->create();
+
+        $fy2024 = FiscalYear::factory()->forStartYear(2024)->create(['label' => 'FY 2024-2025']);
+        $fy2025 = FiscalYear::factory()->forStartYear(2025)->create(['label' => 'FY 2025-2026']);
+
+        $schedule2024 = FeeSchedule::factory()->create([
+            'name' => 'Regular Annual Dues FY 2024-2025',
+            'fiscal_year_id' => $fy2024->id,
+            'nominal_total' => '2500.00',
+        ]);
+        $schedule2025 = FeeSchedule::factory()->create([
+            'name' => 'Regular Annual Dues FY 2025-2026',
+            'fiscal_year_id' => $fy2025->id,
+            'nominal_total' => '2900.00',
+        ]);
+        $balanceDef = BalanceDefinition::factory()->create(['title' => 'Pre-2024 Dues Arrears']);
+
+        $dues2024 = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy2024->id,
+            'fee_schedule_id' => $schedule2024->id,
+            'original_amount_owed' => '2500.00',
+            'amount_owed' => '2500.00',
+            'original_schedule_snapshot' => [
+                'feeScheduleId' => (string) $schedule2024->id,
+                'name' => 'Regular Annual Dues FY 2024-2025',
+                'description' => null,
+                'kind' => 'annual_dues',
+                'fiscalYearId' => (string) $fy2024->id,
+                'fiscalYearLabel' => 'FY 2024-2025',
+                'membershipClassificationId' => null,
+                'membershipClassificationName' => null,
+                'nominalTotal' => '2500.00',
+            ],
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $dues2025 = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy2025->id,
+            'fee_schedule_id' => $schedule2025->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+            'original_schedule_snapshot' => [
+                'feeScheduleId' => (string) $schedule2025->id,
+                'name' => 'Regular Annual Dues FY 2025-2026',
+                'description' => null,
+                'kind' => 'annual_dues',
+                'fiscalYearId' => (string) $fy2025->id,
+                'fiscalYearLabel' => 'FY 2025-2026',
+                'membershipClassificationId' => null,
+                'membershipClassificationName' => null,
+                'nominalTotal' => '2900.00',
+            ],
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $awaitingBalance = Obligation::factory()->historicalBalance($balanceDef)->create([
+            'member_id' => $member->id,
+            'original_amount_owed' => '950.00',
+            'amount_owed' => '950.00',
+            'covered_period_label' => 'Pre-2024 Paper Ledger',
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $firstDeclinedSubmission = PaymentSubmission::factory()->declined()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $user->id,
+            'submitted_amount' => '2400.00',
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $firstDeclinedSubmission->id,
+            'obligation_id' => $dues2024->id,
+        ]);
+        PaymentReviewAttempt::factory()
+            ->declined(PaymentDeclineReason::InsufficientAmount, 'Short by PHP 100.00 for FY 2024-2025.')
+            ->create([
+                'payment_submission_id' => $firstDeclinedSubmission->id,
+                'submitted_by_user_id' => $user->id,
+                'submitted_amount' => '2400.00',
+                'claimed_obligations_snapshot' => [[
+                    'obligationId' => (string) $dues2024->id,
+                    'title' => 'Regular Annual Dues FY 2024-2025',
+                    'obligationKind' => 'annual_dues',
+                    'fiscalYearLabel' => 'FY 2024-2025',
+                    'coveredPeriodLabel' => null,
+                    'amountOwed' => '2500.00',
+                ]],
+            ]);
+
+        $secondDeclinedSubmission = PaymentSubmission::factory()->declined()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $user->id,
+            'submitted_amount' => '2900.00',
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $secondDeclinedSubmission->id,
+            'obligation_id' => $dues2025->id,
+        ]);
+        PaymentReviewAttempt::factory()
+            ->declined(PaymentDeclineReason::UnreadableOrWrongProof, 'Receipt scan for FY 2025-2026 is cropped.')
+            ->create([
+                'payment_submission_id' => $secondDeclinedSubmission->id,
+                'submitted_by_user_id' => $user->id,
+                'submitted_amount' => '2900.00',
+                'claimed_obligations_snapshot' => [[
+                    'obligationId' => (string) $dues2025->id,
+                    'title' => 'Regular Annual Dues FY 2025-2026',
+                    'obligationKind' => 'annual_dues',
+                    'fiscalYearLabel' => 'FY 2025-2026',
+                    'coveredPeriodLabel' => null,
+                    'amountOwed' => '2900.00',
+                ]],
+            ]);
+
+        $awaitingSubmission = PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $user->id,
+            'submitted_amount' => '950.00',
+            'status' => PaymentSubmissionStatus::AwaitingReview,
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $awaitingSubmission->id,
+            'obligation_id' => $awaitingBalance->id,
+        ]);
+        PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $awaitingSubmission->id,
+            'submitted_by_user_id' => $user->id,
+            'submitted_amount' => '950.00',
+            'decision' => PaymentReviewDecision::Pending,
+            'claimed_obligations_snapshot' => [[
+                'obligationId' => (string) $awaitingBalance->id,
+                'title' => 'Pre-2024 Dues Arrears',
+                'obligationKind' => 'historical_balance',
+                'fiscalYearLabel' => null,
+                'coveredPeriodLabel' => 'Pre-2024 Paper Ledger',
+                'amountOwed' => '950.00',
+            ]],
+        ]);
+
+        $response = $this->actingAs($user)->get('/obligations');
+
+        $response
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('member/obligations')
+                ->where('summary.declinedCount', 2)
+                ->where('summary.awaitingReviewCount', 1)
+                ->where('groups.0.obligations.0.displayStatus', 'declined')
+                ->where('groups.0.obligations.0.canSelectForSubmission', true)
+                ->where('groups.1.obligations.0.displayStatus', 'declined')
+                ->where('groups.1.obligations.0.canSelectForSubmission', true)
+                ->where('groups.2.obligations.0.displayStatus', 'awaiting_review')
+                ->where('groups.2.obligations.0.canSelectForSubmission', false)
+                ->has('submissions', 3)
+                ->where('submissions.0.submissionId', (string) $awaitingSubmission->id)
+                ->where('submissions.0.status', 'awaiting_review')
+                ->where('submissions.0.canReplace', false)
+                ->where('submissions.1.submissionId', (string) $secondDeclinedSubmission->id)
+                ->where('submissions.1.status', 'declined')
+                ->where('submissions.1.canReplace', true)
+                ->where('submissions.1.declineReason', 'unreadable_or_wrong_proof')
+                ->where('submissions.1.decisionNotes', 'Receipt scan for FY 2025-2026 is cropped.')
+                ->where('submissions.1.claimedObligations.0.fiscalYearLabel', 'FY 2025-2026')
+                ->where('submissions.1.coveredObligationIds', [(string) $dues2025->id])
+                ->where('submissions.2.submissionId', (string) $firstDeclinedSubmission->id)
+                ->where('submissions.2.status', 'declined')
+                ->where('submissions.2.canReplace', true)
+                ->where('submissions.2.declineReason', 'insufficient_amount')
+                ->where('submissions.2.decisionNotes', 'Short by PHP 100.00 for FY 2024-2025.')
+                ->where('submissions.2.claimedObligations.0.fiscalYearLabel', 'FY 2024-2025')
+                ->where('submissions.2.coveredObligationIds', [(string) $dues2024->id])
+            );
+    }
+
+    public function test_dual_role_account_accesses_member_portal_while_preserving_staff_and_member_only_boundaries(): void
+    {
+        $memberOnlyRecord = Member::factory()->create();
+        $memberOnly = User::factory()->forMember($memberOnlyRecord)->create();
+
+        $this->actingAs($memberOnly)->get('/obligations')->assertOk();
+        $this->actingAs($memberOnly)->get('/profile')->assertOk();
+        $this->actingAs($memberOnly)->get('/staff/members')->assertForbidden();
+        $this->actingAs($memberOnly)->get('/staff/finance/verifications')->assertForbidden();
+
+        $dualRoleMember = Member::factory()->create();
+        $dualRoleUser = User::factory()->forMember($dualRoleMember)->create();
+        $dualRoleUser->grantPermission(Permission::VerifyPayments);
+
+        $this->assertSame('staff.finance.verifications.index', $dualRoleUser->permittedHomeRouteName());
+
+        $this->actingAs($dualRoleUser)
+            ->get('/obligations')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('member/obligations')
+                ->where('auth.account.hasMemberProfile', true)
+                ->where('auth.account.canVerifyPayments', true)
+                ->where('auth.account.canBrowseRoster', false)
+            );
+
+        $this->actingAs($dualRoleUser)
+            ->get('/profile')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('member/profile')
+                ->where('auth.account.hasMemberProfile', true)
+                ->where('auth.account.canVerifyPayments', true)
+            );
+
+        $this->actingAs($dualRoleUser)->get('/staff/finance/verifications')->assertOk();
+        $this->actingAs($dualRoleUser)->get('/staff/members')->assertForbidden();
+    }
 }

@@ -25,6 +25,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -628,6 +629,322 @@ class PaymentSubmissionReplacementTest extends TestCase
 
         $this->assertSame(1, PaymentReviewAttempt::query()->where('payment_submission_id', $submission->id)->count());
         $this->assertSame([], Storage::disk('payment_proofs')->allFiles());
+    }
+
+    public function test_declined_submission_revised_to_zero_is_not_replaceable_in_member_or_staff_views_or_backend_while_preserving_history(): void
+    {
+        Storage::fake('payment_proofs');
+
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+
+        $verifier = User::factory()->create(['member_id' => null]);
+        $verifier->grantPermission(Permission::VerifyPayments);
+
+        $staffSubmitter = User::factory()->create(['member_id' => null]);
+        $staffSubmitter->grantPermission(Permission::SubmitPaymentsOnBehalf);
+
+        $assessmentsStaff = User::factory()->create(['member_id' => null]);
+        $assessmentsStaff->grantPermission(Permission::ManageFinanceAssessments);
+
+        $fy = FiscalYear::factory()->forStartYear(2025)->create(['label' => 'FY 2025-2026']);
+        $balanceDef = BalanceDefinition::factory()->create(['title' => 'Separate Unpaid Arrears']);
+
+        $declinedObligation = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+            'component_breakdown' => [
+                ['componentType' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'isExempt' => false, 'sortOrder' => 0],
+                ['componentType' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '900.00', 'isExempt' => false, 'sortOrder' => 1],
+                ['componentType' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'isExempt' => false, 'sortOrder' => 2],
+            ],
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $unrelatedUnpaid = Obligation::factory()->historicalBalance($balanceDef)->create([
+            'member_id' => $member->id,
+            'original_amount_owed' => '800.00',
+            'amount_owed' => '800.00',
+            'covered_period_label' => 'FY 2023-2024',
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $originalProofBytes = "%PDF-1.4\n%original-declined-proof\n%%EOF\n";
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post('/obligations/submissions', [
+                'obligation_ids' => [$declinedObligation->id],
+                'submitted_amount' => '2500.00',
+                'transfer_date' => '2026-06-10',
+                'proof_file' => UploadedFile::fake()->createWithContent('attempt-1.pdf', $originalProofBytes),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasNoErrors();
+
+        $submission = PaymentSubmission::query()->sole();
+        $attempt1 = $submission->currentAttempt()->firstOrFail();
+
+        $this->actingAs($verifier)
+            ->from("/staff/finance/verifications/{$submission->id}")
+            ->post("/staff/finance/verifications/{$submission->id}/decline", [
+                'payment_review_attempt_id' => $attempt1->id,
+                'decline_reason' => PaymentDeclineReason::InsufficientAmount->value,
+                'decision_notes' => 'Short by PHP 400.00.',
+            ])
+            ->assertRedirect("/staff/finance/verifications/{$submission->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($assessmentsStaff)
+            ->from("/staff/finance/obligations/{$member->id}")
+            ->patch("/staff/finance/obligations/{$declinedObligation->id}", [
+                'components' => [
+                    ['component_type' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '0.00', 'is_exempt' => true],
+                    ['component_type' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '0.00', 'is_exempt' => true],
+                    ['component_type' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '0.00', 'is_exempt' => true],
+                ],
+                'exemption_rule_label' => 'Verified Zero-Due Correction',
+                'reason' => 'Revised to PHP 0.00 after board exemption confirmation.',
+            ])
+            ->assertRedirect("/staff/finance/obligations/{$member->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($memberUser)
+            ->get('/obligations')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('member/obligations')
+                ->where('groups.0.obligations.0.id', (string) $declinedObligation->id)
+                ->where('groups.0.obligations.0.displayStatus', 'no_payment_due')
+                ->where('groups.0.obligations.0.canSelectForSubmission', false)
+                ->where('submissions.0.submissionId', (string) $submission->id)
+                ->where('submissions.0.status', 'declined')
+                ->where('submissions.0.canReplace', false)
+                ->where('submissions.0.declineReason', PaymentDeclineReason::InsufficientAmount->value)
+                ->where('submissions.0.decisionNotes', 'Short by PHP 400.00.')
+                ->where('submissions.0.proofUrl', route('payment-proofs.show', ['attempt' => $attempt1->id]))
+            );
+
+        $this->actingAs($staffSubmitter)
+            ->get("/staff/finance/payment-submissions?member={$member->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('staff/finance/payment-submissions/index')
+                ->where('selectedMember.groups.0.obligations.0.id', (string) $declinedObligation->id)
+                ->where('selectedMember.groups.0.obligations.0.displayStatus', 'no_payment_due')
+                ->where('selectedMember.groups.0.obligations.0.canSelectForSubmission', false)
+                ->where('selectedMember.submissions.0.submissionId', (string) $submission->id)
+                ->where('selectedMember.submissions.0.status', 'declined')
+                ->where('selectedMember.submissions.0.canReplace', false)
+                ->where('selectedMember.submissions.0.attempts.0.decisionNotes', 'Short by PHP 400.00.')
+            );
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post("/obligations/submissions/{$submission->id}/replace", [
+                'submitted_amount' => '2900.00',
+                'proof_file' => $this->validPdfUpload('impossible-zero-replace.pdf'),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasErrors('obligation_ids');
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post("/obligations/submissions/{$submission->id}/replace", [
+                'obligation_ids' => [$unrelatedUnpaid->id],
+                'submitted_amount' => '800.00',
+                'proof_file' => $this->validPdfUpload('hijack-unrelated.pdf'),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasErrors('submission');
+
+        $this->actingAs($staffSubmitter)
+            ->from("/staff/finance/payment-submissions?member={$member->id}")
+            ->post("/staff/finance/payment-submissions/{$submission->id}/replace", [
+                'obligation_ids' => [$unrelatedUnpaid->id],
+                'submitted_amount' => '800.00',
+                'proof_file' => $this->validPdfUpload('staff-hijack-unrelated.pdf'),
+            ])
+            ->assertRedirect("/staff/finance/payment-submissions?member={$member->id}")
+            ->assertSessionHasErrors('submission');
+
+        $declinedObligation->refresh();
+        $submission->refresh();
+        $attempt1->refresh();
+
+        $this->assertSame(ObligationStatus::Active, $declinedObligation->status);
+        $this->assertSame('0.00', $declinedObligation->amount_owed->toDecimalString());
+        $this->assertSame(0, ConfirmedPayment::query()->count());
+        $this->assertSame(0, PaymentAllocation::query()->count());
+        $this->assertSame(PaymentSubmissionStatus::Declined, $submission->status);
+        $this->assertSame(1, PaymentReviewAttempt::query()->where('payment_submission_id', $submission->id)->count());
+        $this->assertTrue($attempt1->is_current);
+        $this->assertSame($originalProofBytes, Storage::disk('payment_proofs')->get((string) $attempt1->proof_storage_key));
+        $this->assertCount(1, Storage::disk('payment_proofs')->allFiles());
+    }
+
+    public function test_declined_submission_with_mixed_zero_and_payable_obligations_remains_replaceable_only_for_payable_subset_preserving_history(): void
+    {
+        Storage::fake('payment_proofs');
+
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+
+        $verifier = User::factory()->create(['member_id' => null]);
+        $verifier->grantPermission(Permission::VerifyPayments);
+
+        $staffSubmitter = User::factory()->create(['member_id' => null]);
+        $staffSubmitter->grantPermission(Permission::SubmitPaymentsOnBehalf);
+
+        $assessmentsStaff = User::factory()->create(['member_id' => null]);
+        $assessmentsStaff->grantPermission(Permission::ManageFinanceAssessments);
+
+        $fy = FiscalYear::factory()->forStartYear(2025)->create(['label' => 'FY 2025-2026']);
+        $balanceDef = BalanceDefinition::factory()->create(['title' => 'Historical Arrears']);
+
+        $revisedToZero = Obligation::factory()->create([
+            'member_id' => $member->id,
+            'obligation_kind' => ObligationKind::AnnualDues,
+            'fiscal_year_id' => $fy->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+            'component_breakdown' => [
+                ['componentType' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '1500.00', 'isExempt' => false, 'sortOrder' => 0],
+                ['componentType' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '900.00', 'isExempt' => false, 'sortOrder' => 1],
+                ['componentType' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '500.00', 'isExempt' => false, 'sortOrder' => 2],
+            ],
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $stillPayable = Obligation::factory()->historicalBalance($balanceDef)->create([
+            'member_id' => $member->id,
+            'original_amount_owed' => '1250.35',
+            'amount_owed' => '1250.35',
+            'covered_period_label' => 'Pre-2024 Paper Ledger',
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $originalProofBytes = "%PDF-1.4\n%mixed-attempt-1-proof\n%%EOF\n";
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post('/obligations/submissions', [
+                'obligation_ids' => [$revisedToZero->id, $stillPayable->id],
+                'submitted_amount' => '4150.35',
+                'transfer_date' => '2026-06-11',
+                'proof_file' => UploadedFile::fake()->createWithContent('mixed-attempt-1.pdf', $originalProofBytes),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasNoErrors();
+
+        $submission = PaymentSubmission::query()->sole();
+        $attempt1 = $submission->currentAttempt()->firstOrFail();
+
+        $this->actingAs($verifier)
+            ->from("/staff/finance/verifications/{$submission->id}")
+            ->post("/staff/finance/verifications/{$submission->id}/decline", [
+                'payment_review_attempt_id' => $attempt1->id,
+                'decline_reason' => PaymentDeclineReason::UnreadableOrWrongProof->value,
+                'decision_notes' => 'Receipt image was cropped.',
+            ])
+            ->assertRedirect("/staff/finance/verifications/{$submission->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($assessmentsStaff)
+            ->from("/staff/finance/obligations/{$member->id}")
+            ->patch("/staff/finance/obligations/{$revisedToZero->id}", [
+                'components' => [
+                    ['component_type' => 'pma_dues', 'label' => 'PMA Dues', 'amount' => '0.00', 'is_exempt' => true],
+                    ['component_type' => 'acms_dues', 'label' => 'ACMS Dues', 'amount' => '0.00', 'is_exempt' => true],
+                    ['component_type' => 'mutual_aid_dues', 'label' => 'Mutual Aid Dues', 'amount' => '0.00', 'is_exempt' => true],
+                ],
+                'exemption_rule_label' => 'Approved Zero-Due Exemption',
+                'reason' => 'Annual dues revised to PHP 0.00 while historical arrears remain payable.',
+            ])
+            ->assertRedirect("/staff/finance/obligations/{$member->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($memberUser)
+            ->get('/obligations')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('member/obligations')
+                ->where('groups.0.obligations.0.id', (string) $revisedToZero->id)
+                ->where('groups.0.obligations.0.displayStatus', 'no_payment_due')
+                ->where('groups.0.obligations.0.canSelectForSubmission', false)
+                ->where('groups.1.obligations.0.id', (string) $stillPayable->id)
+                ->where('groups.1.obligations.0.displayStatus', 'declined')
+                ->where('groups.1.obligations.0.canSelectForSubmission', true)
+                ->where('submissions.0.submissionId', (string) $submission->id)
+                ->where('submissions.0.canReplace', true)
+            );
+
+        $this->actingAs($staffSubmitter)
+            ->get("/staff/finance/payment-submissions?member={$member->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('staff/finance/payment-submissions/index')
+                ->where('selectedMember.submissions.0.submissionId', (string) $submission->id)
+                ->where('selectedMember.submissions.0.canReplace', true)
+            );
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post("/obligations/submissions/{$submission->id}/replace", [
+                'obligation_ids' => [$revisedToZero->id, $stillPayable->id],
+                'submitted_amount' => '1250.35',
+                'proof_file' => $this->validPdfUpload('mixed-invalid-include-zero.pdf'),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasErrors('obligation_ids');
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post("/obligations/submissions/{$submission->id}/replace", [
+                'submitted_amount' => '1250.35',
+                'proof_file' => $this->validPdfUpload('mixed-invalid-default-zero.pdf'),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasErrors('obligation_ids');
+
+        $replacementProofBytes = "%PDF-1.4\n%mixed-attempt-2-payable-only\n%%EOF\n";
+
+        $this->actingAs($memberUser)
+            ->from('/obligations')
+            ->post("/obligations/submissions/{$submission->id}/replace", [
+                'obligation_ids' => [$stillPayable->id],
+                'submitted_amount' => '1250.35',
+                'transfer_date' => '2026-06-15',
+                'proof_file' => UploadedFile::fake()->createWithContent('mixed-attempt-2.pdf', $replacementProofBytes),
+            ])
+            ->assertRedirect('/obligations')
+            ->assertSessionHasNoErrors();
+
+        $attempt1->refresh();
+        $attempt2 = $submission->fresh()?->currentAttempt()->firstOrFail();
+        $revisedToZero->refresh();
+
+        $this->assertFalse($attempt1->is_current);
+        $this->assertSame(PaymentReviewDecision::Declined, $attempt1->decision);
+        $this->assertSame('Receipt image was cropped.', $attempt1->decision_notes);
+        $this->assertCount(2, $attempt1->claimed_obligations_snapshot);
+        $this->assertSame($originalProofBytes, Storage::disk('payment_proofs')->get((string) $attempt1->proof_storage_key));
+
+        $this->assertNotNull($attempt2);
+        $this->assertSame(2, $attempt2->attempt_number);
+        $this->assertSame($attempt1->id, $attempt2->previous_attempt_id);
+        $this->assertCount(1, $attempt2->claimed_obligations_snapshot);
+        $this->assertSame((string) $stillPayable->id, $attempt2->claimed_obligations_snapshot[0]['obligationId']);
+        $this->assertSame([$stillPayable->id], $submission->obligationLinks()->pluck('obligation_id')->all());
+
+        $this->assertSame(ObligationStatus::Active, $revisedToZero->status);
+        $this->assertSame('0.00', $revisedToZero->amount_owed->toDecimalString());
+        $this->assertSame(0, ConfirmedPayment::query()->count());
+        $this->assertSame(0, PaymentAllocation::query()->count());
+        $this->assertCount(2, Storage::disk('payment_proofs')->allFiles());
     }
 
     private function validPdfUpload(string $filename): UploadedFile

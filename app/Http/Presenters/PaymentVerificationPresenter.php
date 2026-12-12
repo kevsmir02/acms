@@ -141,12 +141,25 @@ class PaymentVerificationPresenter
     /**
      * @param  Collection<int, Obligation>  $memberActiveObligations
      * @param  Collection<int, PaymentSubmission>  $memberSubmissions
+     * @param  array{
+     *     returnStatus: string,
+     *     returnQuery: array<string, string>,
+     *     remainingAwaitingReviewCount: int,
+     *     otherAwaitingReviewCount: int,
+     *     nextAwaitingReview: array{
+     *         id: string,
+     *         memberName: string,
+     *         submittedAmount: string,
+     *         attemptNumber: int,
+     *     }|null,
+     * }  $queueContext
      * @return array<string, mixed>
      */
     public static function detailPage(
         PaymentSubmission $submission,
         Collection $memberActiveObligations,
         Collection $memberSubmissions,
+        array $queueContext,
     ): array {
         $member = $submission->member;
         $currentAttempt = $submission->currentAttempt;
@@ -201,6 +214,7 @@ class PaymentVerificationPresenter
 
             $isEligible = $obligation->status === ObligationStatus::Active
                 && $obligation->paymentAllocation === null
+                && $obligation->amount_owed->isPositive()
                 && $paymentState !== MemberObligationDisplayStatus::Paid;
 
             $presentedReferencedObligations[] = [
@@ -303,6 +317,7 @@ class PaymentVerificationPresenter
                 'attempts' => $attempts,
             ],
             'reviewAid' => $reviewAid,
+            'queueContext' => $queueContext,
             'declineReasons' => array_map(
                 static fn (PaymentDeclineReason $reason): array => [
                     'value' => $reason->value,
