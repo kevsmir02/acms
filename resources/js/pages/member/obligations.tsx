@@ -39,7 +39,11 @@ import {
     formatManilaDateTime,
     formatObligationPeriod,
 } from '@/lib/format';
-import { sumMoneyStrings } from '@/lib/money';
+import {
+    formatMinorUnitsToDecimal,
+    parseMoneyToMinorUnits,
+    sumMoneyStrings,
+} from '@/lib/money';
 import {
     replace as replacePaymentSubmission,
     store as storePaymentSubmission,
@@ -1507,7 +1511,15 @@ export default function MemberObligationsPage({
                                             </div>
                                         </div>
 
-                                        {submission.relatedTransfersSummary ? (
+                                        {submission.relatedTransfersSummary &&
+                                        (submission.relatedTransfersSummary
+                                            .aggregateVarianceState ===
+                                            'shortfall' ||
+                                            submission.relatedTransfersSummary
+                                                .aggregateVarianceState ===
+                                                'excess' ||
+                                            submission.relatedTransfersSummary
+                                                .pendingTransferCount > 1) ? (
                                             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
                                                 {submission
                                                     .relatedTransfersSummary
@@ -1519,6 +1531,27 @@ export default function MemberObligationsPage({
                                                             submission
                                                                 .relatedTransfersSummary
                                                                 .remainingResidualAmount,
+                                                        )}
+                                                    </StatusBadge>
+                                                ) : submission
+                                                      .relatedTransfersSummary
+                                                      .aggregateVarianceState ===
+                                                  'excess' ? (
+                                                    <StatusBadge role="warning">
+                                                        Excess variance:{' '}
+                                                        {formatCurrencyNbsp(
+                                                            formatMinorUnitsToDecimal(
+                                                                (parseMoneyToMinorUnits(
+                                                                    submission
+                                                                        .relatedTransfersSummary
+                                                                        .pendingAggregateAmount,
+                                                                ) ?? 0n) -
+                                                                    (parseMoneyToMinorUnits(
+                                                                        submission
+                                                                            .relatedTransfersSummary
+                                                                            .coveredObligationsTotal,
+                                                                    ) ?? 0n),
+                                                            ),
                                                         )}
                                                     </StatusBadge>
                                                 ) : submission
@@ -1564,6 +1597,26 @@ export default function MemberObligationsPage({
                                                                 .coveredObligationsTotal,
                                                         )}
                                                         .
+                                                    </span>
+                                                ) : submission
+                                                      .relatedTransfersSummary
+                                                      .aggregateVarianceState ===
+                                                  'excess' ? (
+                                                    <span>
+                                                        Confirmation and
+                                                        clearance remain
+                                                        withheld while the
+                                                        submitted amount exceeds{' '}
+                                                        {formatCurrencyNbsp(
+                                                            submission
+                                                                .relatedTransfersSummary
+                                                                .coveredObligationsTotal,
+                                                        )}
+                                                        . No automatic credit or
+                                                        future-period allocation
+                                                        is applied; Finance must
+                                                        authorize any later
+                                                        application.
                                                     </span>
                                                 ) : null}
                                             </div>

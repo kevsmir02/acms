@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
@@ -63,6 +63,7 @@ import {
     index as verificationsIndex,
     show as showVerification,
 } from '@/routes/staff/finance/verifications';
+import { show as showStaffMember } from '@/routes/staff/members';
 import type {
     MultiYearReviewAidData,
     PaidAllocationCorrectionOptions,
@@ -112,6 +113,8 @@ function VerificationDetailWorkbench({
     declineReasons,
     paidAllocationCorrectionOptions,
 }: StaffPaymentVerificationShowProps) {
+    const { auth } = usePage().props;
+    const canBrowseRoster = auth.account?.canBrowseRoster ?? false;
     const currentAttempt = submission.currentAttempt;
     const currentAttemptId = currentAttempt?.id ?? '';
 
@@ -469,7 +472,22 @@ function VerificationDetailWorkbench({
                                 <DetailField
                                     label="Member"
                                     value={
-                                        submission.member?.fullName ?? 'Unknown'
+                                        submission.member ? (
+                                            canBrowseRoster ? (
+                                                <Link
+                                                    href={showStaffMember.url(
+                                                        submission.member.id,
+                                                    )}
+                                                    className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                >
+                                                    {submission.member.fullName}
+                                                </Link>
+                                            ) : (
+                                                submission.member.fullName
+                                            )
+                                        ) : (
+                                            'Unknown'
+                                        )
                                     }
                                 />
                                 <DetailField
@@ -1281,10 +1299,17 @@ function VerificationDetailWorkbench({
                                                         </span>
                                                         . Unallocated excess
                                                         cannot be confirmed
-                                                        automatically; verify
+                                                        automatically or applied
+                                                        to future fiscal
+                                                        periods. No credit
+                                                        balance is created;
+                                                        follow up manually with
+                                                        the member, verify
                                                         against actual bank
-                                                        records and review all
-                                                        unpaid periods above.
+                                                        records, and require
+                                                        Finance authorization
+                                                        before any later
+                                                        application.
                                                     </>
                                                 )}
                                             </AlertDescription>
