@@ -20,6 +20,12 @@ export default function UndatedReconciliationCallout({
     const canViewMigrationReconciliation =
         auth.account?.canViewMigrationReconciliation ?? false;
 
+    const formattedSummaryMessage = reconciliation.summaryMessage
+        .replace(/PHP\s+(-?\d+\.\d{2})/g, (_, amount: string) =>
+            formatCurrencyNbsp(amount),
+        )
+        .replace(/\s*\([a-z_]+_date_unknown\s*=\s*true\)/gi, '');
+
     return (
         <Alert
             role="region"
@@ -31,7 +37,7 @@ export default function UndatedReconciliationCallout({
                 Undated Historical Records Reconciliation Callout
             </AlertTitle>
             <AlertDescription className="space-y-1.5 text-foreground print:text-black">
-                <p>{reconciliation.summaryMessage}</p>
+                <p>{formattedSummaryMessage}</p>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 pt-1 text-xs font-medium">
                     <span>
                         Undated {reconciliation.recordKindLabel}:{' '}

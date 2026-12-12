@@ -527,7 +527,7 @@ export default function StaffFinanceAssessmentsPage({
         >
             <Head title="Assessments & Balances" />
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Card>
                     <CardHeader className="pb-2">
                         <CardDescription>Matching obligations</CardDescription>
@@ -555,7 +555,7 @@ export default function StaffFinanceAssessmentsPage({
                 <Card>
                     <CardHeader className="pb-2">
                         <CardDescription>Active amount owed</CardDescription>
-                        <p className="text-xl font-semibold text-foreground tabular-nums">
+                        <p className="text-xl font-semibold break-words text-foreground tabular-nums">
                             {formatCurrencyNbsp(summary.totalActiveAmountOwed)}
                         </p>
                     </CardHeader>
