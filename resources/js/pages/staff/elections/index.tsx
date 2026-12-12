@@ -29,6 +29,7 @@ import {
     index as electionsIndex,
     show as showElection,
 } from '@/routes/staff/elections';
+import { show as showVoterRoll } from '@/routes/staff/elections/voter-roll';
 import type {
     ElectionPreparationStatusValue,
     StaffElectionsIndexProps,
@@ -321,6 +322,9 @@ export default function StaffElectionsIndexPage({
                                         Voting Window
                                     </TableHead>
                                     <TableHead scope="col">Slate</TableHead>
+                                    <TableHead scope="col">
+                                        Voter Roll
+                                    </TableHead>
                                     <TableHead scope="col">Status</TableHead>
                                     <TableHead scope="col">Authority</TableHead>
                                 </TableRow>
@@ -379,6 +383,27 @@ export default function StaffElectionsIndexPage({
                                                 1
                                                     ? 'active candidate'
                                                     : 'active candidates'}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="space-y-0.5 text-xs whitespace-nowrap tabular-nums">
+                                            <div>
+                                                {election.currentRollVersionNumber !==
+                                                null
+                                                    ? `v${election.currentRollVersionNumber} (${election.currentRollAdmittedCount} admitted)`
+                                                    : election.draftRollVersionNumber !==
+                                                        null
+                                                      ? `Draft v${election.draftRollVersionNumber}`
+                                                      : 'No roll yet'}
+                                            </div>
+                                            <div>
+                                                <Link
+                                                    href={showVoterRoll.url(
+                                                        election.id,
+                                                    )}
+                                                    className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                >
+                                                    Voter roll
+                                                </Link>
                                             </div>
                                         </TableCell>
                                         <TableCell className="space-y-1">

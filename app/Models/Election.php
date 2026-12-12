@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ElectionPreparationStatus;
+use App\Enums\ElectionVoterRollVersionStatus;
 use App\Enums\ElectionVotingStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\ElectionFactory;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property CarbonImmutable $voting_opens_at
@@ -75,6 +77,35 @@ class Election extends Model
     public function setupEvents(): HasMany
     {
         return $this->hasMany(ElectionSetupEvent::class, 'election_id')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return HasMany<ElectionVoterRollVersion, $this> */
+    public function voterRollVersions(): HasMany
+    {
+        return $this->hasMany(ElectionVoterRollVersion::class, 'election_id')
+            ->orderByDesc('version_number');
+    }
+
+    /** @return HasOne<ElectionVoterRollVersion, $this> */
+    public function currentVoterRollVersion(): HasOne
+    {
+        return $this->hasOne(ElectionVoterRollVersion::class, 'election_id')
+            ->where('is_current', true);
+    }
+
+    /** @return HasOne<ElectionVoterRollVersion, $this> */
+    public function draftVoterRollVersion(): HasOne
+    {
+        return $this->hasOne(ElectionVoterRollVersion::class, 'election_id')
+            ->where('status', ElectionVoterRollVersionStatus::Draft->value);
+    }
+
+    /** @return HasMany<ElectionVoterRollEvent, $this> */
+    public function voterRollEvents(): HasMany
+    {
+        return $this->hasMany(ElectionVoterRollEvent::class, 'election_id')
             ->orderByDesc('occurred_at')
             ->orderByDesc('id');
     }

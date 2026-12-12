@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Concerns;
 use App\Models\Election;
 use App\Models\ElectionCandidate;
 use App\Models\ElectionPosition;
+use App\Models\ElectionVoterRollEntry;
+use App\Models\ElectionVoterRollVersion;
 
 trait ResolvesElection
 {
@@ -43,5 +45,35 @@ trait ResolvesElection
         return ElectionCandidate::query()
             ->where('election_id', $election->id)
             ->findOrFail($candidateId);
+    }
+
+    private function findVoterRollVersionForElectionOrFail(Election $election, string $version): ElectionVoterRollVersion
+    {
+        $versionId = filter_var($version, FILTER_VALIDATE_INT);
+
+        if ($versionId === false || $versionId <= 0) {
+            abort(404);
+        }
+
+        return ElectionVoterRollVersion::query()
+            ->where('election_id', $election->id)
+            ->findOrFail($versionId);
+    }
+
+    private function findVoterRollEntryForVersionOrFail(
+        Election $election,
+        ElectionVoterRollVersion $version,
+        string $entry,
+    ): ElectionVoterRollEntry {
+        $entryId = filter_var($entry, FILTER_VALIDATE_INT);
+
+        if ($entryId === false || $entryId <= 0) {
+            abort(404);
+        }
+
+        return ElectionVoterRollEntry::query()
+            ->where('election_id', $election->id)
+            ->where('election_voter_roll_version_id', $version->id)
+            ->findOrFail($entryId);
     }
 }

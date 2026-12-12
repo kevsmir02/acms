@@ -63,6 +63,8 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_ELECTION_OPERATOR_EMAIL = 'staff.elections@synthetic.acms.test';
 
+    public const string STAFF_ELECTION_ROLL_OFFICER_EMAIL = 'staff.elections.roll@synthetic.acms.test';
+
     public const string STAFF_ELECTION_OBSERVER_EMAIL = 'staff.elections.viewer@synthetic.acms.test';
 
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
@@ -428,6 +430,19 @@ class SyntheticFixtureSeeder
             $electionOperator->setConnection($connectionName);
             $electionOperator->grantPermission(Permission::ViewElections);
             $electionOperator->grantPermission(Permission::ManageElectionSetup);
+
+            $electionRollOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_ROLL_OFFICER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionRollOfficer->setConnection($connectionName);
+            $electionRollOfficer->grantPermission(Permission::ViewElections);
+            $electionRollOfficer->grantPermission(Permission::ManageElectionVoterRoll);
 
             $electionObserver = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_ELECTION_OBSERVER_EMAIL],

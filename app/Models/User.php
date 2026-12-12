@@ -130,6 +130,7 @@ class User extends Authenticatable
             [Permission::ViewCogsEligibility->value, 'staff.cogs.eligibility.index', 'COGS Eligibility'],
             [Permission::ViewElections->value, 'staff.elections.index', 'Elections'],
             [Permission::ManageElectionSetup->value, 'staff.elections.index', 'Elections'],
+            [Permission::ManageElectionVoterRoll->value, 'staff.elections.index', 'Elections'],
         ];
 
         foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {
