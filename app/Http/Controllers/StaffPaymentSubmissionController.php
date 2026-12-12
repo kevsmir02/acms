@@ -140,11 +140,16 @@ class StaffPaymentSubmissionController
             $request->transferDate(),
             $request->obligationIds(),
             $request->proofFile(),
+            $request->additionalTransferForSubmissionId(),
         );
+
+        $statusMessage = $request->additionalTransferForSubmissionId() !== null
+            ? 'Additional transfer proof has been submitted on behalf of the member for review.'
+            : 'Payment proof has been submitted on behalf of the member for review.';
 
         return redirect()
             ->route('staff.finance.payment-submissions.index', ['member' => $record->id])
-            ->with('status', 'Payment proof has been submitted on behalf of the member for review.');
+            ->with('status', $statusMessage);
     }
 
     public function replace(

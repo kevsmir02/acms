@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { AlertTriangle, Loader2, UserSearch } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { AdditionalTransferForm } from '@/components/additional-transfer-form';
 import {
     MemberCombobox,
     type MemberComboboxOption,
@@ -10,6 +11,7 @@ import {
     ObligationDisplayStatusBadge,
     PaymentSubmissionStatusBadge,
     ReviewAttemptDecisionBadge,
+    StatusBadge,
 } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -81,6 +83,10 @@ export default function StaffPaymentSubmissionsPage({
         'history',
     );
     const [isReplacementDirty, setIsReplacementDirty] = useState(false);
+    const [additionalTransferSubmissionId, setAdditionalTransferSubmissionId] =
+        useState<string | null>(null);
+    const [isAdditionalTransferDirty, setIsAdditionalTransferDirty] =
+        useState(false);
 
     const selectableObligations: MemberObligationItem[] = useMemo(() => {
         if (selectedMember === null) {
@@ -127,6 +133,8 @@ export default function StaffPaymentSubmissionsPage({
         previousMemberIdRef.current = selectedMemberId;
         setReplacingSubmissionId(null);
         setIsReplacementDirty(false);
+        setAdditionalTransferSubmissionId(null);
+        setIsAdditionalTransferDirty(false);
         resetSubmitFormState();
         if (fileInputRef.current !== null) {
             fileInputRef.current.value = '';
@@ -177,7 +185,27 @@ export default function StaffPaymentSubmissionsPage({
             form.data.transfer_date.trim() !== '' ||
             form.data.proof_file !== null);
 
-    const isAnyFormDirty = isSubmitFormDirty || isReplacementDirty;
+    useEffect(() => {
+        if (additionalTransferSubmissionId === null) {
+            return;
+        }
+
+        const stillAllowed =
+            selectedMember?.submissions.some(
+                (submission) =>
+                    submission.submissionId ===
+                        additionalTransferSubmissionId &&
+                    submission.canSubmitAdditionalTransfer,
+            ) ?? false;
+
+        if (!stillAllowed) {
+            setAdditionalTransferSubmissionId(null);
+            setIsAdditionalTransferDirty(false);
+        }
+    }, [additionalTransferSubmissionId, selectedMember]);
+
+    const isAnyFormDirty =
+        isSubmitFormDirty || isReplacementDirty || isAdditionalTransferDirty;
 
     const { confirmDiscard, bypassNextNavigation } = useUnsavedChangesGuard(
         isAnyFormDirty,
@@ -205,6 +233,8 @@ export default function StaffPaymentSubmissionsPage({
 
         setReplacingSubmissionId(null);
         setIsReplacementDirty(false);
+        setAdditionalTransferSubmissionId(null);
+        setIsAdditionalTransferDirty(false);
         form.resetAndClearErrors();
         if (fileInputRef.current !== null) {
             fileInputRef.current.value = '';
@@ -261,6 +291,29 @@ export default function StaffPaymentSubmissionsPage({
 
         setReplacingSubmissionId(null);
         setIsReplacementDirty(false);
+    };
+
+    const openAdditionalTransferForm = (submissionId: string) => {
+        if (
+            additionalTransferSubmissionId !== null &&
+            additionalTransferSubmissionId !== submissionId &&
+            isAdditionalTransferDirty &&
+            !confirmDiscard()
+        ) {
+            return;
+        }
+
+        setAdditionalTransferSubmissionId(submissionId);
+        setIsAdditionalTransferDirty(false);
+    };
+
+    const closeAdditionalTransferForm = (confirmIfDirty: boolean) => {
+        if (confirmIfDirty && isAdditionalTransferDirty && !confirmDiscard()) {
+            return;
+        }
+
+        setAdditionalTransferSubmissionId(null);
+        setIsAdditionalTransferDirty(false);
     };
 
     const toggleObligation = (obligationId: string) => {
@@ -1019,6 +1072,10 @@ export default function StaffPaymentSubmissionsPage({
                                                 replacingSubmissionId ===
                                                     submission.submissionId &&
                                                 replaceOrigin === 'history';
+                                            const isAddingTransfer =
+                                                submission.canSubmitAdditionalTransfer &&
+                                                additionalTransferSubmissionId ===
+                                                    submission.submissionId;
 
                                             return (
                                                 <article
@@ -1130,8 +1187,75 @@ export default function StaffPaymentSubmissionsPage({
                                                                     behalf
                                                                 </Button>
                                                             ) : null}
+
+                                                            {submission.canSubmitAdditionalTransfer &&
+                                                            !isAddingTransfer ? (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        openAdditionalTransferForm(
+                                                                            submission.submissionId,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Submit
+                                                                    additional
+                                                                    transfer on
+                                                                    behalf
+                                                                </Button>
+                                                            ) : null}
                                                         </div>
                                                     </div>
+
+                                                    {submission.relatedTransfersSummary ? (
+                                                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                                                            {submission
+                                                                .relatedTransfersSummary
+                                                                .aggregateVarianceState ===
+                                                            'shortfall' ? (
+                                                                <StatusBadge role="warning">
+                                                                    Residual
+                                                                    remaining:{' '}
+                                                                    {formatCurrencyNbsp(
+                                                                        submission
+                                                                            .relatedTransfersSummary
+                                                                            .remainingResidualAmount,
+                                                                    )}
+                                                                </StatusBadge>
+                                                            ) : submission
+                                                                  .relatedTransfersSummary
+                                                                  .pendingTransferCount >
+                                                              1 ? (
+                                                                <StatusBadge
+                                                                    role={
+                                                                        submission
+                                                                            .relatedTransfersSummary
+                                                                            .aggregateVarianceState ===
+                                                                        'exact_match'
+                                                                            ? 'neutral'
+                                                                            : 'warning'
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        submission
+                                                                            .relatedTransfersSummary
+                                                                            .pendingTransferCount
+                                                                    }{' '}
+                                                                    transfers
+                                                                    awaiting
+                                                                    review ·
+                                                                    Combined{' '}
+                                                                    {formatCurrencyNbsp(
+                                                                        submission
+                                                                            .relatedTransfersSummary
+                                                                            .pendingAggregateAmount,
+                                                                    )}
+                                                                </StatusBadge>
+                                                            ) : null}
+                                                        </div>
+                                                    ) : null}
 
                                                     {submission.declineReasonLabel ? (
                                                         <p className="mt-2 text-xs text-[var(--status-danger-text)]">
@@ -1143,6 +1267,41 @@ export default function StaffPaymentSubmissionsPage({
                                                                 ? ` — ${submission.decisionNotes}`
                                                                 : ''}
                                                         </p>
+                                                    ) : null}
+
+                                                    {isAddingTransfer ? (
+                                                        <AdditionalTransferForm
+                                                            key={`${selectedMember.member.id}-additional-${submission.submissionId}`}
+                                                            submission={
+                                                                submission
+                                                            }
+                                                            uploadConstraints={
+                                                                selectedMember.uploadConstraints
+                                                            }
+                                                            actionUrl={storeStaffPaymentSubmission.url(
+                                                                selectedMember
+                                                                    .member.id,
+                                                            )}
+                                                            submitLabel="Submit additional transfer on behalf"
+                                                            autoFocus
+                                                            onDirtyChange={
+                                                                setIsAdditionalTransferDirty
+                                                            }
+                                                            expectedMemberId={
+                                                                selectedMember
+                                                                    .member.id
+                                                            }
+                                                            onCancel={() =>
+                                                                closeAdditionalTransferForm(
+                                                                    true,
+                                                                )
+                                                            }
+                                                            onSuccess={() =>
+                                                                closeAdditionalTransferForm(
+                                                                    false,
+                                                                )
+                                                            }
+                                                        />
                                                     ) : null}
 
                                                     {isReplacingHistory ? (
