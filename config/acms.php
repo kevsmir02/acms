@@ -54,5 +54,11 @@ return [
     ],
     'elections' => [
         'live_voting_enabled' => false,
+        'synthetic_ballot_rehearsal_enabled' => filter_var(
+            env('ACMS_ELECTIONS_SYNTHETIC_BALLOT_REHEARSAL_ENABLED', false),
+            FILTER_VALIDATE_BOOLEAN,
+        ),
+        'synthetic_ballot_allowed_environments' => ['local', 'testing'],
+        'default_max_ballot_selections' => 15,
     ],
 ];

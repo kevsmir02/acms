@@ -18,6 +18,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable $voting_closes_at
  * @property ElectionPreparationStatus $preparation_status
  * @property ElectionVotingStatus $voting_status
+ * @property bool $is_synthetic_rehearsal
+ * @property int $ballot_max_selections
+ * @property int $ballot_min_selections
  * @property CarbonImmutable|null $prepared_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -38,6 +41,9 @@ class Election extends Model
         'voting_closes_at',
         'preparation_status',
         'voting_status',
+        'is_synthetic_rehearsal',
+        'ballot_max_selections',
+        'ballot_min_selections',
         'prepared_at',
         'prepared_by_user_id',
         'created_by_user_id',
@@ -51,6 +57,9 @@ class Election extends Model
             'voting_closes_at' => 'immutable_datetime',
             'preparation_status' => ElectionPreparationStatus::class,
             'voting_status' => ElectionVotingStatus::class,
+            'is_synthetic_rehearsal' => 'boolean',
+            'ballot_max_selections' => 'integer',
+            'ballot_min_selections' => 'integer',
             'prepared_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
@@ -108,6 +117,18 @@ class Election extends Model
         return $this->hasMany(ElectionVoterRollEvent::class, 'election_id')
             ->orderByDesc('occurred_at')
             ->orderByDesc('id');
+    }
+
+    /** @return HasMany<ElectionVoterParticipation, $this> */
+    public function voterParticipations(): HasMany
+    {
+        return $this->hasMany(ElectionVoterParticipation::class, 'election_id');
+    }
+
+    /** @return HasMany<ElectionBallot, $this> */
+    public function ballots(): HasMany
+    {
+        return $this->hasMany(ElectionBallot::class, 'election_id');
     }
 
     /** @return BelongsTo<User, $this> */

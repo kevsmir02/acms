@@ -21,6 +21,7 @@ import {
     User,
     UserPlus,
     Users,
+    Vote,
     Wallet,
 } from 'lucide-react';
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
@@ -36,6 +37,7 @@ import {
 } from '@/components/ui/sheet';
 import { logout } from '@/routes';
 import { show as showMemberCogsStatus } from '@/routes/member/cogs-status';
+import { index as memberElectionsIndex } from '@/routes/member/elections';
 import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
@@ -125,6 +127,9 @@ function SidebarNavContent({
     );
     const isCogsStatusActive = currentPath.startsWith(
         showMemberCogsStatus.url(),
+    );
+    const isMemberElectionsActive = currentPath.startsWith(
+        memberElectionsIndex.url(),
     );
 
     return (
@@ -287,6 +292,32 @@ function SidebarNavContent({
                                 className={collapsed ? 'sr-only' : 'truncate'}
                             >
                                 COGS Status
+                            </span>
+                        </Link>
+                        <Link
+                            href={memberElectionsIndex.url()}
+                            aria-current={
+                                isMemberElectionsActive ? 'page' : undefined
+                            }
+                            aria-label="Elections"
+                            title={collapsed ? 'Elections' : undefined}
+                            onClick={onNavigate}
+                            className={`flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9 ${
+                                collapsed ? 'justify-center px-2' : ''
+                            } ${
+                                isMemberElectionsActive
+                                    ? 'bg-accent text-accent-foreground'
+                                    : 'text-foreground/85 hover:bg-muted hover:text-foreground'
+                            }`}
+                        >
+                            <Vote
+                                className="size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span
+                                className={collapsed ? 'sr-only' : 'truncate'}
+                            >
+                                Elections
                             </span>
                         </Link>
                     </nav>

@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountActivationController;
 use App\Http\Controllers\AccountRecoveryController;
 use App\Http\Controllers\CogsCertificateDownloadController;
 use App\Http\Controllers\MemberCogsStatusController;
+use App\Http\Controllers\MemberElectionBallotController;
 use App\Http\Controllers\MemberObligationController;
 use App\Http\Controllers\MemberPaymentSubmissionController;
 use App\Http\Controllers\MemberProfileController;
@@ -81,6 +82,17 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/cogs-status', [MemberCogsStatusController::class, 'show'])
         ->name('member.cogs-status.show');
+
+    Route::get('/elections', [MemberElectionBallotController::class, 'index'])
+        ->name('member.elections.index');
+
+    Route::get('/elections/{election}/ballot', [MemberElectionBallotController::class, 'show'])
+        ->whereNumber('election')
+        ->name('member.elections.ballot.show');
+
+    Route::post('/elections/{election}/ballot/confirm', [MemberElectionBallotController::class, 'confirm'])
+        ->whereNumber('election')
+        ->name('member.elections.ballot.confirm');
 
     Route::post('/obligations/submissions', [MemberPaymentSubmissionController::class, 'store'])
         ->name('member.payment-submissions.store');
