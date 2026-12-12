@@ -41,6 +41,11 @@ return [
         'disk' => env('ACMS_PMA_REMITTANCE_FILINGS_DISK', 'pma_remittance_filings'),
         'max_size_bytes' => (int) env('ACMS_PMA_REMITTANCE_FILING_MAX_SIZE_BYTES', 15 * 1024 * 1024),
     ],
+    'returned_control_batches' => [
+        'max_size_bytes' => (int) env('ACMS_RETURNED_CONTROL_BATCH_MAX_SIZE_BYTES', 2 * 1024 * 1024),
+        'max_tabs' => (int) env('ACMS_RETURNED_CONTROL_BATCH_MAX_TABS', 50),
+        'max_rows' => (int) env('ACMS_RETURNED_CONTROL_BATCH_MAX_ROWS', 2000),
+    ],
     'cogs_certificates' => [
         'disk' => env('ACMS_COGS_CERTIFICATES_DISK', 'cogs_certificates'),
         'max_size_bytes' => (int) env('ACMS_COGS_CERTIFICATE_MAX_SIZE_BYTES', 5 * 1024 * 1024),

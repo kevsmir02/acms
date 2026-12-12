@@ -259,3 +259,198 @@ export interface ReturnedControlIndexProps {
     linkageModeOptions: PmaLabeledOption<PmaReturnedControlLinkageModeValue>[];
     fiscalYearOptions: ReturnedControlSelectOption[];
 }
+
+export type ReturnedControlBatchSourceFormatValue = 'json' | 'csv';
+
+export type ReturnedControlBatchStatusValue = 'staged';
+
+export type ReturnedControlBatchRowEligibilityValue =
+    | 'ready_for_review'
+    | 'held'
+    | 'unsupported';
+
+export interface ReturnedControlBatchSummary {
+    id: string;
+    batchLabel: string;
+    returnSource: string;
+    sourceFormat: ReturnedControlBatchSourceFormatValue;
+    sourceFormatLabel: string;
+    sourceFilename: string | null;
+    batchStatus: ReturnedControlBatchStatusValue;
+    batchStatusLabel: string;
+    tabCount: number;
+    totalRowCount: number;
+    readyForReviewCount: number;
+    heldCount: number;
+    unsupportedCount: number;
+    multiReportRowCount: number;
+    repeatedControlRowCount: number;
+    stagedAt: string;
+    stagedByEmail: string | null;
+}
+
+export interface ReturnedControlBatchTabSummary {
+    tabName: string;
+    totalRows: number;
+    readyForReview: number;
+    held: number;
+    unsupported: number;
+    fiscalPeriods: string[];
+}
+
+export interface ReturnedControlBatchPeriodSummary {
+    fiscalYearId: string | null;
+    fiscalPeriodLabel: string;
+    isMissing: boolean;
+    totalRows: number;
+    readyForReview: number;
+    held: number;
+    unsupported: number;
+}
+
+export interface ReturnedControlBatchDetail extends ReturnedControlBatchSummary {
+    returnSourceReference: string | null;
+    sourceSha256: string;
+    sourceSizeBytes: number;
+    provenanceNotes: string | null;
+    tabSummaries: ReturnedControlBatchTabSummary[];
+    periodSummaries: ReturnedControlBatchPeriodSummary[];
+}
+
+export interface ReturnedControlBatchConflictReasonDetail {
+    code: string;
+    label: string;
+    description: string;
+}
+
+export interface ReturnedControlBatchRowDetail {
+    id: string;
+    rowSequence: number;
+    sourceTab: string;
+    sourceRowNumber: number;
+    rowKind: string;
+    controlNumberLiteral: string | null;
+    controlNumberNormalized: string | null;
+    isCompoundReference: boolean;
+    detectedCompoundTokens: string[];
+    isMultiReportReference: boolean;
+    reviewEligibility: ReturnedControlBatchRowEligibilityValue;
+    reviewEligibilityLabel: string;
+    conflictReasons: ReturnedControlBatchConflictReasonDetail[];
+    member: {
+        id: string;
+        fullName: string;
+        pmaNumber: string | null;
+        membershipClassification: string;
+        standing: string;
+        detailUrl: string | null;
+    } | null;
+    reportedMemberName: string | null;
+    reportedPmaNumber: string | null;
+    memberMatchBasis: string | null;
+    candidateMembers: {
+        id: string;
+        fullName: string;
+        pmaNumber: string | null;
+        membershipClassification: string;
+        standing: string;
+    }[];
+    fiscalYear: {
+        id: string;
+        label: string;
+    } | null;
+    reportedFiscalPeriod: string | null;
+    externalReturnDate: string | null;
+    externalReturnDateUnknown: boolean;
+    externalIssuanceDate: string | null;
+    externalIssuanceDateUnknown: boolean;
+    remittanceLinkageMode: PmaReturnedControlLinkageModeValue;
+    remittanceLinkageModeLabel: string;
+    matchedFilings: {
+        id: string;
+        reportReference: string;
+        detailUrl: string | null;
+    }[];
+    matchedRequests: {
+        id: string;
+        requestReference: string;
+    }[];
+    matchedRequestLinks: {
+        id: string;
+        filingId: string;
+        requestId: string;
+        detailUrl: string | null;
+    }[];
+    reportedFilingReferences: string[];
+    reportedRequestReferences: string[];
+    unresolvedFilingReferences: string[];
+    unresolvedRequestReferences: string[];
+    noRemittance: {
+        reason: PmaNoRemittanceReasonValue | null;
+        reasonLabel: string | null;
+        evidenceSource: string | null;
+        evidenceBasis: string | null;
+        confirmed: boolean;
+        operationalExemptionObserved: boolean | null;
+    } | null;
+    batchDuplicateRowRefs: {
+        sourceTab: string;
+        sourceRowNumber: number;
+        controlNumberLiteral: string | null;
+    }[];
+    conflictingReturnedControls: {
+        id: string;
+        controlNumberLiteral: string;
+        memberFullName: string | null;
+        detailUrl: string | null;
+    }[];
+    conflictingCertificates: {
+        id: string;
+        controlNumberLiteral: string;
+        memberFullName: string | null;
+        detailUrl: string | null;
+    }[];
+    unsupportedDetails: string[];
+    returnSourceReference: string | null;
+    provenanceNotes: string | null;
+}
+
+export interface ReturnedControlBatchIndexProps {
+    batches: ReturnedControlBatchSummary[];
+    summaryCounts: {
+        totalBatches: number;
+        totalRows: number;
+        readyForReviewRows: number;
+        heldRows: number;
+        unsupportedRows: number;
+    };
+    pagination: PaginationMeta;
+    filters: {
+        search: string;
+    };
+}
+
+export interface ReturnedControlBatchCreateProps {
+    sourceFormatOptions: PmaLabeledOption<ReturnedControlBatchSourceFormatValue>[];
+    maxSizeBytes: number;
+    maxTabs: number;
+    maxRows: number;
+    schemaVersion: string;
+}
+
+export interface ReturnedControlBatchShowProps {
+    batch: ReturnedControlBatchDetail;
+    rows: ReturnedControlBatchRowDetail[];
+    pagination: PaginationMeta;
+    filters: {
+        search: string;
+        sourceTab: string;
+        reviewEligibility: string;
+        fiscalYearId: string;
+        multiReportOnly: boolean;
+        repeatedOnly: boolean;
+    };
+    tabOptions: string[];
+    eligibilityOptions: PmaLabeledOption<ReturnedControlBatchRowEligibilityValue>[];
+    fiscalYearOptions: ReturnedControlSelectOption[];
+}
