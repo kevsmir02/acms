@@ -22,13 +22,30 @@ class RevokeAccountVerificationDecision
         Member $member,
         AccountVerificationDecision $decision,
         ?string $reason = null,
+        AccountVerificationPurpose $expectedPurpose = AccountVerificationPurpose::AccountActivation,
     ): AccountVerificationDecision {
         $trimmedReason = $reason !== null && trim($reason) !== ''
             ? trim($reason)
             : 'Revoked by authorized staff.';
 
+        $errorKey = $expectedPurpose === AccountVerificationPurpose::AccountRecovery
+            ? 'recovery'
+            : 'activation';
+
+        $workflowLabel = $expectedPurpose === AccountVerificationPurpose::AccountRecovery
+            ? 'recovery'
+            : 'activation';
+
         /** @var AccountVerificationDecision $revokedDecision */
-        $revokedDecision = DB::transaction(static function () use ($actor, $member, $decision, $trimmedReason): AccountVerificationDecision {
+        $revokedDecision = DB::transaction(static function () use (
+            $actor,
+            $member,
+            $decision,
+            $trimmedReason,
+            $expectedPurpose,
+            $errorKey,
+            $workflowLabel,
+        ): AccountVerificationDecision {
             $lockedMember = Member::query()
                 ->whereKey($member->getKey())
                 ->orderBy('id')
@@ -43,16 +60,16 @@ class RevokeAccountVerificationDecision
 
             if (
                 $lockedDecision->member_id !== $lockedMember->id
-                || $lockedDecision->purpose !== AccountVerificationPurpose::AccountActivation
+                || $lockedDecision->purpose !== $expectedPurpose
             ) {
                 throw ValidationException::withMessages([
-                    'activation' => 'The selected verification decision does not belong to this member activation workflow.',
+                    $errorKey => "The selected verification decision does not belong to this member {$workflowLabel} workflow.",
                 ]);
             }
 
             if ($lockedDecision->status !== AccountVerificationDecisionStatus::Approved) {
                 throw ValidationException::withMessages([
-                    'activation' => 'Only an active approved activation decision can be revoked.',
+                    $errorKey => "Only an active approved {$workflowLabel} decision can be revoked.",
                 ]);
             }
 
@@ -78,20 +95,27 @@ class RevokeAccountVerificationDecision
             MemberAdminEvent::query()->create([
                 'actor_user_id' => $actor->id,
                 'member_id' => $lockedMember->id,
-                'event_type' => MemberAdminEventType::AccountActivationRevoked,
+                'event_type' => $expectedPurpose === AccountVerificationPurpose::AccountRecovery
+                    ? MemberAdminEventType::AccountRecoveryRevoked
+                    : MemberAdminEventType::AccountActivationRevoked,
                 'occurred_at' => $now,
-                'changed_fields' => ['account_activation'],
+                'changed_fields' => [$expectedPurpose === AccountVerificationPurpose::AccountRecovery ? 'account_recovery' : 'account_activation'],
                 'external_approval_reference' => $lockedDecision->evidence_reference,
             ]);
 
             return $lockedDecision;
         });
 
-        Log::info('member.account_activation.revoked', [
-            'actor_user_id' => $actor->id,
-            'member_id' => $member->id,
-            'decision_id' => $revokedDecision->id,
-        ]);
+        Log::info(
+            $expectedPurpose === AccountVerificationPurpose::AccountRecovery
+                ? 'member.account_recovery.revoked'
+                : 'member.account_activation.revoked',
+            [
+                'actor_user_id' => $actor->id,
+                'member_id' => $member->id,
+                'decision_id' => $revokedDecision->id,
+            ],
+        );
 
         return $revokedDecision;
     }

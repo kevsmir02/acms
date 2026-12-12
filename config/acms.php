@@ -49,6 +49,9 @@ return [
         'token_ttl_minutes' => max(5, (int) env('ACMS_ACCOUNT_ACTIVATION_TTL_MINUTES', 60)),
         'live_delivery_authorized' => filter_var(env('ACMS_GATE_05_LIVE_ACTIVATION_AUTHORIZED', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    'account_recovery' => [
+        'token_ttl_minutes' => max(5, (int) env('ACMS_ACCOUNT_RECOVERY_TTL_MINUTES', 60)),
+    ],
     'elections' => [
         'live_voting_enabled' => false,
         'synthetic_ballot_rehearsal_enabled' => filter_var(

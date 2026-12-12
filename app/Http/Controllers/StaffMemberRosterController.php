@@ -7,6 +7,7 @@ use App\Enums\ObligationProvenanceSource;
 use App\Enums\Permission;
 use App\Enums\SocietyDesignation;
 use App\Http\Presenters\AccountActivationPresenter;
+use App\Http\Presenters\AccountRecoveryPresenter;
 use App\Http\Presenters\BalanceDefinitionPresenter;
 use App\Http\Presenters\FeeSchedulePresenter;
 use App\Http\Presenters\MemberPresenter;
@@ -218,6 +219,10 @@ class StaffMemberRosterController
             ? AccountActivationPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
             : null;
 
+        $accountRecovery = $user->hasPermission(Permission::ProvisionAccounts)
+            ? AccountRecoveryPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
+            : null;
+
         $obligations = $record->obligations()
             ->with([
                 'member.classification:id,name',
@@ -266,6 +271,7 @@ class StaffMemberRosterController
             'member' => MemberPresenter::staffDetail($record),
             'accountProvisioning' => $accountProvisioning,
             'accountActivation' => $accountActivation,
+            'accountRecovery' => $accountRecovery,
             'obligations' => $obligations,
             'obligationManagement' => $obligationManagement,
             'adminEvents' => $adminEvents,

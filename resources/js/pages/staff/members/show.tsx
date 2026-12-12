@@ -4,6 +4,7 @@ import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { ObligationList } from '@/components/obligation-list';
 import { MemberAccountActivationCard } from '@/components/staff/member-account-activation-card';
+import { MemberAccountRecoveryCard } from '@/components/staff/member-account-recovery-card';
 import { MemberStandingBadge, StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +43,7 @@ import type {
 import type {
     AccountActivationState,
     AccountProvisioningState,
+    AccountRecoveryState,
     MemberAdminEventSummary,
     StaffMemberDetail,
 } from '@/types/member';
@@ -50,6 +52,7 @@ interface StaffMemberDetailPageProps {
     member: StaffMemberDetail;
     accountProvisioning: AccountProvisioningState | null;
     accountActivation: AccountActivationState | null;
+    accountRecovery?: AccountRecoveryState | null;
     obligations: ObligationItem[];
     obligationManagement: MemberObligationManagementProps | null;
     adminEvents?: MemberAdminEventSummary[];
@@ -97,6 +100,7 @@ function formatAuditFieldLabel(field: string): string {
         standing: 'Member standing',
         sign_in_account: 'Sign-in account',
         account_activation: 'Account activation',
+        account_recovery: 'Account recovery',
     };
 
     return labels[field] ?? field;
@@ -136,6 +140,7 @@ export default function StaffMemberDetailPage({
     member,
     accountProvisioning,
     accountActivation,
+    accountRecovery = null,
     obligations,
     obligationManagement,
     adminEvents = [],
@@ -692,6 +697,13 @@ export default function StaffMemberDetailPage({
                 <MemberAccountActivationCard
                     memberId={member.id}
                     accountActivation={accountActivation}
+                />
+            ) : null}
+
+            {accountRecovery !== null ? (
+                <MemberAccountRecoveryCard
+                    memberId={member.id}
+                    accountRecovery={accountRecovery}
                 />
             ) : null}
 
