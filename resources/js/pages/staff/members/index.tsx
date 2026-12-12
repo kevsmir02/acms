@@ -148,6 +148,16 @@ export default function StaffMemberRosterPage({
     const pageLinks =
         pagination.links.length > 2 ? pagination.links.slice(1, -1) : [];
 
+    const memberDetailQuery = (() => {
+        const query = buildFilterQuery(filters);
+
+        if (pagination.currentPage > 1) {
+            query.page = String(pagination.currentPage);
+        }
+
+        return Object.keys(query).length > 0 ? { query } : undefined;
+    })();
+
     return (
         <StaffWorkspaceLayout
             title="Member Roster"
@@ -356,6 +366,7 @@ export default function StaffMemberRosterPage({
                                             <Link
                                                 href={showStaffMember.url(
                                                     member.id,
+                                                    memberDetailQuery,
                                                 )}
                                                 className="inline-flex min-h-9 items-center rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
@@ -422,6 +433,7 @@ export default function StaffMemberRosterPage({
                                         <Link
                                             href={showStaffMember.url(
                                                 member.id,
+                                                memberDetailQuery,
                                             )}
                                             className="inline-flex min-h-11 items-center rounded-sm text-base font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >

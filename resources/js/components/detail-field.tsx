@@ -1,15 +1,20 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 interface DetailFieldProps {
     label: string;
     value: ReactNode;
     emptyText?: string;
+    className?: string;
+    valueClassName?: string;
 }
 
 export function DetailField({
     label,
     value,
     emptyText = 'Not provided',
+    className,
+    valueClassName,
 }: DetailFieldProps) {
     const isEmpty =
         value === null ||
@@ -18,11 +23,16 @@ export function DetailField({
         value === false;
 
     return (
-        <div className="space-y-1">
+        <div className={cn('space-y-1', className)}>
             <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {label}
             </dt>
-            <dd className="text-sm font-medium break-words text-foreground">
+            <dd
+                className={cn(
+                    'text-sm font-medium break-words text-foreground',
+                    valueClassName,
+                )}
+            >
                 {isEmpty ? (
                     <span className="font-normal text-muted-foreground">
                         {emptyText}

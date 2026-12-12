@@ -100,8 +100,8 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
         ).toBeVisible();
         await expect(page.getByText('+63 917 555 0101')).toBeVisible();
         await expect(page.getByText('Internal Medicine')).toBeVisible();
-        await expect(page.getByText('1978-04-12')).toBeVisible();
-        await expect(page.getByText('2028-04-12')).toBeVisible();
+        await expect(page.getByText('Apr 12, 1978')).toBeVisible();
+        await expect(page.getByText('Apr 12, 2028')).toBeVisible();
 
         const main = page.locator('main');
         await expect(main.locator('form')).toHaveCount(0);

@@ -1308,10 +1308,7 @@ export function ObligationList({
 }: ObligationListProps) {
     if (obligations.length === 0) {
         return (
-            <div
-                role="status"
-                className="rounded-lg border border-dashed px-6 py-10 text-center"
-            >
+            <div className="rounded-lg border border-dashed px-6 py-10 text-center">
                 <p className="text-sm text-muted-foreground">{emptyMessage}</p>
                 {emptyAction ? <div className="mt-4">{emptyAction}</div> : null}
             </div>

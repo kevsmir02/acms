@@ -226,12 +226,53 @@ class StaffMemberRosterController
             ]
             : null;
 
+        $rosterReturnQuery = $this->resolveRosterReturnQuery($request);
+
         return Inertia::render('staff/members/show', [
             'member' => MemberPresenter::staffDetail($record),
             'accountProvisioning' => $accountProvisioning,
             'obligations' => $obligations,
             'obligationManagement' => $obligationManagement,
+            'rosterReturnQuery' => $rosterReturnQuery,
         ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function resolveRosterReturnQuery(Request $request): array
+    {
+        $query = [];
+
+        $rawSearch = $request->query('search');
+
+        if (is_string($rawSearch) && trim($rawSearch) !== '') {
+            $query['search'] = mb_substr(trim($rawSearch), 0, 128);
+        }
+
+        $rawClassification = $request->query('classification');
+        $classificationId = is_string($rawClassification)
+            ? filter_var($rawClassification, FILTER_VALIDATE_INT)
+            : false;
+
+        if ($classificationId !== false && $classificationId > 0) {
+            $query['classification'] = (string) $classificationId;
+        }
+
+        $rawDesignation = $request->query('designation');
+
+        if (is_string($rawDesignation) && trim($rawDesignation) !== '') {
+            $query['designation'] = mb_substr(trim($rawDesignation), 0, 128);
+        }
+
+        $rawPage = $request->query('page');
+        $page = is_string($rawPage) ? filter_var($rawPage, FILTER_VALIDATE_INT) : false;
+
+        if ($page !== false && $page > 1) {
+            $query['page'] = (string) $page;
+        }
+
+        return $query;
     }
 
     private function escapeLikePattern(string $value): string

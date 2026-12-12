@@ -43,9 +43,9 @@ export default function Login({ status }: LoginProps) {
     return (
         <AuthLayout>
             <Head title="Sign in" />
-            <Card>
-                <CardHeader>
-                    <CardTitle as="h1" className="text-xl">
+            <Card className="border-border shadow-sm">
+                <CardHeader className="space-y-1">
+                    <CardTitle as="h1" className="text-xl tracking-tight">
                         Sign in
                     </CardTitle>
                     <CardDescription>
@@ -106,7 +106,7 @@ export default function Login({ status }: LoginProps) {
                                             autoCapitalize="none"
                                             spellCheck={false}
                                             aria-describedby={emailDescribedBy}
-                                            placeholder="member@example.test"
+                                            placeholder="member@example.test…"
                                         />
                                     </div>
 
@@ -164,8 +164,8 @@ export default function Login({ status }: LoginProps) {
                                         {errors.password ? (
                                             <p
                                                 id="password-error"
-                                                role="alert"
-                                                className="text-sm text-destructive"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
                                             >
                                                 {errors.password}
                                             </p>

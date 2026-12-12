@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { type FormEvent, useEffect } from 'react';
+import { type FormEvent, useRef } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,7 +15,9 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import AppLayout from '@/layouts/app-layout';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { focusFirstError } from '@/lib/form-errors';
 import {
     index as staffRosterIndex,
     store as storeStaffMember,
@@ -45,6 +47,23 @@ interface MemberCreateFormData {
     external_approval_reference: string;
 }
 
+const CREATE_FIELD_ORDER = [
+    'first_name',
+    'middle_name',
+    'last_name',
+    'pma_number',
+    'prc_number',
+    'membership_classification_id',
+    'designations',
+    'contact_email',
+    'phone',
+    'mailing_address',
+    'birth_date',
+    'field_of_practice',
+    'licence_expiry_date',
+    'external_approval_reference',
+] as const;
+
 export default function StaffMemberCreatePage({
     defaultClassificationId,
     classifications,
@@ -52,6 +71,7 @@ export default function StaffMemberCreatePage({
 }: CreateMemberPageProps) {
     const { auth } = usePage().props;
     const canBrowseRoster = auth.account?.canBrowseRoster ?? false;
+    const formRef = useRef<HTMLFormElement | null>(null);
 
     const form = useForm<MemberCreateFormData>({
         first_name: '',
@@ -70,21 +90,10 @@ export default function StaffMemberCreatePage({
         external_approval_reference: '',
     });
 
-    useEffect(() => {
-        if (!form.isDirty || form.processing) {
-            return;
-        }
-
-        const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-            event.preventDefault();
-        };
-
-        window.addEventListener('beforeunload', handleBeforeUnload);
-
-        return () => {
-            window.removeEventListener('beforeunload', handleBeforeUnload);
-        };
-    }, [form.isDirty, form.processing]);
+    const { bypassNextNavigation } = useUnsavedChangesGuard(
+        form.isDirty && !form.processing,
+        'You have unsaved member enrolment fields. Leave without saving?',
+    );
 
     function toggleDesignation(value: string) {
         const exists = form.data.designations.includes(value);
@@ -98,9 +107,13 @@ export default function StaffMemberCreatePage({
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        bypassNextNavigation();
         form.post(storeStaffMember.url(), {
             onSuccess: () => {
                 form.setDefaults();
+            },
+            onError: (errors) => {
+                focusFirstError(CREATE_FIELD_ORDER, errors, formRef.current);
             },
         });
     }
@@ -109,19 +122,33 @@ export default function StaffMemberCreatePage({
     const hasErrors = Object.keys(errors).length > 0;
 
     return (
-        <AppLayout title="Enroll Member">
-            <Head title="Enroll Member" />
-
-            {canBrowseRoster ? (
-                <div>
+        <StaffWorkspaceLayout
+            title="Enroll Member"
+            description="Create a Member record independently of any Sign-in account."
+            width="focused"
+            breadcrumbs={
+                canBrowseRoster
+                    ? [
+                          {
+                              label: 'Member Roster',
+                              href: staffRosterIndex.url(),
+                          },
+                          { label: 'Enroll Member' },
+                      ]
+                    : undefined
+            }
+            actions={
+                canBrowseRoster ? (
                     <Button asChild variant="outline" size="sm">
                         <Link href={staffRosterIndex.url()}>
                             <ArrowLeft aria-hidden="true" className="size-4" />
                             Back to Member Roster
                         </Link>
                     </Button>
-                </div>
-            ) : null}
+                ) : null
+            }
+        >
+            <Head title="Enroll Member" />
 
             <Card>
                 <CardHeader>
@@ -129,14 +156,14 @@ export default function StaffMemberCreatePage({
                         New Member Enrolment
                     </CardTitle>
                     <CardDescription>
-                        Create a Member record independently of any Sign-in
-                        account. New enrolments default to Regular Member unless
-                        you select another active classification.
+                        New enrolments default to Regular Member unless you
+                        select another active classification.
                     </CardDescription>
                 </CardHeader>
 
                 <CardContent>
                     <form
+                        ref={formRef}
                         onSubmit={handleSubmit}
                         noValidate
                         className="space-y-6"
@@ -154,12 +181,12 @@ export default function StaffMemberCreatePage({
                             aria-labelledby="create-identity-heading"
                             className="space-y-4"
                         >
-                            <h2
+                            <h3
                                 id="create-identity-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 Identity and Identifiers
-                            </h2>
+                            </h3>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                 <div className="space-y-2">
@@ -190,6 +217,7 @@ export default function StaffMemberCreatePage({
                                     {errors.first_name ? (
                                         <p
                                             id="first_name-error"
+                                            aria-live="polite"
                                             className="text-xs text-destructive"
                                         >
                                             {errors.first_name}
@@ -215,9 +243,18 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.middle_name,
                                         )}
+                                        aria-describedby={
+                                            errors.middle_name
+                                                ? 'middle_name-error'
+                                                : undefined
+                                        }
                                     />
                                     {errors.middle_name ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="middle_name-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.middle_name}
                                         </p>
                                     ) : null}
@@ -247,6 +284,7 @@ export default function StaffMemberCreatePage({
                                     {errors.last_name ? (
                                         <p
                                             id="last_name-error"
+                                            aria-live="polite"
                                             className="text-xs text-destructive"
                                         >
                                             {errors.last_name}
@@ -263,6 +301,7 @@ export default function StaffMemberCreatePage({
                                     <Input
                                         id="pma_number"
                                         name="pma_number"
+                                        spellCheck={false}
                                         value={form.data.pma_number}
                                         onChange={(event) =>
                                             form.setData(
@@ -273,9 +312,18 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.pma_number,
                                         )}
+                                        aria-describedby={
+                                            errors.pma_number
+                                                ? 'pma_number-error'
+                                                : undefined
+                                        }
                                     />
                                     {errors.pma_number ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="pma_number-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.pma_number}
                                         </p>
                                     ) : null}
@@ -288,6 +336,7 @@ export default function StaffMemberCreatePage({
                                     <Input
                                         id="prc_number"
                                         name="prc_number"
+                                        spellCheck={false}
                                         value={form.data.prc_number}
                                         onChange={(event) =>
                                             form.setData(
@@ -298,9 +347,18 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.prc_number,
                                         )}
+                                        aria-describedby={
+                                            errors.prc_number
+                                                ? 'prc_number-error'
+                                                : undefined
+                                        }
                                     />
                                     {errors.prc_number ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="prc_number-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.prc_number}
                                         </p>
                                     ) : null}
@@ -314,12 +372,12 @@ export default function StaffMemberCreatePage({
                             aria-labelledby="create-classification-heading"
                             className="space-y-4"
                         >
-                            <h2
+                            <h3
                                 id="create-classification-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 Classification and Society Designations
-                            </h2>
+                            </h3>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
@@ -342,6 +400,11 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.membership_classification_id,
                                         )}
+                                        aria-describedby={
+                                            errors.membership_classification_id
+                                                ? 'membership_classification_id-error'
+                                                : undefined
+                                        }
                                     >
                                         {classifications.map((option) => (
                                             <option
@@ -355,7 +418,11 @@ export default function StaffMemberCreatePage({
                                         ))}
                                     </NativeSelect>
                                     {errors.membership_classification_id ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="membership_classification_id-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {
                                                 errors.membership_classification_id
                                             }
@@ -363,11 +430,14 @@ export default function StaffMemberCreatePage({
                                     ) : null}
                                 </div>
 
-                                <fieldset className="space-y-2">
+                                <fieldset
+                                    className="space-y-2"
+                                    data-error-target="designations"
+                                >
                                     <legend className="text-sm font-medium text-foreground">
                                         Society designations
                                     </legend>
-                                    <div className="flex flex-wrap gap-4 pt-1.5">
+                                    <div className="flex flex-wrap gap-3 pt-0.5">
                                         {designations.map((designation) => {
                                             const checked =
                                                 form.data.designations.includes(
@@ -379,10 +449,11 @@ export default function StaffMemberCreatePage({
                                                 <label
                                                     key={designation}
                                                     htmlFor={checkboxId}
-                                                    className="inline-flex cursor-pointer items-center gap-2 text-sm text-foreground"
+                                                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm text-foreground hover:bg-muted/40 sm:min-h-9"
                                                 >
                                                     <input
                                                         id={checkboxId}
+                                                        name="designations[]"
                                                         type="checkbox"
                                                         className="size-4 rounded border-input accent-primary"
                                                         checked={checked}
@@ -402,7 +473,11 @@ export default function StaffMemberCreatePage({
                                         classification and system permissions.
                                     </p>
                                     {errors.designations ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="designations-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.designations}
                                         </p>
                                     ) : null}
@@ -416,12 +491,12 @@ export default function StaffMemberCreatePage({
                             aria-labelledby="create-contact-heading"
                             className="space-y-4"
                         >
-                            <h2
+                            <h3
                                 id="create-contact-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 Contact and Practice Details
-                            </h2>
+                            </h3>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
@@ -433,6 +508,7 @@ export default function StaffMemberCreatePage({
                                         name="contact_email"
                                         type="email"
                                         autoComplete="email"
+                                        spellCheck={false}
                                         value={form.data.contact_email}
                                         onChange={(event) =>
                                             form.setData(
@@ -443,13 +519,25 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.contact_email,
                                         )}
+                                        aria-describedby={
+                                            errors.contact_email
+                                                ? 'contact_email-hint contact_email-error'
+                                                : 'contact_email-hint'
+                                        }
                                     />
-                                    <p className="text-xs text-muted-foreground">
+                                    <p
+                                        id="contact_email-hint"
+                                        className="text-xs text-muted-foreground"
+                                    >
                                         Independent of any Sign-in account
                                         email.
                                     </p>
                                     {errors.contact_email ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="contact_email-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.contact_email}
                                         </p>
                                     ) : null}
@@ -470,9 +558,18 @@ export default function StaffMemberCreatePage({
                                             )
                                         }
                                         aria-invalid={Boolean(errors.phone)}
+                                        aria-describedby={
+                                            errors.phone
+                                                ? 'phone-error'
+                                                : undefined
+                                        }
                                     />
                                     {errors.phone ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="phone-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.phone}
                                         </p>
                                     ) : null}
@@ -497,9 +594,18 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.mailing_address,
                                         )}
+                                        aria-describedby={
+                                            errors.mailing_address
+                                                ? 'mailing_address-error'
+                                                : undefined
+                                        }
                                     />
                                     {errors.mailing_address ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="mailing_address-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.mailing_address}
                                         </p>
                                     ) : null}
@@ -524,9 +630,18 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.birth_date,
                                         )}
+                                        aria-describedby={
+                                            errors.birth_date
+                                                ? 'birth_date-error'
+                                                : undefined
+                                        }
                                     />
                                     {errors.birth_date ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="birth_date-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.birth_date}
                                         </p>
                                     ) : null}
@@ -549,9 +664,18 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.field_of_practice,
                                         )}
+                                        aria-describedby={
+                                            errors.field_of_practice
+                                                ? 'field_of_practice-error'
+                                                : undefined
+                                        }
                                     />
                                     {errors.field_of_practice ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="field_of_practice-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.field_of_practice}
                                         </p>
                                     ) : null}
@@ -575,9 +699,18 @@ export default function StaffMemberCreatePage({
                                         aria-invalid={Boolean(
                                             errors.licence_expiry_date,
                                         )}
+                                        aria-describedby={
+                                            errors.licence_expiry_date
+                                                ? 'licence_expiry_date-error'
+                                                : undefined
+                                        }
                                     />
                                     {errors.licence_expiry_date ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="licence_expiry_date-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.licence_expiry_date}
                                         </p>
                                     ) : null}
@@ -591,12 +724,12 @@ export default function StaffMemberCreatePage({
                             aria-labelledby="create-approval-heading"
                             className="space-y-3"
                         >
-                            <h2
+                            <h3
                                 id="create-approval-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 External Approval Provenance (Optional)
-                            </h2>
+                            </h3>
 
                             <div className="space-y-2">
                                 <Label htmlFor="external_approval_reference">
@@ -605,7 +738,7 @@ export default function StaffMemberCreatePage({
                                 <Input
                                     id="external_approval_reference"
                                     name="external_approval_reference"
-                                    placeholder="e.g., BOARD-RES-2026-014"
+                                    placeholder="e.g., BOARD-RES-2026-019…"
                                     value={
                                         form.data.external_approval_reference
                                     }
@@ -615,7 +748,11 @@ export default function StaffMemberCreatePage({
                                             event.target.value,
                                         )
                                     }
-                                    aria-describedby="external_approval_reference-hint"
+                                    aria-describedby={
+                                        errors.external_approval_reference
+                                            ? 'external_approval_reference-hint external_approval_reference-error'
+                                            : 'external_approval_reference-hint'
+                                    }
                                     aria-invalid={Boolean(
                                         errors.external_approval_reference,
                                     )}
@@ -630,7 +767,11 @@ export default function StaffMemberCreatePage({
                                     authorization outside ACMS.
                                 </p>
                                 {errors.external_approval_reference ? (
-                                    <p className="text-xs text-destructive">
+                                    <p
+                                        id="external_approval_reference-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
                                         {errors.external_approval_reference}
                                     </p>
                                 ) : null}
@@ -658,6 +799,6 @@ export default function StaffMemberCreatePage({
                     </form>
                 </CardContent>
             </Card>
-        </AppLayout>
+        </StaffWorkspaceLayout>
     );
 }

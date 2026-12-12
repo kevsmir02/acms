@@ -60,14 +60,22 @@ test.describe('Staff classification catalogue and roster search smoke', () => {
         await expect(defaultRow).toContainText('Default');
         await expect(defaultRow).toContainText('Default cannot be deactivated');
 
-        await page
+        await page.getByRole('button', { name: 'Add classification' }).click();
+        const createDialog = page.getByRole('dialog', {
+            name: 'Add Classification',
+        });
+        await expect(createDialog).toBeVisible();
+        await createDialog
             .getByLabel('New classification name')
             .fill('Emeritus Member');
-        await page
+        await createDialog
             .getByLabel('Description (optional)')
             .fill('Recognized senior physicians.');
-        await page.getByRole('button', { name: 'Add classification' }).click();
+        await createDialog
+            .getByRole('button', { name: 'Add classification' })
+            .click();
 
+        await expect(createDialog).toHaveCount(0);
         await expect(page.getByRole('status')).toContainText(
             'Classification "Emeritus Member" has been created.',
         );
@@ -80,28 +88,40 @@ test.describe('Staff classification catalogue and roster search smoke', () => {
             'Recognized senior physicians.',
         );
 
-        await page
+        await page.getByRole('button', { name: 'Add classification' }).click();
+        await expect(createDialog).toBeVisible();
+        await createDialog
             .getByLabel('New classification name')
             .fill('  emeritus member  ');
-        await page.getByRole('button', { name: 'Add classification' }).click();
+        await createDialog
+            .getByRole('button', { name: 'Add classification' })
+            .click();
         await expect(
-            page.getByText(
+            createDialog.getByText(
                 'A membership classification with this name already exists.',
             ),
         ).toBeVisible();
+        page.once('dialog', (dialog) => dialog.accept());
+        await createDialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(createDialog).toHaveCount(0);
 
         await emeritusRow.getByRole('button', { name: 'Edit' }).click();
+        const editDialog = page.getByRole('dialog', {
+            name: 'Edit Classification: Emeritus Member',
+        });
+        await expect(editDialog).toBeVisible();
         await expect(
-            page.getByLabel('Classification name', { exact: true }),
+            editDialog.getByLabel('Classification name', { exact: true }),
         ).toBeFocused();
-        await page
+        await editDialog
             .getByLabel('Classification name', { exact: true })
             .fill('Emeritus Physician');
-        await page
+        await editDialog
             .getByLabel('Description', { exact: true })
             .fill('Updated senior physician description.');
-        await page.getByRole('button', { name: 'Save changes' }).click();
+        await editDialog.getByRole('button', { name: 'Save changes' }).click();
 
+        await expect(editDialog).toHaveCount(0);
         await expect(page.getByRole('status')).toContainText(
             'Classification "Emeritus Physician" has been updated.',
         );
@@ -115,9 +135,14 @@ test.describe('Staff classification catalogue and roster search smoke', () => {
         await lifePastPresidentRow
             .getByRole('button', { name: 'Deactivate' })
             .click();
-        await lifePastPresidentRow
+        const deactivateDialog = page.getByRole('alertdialog', {
+            name: 'Deactivate classification?',
+        });
+        await expect(deactivateDialog).toBeVisible();
+        await deactivateDialog
             .getByRole('button', { name: 'Confirm deactivate' })
             .click();
+        await expect(deactivateDialog).toHaveCount(0);
 
         await expect(page.getByRole('status')).toContainText(
             'Classification "Life Member - Past President" has been deactivated.',
