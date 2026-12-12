@@ -64,11 +64,11 @@ function renderAllocationDetails(allocation: VerifiedCollectionAllocationRow) {
 
 function renderPaymentMetaCell(row: VerifiedCollectionRow, rowSpan?: number) {
     return (
-        <TableCell rowSpan={rowSpan} className="align-top whitespace-nowrap">
-            <div className="font-medium text-foreground tabular-nums">
+        <TableCell rowSpan={rowSpan} className="align-top whitespace-normal">
+            <div className="font-medium whitespace-nowrap text-foreground tabular-nums">
                 Payment #{row.confirmedPaymentId}
             </div>
-            <div className="text-xs text-muted-foreground tabular-nums print:text-black">
+            <div className="text-xs whitespace-nowrap text-muted-foreground tabular-nums print:text-black">
                 {row.approvedAtManila}
             </div>
             {row.transfers && row.transfers.length > 1 ? (
@@ -82,7 +82,7 @@ function renderPaymentMetaCell(row: VerifiedCollectionRow, rowSpan?: number) {
                         .join(', ')}
                 </div>
             ) : row.paymentSubmissionId ? (
-                <div className="text-xs text-muted-foreground tabular-nums print:text-black">
+                <div className="text-xs whitespace-nowrap text-muted-foreground tabular-nums print:text-black">
                     Submission #{row.paymentSubmissionId}
                 </div>
             ) : null}

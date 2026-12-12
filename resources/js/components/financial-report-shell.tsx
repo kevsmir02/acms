@@ -274,6 +274,25 @@ export default function FinancialReportShell({
                         {printFooterNotice}
                     </p>
                 ) : null}
+                <div
+                    data-testid="report-validation-boundaries"
+                    className="mt-1.5 space-y-0.5 border-t pt-1.5 text-[11px] text-muted-foreground print:border-black/30 print:text-black"
+                >
+                    <div>
+                        <strong translate="no">GATE-04</strong> (Finance
+                        validation): Accounting recognition, exception
+                        settlement, paid allocation corrections, effective
+                        exemptions, and official PMA remittance reporting remain
+                        subject to authorized Finance validation (TECH-13).
+                    </div>
+                    <div>
+                        <strong translate="no">GATE-07</strong> (Provisional
+                        UX): Decline reasons, replacement timing, arrears
+                        review-aid guidance, paper balance encoding, and
+                        printable report formatting remain provisional UAT
+                        conventions (ADR 0004).
+                    </div>
+                </div>
             </footer>
         </div>
     );

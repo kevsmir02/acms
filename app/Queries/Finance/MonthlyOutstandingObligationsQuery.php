@@ -7,6 +7,7 @@ use App\Enums\ObligationKind;
 use App\Enums\ObligationProvenanceSource;
 use App\Enums\ObligationStatus;
 use App\Enums\OutstandingReportStatusFilter;
+use App\Enums\PaymentReviewDecision;
 use App\Enums\PaymentSubmissionStatus;
 use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
@@ -70,6 +71,8 @@ class MonthlyOutstandingObligationsQuery
      *         settlementState: string,
      *         settlementStateLabel: string,
      *         isAwaitingReview: bool,
+     *         awaitingTransfersCount: int,
+     *         awaitingTransfersAmountTotal: string|null,
      *         latestSubmission: array{
      *             submissionId: string,
      *             attemptId: string,
@@ -272,6 +275,38 @@ class MonthlyOutstandingObligationsQuery
                 ];
             }
 
+            $awaitingTransfersCount = 0;
+            $awaitingTransfersAmountTotal = null;
+
+            if ($settlementState === MemberObligationDisplayStatus::AwaitingReview) {
+                /** @var list<Money> $pendingTransferAmounts */
+                $pendingTransferAmounts = [];
+
+                foreach ($relatedSubmissions as $relatedSubmission) {
+                    if ($relatedSubmission->status !== PaymentSubmissionStatus::AwaitingReview) {
+                        continue;
+                    }
+
+                    $relatedAttempt = $relatedSubmission->currentAttempt;
+
+                    if (
+                        ! $relatedAttempt instanceof PaymentReviewAttempt
+                        || ! $relatedAttempt->is_current
+                        || $relatedAttempt->decision !== PaymentReviewDecision::Pending
+                    ) {
+                        continue;
+                    }
+
+                    $pendingTransferAmounts[] = $relatedAttempt->submitted_amount;
+                }
+
+                $awaitingTransfersCount = count($pendingTransferAmounts);
+
+                if ($awaitingTransfersCount > 0) {
+                    $awaitingTransfersAmountTotal = MoneyTotal::sum($pendingTransferAmounts)->toDecimalString();
+                }
+            }
+
             $rows[] = [
                 'obligationId' => (string) $obligation->id,
                 'title' => MultiYearReviewAid::resolveTitle($obligation),
@@ -295,6 +330,8 @@ class MonthlyOutstandingObligationsQuery
                 'settlementState' => $settlementState->value,
                 'settlementStateLabel' => $settlementState->label(),
                 'isAwaitingReview' => $settlementState === MemberObligationDisplayStatus::AwaitingReview,
+                'awaitingTransfersCount' => $awaitingTransfersCount,
+                'awaitingTransfersAmountTotal' => $awaitingTransfersAmountTotal,
                 'latestSubmission' => $latestSubmissionSummary,
             ];
         }

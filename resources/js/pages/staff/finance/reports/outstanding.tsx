@@ -437,6 +437,21 @@ export default function StaffOutstandingObligationsReport({
                                                                     )}
                                                                 </span>
                                                             </div>
+                                                            {(row.awaitingTransfersCount ??
+                                                                0) > 1 &&
+                                                            row.awaitingTransfersAmountTotal ? (
+                                                                <div className="font-medium text-foreground tabular-nums print:text-black">
+                                                                    {
+                                                                        row.awaitingTransfersCount
+                                                                    }{' '}
+                                                                    awaiting
+                                                                    transfers ·
+                                                                    Combined{' '}
+                                                                    {formatCurrencyNbsp(
+                                                                        row.awaitingTransfersAmountTotal,
+                                                                    )}
+                                                                </div>
+                                                            ) : null}
                                                             <div>
                                                                 {row
                                                                     .latestSubmission

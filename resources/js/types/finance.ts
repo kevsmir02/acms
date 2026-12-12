@@ -1005,6 +1005,8 @@ export interface OutstandingObligationRow {
     settlementState: OutstandingSettlementStateValue;
     settlementStateLabel: string;
     isAwaitingReview: boolean;
+    awaitingTransfersCount?: number;
+    awaitingTransfersAmountTotal?: string | null;
     latestSubmission: OutstandingObligationSubmissionSummary | null;
 }
 
