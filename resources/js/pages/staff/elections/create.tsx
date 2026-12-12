@@ -1,0 +1,504 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
+import { type FormEvent, useRef } from 'react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import {
+    index as electionsIndex,
+    store as storeElection,
+} from '@/routes/staff/elections';
+import type { StaffElectionCreateProps } from '@/types/election';
+
+interface CreateElectionFormData {
+    election_code: string;
+    title: string;
+    scope_label: string;
+    authority_source: string;
+    authority_reference: string;
+    voting_opens_at: string;
+    voting_closes_at: string;
+    setup_notes: string;
+}
+
+export default function StaffElectionCreatePage({
+    liveVotingClearance,
+}: StaffElectionCreateProps) {
+    const electionCodeRef = useRef<HTMLInputElement | null>(null);
+    const titleRef = useRef<HTMLInputElement | null>(null);
+    const scopeLabelRef = useRef<HTMLInputElement | null>(null);
+    const authoritySourceRef = useRef<HTMLInputElement | null>(null);
+    const authorityReferenceRef = useRef<HTMLInputElement | null>(null);
+    const votingOpensAtRef = useRef<HTMLInputElement | null>(null);
+    const votingClosesAtRef = useRef<HTMLInputElement | null>(null);
+    const setupNotesRef = useRef<HTMLTextAreaElement | null>(null);
+
+    const form = useForm<CreateElectionFormData>({
+        election_code: '',
+        title: '',
+        scope_label: '',
+        authority_source: '',
+        authority_reference: '',
+        voting_opens_at: '',
+        voting_closes_at: '',
+        setup_notes: '',
+    });
+
+    const { bypassNextNavigation, resetBypass } = useUnsavedChangesGuard(
+        form.isDirty && !form.processing,
+    );
+
+    function focusFirstError(validationErrors: Record<string, string>) {
+        const orderedRefs: Array<{
+            key: string;
+            element: HTMLElement | null;
+        }> = [
+            { key: 'election_code', element: electionCodeRef.current },
+            { key: 'title', element: titleRef.current },
+            { key: 'scope_label', element: scopeLabelRef.current },
+            { key: 'authority_source', element: authoritySourceRef.current },
+            {
+                key: 'authority_reference',
+                element: authorityReferenceRef.current,
+            },
+            { key: 'voting_opens_at', element: votingOpensAtRef.current },
+            { key: 'voting_closes_at', element: votingClosesAtRef.current },
+            { key: 'setup_notes', element: setupNotesRef.current },
+        ];
+
+        for (const entry of orderedRefs) {
+            if (validationErrors[entry.key] && entry.element) {
+                entry.element.focus();
+                break;
+            }
+        }
+    }
+
+    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        form.post(storeElection.url(), {
+            onBefore: () => {
+                bypassNextNavigation();
+            },
+            onError: (validationErrors) => {
+                resetBypass();
+                focusFirstError(validationErrors);
+            },
+            onCancel: () => {
+                resetBypass();
+            },
+            onFinish: () => {
+                resetBypass();
+            },
+        });
+    }
+
+    const errors = form.errors as Record<string, string | undefined>;
+    const hasErrors = Object.keys(errors).length > 0;
+
+    return (
+        <StaffWorkspaceLayout
+            title="Set up Election"
+            description="Create a distinct election in draft status. Positions, seat counts, and approved candidates are added explicitly after creation without inferred jurisdiction or schedules."
+            width="focused"
+            breadcrumbs={[
+                { label: 'Elections', href: electionsIndex.url() },
+                { label: 'Set up Election' },
+            ]}
+        >
+            <Head title="Set up Election" />
+
+            <Alert>
+                <AlertTitle>
+                    {liveVotingClearance.statusLabel} (
+                    <span translate="no">
+                        {liveVotingClearance.holdReference}
+                    </span>
+                    )
+                </AlertTitle>
+                <AlertDescription>
+                    {liveVotingClearance.summary}
+                </AlertDescription>
+            </Alert>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-lg">
+                        Election Identity, Authority, and Window
+                    </CardTitle>
+                    <CardDescription>
+                        Enter a unique election code independent of calendar
+                        year so multiple elections can share the same year or
+                        voting date.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <form
+                        onSubmit={handleSubmit}
+                        noValidate
+                        className="space-y-5"
+                    >
+                        {hasErrors ? (
+                            <Alert variant="destructive" role="alert">
+                                <AlertDescription>
+                                    Please review and correct the highlighted
+                                    election setup fields.
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="election_code">
+                                    Election code
+                                </Label>
+                                <Input
+                                    ref={electionCodeRef}
+                                    id="election_code"
+                                    name="election_code"
+                                    className="h-11 lg:h-9"
+                                    spellCheck={false}
+                                    autoComplete="off"
+                                    placeholder="e.g., SYN-2027-LOCAL…"
+                                    value={form.data.election_code}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'election_code',
+                                            event.target.value,
+                                        )
+                                    }
+                                    required
+                                    aria-invalid={Boolean(errors.election_code)}
+                                    aria-describedby={
+                                        errors.election_code
+                                            ? 'election_code-hint election_code-error'
+                                            : 'election_code-hint'
+                                    }
+                                />
+                                <p
+                                    id="election_code-hint"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    Unique identifier for this election,
+                                    independent of calendar or fiscal year.
+                                </p>
+                                {errors.election_code ? (
+                                    <p
+                                        id="election_code-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.election_code}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="scope_label">
+                                    Scope label (optional)
+                                </Label>
+                                <Input
+                                    ref={scopeLabelRef}
+                                    id="scope_label"
+                                    name="scope_label"
+                                    className="h-11 lg:h-9"
+                                    autoComplete="off"
+                                    placeholder="Operator-supplied context label…"
+                                    value={form.data.scope_label}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'scope_label',
+                                            event.target.value,
+                                        )
+                                    }
+                                    aria-invalid={Boolean(errors.scope_label)}
+                                    aria-describedby={
+                                        errors.scope_label
+                                            ? 'scope_label-hint scope_label-error'
+                                            : 'scope_label-hint'
+                                    }
+                                />
+                                <p
+                                    id="scope_label-hint"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    Descriptive text only. ACMS never infers
+                                    voting jurisdiction or seats from this
+                                    label.
+                                </p>
+                                {errors.scope_label ? (
+                                    <p
+                                        id="scope_label-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.scope_label}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="title">Election title</Label>
+                            <Input
+                                ref={titleRef}
+                                id="title"
+                                name="title"
+                                className="h-11 lg:h-9"
+                                autoComplete="off"
+                                placeholder="e.g., Synthetic Chapter Officers Election 2027…"
+                                value={form.data.title}
+                                onChange={(event) =>
+                                    form.setData('title', event.target.value)
+                                }
+                                required
+                                aria-invalid={Boolean(errors.title)}
+                                aria-describedby={
+                                    errors.title ? 'title-error' : undefined
+                                }
+                            />
+                            {errors.title ? (
+                                <p
+                                    id="title-error"
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {errors.title}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="authority_source">
+                                    Authorizing source
+                                </Label>
+                                <Input
+                                    ref={authoritySourceRef}
+                                    id="authority_source"
+                                    name="authority_source"
+                                    className="h-11 lg:h-9"
+                                    autoComplete="off"
+                                    placeholder="e.g., Synthetic COMELEC Notice 2027-01…"
+                                    value={form.data.authority_source}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'authority_source',
+                                            event.target.value,
+                                        )
+                                    }
+                                    required
+                                    aria-invalid={Boolean(
+                                        errors.authority_source,
+                                    )}
+                                    aria-describedby={
+                                        errors.authority_source
+                                            ? 'authority_source-error'
+                                            : undefined
+                                    }
+                                />
+                                {errors.authority_source ? (
+                                    <p
+                                        id="authority_source-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.authority_source}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="authority_reference">
+                                    Authority reference
+                                </Label>
+                                <Input
+                                    ref={authorityReferenceRef}
+                                    id="authority_reference"
+                                    name="authority_reference"
+                                    className="h-11 lg:h-9"
+                                    spellCheck={false}
+                                    autoComplete="off"
+                                    placeholder="e.g., SYN-COMELEC-RES-2027-01…"
+                                    value={form.data.authority_reference}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'authority_reference',
+                                            event.target.value,
+                                        )
+                                    }
+                                    required
+                                    aria-invalid={Boolean(
+                                        errors.authority_reference,
+                                    )}
+                                    aria-describedby={
+                                        errors.authority_reference
+                                            ? 'authority_reference-error'
+                                            : undefined
+                                    }
+                                />
+                                {errors.authority_reference ? (
+                                    <p
+                                        id="authority_reference-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.authority_reference}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="voting_opens_at">
+                                    Voting opens (Asia/Manila)
+                                </Label>
+                                <Input
+                                    ref={votingOpensAtRef}
+                                    id="voting_opens_at"
+                                    name="voting_opens_at"
+                                    type="datetime-local"
+                                    className="h-11 tabular-nums lg:h-9"
+                                    value={form.data.voting_opens_at}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'voting_opens_at',
+                                            event.target.value,
+                                        )
+                                    }
+                                    required
+                                    aria-invalid={Boolean(
+                                        errors.voting_opens_at,
+                                    )}
+                                    aria-describedby={
+                                        errors.voting_opens_at
+                                            ? 'voting_opens_at-error'
+                                            : undefined
+                                    }
+                                />
+                                {errors.voting_opens_at ? (
+                                    <p
+                                        id="voting_opens_at-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.voting_opens_at}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="voting_closes_at">
+                                    Voting closes (Asia/Manila)
+                                </Label>
+                                <Input
+                                    ref={votingClosesAtRef}
+                                    id="voting_closes_at"
+                                    name="voting_closes_at"
+                                    type="datetime-local"
+                                    className="h-11 tabular-nums lg:h-9"
+                                    value={form.data.voting_closes_at}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'voting_closes_at',
+                                            event.target.value,
+                                        )
+                                    }
+                                    required
+                                    aria-invalid={Boolean(
+                                        errors.voting_closes_at,
+                                    )}
+                                    aria-describedby={
+                                        errors.voting_closes_at
+                                            ? 'voting_closes_at-error'
+                                            : undefined
+                                    }
+                                />
+                                {errors.voting_closes_at ? (
+                                    <p
+                                        id="voting_closes_at-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.voting_closes_at}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="setup_notes">
+                                Setup notes (optional)
+                            </Label>
+                            <Textarea
+                                ref={setupNotesRef}
+                                id="setup_notes"
+                                name="setup_notes"
+                                rows={3}
+                                placeholder="Optional operational context or authority conditions…"
+                                value={form.data.setup_notes}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'setup_notes',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(errors.setup_notes)}
+                                aria-describedby={
+                                    errors.setup_notes
+                                        ? 'setup_notes-error'
+                                        : undefined
+                                }
+                            />
+                            {errors.setup_notes ? (
+                                <p
+                                    id="setup_notes-error"
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {errors.setup_notes}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                            <Button
+                                type="submit"
+                                className="min-h-11 lg:min-h-9"
+                                disabled={form.processing}
+                            >
+                                {form.processing ? (
+                                    <Loader2
+                                        className="size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Create draft election
+                            </Button>
+
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="min-h-11 lg:min-h-9"
+                            >
+                                <Link href={electionsIndex.url()}>Cancel</Link>
+                            </Button>
+                        </div>
+                    </form>
+                </CardContent>
+            </Card>
+        </StaffWorkspaceLayout>
+    );
+}

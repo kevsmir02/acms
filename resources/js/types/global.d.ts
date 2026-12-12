@@ -18,6 +18,8 @@ export interface AuthAccount {
     canViewPmaRemittanceFilings: boolean;
     canRecordPmaRemittanceFilings: boolean;
     canLinkCogsControlNumberRequests: boolean;
+    canViewElections: boolean;
+    canManageElectionSetup: boolean;
 }
 
 declare module '@inertiajs/core' {

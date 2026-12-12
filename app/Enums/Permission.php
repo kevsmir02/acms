@@ -18,4 +18,6 @@ enum Permission: string
     case ViewPmaRemittanceFilings = 'pma.remittance_filings.view';
     case RecordPmaRemittanceFilings = 'pma.remittance_filings.record';
     case LinkCogsControlNumberRequests = 'pma.remittance_filings.link_requests';
+    case ViewElections = 'elections.view';
+    case ManageElectionSetup = 'elections.setup.manage';
 }
