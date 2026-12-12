@@ -330,15 +330,13 @@ class CogsCertificateConcurrencyTest extends TestCase
             $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
             $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
-            if (! file_exists(public_path('build/manifest.json'))) {
-                $app->instance(Illuminate\Foundation\Vite::class, new class extends Illuminate\Foundation\Vite
+            $app->instance(Illuminate\Foundation\Vite::class, new class extends Illuminate\Foundation\Vite
+            {
+                public function __invoke($entrypoints, $buildDirectory = null): Illuminate\Support\HtmlString
                 {
-                    public function __invoke($entrypoints, $buildDirectory = null): Illuminate\Support\HtmlString
-                    {
-                        return new Illuminate\Support\HtmlString('');
-                    }
-                });
-            }
+                    return new Illuminate\Support\HtmlString('');
+                }
+            });
 
             $dispatch = static function (
                 string $method,
