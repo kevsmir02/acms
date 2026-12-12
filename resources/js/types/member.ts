@@ -21,6 +21,25 @@ export interface MemberProfile {
 export interface StaffMemberDetail extends MemberProfile {
     historicalClassification: string | null;
     standing: string;
+    isClosed: boolean;
+    closedAt: string | null;
+    closedByEmail: string | null;
+    closureReason: string | null;
+    closureApprovalReference: string | null;
+}
+
+export interface MemberAdminEventSummary {
+    id: string;
+    eventType: string;
+    eventTypeLabel: string;
+    occurredAt: string;
+    actorEmail: string | null;
+    changedFields: string[];
+    priorValues: Record<string, unknown> | null;
+    newValues: Record<string, unknown> | null;
+    externalApprovalReference: string | null;
+    changeReason: string | null;
+    isProtectedChange: boolean;
 }
 
 export interface StaffMemberEdit extends StaffMemberDetail {
@@ -35,6 +54,7 @@ export interface MemberStandingOption {
 export interface AccountProvisioningState {
     enabled: boolean;
     hasSignInAccount: boolean;
+    isMemberClosed?: boolean;
 }
 
 export interface AccountContactChannelOwnershipOption {
@@ -74,6 +94,7 @@ export interface IssuedActivationHandoff {
 
 export interface AccountActivationState {
     canIssue: boolean;
+    isMemberClosed: boolean;
     isSyntheticMode: boolean;
     liveDeliveryAuthorized: boolean;
     hasActivatedSignInAccount: boolean;
@@ -118,9 +139,11 @@ export interface RosterFilters {
     search: string;
     classification: string | null;
     designation: string | null;
+    standing: string | null;
 }
 
 export interface RosterFilterOptions {
     classifications: MembershipClassificationOption[];
     designations: string[];
+    standings: MemberStandingOption[];
 }

@@ -53,7 +53,7 @@ class RedeemAccountActivationToken
                 ->lockForUpdate()
                 ->first();
 
-            if ($member === null) {
+            if ($member === null || $member->standing->isClosed()) {
                 throw InvalidAccountActivationTokenException::generic();
             }
 

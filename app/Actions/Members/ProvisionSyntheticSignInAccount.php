@@ -33,6 +33,12 @@ class ProvisionSyntheticSignInAccount
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($lockedMember->standing->isClosed()) {
+                throw ValidationException::withMessages([
+                    'sign_in_account' => 'Sign-in accounts cannot be linked to a closed (deceased) membership record.',
+                ]);
+            }
+
             if ($lockedMember->signInAccount()->exists()) {
                 throw ValidationException::withMessages([
                     'sign_in_account' => 'This member already has a linked Sign-in account.',

@@ -267,7 +267,15 @@ export function MemberAccountActivationCard({
                     </Alert>
                 ) : null}
 
-                {accountActivation.hasActivatedSignInAccount ? (
+                {accountActivation.isMemberClosed ? (
+                    <Alert role="note">
+                        <AlertDescription>
+                            This membership record is closed (deceased). Sign-in
+                            access is suspended and account activation handoffs
+                            cannot be issued under GATE-05 holds.
+                        </AlertDescription>
+                    </Alert>
+                ) : accountActivation.hasActivatedSignInAccount ? (
                     <p className="text-sm text-muted-foreground">
                         This member already has an activated Sign-in account (
                         <span

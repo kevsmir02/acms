@@ -54,6 +54,10 @@ class InspectAccountActivationToken
             return $this->invalid();
         }
 
+        if ($member->standing->isClosed()) {
+            return $this->invalid();
+        }
+
         if ($decision->is_synthetic) {
             try {
                 $this->gateGuard->assertSyntheticDecisionRedeemable($member->getConnectionName());

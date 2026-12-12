@@ -487,7 +487,15 @@ class AssignDuesAssessments
             $activeMemberCount = $matchingMembers
                 ->filter(static fn (Member $member): bool => $member->standing === MemberStanding::Active)
                 ->count();
-            $excludedByStandingCount = 0;
+
+            /** @var Collection<int, Member> $closedMembers */
+            $closedMembers = $matchingMembers
+                ->filter(static fn (Member $member): bool => ! $member->standing->allowsFutureAssessmentAssignment())
+                ->values();
+
+            $closedMemberIds = $this->extractMemberIds($closedMembers);
+            $closedMemberNames = $this->extractMemberNames($closedMembers);
+            $excludedByStandingCount = count($closedMemberIds);
 
             /** @var Collection<int, Member> $mismatchedMembers */
             $mismatchedMembers = $schedule->membership_classification_id !== null
@@ -507,7 +515,8 @@ class AssignDuesAssessments
             /** @var Collection<int, Member> $eligibleMembers */
             $eligibleMembers = $matchingMembers
                 ->reject(
-                    static fn (Member $member): bool => in_array((int) $member->id, $mismatchedMemberIds, true)
+                    static fn (Member $member): bool => in_array((int) $member->id, $closedMemberIds, true)
+                        || in_array((int) $member->id, $mismatchedMemberIds, true)
                         || in_array((int) $member->id, $duplicateMemberIds, true),
                 )
                 ->values();
@@ -524,6 +533,24 @@ class AssignDuesAssessments
                 : new Collection;
             $designatedEligibleNames = $this->extractMemberNamesWithDesignations($designatedEligibleMembers);
             $designatedEligibleCount = count($designatedEligibleNames);
+
+            $firstClosedMember = $closedMembers->first();
+
+            if ($firstClosedMember !== null) {
+                $closedList = implode(', ', array_slice($closedMemberNames, 0, 3));
+                $blockingReasons[] = sprintf(
+                    '%d selected %s closed (deceased) and cannot be assigned future dues assessments (%s).',
+                    $excludedByStandingCount,
+                    $excludedByStandingCount === 1 ? 'member is' : 'members are',
+                    $closedList,
+                );
+                $blockingException ??= ValidationException::withMessages([
+                    'assessment' => sprintf(
+                        'Member "%s" has a closed (deceased) membership record and cannot be assigned future dues assessments.',
+                        $firstClosedMember->fullName(),
+                    ),
+                ]);
+            }
 
             $firstMismatchedMember = $mismatchedMembers->first();
 

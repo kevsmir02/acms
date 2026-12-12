@@ -294,6 +294,19 @@ class EvaluateCogsEligibility
             );
         }
 
+        if ($member->standing === MemberStanding::Deceased) {
+            return new CogsEligibilityFinding(
+                code: CogsEligibilityCheckCode::MemberStanding,
+                state: CogsEligibilityFindingState::Unsatisfied,
+                reasonCode: 'closed_deceased_standing',
+                staffSummary: 'Member standing is Deceased (closed). Closed membership records are not eligible for COGS clearance.',
+                memberSummary: 'This membership record is closed (Deceased) and is not eligible for a Certificate of Good Standing.',
+                memberNextStep: null,
+                memberActionRoute: null,
+                attribution: $attribution,
+            );
+        }
+
         return new CogsEligibilityFinding(
             code: CogsEligibilityCheckCode::MemberStanding,
             state: CogsEligibilityFindingState::Unsatisfied,

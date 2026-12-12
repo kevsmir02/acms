@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\LogoutResponse;
+use App\Models\Member;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -43,6 +44,16 @@ class FortifyServiceProvider extends ServiceProvider
 
             if ($user === null || ! $user->isActivated()) {
                 return null;
+            }
+
+            if ($user->member_id !== null) {
+                $member = Member::query()
+                    ->select(['id', 'standing'])
+                    ->find($user->member_id);
+
+                if ($member !== null && ! $member->standing->allowsSignIn()) {
+                    return null;
+                }
             }
 
             if (! Hash::check($password, $user->password)) {
