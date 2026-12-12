@@ -125,6 +125,8 @@ export interface ElectionDetail {
     preparationStatusLabel: string;
     votingStatus: ElectionVotingStatusValue;
     votingStatusLabel: string;
+    interimCountsAuthorized: boolean;
+    interimCountsAuthorityReference: string | null;
     preparedAt: string | null;
     preparedByEmail: string | null;
     createdAt: string;
@@ -294,7 +296,14 @@ export interface StaffElectionShowProps {
     candidates: ElectionCandidateDetail[];
     setupEvents: ElectionSetupEventDetail[];
     canManageSetup: boolean;
+    canViewVoterRoll: boolean;
     canManageVoterRoll: boolean;
+    canViewParticipation: boolean;
+    canViewCounts: boolean;
+    canViewInterimCounts: boolean;
+    canOpenCountsFiling: boolean;
+    canCertifyResults: boolean;
+    hasCertificationPermission: boolean;
     voterRollSummary: ElectionVoterRollSummary;
     memberOptions: MemberComboboxOption[];
     liveVotingClearance: ElectionLiveVotingClearance;
@@ -422,5 +431,158 @@ export interface MemberElectionBallotProps {
     canSubmitBallot: boolean;
     denialReason: string | null;
     positions: MemberBallotPositionGroup[];
+    liveVotingClearance: ElectionLiveVotingClearance;
+}
+
+export interface ElectionReportElectionMeta {
+    id: string;
+    electionCode: string;
+    title: string;
+    scopeLabel: string | null;
+    authoritySource: string;
+    authorityReference: string;
+    preparationStatus: ElectionPreparationStatusValue;
+    preparationStatusLabel: string;
+    votingStatus: ElectionVotingStatusValue;
+    votingStatusLabel: string;
+    isSyntheticRehearsal: boolean;
+    ballotMinSelections: number;
+    ballotMaxSelections: number;
+    abstentionAllowed: boolean;
+    interimCountsAuthorized: boolean;
+    interimCountsAuthorityReference: string | null;
+}
+
+export interface ElectionReportWindowMeta {
+    state: MemberElectionWindowStateValue;
+    stateLabel: string;
+    opensAt: string;
+    opensAtManila: string;
+    closesAt: string;
+    closesAtManila: string;
+    isClosed: boolean;
+}
+
+export interface ElectionReportDenominator {
+    hasAuthoritativeRoll: boolean;
+    rollVersionId: string | null;
+    versionNumber: number | null;
+    listSource: string | null;
+    authorityReference: string | null;
+    frozenAt: string | null;
+    frozenAtManila: string | null;
+    admittedCount: number;
+    heldUnresolvedCount: number;
+    removedCount: number;
+    frozenVersionsCount: number;
+    isEmpty: boolean;
+}
+
+export interface ElectionReportGovernance {
+    holdReference: string;
+    adrReference: string;
+    certificationStatusLabel: string;
+    audienceAndFormulaNotice: string;
+    separationNotice: string;
+    generatedAtUtc: string;
+    generatedAtManila: string;
+    timezone: string;
+}
+
+export interface ElectionParticipationSummary {
+    confirmedParticipationsCount: number;
+    participationsOnCurrentRollCount: number;
+    participationsPriorRollOnlyCount: number;
+    admittedDenominatorCount: number;
+    turnoutPercent: number | null;
+    turnoutPercentDisplay: string;
+    turnoutFormulaBasis: string;
+}
+
+export interface ElectionParticipationRow {
+    participationId: string;
+    memberId: string;
+    memberFullName: string;
+    pmaNumber: string | null;
+    membershipClassification: string;
+    confirmedAt: string;
+    confirmedAtManila: string;
+    recordedRollVersionNumber: number | null;
+    recordedRollListSource: string | null;
+    isAdmittedOnCurrentRoll: boolean;
+    currentRollStatusLabel: string;
+}
+
+export interface StaffElectionParticipationReportProps {
+    reportCode: string;
+    reportTitle: string;
+    election: ElectionReportElectionMeta;
+    window: ElectionReportWindowMeta;
+    denominator: ElectionReportDenominator;
+    summary: ElectionParticipationSummary;
+    participants: ElectionParticipationRow[];
+    governance: ElectionReportGovernance;
+    liveVotingClearance: ElectionLiveVotingClearance;
+}
+
+export type ElectionCountsDisclosureStatus =
+    | 'post_close_authorized'
+    | 'interim_authorized'
+    | 'interim_suppressed';
+
+export interface ElectionCountsDisclosure {
+    countsSuppressed: boolean;
+    isInterim: boolean;
+    status: ElectionCountsDisclosureStatus;
+    statusLabel: string;
+    suppressionReason: string | null;
+    interimAuthorityReference: string | null;
+    canOpenFilingView: boolean;
+}
+
+export interface ElectionAggregateTallySummary {
+    acceptedBallotsCount: number;
+    admittedDenominatorCount: number;
+    turnoutPercent: number | null;
+    turnoutPercentDisplay: string;
+    turnoutFormulaBasis: string;
+    abstentionAllowed: boolean;
+    abstentionBallotsCount: number | null;
+    ballotsWithSelectionsCount: number;
+    totalSelectionsCastCount: number;
+}
+
+export interface ElectionCandidateTallyRow {
+    candidateId: string;
+    displayName: string;
+    candidateCode: string | null;
+    status: ElectionCandidateStatusValue;
+    statusLabel: string;
+    voteCount: number;
+    shareOfAcceptedBallotsPercent: number | null;
+    shareOfAcceptedBallotsDisplay: string;
+}
+
+export interface ElectionPositionTallyGroup {
+    positionId: string;
+    title: string;
+    seatCount: number;
+    isActive: boolean;
+    totalSelectionsCount: number;
+    ballotsMarkingPositionCount: number;
+    positionAbstentionsCount: number | null;
+    candidates: ElectionCandidateTallyRow[];
+}
+
+export interface StaffElectionCountsReportProps {
+    reportCode: string;
+    reportTitle: string;
+    election: ElectionReportElectionMeta;
+    window: ElectionReportWindowMeta;
+    denominator: ElectionReportDenominator;
+    disclosure: ElectionCountsDisclosure;
+    tally: ElectionAggregateTallySummary | null;
+    positions: ElectionPositionTallyGroup[];
+    governance: ElectionReportGovernance;
     liveVotingClearance: ElectionLiveVotingClearance;
 }

@@ -67,6 +67,14 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_ELECTION_OBSERVER_EMAIL = 'staff.elections.viewer@synthetic.acms.test';
 
+    public const string STAFF_ELECTION_PARTICIPATION_OFFICER_EMAIL = 'staff.elections.participation@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_COUNTS_OFFICER_EMAIL = 'staff.elections.counts@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_INTERIM_COUNTS_OFFICER_EMAIL = 'staff.elections.interim@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_CERTIFIER_EMAIL = 'staff.elections.certifier@synthetic.acms.test';
+
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
     public const string LEGACY_DATASET = 'synthetic-legacy-2026-12';
@@ -455,6 +463,55 @@ class SyntheticFixtureSeeder
             );
             $electionObserver->setConnection($connectionName);
             $electionObserver->grantPermission(Permission::ViewElections);
+
+            $electionParticipationOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_PARTICIPATION_OFFICER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionParticipationOfficer->setConnection($connectionName);
+            $electionParticipationOfficer->grantPermission(Permission::ViewElectionParticipation);
+
+            $electionCountsOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_COUNTS_OFFICER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionCountsOfficer->setConnection($connectionName);
+            $electionCountsOfficer->grantPermission(Permission::ViewElectionCounts);
+
+            $electionInterimCountsOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_INTERIM_COUNTS_OFFICER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionInterimCountsOfficer->setConnection($connectionName);
+            $electionInterimCountsOfficer->grantPermission(Permission::ViewElectionCounts);
+            $electionInterimCountsOfficer->grantPermission(Permission::ViewElectionInterimCounts);
+
+            $electionCertifier = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_CERTIFIER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionCertifier->setConnection($connectionName);
+            $electionCertifier->grantPermission(Permission::CertifyElectionResults);
 
             $fiscalYear = FiscalYear::on($connectionName)->firstOrCreate(
                 ['starts_on' => '2025-06-01'],

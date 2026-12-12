@@ -139,7 +139,11 @@ export function resolveStaffWorkspaceHomeUrl(
     if (
         account.canViewElections ||
         account.canManageElectionSetup ||
-        account.canManageElectionVoterRoll
+        account.canManageElectionVoterRoll ||
+        account.canViewElectionParticipation ||
+        account.canViewElectionCounts ||
+        account.canViewElectionInterimCounts ||
+        account.canCertifyElectionResults
     ) {
         return staffElectionsIndex.url();
     }

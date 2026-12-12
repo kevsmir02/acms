@@ -488,7 +488,11 @@ export default function StaffWorkspaceLayout({
     if (
         account?.canViewElections ||
         account?.canManageElectionSetup ||
-        account?.canManageElectionVoterRoll
+        account?.canManageElectionVoterRoll ||
+        account?.canViewElectionParticipation ||
+        account?.canViewElectionCounts ||
+        account?.canViewElectionInterimCounts ||
+        account?.canCertifyElectionResults
     ) {
         electionsItems.push({
             label: 'Elections',

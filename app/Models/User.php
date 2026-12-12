@@ -131,6 +131,10 @@ class User extends Authenticatable
             [Permission::ViewElections->value, 'staff.elections.index', 'Elections'],
             [Permission::ManageElectionSetup->value, 'staff.elections.index', 'Elections'],
             [Permission::ManageElectionVoterRoll->value, 'staff.elections.index', 'Elections'],
+            [Permission::ViewElectionParticipation->value, 'staff.elections.index', 'Elections'],
+            [Permission::ViewElectionCounts->value, 'staff.elections.index', 'Elections'],
+            [Permission::ViewElectionInterimCounts->value, 'staff.elections.index', 'Elections'],
+            [Permission::CertifyElectionResults->value, 'staff.elections.index', 'Elections'],
         ];
 
         foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {

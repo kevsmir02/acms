@@ -28,6 +28,10 @@ export interface AuthAccount {
     canViewElections: boolean;
     canManageElectionSetup: boolean;
     canManageElectionVoterRoll: boolean;
+    canViewElectionParticipation: boolean;
+    canViewElectionCounts: boolean;
+    canViewElectionInterimCounts: boolean;
+    canCertifyElectionResults: boolean;
 }
 
 declare module '@inertiajs/core' {
