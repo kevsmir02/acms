@@ -167,7 +167,7 @@ test.describe('Assisted account access workflow (no trusted email channel)', () 
         const sharedMemberId = runTinker(
             [
                 '$sharedEmail = "shared.clinic.e2e@synthetic.acms.test";',
-                '$memberA = App\\Models\\Member::factory()->create(["first_name" => "Victor", "last_name" => "Aquino", "pma_number" => "PMA-SYN-4702", "contact_email" => $sharedEmail]);',
+                '$memberA = App\\Models\\Member::factory()->create(["first_name" => "Victor", "middle_name" => null, "last_name" => "Aquino", "pma_number" => "PMA-SYN-4702", "contact_email" => $sharedEmail]);',
                 'App\\Models\\Member::factory()->create(["first_name" => "Nora", "last_name" => "Aquino", "contact_email" => $sharedEmail]);',
                 'App\\Models\\User::factory()->forMember($memberA)->create(["email" => $sharedEmail, "password" => "InitialSharedPass!2026"]);',
                 'echo $memberA->id;',
