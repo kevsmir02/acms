@@ -61,6 +61,7 @@ class AccountVerificationDecisionFactory extends Factory
     {
         return $this->state(fn (): array => [
             'purpose' => $purpose,
+            'permitted_use' => AccountVerificationPermittedUse::forPurpose($purpose),
         ]);
     }
 

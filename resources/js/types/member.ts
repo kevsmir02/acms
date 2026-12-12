@@ -92,6 +92,14 @@ export interface IssuedActivationHandoff {
     isSynthetic: boolean;
 }
 
+export interface IssuedRecoveryHandoff {
+    decisionId: string;
+    recoveryUrl: string;
+    targetEmail: string;
+    expiresAt: string;
+    isSynthetic: boolean;
+}
+
 export interface AccountActivationState {
     canIssue: boolean;
     isMemberClosed: boolean;
@@ -104,6 +112,20 @@ export interface AccountActivationState {
     activeDecision: AccountVerificationDecisionSummary | null;
     recentDecisions: AccountVerificationDecisionSummary[];
     issuedHandoff: IssuedActivationHandoff | null;
+}
+
+export interface AccountRecoveryState {
+    canIssue: boolean;
+    isMemberClosed: boolean;
+    isSyntheticMode: boolean;
+    liveDeliveryAuthorized: boolean;
+    hasActivatedSignInAccount: boolean;
+    hasPrivilegedStaffPermissions: boolean;
+    linkedAccountEmail: string | null;
+    channelOwnershipOptions: AccountContactChannelOwnershipOption[];
+    activeDecision: AccountVerificationDecisionSummary | null;
+    recentDecisions: AccountVerificationDecisionSummary[];
+    issuedHandoff: IssuedRecoveryHandoff | null;
 }
 
 export interface RosterMember {

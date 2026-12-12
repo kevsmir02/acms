@@ -9,6 +9,8 @@ enum MemberAdminEventType: string
     case SignInAccountLinked = 'sign_in_account_linked';
     case AccountActivationAuthorized = 'account_activation_authorized';
     case AccountActivationRevoked = 'account_activation_revoked';
+    case AccountRecoveryAuthorized = 'account_recovery_authorized';
+    case AccountRecoveryRevoked = 'account_recovery_revoked';
     case MembershipClosed = 'membership_closed';
 
     public function label(): string
@@ -19,6 +21,8 @@ enum MemberAdminEventType: string
             self::SignInAccountLinked => 'Sign-in account linked',
             self::AccountActivationAuthorized => 'Activation authorized',
             self::AccountActivationRevoked => 'Activation revoked',
+            self::AccountRecoveryAuthorized => 'Recovery authorized',
+            self::AccountRecoveryRevoked => 'Recovery revoked',
             self::MembershipClosed => 'Membership closed (deceased)',
         };
     }

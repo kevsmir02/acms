@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountActivationController;
+use App\Http\Controllers\AccountRecoveryController;
 use App\Http\Controllers\CogsCertificateDownloadController;
 use App\Http\Controllers\MemberCogsStatusController;
 use App\Http\Controllers\MemberObligationController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
 use App\Http\Controllers\StaffLegacyReconciliationController;
 use App\Http\Controllers\StaffMemberAccountActivationController;
+use App\Http\Controllers\StaffMemberAccountRecoveryController;
 use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
@@ -51,6 +53,20 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/activate-account', [AccountActivationController::class, 'store'])
         ->middleware('throttle:account-activation')
         ->name('account.activation.store');
+
+    Route::get('/account-recovery', [AccountRecoveryController::class, 'create'])
+        ->name('account.recovery.request');
+
+    Route::post('/account-recovery', [AccountRecoveryController::class, 'request'])
+        ->middleware('throttle:account-recovery-request')
+        ->name('account.recovery.request.store');
+
+    Route::get('/account-recovery/{token}', [AccountRecoveryController::class, 'show'])
+        ->name('account.recovery.show');
+
+    Route::post('/account-recovery/reset', [AccountRecoveryController::class, 'store'])
+        ->middleware('throttle:account-recovery')
+        ->name('account.recovery.store');
 });
 
 Route::middleware('auth')->group(function (): void {
@@ -108,6 +124,13 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/staff/members/{member}/account-activation/{decision}/revoke', [StaffMemberAccountActivationController::class, 'revoke'])
         ->whereNumber('decision')
         ->name('staff.members.account-activation.revoke');
+
+    Route::post('/staff/members/{member}/account-recovery', [StaffMemberAccountRecoveryController::class, 'store'])
+        ->name('staff.members.account-recovery.store');
+
+    Route::post('/staff/members/{member}/account-recovery/{decision}/revoke', [StaffMemberAccountRecoveryController::class, 'revoke'])
+        ->whereNumber('decision')
+        ->name('staff.members.account-recovery.revoke');
 
     Route::get('/staff/classifications', [StaffMembershipClassificationController::class, 'index'])
         ->name('staff.classifications.index');
