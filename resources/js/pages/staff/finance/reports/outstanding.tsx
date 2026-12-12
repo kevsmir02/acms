@@ -252,8 +252,27 @@ export default function StaffOutstandingObligationsReport({
                                 </div>
                             </div>
                         </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            Snapshotted obligation amounts owed
+                        <CardContent className="space-y-1 text-xs text-muted-foreground print:text-black">
+                            <div>Snapshotted obligation amounts owed</div>
+                            {summary.provenanceSubtotals &&
+                            summary.provenanceSubtotals.some(
+                                (item) => item.count > 0,
+                            ) ? (
+                                <div
+                                    data-testid="fr03-provenance-subtotals"
+                                    className="space-y-0.5 pt-1 tabular-nums"
+                                >
+                                    {summary.provenanceSubtotals.map((item) => (
+                                        <div key={item.source}>
+                                            {item.label}:{' '}
+                                            {formatCurrencyNbsp(
+                                                item.amountTotal,
+                                            )}{' '}
+                                            ({item.count})
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : null}
                         </CardContent>
                     </Card>
                 </div>

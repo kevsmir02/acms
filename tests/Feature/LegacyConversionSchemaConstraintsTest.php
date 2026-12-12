@@ -30,6 +30,15 @@ class LegacyConversionSchemaConstraintsTest extends TestCase
 
         $this->assertSame(LegacyConversionRunStatus::Running, $activeRun->status);
 
+        $activeObligationsRun = LegacyConversionRun::factory()->create([
+            'batch_id' => $batch->id,
+            'conversion_scope' => LegacyConversionScope::Obligations,
+            'mapping_version' => 'obligations-v1',
+            'status' => LegacyConversionRunStatus::Running,
+        ]);
+
+        $this->assertSame(LegacyConversionScope::Obligations, $activeObligationsRun->conversion_scope);
+
         $this->expectException(QueryException::class);
         LegacyConversionRun::factory()->create([
             'batch_id' => $batch->id,

@@ -113,19 +113,58 @@ class StaffObligationController
                 COUNT(*) AS total_count,
                 SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS active_count,
                 SUM(CASE WHEN needs_review = true THEN 1 ELSE 0 END) AS needs_review_count,
-                CAST(COALESCE(SUM(CASE WHEN status = ? THEN amount_owed ELSE 0 END), 0) AS NUMERIC(18, 2)) AS total_active_amount_owed
-            ', [ObligationStatus::Active->value, ObligationStatus::Active->value])
+                CAST(COALESCE(SUM(CASE WHEN status = ? THEN amount_owed ELSE 0 END), 0) AS NUMERIC(18, 2)) AS total_active_amount_owed,
+                SUM(CASE WHEN status = ? AND provenance_source = ? THEN 1 ELSE 0 END) AS paper_record_count,
+                CAST(COALESCE(SUM(CASE WHEN status = ? AND provenance_source = ? THEN amount_owed ELSE 0 END), 0) AS NUMERIC(18, 2)) AS paper_record_total,
+                SUM(CASE WHEN status = ? AND provenance_source = ? THEN 1 ELSE 0 END) AS legacy_current_count,
+                CAST(COALESCE(SUM(CASE WHEN status = ? AND provenance_source = ? THEN amount_owed ELSE 0 END), 0) AS NUMERIC(18, 2)) AS legacy_current_total,
+                SUM(CASE WHEN status = ? AND provenance_source = ? THEN 1 ELSE 0 END) AS legacy_archive_count,
+                CAST(COALESCE(SUM(CASE WHEN status = ? AND provenance_source = ? THEN amount_owed ELSE 0 END), 0) AS NUMERIC(18, 2)) AS legacy_archive_total
+            ', [
+                ObligationStatus::Active->value,
+                ObligationStatus::Active->value,
+                ObligationStatus::Active->value,
+                ObligationProvenanceSource::PaperRecord->value,
+                ObligationStatus::Active->value,
+                ObligationProvenanceSource::PaperRecord->value,
+                ObligationStatus::Active->value,
+                ObligationProvenanceSource::LegacyCurrent->value,
+                ObligationStatus::Active->value,
+                ObligationProvenanceSource::LegacyCurrent->value,
+                ObligationStatus::Active->value,
+                ObligationProvenanceSource::LegacyArchive->value,
+                ObligationStatus::Active->value,
+                ObligationProvenanceSource::LegacyArchive->value,
+            ])
             ->first();
 
         $totalActiveRaw = $summaryRow !== null && is_scalar($summaryRow->getAttribute('total_active_amount_owed'))
             ? (string) $summaryRow->getAttribute('total_active_amount_owed')
             : '0.00';
 
+        $provenanceSubtotals = [];
+
+        foreach (ObligationProvenanceSource::cases() as $source) {
+            $countAttr = $source->value.'_count';
+            $totalAttr = $source->value.'_total';
+            $rawTotal = $summaryRow !== null && is_scalar($summaryRow->getAttribute($totalAttr))
+                ? (string) $summaryRow->getAttribute($totalAttr)
+                : '0.00';
+
+            $provenanceSubtotals[] = [
+                'source' => $source->value,
+                'label' => $source->label(),
+                'count' => $summaryRow !== null ? (int) $summaryRow->getAttribute($countAttr) : 0,
+                'totalAmount' => $rawTotal,
+            ];
+        }
+
         $summary = [
             'totalCount' => $summaryRow !== null ? (int) $summaryRow->getAttribute('total_count') : 0,
             'activeCount' => $summaryRow !== null ? (int) $summaryRow->getAttribute('active_count') : 0,
             'needsReviewCount' => $summaryRow !== null ? (int) $summaryRow->getAttribute('needs_review_count') : 0,
             'totalActiveAmountOwed' => $totalActiveRaw,
+            'provenanceSubtotals' => $provenanceSubtotals,
         ];
 
         $paginator = (clone $obligationsQuery)

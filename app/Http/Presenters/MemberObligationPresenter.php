@@ -4,6 +4,7 @@ namespace App\Http\Presenters;
 
 use App\Contracts\Finance\ObligationSettlementGuard;
 use App\Enums\MemberObligationDisplayStatus;
+use App\Enums\ObligationProvenanceSource;
 use App\Enums\PaymentReviewDecision;
 use App\Enums\PaymentSubmissionStatus;
 use App\Models\Member;
@@ -38,6 +39,11 @@ class MemberObligationPresenter
      *             fiscalYearLabel: string|null,
      *             coveredPeriodLabel: string|null,
      *             amountOwed: string,
+     *             provenanceSource: string|null,
+     *             provenanceSourceLabel: string|null,
+     *             assignedAt: string|null,
+     *             assignedDateUnknown: bool,
+     *             exemptionBasis: array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null,
      *             displayStatus: string,
      *             displayStatusLabel: string,
      *             canSelectForSubmission: bool,
@@ -128,6 +134,12 @@ class MemberObligationPresenter
      *         declinedCount: int,
      *         paidCount: int,
      *         totalUnpaidAmount: string,
+     *         provenanceSubtotals: list<array{
+     *             source: string,
+     *             label: string,
+     *             count: int,
+     *             totalAmount: string,
+     *         }>,
      *     },
      *     uploadConstraints: array{
      *         maxSizeBytes: int,
@@ -157,6 +169,11 @@ class MemberObligationPresenter
         $declinedCount = 0;
         $paidCount = 0;
         $unpaidAmounts = [];
+        /** @var array<string, array{count: int, amounts: list<Money>}> $provenanceBuckets */
+        $provenanceBuckets = [];
+        foreach (ObligationProvenanceSource::cases() as $source) {
+            $provenanceBuckets[$source->value] = ['count' => 0, 'amounts' => []];
+        }
         /** @var array<int, true> $selectableObligationIds */
         $selectableObligationIds = [];
 
@@ -174,6 +191,11 @@ class MemberObligationPresenter
          *         fiscalYearLabel: string|null,
          *         coveredPeriodLabel: string|null,
          *         amountOwed: string,
+         *         provenanceSource: string|null,
+         *         provenanceSourceLabel: string|null,
+         *         assignedAt: string|null,
+         *         assignedDateUnknown: bool,
+         *         exemptionBasis: array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null,
          *         displayStatus: string,
          *         displayStatusLabel: string,
          *         canSelectForSubmission: bool,
@@ -226,6 +248,12 @@ class MemberObligationPresenter
                 $unpaidAmounts[] = $obligation->amount_owed;
             }
 
+            if ($obligation->provenance_source !== null) {
+                $sourceKey = $obligation->provenance_source->value;
+                $provenanceBuckets[$sourceKey]['count']++;
+                $provenanceBuckets[$sourceKey]['amounts'][] = $obligation->amount_owed;
+            }
+
             $fiscalYear = $obligation->fiscalYear;
             $fiscalYearLabel = $fiscalYear !== null
                 ? $fiscalYear->label
@@ -270,6 +298,11 @@ class MemberObligationPresenter
                 'fiscalYearLabel' => $fiscalYearLabel,
                 'coveredPeriodLabel' => $obligation->covered_period_label,
                 'amountOwed' => $obligation->amount_owed->toDecimalString(),
+                'provenanceSource' => $obligation->provenance_source?->value,
+                'provenanceSourceLabel' => $obligation->provenance_source?->label(),
+                'assignedAt' => $obligation->assigned_at?->utc()->toIso8601String(),
+                'assignedDateUnknown' => $obligation->assigned_date_unknown,
+                'exemptionBasis' => $obligation->exemption_basis,
                 'displayStatus' => $displayStatus->value,
                 'displayStatusLabel' => $displayStatus->label(),
                 'canSelectForSubmission' => $canSelect,
@@ -321,6 +354,18 @@ class MemberObligationPresenter
             }
         }
 
+        $provenanceSubtotals = [];
+
+        foreach (ObligationProvenanceSource::cases() as $source) {
+            $bucket = $provenanceBuckets[$source->value];
+            $provenanceSubtotals[] = [
+                'source' => $source->value,
+                'label' => $source->label(),
+                'count' => $bucket['count'],
+                'totalAmount' => MoneyTotal::sum($bucket['amounts'])->toDecimalString(),
+            ];
+        }
+
         return [
             'member' => [
                 'id' => (string) $member->id,
@@ -336,6 +381,7 @@ class MemberObligationPresenter
                 'declinedCount' => $declinedCount,
                 'paidCount' => $paidCount,
                 'totalUnpaidAmount' => MoneyTotal::sum($unpaidAmounts)->toDecimalString(),
+                'provenanceSubtotals' => $provenanceSubtotals,
             ],
             'uploadConstraints' => [
                 'maxSizeBytes' => (int) config('acms.payment_proofs.max_size_bytes', 10 * 1024 * 1024),

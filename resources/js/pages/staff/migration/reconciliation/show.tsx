@@ -1571,6 +1571,119 @@ export default function StaffLegacyReconciliationShowPage({
                             </Table>
                         </div>
 
+                        <div
+                            className="space-y-2"
+                            data-testid="converted-obligations-by-provenance-source"
+                        >
+                            <h3 className="text-sm font-semibold">
+                                Converted Obligations by Provenance Source
+                            </h3>
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead scope="col">
+                                                Provenance source
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Total rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Dated rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Undated rows
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Undated subtotal
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
+                                                Total amount owed
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {conversionCompleteness.operationalProvenance.obligationsByProvenanceSource.map(
+                                            (row) => (
+                                                <TableRow key={row.source}>
+                                                    <TableCell>
+                                                        <span className="font-medium">
+                                                            {row.label}
+                                                        </span>
+                                                        <span
+                                                            className="ml-2 font-mono text-xs text-muted-foreground"
+                                                            translate="no"
+                                                        >
+                                                            {row.source}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right tabular-nums"
+                                                    >
+                                                        {row.count}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right tabular-nums"
+                                                    >
+                                                        {row.datedCount}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right tabular-nums"
+                                                    >
+                                                        {row.undatedCount}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className="text-right whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.undatedTotalAmount,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        data-numeric="true"
+                                                        className={`text-right whitespace-nowrap tabular-nums ${
+                                                            row.hasNegativeAmount
+                                                                ? 'font-semibold text-destructive'
+                                                                : ''
+                                                        }`}
+                                                    >
+                                                        {formatCurrencyNbsp(
+                                                            row.totalAmount,
+                                                        )}
+                                                        {row.hasNegativeAmount ? (
+                                                            <span className="mt-0.5 block text-xs font-medium text-destructive">
+                                                                (includes signed
+                                                                balance)
+                                                            </span>
+                                                        ) : null}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ),
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </div>
+
                         <Separator />
 
                         <div
