@@ -39,6 +39,7 @@ import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
 import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
+import { index as staffElectionsIndex } from '@/routes/staff/elections';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/balance-definitions';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
@@ -432,6 +433,16 @@ export default function StaffWorkspaceLayout({
         });
     }
 
+    const electionsItems: SidebarNavItem[] = [];
+    if (account?.canViewElections || account?.canManageElectionSetup) {
+        electionsItems.push({
+            label: 'Elections',
+            href: staffElectionsIndex.url(),
+            active: currentPath.startsWith(staffElectionsIndex.url()),
+            icon: ClipboardCheck,
+        });
+    }
+
     const administrationItems: SidebarNavItem[] = [];
     if (account?.canManageFinanceSchedules) {
         administrationItems.push({
@@ -459,6 +470,7 @@ export default function StaffWorkspaceLayout({
         { label: 'Membership', items: membershipItems },
         { label: 'Finance', items: financeItems },
         { label: 'Certificates', items: certificatesItems },
+        { label: 'Elections', items: electionsItems },
         { label: 'Administration', items: administrationItems },
     ].filter((group) => group.items.length > 0);
 

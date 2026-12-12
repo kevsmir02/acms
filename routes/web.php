@@ -9,6 +9,9 @@ use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\StaffBalanceDefinitionController;
 use App\Http\Controllers\StaffCogsControlNumberRequestLinkController;
 use App\Http\Controllers\StaffCogsEligibilityController;
+use App\Http\Controllers\StaffElectionCandidateController;
+use App\Http\Controllers\StaffElectionController;
+use App\Http\Controllers\StaffElectionPositionController;
 use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
@@ -251,4 +254,57 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/staff/cogs/members/{member}/prc-verifications', [StaffCogsEligibilityController::class, 'storePrcVerification'])
         ->whereNumber('member')
         ->name('staff.cogs.members.prc-verifications.store');
+
+    Route::get('/staff/elections', [StaffElectionController::class, 'index'])
+        ->name('staff.elections.index');
+
+    Route::get('/staff/elections/create', [StaffElectionController::class, 'create'])
+        ->name('staff.elections.create');
+
+    Route::post('/staff/elections', [StaffElectionController::class, 'store'])
+        ->name('staff.elections.store');
+
+    Route::get('/staff/elections/{election}', [StaffElectionController::class, 'show'])
+        ->whereNumber('election')
+        ->name('staff.elections.show');
+
+    Route::patch('/staff/elections/{election}', [StaffElectionController::class, 'update'])
+        ->whereNumber('election')
+        ->name('staff.elections.update');
+
+    Route::post('/staff/elections/{election}/prepare', [StaffElectionController::class, 'prepare'])
+        ->whereNumber('election')
+        ->name('staff.elections.prepare');
+
+    Route::post('/staff/elections/{election}/return-to-draft', [StaffElectionController::class, 'returnToDraft'])
+        ->whereNumber('election')
+        ->name('staff.elections.return-to-draft');
+
+    Route::post('/staff/elections/{election}/positions', [StaffElectionPositionController::class, 'store'])
+        ->whereNumber('election')
+        ->name('staff.elections.positions.store');
+
+    Route::patch('/staff/elections/{election}/positions/{position}', [StaffElectionPositionController::class, 'update'])
+        ->whereNumber('election')
+        ->whereNumber('position')
+        ->name('staff.elections.positions.update');
+
+    Route::post('/staff/elections/{election}/positions/{position}/deactivate', [StaffElectionPositionController::class, 'deactivate'])
+        ->whereNumber('election')
+        ->whereNumber('position')
+        ->name('staff.elections.positions.deactivate');
+
+    Route::post('/staff/elections/{election}/candidates', [StaffElectionCandidateController::class, 'store'])
+        ->whereNumber('election')
+        ->name('staff.elections.candidates.store');
+
+    Route::post('/staff/elections/{election}/candidates/{candidate}/replace', [StaffElectionCandidateController::class, 'replace'])
+        ->whereNumber('election')
+        ->whereNumber('candidate')
+        ->name('staff.elections.candidates.replace');
+
+    Route::post('/staff/elections/{election}/candidates/{candidate}/withdraw', [StaffElectionCandidateController::class, 'withdraw'])
+        ->whereNumber('election')
+        ->whereNumber('candidate')
+        ->name('staff.elections.candidates.withdraw');
 });

@@ -17,6 +17,7 @@ import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
 import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
+import { index as staffElectionsIndex } from '@/routes/staff/elections';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
 import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
@@ -120,6 +121,10 @@ export function resolveStaffWorkspaceHomeUrl(
 
     if (account.canViewCogsEligibility) {
         return staffCogsEligibilityIndex.url();
+    }
+
+    if (account.canViewElections || account.canManageElectionSetup) {
+        return staffElectionsIndex.url();
     }
 
     return null;

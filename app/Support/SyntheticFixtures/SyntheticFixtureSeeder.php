@@ -55,6 +55,10 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_COGS_PRC_VERIFIER_EMAIL = 'staff.cogs.verifier@synthetic.acms.test';
 
+    public const string STAFF_ELECTION_OPERATOR_EMAIL = 'staff.elections@synthetic.acms.test';
+
+    public const string STAFF_ELECTION_OBSERVER_EMAIL = 'staff.elections.viewer@synthetic.acms.test';
+
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
     public const string LEGACY_DATASET = 'synthetic-legacy-2026-12';
@@ -360,6 +364,31 @@ class SyntheticFixtureSeeder
             $cogsPrcVerifier->setConnection($connectionName);
             $cogsPrcVerifier->grantPermission(Permission::ViewCogsEligibility);
             $cogsPrcVerifier->grantPermission(Permission::VerifyPrcLicenceEvidence);
+
+            $electionOperator = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_OPERATOR_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionOperator->setConnection($connectionName);
+            $electionOperator->grantPermission(Permission::ViewElections);
+            $electionOperator->grantPermission(Permission::ManageElectionSetup);
+
+            $electionObserver = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_OBSERVER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionObserver->setConnection($connectionName);
+            $electionObserver->grantPermission(Permission::ViewElections);
 
             $fiscalYear = FiscalYear::on($connectionName)->firstOrCreate(
                 ['starts_on' => '2025-06-01'],

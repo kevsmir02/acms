@@ -22,6 +22,8 @@ export interface AuthAccount {
     canRecordReturnedControlNumbers: boolean;
     canViewCogsEligibility: boolean;
     canVerifyPrcLicenceEvidence: boolean;
+    canViewElections: boolean;
+    canManageElectionSetup: boolean;
 }
 
 declare module '@inertiajs/core' {

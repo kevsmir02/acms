@@ -126,6 +126,8 @@ class User extends Authenticatable
             [Permission::ViewReturnedControlNumbers->value, 'staff.pma.returned-controls.index', 'Returned Controls'],
             [Permission::RecordReturnedControlNumbers->value, 'staff.pma.returned-controls.create', 'Record Returned Control'],
             [Permission::ViewCogsEligibility->value, 'staff.cogs.eligibility.index', 'COGS Eligibility'],
+            [Permission::ViewElections->value, 'staff.elections.index', 'Elections'],
+            [Permission::ManageElectionSetup->value, 'staff.elections.index', 'Elections'],
         ];
 
         foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {
