@@ -16,6 +16,10 @@ import { show as showMemberCogsStatus } from '@/routes/member/cogs-status';
 import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
+import {
+    create as createStaffCogsCertificate,
+    index as staffCogsCertificatesIndex,
+} from '@/routes/staff/cogs/certificates';
 import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
 import { index as staffElectionsIndex } from '@/routes/staff/elections';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
@@ -109,6 +113,14 @@ export function resolveStaffWorkspaceHomeUrl(
 
     if (account.canRecordPmaRemittanceFilings) {
         return createStaffPmaFiling.url();
+    }
+
+    if (account.canViewCogsCertificates) {
+        return staffCogsCertificatesIndex.url();
+    }
+
+    if (account.canIssueCogsCertificates) {
+        return createStaffCogsCertificate.url();
     }
 
     if (account.canViewReturnedControlNumbers) {

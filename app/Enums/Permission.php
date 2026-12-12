@@ -22,6 +22,9 @@ enum Permission: string
     case RecordReturnedControlNumbers = 'pma.returned_controls.record';
     case ViewCogsEligibility = 'cogs.eligibility.view';
     case VerifyPrcLicenceEvidence = 'cogs.prc_evidence.verify';
+    case ViewCogsCertificates = 'cogs.certificates.view';
+    case IssueCogsCertificates = 'cogs.certificates.issue';
+    case ReleaseCogsCertificates = 'cogs.certificates.release';
     case ViewElections = 'elections.view';
     case ManageElectionSetup = 'elections.setup.manage';
 }

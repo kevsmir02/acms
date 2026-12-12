@@ -232,6 +232,13 @@ export interface ReturnedControlDetail {
     candidateMembers: ReturnedControlCandidateMember[];
     conflictingControls: ReturnedControlConflictSummary[];
     operationalContext: ReturnedControlOperationalContext | null;
+    issuedCertificate?: {
+        id: string;
+        isReleased: boolean;
+        releaseStatusLabel: string;
+        detailUrl: string | null;
+    } | null;
+    issueActionUrl?: string | null;
 }
 
 export interface ReturnedControlIndexProps {

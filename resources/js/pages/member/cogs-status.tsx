@@ -4,6 +4,7 @@ import {
     ArrowRight,
     CheckCircle2,
     Clock,
+    Download,
     Lock,
     ShieldCheck,
 } from 'lucide-react';
@@ -175,19 +176,106 @@ export default function MemberCogsStatusPage({
                                 {evaluation.overallSummary}
                             </p>
 
-                            <Alert>
-                                <Lock className="size-4" aria-hidden="true" />
-                                <AlertTitle>
-                                    Certificate Availability:{' '}
-                                    {
-                                        evaluation.certificateAvailability
-                                            .statusLabel
-                                    }
-                                </AlertTitle>
-                                <AlertDescription>
-                                    {evaluation.certificateAvailability.message}
-                                </AlertDescription>
-                            </Alert>
+                            {evaluation.certificateAvailability.isReleased &&
+                            evaluation.certificateAvailability.downloadUrl ? (
+                                <div className="space-y-3 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/30 p-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div className="min-w-0 space-y-1">
+                                            <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                                                <CheckCircle2
+                                                    className="size-4 shrink-0 text-[var(--status-success-text)]"
+                                                    aria-hidden="true"
+                                                />
+                                                Certificate Availability:{' '}
+                                                {
+                                                    evaluation
+                                                        .certificateAvailability
+                                                        .statusLabel
+                                                }
+                                            </p>
+                                            <p className="text-sm text-foreground/90">
+                                                {
+                                                    evaluation
+                                                        .certificateAvailability
+                                                        .message
+                                                }
+                                            </p>
+                                            <p className="text-xs text-muted-foreground tabular-nums">
+                                                {evaluation
+                                                    .certificateAvailability
+                                                    .controlNumberLiteral ? (
+                                                    <>
+                                                        Control #{' '}
+                                                        <span
+                                                            translate="no"
+                                                            className="font-mono font-medium text-foreground"
+                                                        >
+                                                            {
+                                                                evaluation
+                                                                    .certificateAvailability
+                                                                    .controlNumberLiteral
+                                                            }
+                                                        </span>
+                                                        {' · '}
+                                                    </>
+                                                ) : null}
+                                                {evaluation
+                                                    .certificateAvailability
+                                                    .expiresOn ? (
+                                                    <>
+                                                        Valid until{' '}
+                                                        {formatDateOnly(
+                                                            evaluation
+                                                                .certificateAvailability
+                                                                .expiresOn,
+                                                        )}
+                                                    </>
+                                                ) : null}
+                                            </p>
+                                        </div>
+
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            className="min-h-11 shrink-0 sm:min-h-9"
+                                        >
+                                            <a
+                                                href={
+                                                    evaluation
+                                                        .certificateAvailability
+                                                        .downloadUrl
+                                                }
+                                            >
+                                                <Download
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                Download Preserved COGS PDF
+                                            </a>
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <Alert>
+                                    <Lock
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    <AlertTitle>
+                                        Certificate Availability:{' '}
+                                        {
+                                            evaluation.certificateAvailability
+                                                .statusLabel
+                                        }
+                                    </AlertTitle>
+                                    <AlertDescription>
+                                        {
+                                            evaluation.certificateAvailability
+                                                .message
+                                        }
+                                    </AlertDescription>
+                                </Alert>
+                            )}
                         </CardContent>
                     </Card>
 

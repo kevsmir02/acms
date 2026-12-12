@@ -3,6 +3,8 @@
 namespace App\Http\Presenters;
 
 use App\Enums\CogsEligibilityOverallStatus;
+use App\Models\CogsCertificate;
+use App\Models\CogsCertificateRelease;
 use App\Models\FiscalYear;
 use App\Models\PrcLicenceVerification;
 use App\Support\Certificates\CogsEligibilityEvaluation;
@@ -226,10 +228,15 @@ class CogsEligibilityPresenter
      *     overallStatusLabel: string,
      *     overallSummary: string,
      *     certificateAvailability: array{
-     *         isReleased: false,
-     *         downloadUrl: null,
+     *         isReleased: bool,
+     *         downloadUrl: string|null,
      *         statusLabel: string,
      *         message: string,
+     *         controlNumberLiteral: string|null,
+     *         certificateDate: string|null,
+     *         expiresOn: string|null,
+     *         releasedAtManila: string|null,
+     *         isSyntheticSpecimen: bool,
      *     },
      *     requirements: list<array{
      *         code: string,
@@ -242,8 +249,10 @@ class CogsEligibilityPresenter
      *     }>,
      * }
      */
-    public static function memberEvaluation(CogsEligibilityEvaluation $evaluation): array
-    {
+    public static function memberEvaluation(
+        CogsEligibilityEvaluation $evaluation,
+        ?CogsCertificate $certificate = null,
+    ): array {
         $overallSummary = match ($evaluation->overallStatus) {
             CogsEligibilityOverallStatus::ClearedForEligibility => sprintf(
                 'All COGS eligibility requirements for %s are currently satisfied. Certificate issuance, control-number assignment, and release authorization are completed separately by ACMS staff.',
@@ -259,6 +268,47 @@ class CogsEligibilityPresenter
             ),
         };
 
+        $release = $certificate?->release;
+        $isReleased = $certificate instanceof CogsCertificate && $release instanceof CogsCertificateRelease;
+
+        if ($isReleased) {
+            $certificateAvailability = [
+                'isReleased' => true,
+                'downloadUrl' => route('cogs-certificates.download', ['certificate' => $certificate->id]),
+                'statusLabel' => 'Released and available for download',
+                'message' => 'Your preserved Certificate of Good Standing (synthetic specimen pending ART-03 / GATE-03 approval) has been issued and explicitly released by ACMS staff.',
+                'controlNumberLiteral' => $certificate->control_number_literal,
+                'certificateDate' => $certificate->certificate_date->toDateString(),
+                'expiresOn' => $certificate->expires_on->toDateString(),
+                'releasedAtManila' => ManilaReportMonth::formatManilaTimestamp($release->released_at),
+                'isSyntheticSpecimen' => true,
+            ];
+        } elseif ($certificate instanceof CogsCertificate) {
+            $certificateAvailability = [
+                'isReleased' => false,
+                'downloadUrl' => null,
+                'statusLabel' => 'Issued — awaiting release authorization',
+                'message' => 'Your Certificate of Good Standing has been prepared and preserved, and is awaiting explicit release authorization by ACMS staff before download becomes available.',
+                'controlNumberLiteral' => null,
+                'certificateDate' => null,
+                'expiresOn' => $certificate->expires_on->toDateString(),
+                'releasedAtManila' => null,
+                'isSyntheticSpecimen' => true,
+            ];
+        } else {
+            $certificateAvailability = [
+                'isReleased' => false,
+                'downloadUrl' => null,
+                'statusLabel' => 'Not yet issued or released',
+                'message' => 'Certificates are made available for download only after eligibility clearance, PMA control-number assignment, verified PDF preservation, and explicit release authorization by ACMS staff.',
+                'controlNumberLiteral' => null,
+                'certificateDate' => null,
+                'expiresOn' => null,
+                'releasedAtManila' => null,
+                'isSyntheticSpecimen' => false,
+            ];
+        }
+
         return [
             'fiscalYear' => self::fiscalYearOption($evaluation->fiscalYear),
             'evaluatedAtManila' => ManilaReportMonth::formatManilaTimestamp($evaluation->evaluatedAtUtc) ?? '',
@@ -266,12 +316,7 @@ class CogsEligibilityPresenter
             'overallStatus' => $evaluation->overallStatus->value,
             'overallStatusLabel' => $evaluation->overallStatus->memberLabel(),
             'overallSummary' => $overallSummary,
-            'certificateAvailability' => [
-                'isReleased' => false,
-                'downloadUrl' => null,
-                'statusLabel' => 'Not yet issued or released',
-                'message' => 'Certificates are made available for download only after eligibility clearance, PMA control-number assignment, verified PDF preservation, and explicit release authorization by ACMS staff.',
-            ],
+            'certificateAvailability' => $certificateAvailability,
             'requirements' => array_map(
                 static fn (CogsEligibilityFinding $finding): array => [
                     'code' => $finding->code->value,

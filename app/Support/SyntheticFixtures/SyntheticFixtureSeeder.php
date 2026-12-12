@@ -55,6 +55,12 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_COGS_PRC_VERIFIER_EMAIL = 'staff.cogs.verifier@synthetic.acms.test';
 
+    public const string STAFF_COGS_ISSUER_EMAIL = 'staff.cogs.issuer@synthetic.acms.test';
+
+    public const string STAFF_COGS_RELEASER_EMAIL = 'staff.cogs.releaser@synthetic.acms.test';
+
+    public const string STAFF_COGS_AUTHORITY_EMAIL = 'staff.cogs.authority@synthetic.acms.test';
+
     public const string STAFF_ELECTION_OPERATOR_EMAIL = 'staff.elections@synthetic.acms.test';
 
     public const string STAFF_ELECTION_OBSERVER_EMAIL = 'staff.elections.viewer@synthetic.acms.test';
@@ -364,6 +370,51 @@ class SyntheticFixtureSeeder
             $cogsPrcVerifier->setConnection($connectionName);
             $cogsPrcVerifier->grantPermission(Permission::ViewCogsEligibility);
             $cogsPrcVerifier->grantPermission(Permission::VerifyPrcLicenceEvidence);
+
+            $cogsIssuer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_ISSUER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsIssuer->setConnection($connectionName);
+            $cogsIssuer->grantPermission(Permission::ViewCogsCertificates);
+            $cogsIssuer->grantPermission(Permission::IssueCogsCertificates);
+            $cogsIssuer->grantPermission(Permission::ViewCogsEligibility);
+            $cogsIssuer->grantPermission(Permission::ViewReturnedControlNumbers);
+
+            $cogsReleaser = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_RELEASER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsReleaser->setConnection($connectionName);
+            $cogsReleaser->grantPermission(Permission::ViewCogsCertificates);
+            $cogsReleaser->grantPermission(Permission::ReleaseCogsCertificates);
+            $cogsReleaser->grantPermission(Permission::ViewCogsEligibility);
+
+            $cogsAuthority = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_AUTHORITY_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsAuthority->setConnection($connectionName);
+            $cogsAuthority->grantPermission(Permission::ViewCogsCertificates);
+            $cogsAuthority->grantPermission(Permission::IssueCogsCertificates);
+            $cogsAuthority->grantPermission(Permission::ReleaseCogsCertificates);
+            $cogsAuthority->grantPermission(Permission::ViewCogsEligibility);
+            $cogsAuthority->grantPermission(Permission::ViewReturnedControlNumbers);
 
             $electionOperator = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_ELECTION_OPERATOR_EMAIL],

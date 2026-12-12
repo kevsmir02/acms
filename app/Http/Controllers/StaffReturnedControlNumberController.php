@@ -335,6 +335,7 @@ class StaffReturnedControlNumberController
                 'cogsRequest:id,request_reference',
                 'cogsRequestLink:id,pma_remittance_filing_id,cogs_control_number_request_id',
                 'encodedBy:id,email',
+                'cogsCertificate.release',
             ])
             ->findOrFail($recordId);
 
@@ -350,6 +351,8 @@ class StaffReturnedControlNumberController
                 conflictingControls: $conflictingControls,
                 canViewFilings: $user->hasPermission(Permission::ViewPmaRemittanceFilings),
                 canBrowseRoster: $user->hasPermission(Permission::BrowseRoster),
+                canViewCertificates: $user->hasPermission(Permission::ViewCogsCertificates),
+                canIssueCertificates: $user->hasPermission(Permission::IssueCogsCertificates),
             ),
         ]);
     }
