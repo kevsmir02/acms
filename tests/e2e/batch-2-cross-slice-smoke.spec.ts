@@ -70,9 +70,22 @@ test.describe('Batch 2 integrated cross-slice smoke', () => {
         await expect(page).toHaveURL(/\/staff\/members$/);
 
         await page.goto('/staff/finance/assessments');
-        await page.getByLabel('Assignment scope').selectOption('cohort');
         await page
             .getByRole('button', { name: 'Assign dues assessment' })
+            .click();
+        const assignDialog = page.getByRole('dialog', {
+            name: 'Assign Dues Assessment',
+        });
+        await assignDialog
+            .getByLabel('Assignment scope')
+            .selectOption('cohort');
+        await assignDialog
+            .getByRole('button', { name: 'Preview impact' })
+            .click();
+        await assignDialog
+            .getByRole('button', {
+                name: 'Confirm and assign 1 dues assessment',
+            })
             .click();
         await expect(page.getByRole('status')).toContainText(
             'Assigned 1 dues assessment.',
@@ -103,9 +116,7 @@ test.describe('Batch 2 integrated cross-slice smoke', () => {
                 .getByRole('status')
                 .filter({ hasText: 'Member record has been updated.' }),
         ).toBeVisible();
-        await expect(
-            page.getByRole('status').filter({ hasText: 'Review required:' }),
-        ).toBeVisible();
+        await expect(page.getByText('Review required:')).toBeVisible();
 
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect(page).toHaveURL(/\/login$/);
@@ -137,6 +148,13 @@ test.describe('Batch 2 integrated cross-slice smoke', () => {
         await page.getByLabel('Password').fill('AcmsSynthetic!2026');
         await page.getByRole('button', { name: 'Sign in' }).click();
         await expect(page).toHaveURL(/\/profile$/);
+
+        const mobileMenuButton = page.getByRole('button', {
+            name: 'Open navigation menu',
+        });
+        if (await mobileMenuButton.isVisible()) {
+            await mobileMenuButton.click();
+        }
 
         await page
             .getByRole('navigation', { name: 'Primary navigation' })
@@ -191,16 +209,24 @@ test.describe('Batch 2 integrated cross-slice smoke', () => {
         await activeReviewCard
             .getByRole('button', { name: 'Void unpaid' })
             .click();
-        await activeReviewCard
+        const voidDialog = page.getByRole('alertdialog', {
+            name: 'Void Unpaid Obligation',
+        });
+        await voidDialog
             .getByLabel('Void reason')
             .fill('Must be blocked by live settlement guard.');
-        await activeReviewCard
+        await voidDialog
             .getByRole('button', { name: 'Confirm void obligation' })
             .click();
 
-        await expect(activeReviewCard.getByRole('alert').first()).toContainText(
+        await expect(voidDialog.getByRole('alert').first()).toContainText(
             'active payment submission awaiting review',
         );
+        page.once('dialog', async (dialog) => {
+            await dialog.accept();
+        });
+        await voidDialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(voidDialog).toBeHidden();
 
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect(page).toHaveURL(/\/login$/);

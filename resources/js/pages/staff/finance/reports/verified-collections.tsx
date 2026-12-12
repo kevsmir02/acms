@@ -17,10 +17,85 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import AppLayout from '@/layouts/app-layout';
-import { formatPhpCurrency } from '@/lib/money';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { formatCurrencyNbsp } from '@/lib/format';
 import { verifiedCollections } from '@/routes/staff/finance/reports';
-import type { VerifiedCollectionsReportProps } from '@/types/finance';
+import type {
+    VerifiedCollectionAllocationRow,
+    VerifiedCollectionRow,
+    VerifiedCollectionsReportProps,
+} from '@/types/finance';
+
+function renderAllocationDetails(allocation: VerifiedCollectionAllocationRow) {
+    return (
+        <div className="space-y-0.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-foreground">
+                    {allocation.title}
+                </span>
+                <Badge
+                    variant={
+                        allocation.obligationKind === 'historical_balance'
+                            ? 'secondary'
+                            : 'outline'
+                    }
+                >
+                    {allocation.obligationCategoryLabel}
+                </Badge>
+            </div>
+            <div className="text-muted-foreground print:text-black">
+                {allocation.fiscalYearLabel ??
+                    allocation.coveredPeriodLabel ??
+                    allocation.obligationKindLabel}
+                {allocation.provenanceSourceLabel
+                    ? ` · Source: ${allocation.provenanceSourceLabel}`
+                    : ''}
+                {allocation.obligationKind === 'historical_balance'
+                    ? allocation.assignedDateUnknown
+                        ? ' · Encoded: Date unknown'
+                        : allocation.assignedAtManila
+                          ? ` · Encoded: ${allocation.assignedAtManila}`
+                          : ''
+                    : ''}
+            </div>
+        </div>
+    );
+}
+
+function renderPaymentMetaCell(row: VerifiedCollectionRow, rowSpan?: number) {
+    return (
+        <TableCell rowSpan={rowSpan} className="align-top whitespace-nowrap">
+            <div className="font-medium text-foreground tabular-nums">
+                Payment #{row.confirmedPaymentId}
+            </div>
+            <div className="text-xs text-muted-foreground tabular-nums print:text-black">
+                {row.approvedAtManila}
+            </div>
+            {row.paymentSubmissionId ? (
+                <div className="text-xs text-muted-foreground tabular-nums print:text-black">
+                    Submission #{row.paymentSubmissionId}
+                </div>
+            ) : null}
+        </TableCell>
+    );
+}
+
+function renderMemberMetaCell(row: VerifiedCollectionRow, rowSpan?: number) {
+    return (
+        <TableCell rowSpan={rowSpan} className="align-top whitespace-normal">
+            <div className="font-medium text-foreground">
+                {row.member.fullName}
+            </div>
+            <div className="text-xs text-muted-foreground tabular-nums print:whitespace-nowrap print:text-black">
+                PMA: {row.member.pmaNumber ?? '—'} · PRC:{' '}
+                {row.member.prcNumber ?? '—'}
+            </div>
+            <div className="text-xs text-muted-foreground print:text-black">
+                {row.member.membershipClassification}
+            </div>
+        </TableCell>
+    );
+}
 
 export default function StaffVerifiedCollectionsReport({
     reportCode,
@@ -35,10 +110,14 @@ export default function StaffVerifiedCollectionsReport({
     const buildReportUrl = (month: string) =>
         verifiedCollections.url({ query: { month } });
 
-    const printFooterTotals = `Confirmed payments: ${summary.confirmedPaymentsCount} · Verified collections total: ${formatPhpCurrency(summary.confirmedAmountTotal)} · Allocated total: ${formatPhpCurrency(summary.allocatedAmountTotal)}`;
+    const printFooterTotals = `Confirmed payments: ${summary.confirmedPaymentsCount} · Verified collections total: ${formatCurrencyNbsp(summary.confirmedAmountTotal)} · Allocated total: ${formatCurrencyNbsp(summary.allocatedAmountTotal)}`;
 
     return (
-        <AppLayout title="Financial Reports">
+        <StaffWorkspaceLayout
+            title="Financial Reports"
+            description="Monthly verified payments and collections evaluated by approval date in Asia/Manila."
+            width="wide"
+        >
             <Head title={`${reportCode} ${reportTitle} — ${period.label}`} />
 
             <FinancialReportShell
@@ -53,18 +132,18 @@ export default function StaffVerifiedCollectionsReport({
             >
                 <div
                     data-print-avoid-break=""
-                    className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
+                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
                 >
                     <Card className="print:shadow-none">
                         <CardHeader className="pb-2">
                             <CardDescription>
                                 Verified Collections Total
                             </CardDescription>
-                            <CardTitle className="text-xl tabular-nums">
-                                {formatPhpCurrency(
+                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                                {formatCurrencyNbsp(
                                     summary.confirmedAmountTotal,
                                 )}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground print:text-black">
                             {summary.confirmedPaymentsCount} confirmed{' '}
@@ -80,11 +159,11 @@ export default function StaffVerifiedCollectionsReport({
                             <CardDescription>
                                 Verified Allocations Total
                             </CardDescription>
-                            <CardTitle className="text-xl tabular-nums">
-                                {formatPhpCurrency(
+                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                                {formatCurrencyNbsp(
                                     summary.allocatedAmountTotal,
                                 )}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
                             {summary.allocationsCount}{' '}
@@ -92,7 +171,7 @@ export default function StaffVerifiedCollectionsReport({
                                 ? 'allocation'
                                 : 'allocations'}{' '}
                             · Assessed:{' '}
-                            {formatPhpCurrency(summary.assessedAmountTotal)}
+                            {formatCurrencyNbsp(summary.assessedAmountTotal)}
                         </CardContent>
                     </Card>
 
@@ -101,11 +180,11 @@ export default function StaffVerifiedCollectionsReport({
                             <CardDescription>
                                 Dues Assessments Collected
                             </CardDescription>
-                            <CardTitle className="text-xl tabular-nums">
-                                {formatPhpCurrency(
+                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                                {formatCurrencyNbsp(
                                     summary.duesAssessmentsAllocatedTotal,
                                 )}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground print:text-black">
                             {summary.duesAssessmentsCount}{' '}
@@ -120,11 +199,11 @@ export default function StaffVerifiedCollectionsReport({
                             <CardDescription>
                                 Historical Balances Collected
                             </CardDescription>
-                            <CardTitle className="text-xl tabular-nums">
-                                {formatPhpCurrency(
+                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                                {formatCurrencyNbsp(
                                     summary.historicalBalancesAllocatedTotal,
                                 )}
-                            </CardTitle>
+                            </p>
                         </CardHeader>
                         <CardContent className="text-xs text-muted-foreground print:text-black">
                             {summary.historicalBalancesCount}{' '}
@@ -137,7 +216,7 @@ export default function StaffVerifiedCollectionsReport({
 
                 <Card className="print:border-0 print:shadow-none">
                     <CardHeader className="print:px-0">
-                        <CardTitle>
+                        <CardTitle as="h3" className="text-base">
                             Confirmed Payments &amp; Allocations ({rows.length})
                         </CardTitle>
                         <CardDescription className="print:text-black">
@@ -158,212 +237,175 @@ export default function StaffVerifiedCollectionsReport({
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>
+                                            <TableHead scope="col">
                                                 Payment &amp; Approved (
                                                 {period.timezone})
                                             </TableHead>
-                                            <TableHead>Member</TableHead>
-                                            <TableHead>
+                                            <TableHead scope="col">
+                                                Member
+                                            </TableHead>
+                                            <TableHead scope="col">
                                                 Allocated Obligations &amp; Kind
                                             </TableHead>
-                                            <TableHead className="text-right">
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
                                                 Assessed (Snapshotted)
                                             </TableHead>
-                                            <TableHead className="text-right">
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
                                                 Allocated Amount
                                             </TableHead>
-                                            <TableHead className="text-right">
+                                            <TableHead
+                                                scope="col"
+                                                className="text-right"
+                                            >
                                                 Confirmed Amount
                                             </TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {rows.map((row) => (
-                                            <TableRow
-                                                key={row.confirmedPaymentId}
-                                            >
-                                                <TableCell className="align-top whitespace-nowrap">
-                                                    <div className="font-medium">
-                                                        Payment #
-                                                        {row.confirmedPaymentId}
-                                                    </div>
-                                                    <div className="font-mono text-xs">
-                                                        {row.approvedAtManila}
-                                                    </div>
-                                                    {row.paymentSubmissionId ? (
-                                                        <div className="text-xs text-muted-foreground print:text-black">
-                                                            Submission #
-                                                            {
-                                                                row.paymentSubmissionId
-                                                            }
-                                                        </div>
-                                                    ) : null}
-                                                </TableCell>
-
-                                                <TableCell className="align-top">
-                                                    <div className="font-medium">
-                                                        {row.member.fullName}
-                                                    </div>
-                                                    <div className="text-xs text-muted-foreground print:text-black">
-                                                        PMA:{' '}
-                                                        {row.member.pmaNumber ??
-                                                            '—'}{' '}
-                                                        · PRC:{' '}
-                                                        {row.member.prcNumber ??
-                                                            '—'}
-                                                    </div>
-                                                    <div className="text-xs text-muted-foreground print:text-black">
-                                                        {
-                                                            row.member
-                                                                .membershipClassification
+                                        {rows.flatMap((row) => {
+                                            if (row.allocations.length === 0) {
+                                                return [
+                                                    <TableRow
+                                                        key={
+                                                            row.confirmedPaymentId
                                                         }
-                                                    </div>
-                                                </TableCell>
-
-                                                <TableCell className="align-top">
-                                                    {row.allocations.length ===
-                                                    0 ? (
-                                                        <span className="text-xs text-muted-foreground print:text-black">
-                                                            Unallocated legacy
-                                                            payment
-                                                        </span>
-                                                    ) : (
-                                                        <div className="space-y-2 text-xs">
-                                                            {row.allocations.map(
-                                                                (
-                                                                    allocation,
-                                                                ) => (
-                                                                    <div
-                                                                        key={
-                                                                            allocation.allocationId
-                                                                        }
-                                                                        className="space-y-0.5"
-                                                                    >
-                                                                        <div className="flex flex-wrap items-center gap-1.5">
-                                                                            <span className="font-medium">
-                                                                                {
-                                                                                    allocation.title
-                                                                                }
-                                                                            </span>
-                                                                            <Badge
-                                                                                variant={
-                                                                                    allocation.obligationKind ===
-                                                                                    'historical_balance'
-                                                                                        ? 'secondary'
-                                                                                        : 'outline'
-                                                                                }
-                                                                            >
-                                                                                {
-                                                                                    allocation.obligationCategoryLabel
-                                                                                }
-                                                                            </Badge>
-                                                                        </div>
-                                                                        <div className="text-muted-foreground print:text-black">
-                                                                            {allocation.fiscalYearLabel ??
-                                                                                allocation.coveredPeriodLabel ??
-                                                                                allocation.obligationKindLabel}
-                                                                            {allocation.provenanceSourceLabel
-                                                                                ? ` · Source: ${allocation.provenanceSourceLabel}`
-                                                                                : ''}
-                                                                            {allocation.obligationKind ===
-                                                                            'historical_balance'
-                                                                                ? allocation.assignedDateUnknown
-                                                                                    ? ' · Encoded: Date unknown'
-                                                                                    : allocation.assignedAtManila
-                                                                                      ? ` · Encoded: ${allocation.assignedAtManila}`
-                                                                                      : ''
-                                                                                : ''}
-                                                                        </div>
-                                                                    </div>
-                                                                ),
+                                                    >
+                                                        {renderPaymentMetaCell(
+                                                            row,
+                                                        )}
+                                                        {renderMemberMetaCell(
+                                                            row,
+                                                        )}
+                                                        <TableCell className="align-top whitespace-normal">
+                                                            <span className="text-xs text-muted-foreground print:text-black">
+                                                                Unallocated
+                                                                legacy payment
+                                                            </span>
+                                                        </TableCell>
+                                                        <TableCell className="text-right align-top text-xs whitespace-nowrap tabular-nums">
+                                                            {formatCurrencyNbsp(
+                                                                row.assessedTotal,
                                                             )}
-                                                        </div>
-                                                    )}
-                                                </TableCell>
-
-                                                <TableCell className="text-right align-top font-mono text-xs whitespace-nowrap tabular-nums">
-                                                    {row.allocations.length >
-                                                    1 ? (
-                                                        <div className="space-y-2">
-                                                            {row.allocations.map(
-                                                                (
-                                                                    allocation,
-                                                                ) => (
-                                                                    <div
-                                                                        key={
-                                                                            allocation.allocationId
-                                                                        }
-                                                                    >
-                                                                        {formatPhpCurrency(
-                                                                            allocation.amountOwed,
-                                                                        )}
-                                                                    </div>
-                                                                ),
+                                                        </TableCell>
+                                                        <TableCell className="text-right align-top text-xs whitespace-nowrap tabular-nums">
+                                                            {formatCurrencyNbsp(
+                                                                row.allocatedTotal,
                                                             )}
-                                                        </div>
-                                                    ) : (
-                                                        formatPhpCurrency(
-                                                            row.assessedTotal,
-                                                        )
-                                                    )}
-                                                </TableCell>
-
-                                                <TableCell className="text-right align-top font-mono text-xs whitespace-nowrap tabular-nums">
-                                                    {row.allocations.length >
-                                                    1 ? (
-                                                        <div className="space-y-2">
-                                                            {row.allocations.map(
-                                                                (
-                                                                    allocation,
-                                                                ) => (
-                                                                    <div
-                                                                        key={
-                                                                            allocation.allocationId
-                                                                        }
-                                                                    >
-                                                                        {formatPhpCurrency(
-                                                                            allocation.allocatedAmount,
-                                                                        )}
-                                                                    </div>
-                                                                ),
+                                                        </TableCell>
+                                                        <TableCell className="text-right align-top font-semibold whitespace-nowrap text-foreground tabular-nums">
+                                                            {formatCurrencyNbsp(
+                                                                row.confirmedAmount,
                                                             )}
-                                                        </div>
-                                                    ) : (
-                                                        formatPhpCurrency(
-                                                            row.allocatedTotal,
-                                                        )
-                                                    )}
-                                                </TableCell>
+                                                        </TableCell>
+                                                    </TableRow>,
+                                                ];
+                                            }
 
-                                                <TableCell className="text-right align-top font-mono font-semibold whitespace-nowrap tabular-nums">
-                                                    {formatPhpCurrency(
-                                                        row.confirmedAmount,
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
+                                            const allocationCount =
+                                                row.allocations.length;
+
+                                            return row.allocations.map(
+                                                (allocation, index) => (
+                                                    <TableRow
+                                                        key={`${row.confirmedPaymentId}-${allocation.allocationId}`}
+                                                        data-payment-id={
+                                                            row.confirmedPaymentId
+                                                        }
+                                                    >
+                                                        {index === 0
+                                                            ? renderPaymentMetaCell(
+                                                                  row,
+                                                                  allocationCount >
+                                                                      1
+                                                                      ? allocationCount
+                                                                      : undefined,
+                                                              )
+                                                            : null}
+                                                        {index === 0
+                                                            ? renderMemberMetaCell(
+                                                                  row,
+                                                                  allocationCount >
+                                                                      1
+                                                                      ? allocationCount
+                                                                      : undefined,
+                                                              )
+                                                            : null}
+                                                        <TableCell className="align-top whitespace-normal">
+                                                            {renderAllocationDetails(
+                                                                allocation,
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="text-right align-top text-xs whitespace-nowrap tabular-nums">
+                                                            {formatCurrencyNbsp(
+                                                                allocation.amountOwed,
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="text-right align-top text-xs whitespace-nowrap tabular-nums">
+                                                            {formatCurrencyNbsp(
+                                                                allocation.allocatedAmount,
+                                                            )}
+                                                        </TableCell>
+                                                        {index === 0 ? (
+                                                            <TableCell
+                                                                rowSpan={
+                                                                    allocationCount >
+                                                                    1
+                                                                        ? allocationCount
+                                                                        : undefined
+                                                                }
+                                                                className="text-right align-top font-semibold whitespace-nowrap text-foreground tabular-nums"
+                                                            >
+                                                                {formatCurrencyNbsp(
+                                                                    row.confirmedAmount,
+                                                                )}
+                                                            </TableCell>
+                                                        ) : null}
+                                                    </TableRow>
+                                                ),
+                                            );
+                                        })}
                                     </TableBody>
                                     <TableFooter>
                                         <TableRow>
                                             <TableCell
                                                 colSpan={3}
-                                                className="font-semibold"
+                                                className="font-semibold print:text-black"
                                             >
-                                                Monthly Verified Collections
-                                                Totals ({period.label})
+                                                <div>
+                                                    Monthly Verified Collections
+                                                    Totals ({period.label})
+                                                </div>
+                                                <div className="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums print:text-black">
+                                                    Report-wide grand totals
+                                                    across all{' '}
+                                                    {
+                                                        summary.confirmedPaymentsCount
+                                                    }{' '}
+                                                    confirmed{' '}
+                                                    {summary.confirmedPaymentsCount ===
+                                                    1
+                                                        ? 'payment'
+                                                        : 'payments'}
+                                                </div>
                                             </TableCell>
-                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
-                                                {formatPhpCurrency(
+                                            <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
+                                                {formatCurrencyNbsp(
                                                     summary.assessedAmountTotal,
                                                 )}
                                             </TableCell>
-                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
-                                                {formatPhpCurrency(
+                                            <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
+                                                {formatCurrencyNbsp(
                                                     summary.allocatedAmountTotal,
                                                 )}
                                             </TableCell>
-                                            <TableCell className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
-                                                {formatPhpCurrency(
+                                            <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
+                                                {formatCurrencyNbsp(
                                                     summary.confirmedAmountTotal,
                                                 )}
                                             </TableCell>
@@ -375,6 +417,6 @@ export default function StaffVerifiedCollectionsReport({
                     </CardContent>
                 </Card>
             </FinancialReportShell>
-        </AppLayout>
+        </StaffWorkspaceLayout>
     );
 }

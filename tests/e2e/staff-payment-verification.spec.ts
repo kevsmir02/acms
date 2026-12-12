@@ -65,20 +65,46 @@ test.describe('Staff payment verification queue, Q13 multi-year review aid, conf
         await expect(page).toHaveURL(/\/staff\/members$/);
 
         await page.goto('/staff/finance/assessments');
-        await page.getByLabel('Assignment scope').selectOption('cohort');
         await page
             .getByRole('button', { name: 'Assign dues assessment' })
+            .click();
+        const assignDialog = page.getByRole('dialog', {
+            name: 'Assign Dues Assessment',
+        });
+        await assignDialog
+            .getByLabel('Assignment scope')
+            .selectOption('cohort');
+        await assignDialog
+            .getByRole('button', { name: 'Preview impact' })
+            .click();
+        await assignDialog
+            .getByRole('button', {
+                name: 'Confirm and assign 1 dues assessment',
+            })
             .click();
         await expect(page.getByRole('status')).toContainText(
             'Assigned 1 dues assessment.',
         );
 
-        await page.getByLabel('Historical amount owed (PHP)').fill('1250.35');
         await page
+            .getByRole('button', { name: 'Encode historical balance' })
+            .click();
+        const balanceDialog = page.getByRole('dialog', {
+            name: 'Encode Historical Balance',
+        });
+        await balanceDialog
+            .getByLabel('Historical amount owed (PHP)')
+            .fill('1250.35');
+        await balanceDialog
             .getByLabel('Covered period label')
             .fill('Pre-2024 Paper Ledger');
-        await page.getByLabel('Provenance source').selectOption('paper_record');
-        await page
+        await balanceDialog
+            .getByLabel('Provenance source')
+            .selectOption('paper_record');
+        await balanceDialog
+            .getByLabel('Original assignment date/time (Asia/Manila)')
+            .fill('2023-06-15T09:30');
+        await balanceDialog
             .getByRole('button', { name: 'Record historical balance' })
             .click();
         await expect(page.getByRole('status')).toContainText(
@@ -163,8 +189,12 @@ test.describe('Staff payment verification queue, Q13 multi-year review aid, conf
                 level: 1,
             }),
         ).toBeVisible();
-        await expect(page.getByText('Exact match')).toBeVisible();
-        await expect(page.getByText('Shortfall')).toBeVisible();
+        await expect(
+            page.locator('table').getByText('Exact match'),
+        ).toBeVisible();
+        await expect(
+            page.locator('table').getByText('Shortfall'),
+        ).toBeVisible();
 
         const reviewLinks = page.getByRole('link', {
             name: 'Review submission',
@@ -201,6 +231,7 @@ test.describe('Staff payment verification queue, Q13 multi-year review aid, conf
             .getByLabel('Decline notes (optional)')
             .fill('Short by PHP 250.35; please submit exact balance amount.');
         await page.getByRole('button', { name: 'Decline submission' }).click();
+        await page.getByRole('button', { name: 'Confirm decline' }).click();
         await expect(page.getByRole('status')).toContainText(
             'Payment submission has been declined',
         );
@@ -219,9 +250,7 @@ test.describe('Staff payment verification queue, Q13 multi-year review aid, conf
         await page.getByRole('link', { name: 'Review submission' }).click();
         await expect(page).toHaveURL(/\/staff\/finance\/verifications\/\d+$/);
 
-        await expect(
-            page.getByText('Q13 Multi-Year Arrears Notice'),
-        ).toBeVisible();
+        await expect(page.getByText('Multi-Year Arrears Notice')).toBeVisible();
         await expect(page.getByText('FY 2025-2026').first()).toBeVisible();
         await expect(
             page.getByText('Pre-2024 Paper Ledger').first(),

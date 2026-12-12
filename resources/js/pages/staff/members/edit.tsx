@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { type FormEvent, useEffect } from 'react';
+import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,9 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import AppLayout from '@/layouts/app-layout';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { focusFirstError } from '@/lib/form-errors';
 import {
     index as staffRosterIndex,
     show as showStaffMember,
@@ -50,6 +52,32 @@ interface MemberEditFormData {
     external_approval_reference: string;
 }
 
+const EDIT_FIELD_ORDER = [
+    'first_name',
+    'middle_name',
+    'last_name',
+    'pma_number',
+    'prc_number',
+    'membership_classification_id',
+    'standing',
+    'designations',
+    'contact_email',
+    'phone',
+    'mailing_address',
+    'birth_date',
+    'field_of_practice',
+    'licence_expiry_date',
+    'external_approval_reference',
+] as const;
+
+function combineDescribedBy(
+    ...ids: Array<string | false | null | undefined>
+): string | undefined {
+    const joined = ids.filter(Boolean).join(' ');
+
+    return joined.length > 0 ? joined : undefined;
+}
+
 export default function StaffMemberEditPage({
     member,
     classifications,
@@ -58,6 +86,7 @@ export default function StaffMemberEditPage({
 }: EditMemberPageProps) {
     const { auth } = usePage().props;
     const canBrowseRoster = auth.account?.canBrowseRoster ?? false;
+    const formRef = useRef<HTMLFormElement | null>(null);
 
     const form = useForm<MemberEditFormData>({
         first_name: member.firstName,
@@ -77,21 +106,10 @@ export default function StaffMemberEditPage({
         external_approval_reference: '',
     });
 
-    useEffect(() => {
-        if (!form.isDirty || form.processing) {
-            return;
-        }
-
-        const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-            event.preventDefault();
-        };
-
-        window.addEventListener('beforeunload', handleBeforeUnload);
-
-        return () => {
-            window.removeEventListener('beforeunload', handleBeforeUnload);
-        };
-    }, [form.isDirty, form.processing]);
+    const { bypassNextNavigation } = useUnsavedChangesGuard(
+        form.isDirty && !form.processing,
+        'You have unsaved changes to this member record. Leave without saving?',
+    );
 
     function toggleDesignation(value: string) {
         const exists = form.data.designations.includes(value);
@@ -105,47 +123,70 @@ export default function StaffMemberEditPage({
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        bypassNextNavigation();
         form.patch(updateStaffMember.url(member.id), {
             onSuccess: () => {
                 form.setDefaults();
+            },
+            onError: (errors) => {
+                focusFirstError(EDIT_FIELD_ORDER, errors, formRef.current);
             },
         });
     }
 
     const errors = form.errors as Record<string, string | undefined>;
     const hasErrors = Object.keys(errors).length > 0;
+    const classificationChanged =
+        form.data.membership_classification_id !==
+        member.membershipClassificationId;
 
     return (
-        <AppLayout title="Edit Member">
-            <Head title={`Edit ${member.fullName}`} />
-
-            {canBrowseRoster ? (
-                <div className="flex flex-wrap items-center gap-2">
+        <StaffWorkspaceLayout
+            title="Edit Member"
+            description="Update member details, classification, designations, and non-destructive standing."
+            width="focused"
+            breadcrumbs={
+                canBrowseRoster
+                    ? [
+                          {
+                              label: 'Member Roster',
+                              href: staffRosterIndex.url(),
+                          },
+                          {
+                              label: member.fullName,
+                              href: showStaffMember.url(member.id),
+                          },
+                          { label: 'Edit' },
+                      ]
+                    : undefined
+            }
+            actions={
+                canBrowseRoster ? (
                     <Button asChild variant="outline" size="sm">
                         <Link href={showStaffMember.url(member.id)}>
                             <ArrowLeft aria-hidden="true" className="size-4" />
                             Back to Member Details
                         </Link>
                     </Button>
-                    <Button asChild variant="ghost" size="sm">
-                        <Link href={staffRosterIndex.url()}>Member Roster</Link>
-                    </Button>
-                </div>
-            ) : null}
+                ) : undefined
+            }
+        >
+            <Head title={`Edit ${member.fullName}`} />
 
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-lg">{member.fullName}</CardTitle>
+                    <CardTitle as="h2" className="text-base">
+                        {member.fullName}
+                    </CardTitle>
                     <CardDescription>
-                        Update member details, classification, designations, and
-                        non-destructive standing. Historical classification
-                        provenance and any linked Sign-in account identity
-                        remain preserved.
+                        Historical classification provenance and any linked
+                        Sign-in account identity remain preserved.
                     </CardDescription>
                 </CardHeader>
 
                 <CardContent>
                     <form
+                        ref={formRef}
                         onSubmit={handleSubmit}
                         noValidate
                         className="space-y-6"
@@ -163,12 +204,12 @@ export default function StaffMemberEditPage({
                             aria-labelledby="edit-identity-heading"
                             className="space-y-4"
                         >
-                            <h2
+                            <h3
                                 id="edit-identity-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 Identity and Identifiers
-                            </h2>
+                            </h3>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                 <div className="space-y-2">
@@ -190,9 +231,17 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.first_name,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.first_name &&
+                                                'first_name-error',
+                                        )}
                                     />
                                     {errors.first_name ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="first_name-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.first_name}
                                         </p>
                                     ) : null}
@@ -216,9 +265,17 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.middle_name,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.middle_name &&
+                                                'middle_name-error',
+                                        )}
                                     />
                                     {errors.middle_name ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="middle_name-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.middle_name}
                                         </p>
                                     ) : null}
@@ -239,9 +296,17 @@ export default function StaffMemberEditPage({
                                         }
                                         required
                                         aria-invalid={Boolean(errors.last_name)}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.last_name &&
+                                                'last_name-error',
+                                        )}
                                     />
                                     {errors.last_name ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="last_name-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.last_name}
                                         </p>
                                     ) : null}
@@ -266,9 +331,17 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.pma_number,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.pma_number &&
+                                                'pma_number-error',
+                                        )}
                                     />
                                     {errors.pma_number ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="pma_number-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.pma_number}
                                         </p>
                                     ) : null}
@@ -291,9 +364,17 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.prc_number,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.prc_number &&
+                                                'prc_number-error',
+                                        )}
                                     />
                                     {errors.prc_number ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="prc_number-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.prc_number}
                                         </p>
                                     ) : null}
@@ -307,12 +388,12 @@ export default function StaffMemberEditPage({
                             aria-labelledby="edit-classification-heading"
                             className="space-y-4"
                         >
-                            <h2
+                            <h3
                                 id="edit-classification-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 Classification, Designations, and Standing
-                            </h2>
+                            </h3>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
@@ -335,6 +416,12 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.membership_classification_id,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            classificationChanged &&
+                                                'membership_classification_id-hint',
+                                            errors.membership_classification_id &&
+                                                'membership_classification_id-error',
+                                        )}
                                     >
                                         {classifications.map((option) => (
                                             <option
@@ -349,8 +436,24 @@ export default function StaffMemberEditPage({
                                             </option>
                                         ))}
                                     </NativeSelect>
+                                    {classificationChanged ? (
+                                        <p
+                                            id="membership_classification_id-hint"
+                                            className="text-status-warning-fg text-xs"
+                                        >
+                                            Changing a member&apos;s
+                                            classification flags existing unpaid
+                                            dues assessments for staff review
+                                            instead of overwriting recorded
+                                            amounts.
+                                        </p>
+                                    ) : null}
                                     {errors.membership_classification_id ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="membership_classification_id-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {
                                                 errors.membership_classification_id
                                             }
@@ -372,7 +475,10 @@ export default function StaffMemberEditPage({
                                                 event.target.value,
                                             )
                                         }
-                                        aria-describedby="standing-hint"
+                                        aria-describedby={combineDescribedBy(
+                                            'standing-hint',
+                                            errors.standing && 'standing-error',
+                                        )}
                                         aria-invalid={Boolean(errors.standing)}
                                     >
                                         {standings.map((option) => (
@@ -394,7 +500,11 @@ export default function StaffMemberEditPage({
                                         hard-deleted.
                                     </p>
                                     {errors.standing ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="standing-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.standing}
                                         </p>
                                     ) : null}
@@ -402,11 +512,20 @@ export default function StaffMemberEditPage({
                             </div>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <fieldset className="space-y-2">
+                                <fieldset
+                                    data-error-target="designations"
+                                    tabIndex={-1}
+                                    aria-describedby={combineDescribedBy(
+                                        'designations-hint',
+                                        errors.designations &&
+                                            'designations-error',
+                                    )}
+                                    className="space-y-2"
+                                >
                                     <legend className="text-sm font-medium text-foreground">
                                         Society designations
                                     </legend>
-                                    <div className="flex flex-wrap gap-4 pt-1.5">
+                                    <div className="flex flex-wrap gap-3 pt-1">
                                         {designations.map((designation) => {
                                             const checked =
                                                 form.data.designations.includes(
@@ -418,7 +537,7 @@ export default function StaffMemberEditPage({
                                                 <label
                                                     key={designation}
                                                     htmlFor={checkboxId}
-                                                    className="inline-flex cursor-pointer items-center gap-2 text-sm text-foreground"
+                                                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-sm text-foreground hover:bg-muted/50 sm:min-h-0 sm:px-0 sm:hover:bg-transparent"
                                                 >
                                                     <input
                                                         id={checkboxId}
@@ -436,10 +555,22 @@ export default function StaffMemberEditPage({
                                             );
                                         })}
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
+                                    <p
+                                        id="designations-hint"
+                                        className="text-xs text-muted-foreground"
+                                    >
                                         Stored separately from Membership
                                         classification and system permissions.
                                     </p>
+                                    {errors.designations ? (
+                                        <p
+                                            id="designations-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
+                                            {errors.designations}
+                                        </p>
+                                    ) : null}
                                 </fieldset>
 
                                 <dl>
@@ -458,12 +589,12 @@ export default function StaffMemberEditPage({
                             aria-labelledby="edit-contact-heading"
                             className="space-y-4"
                         >
-                            <h2
+                            <h3
                                 id="edit-contact-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 Contact and Practice Details
-                            </h2>
+                            </h3>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
@@ -485,13 +616,25 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.contact_email,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            'contact_email-hint',
+                                            errors.contact_email &&
+                                                'contact_email-error',
+                                        )}
                                     />
-                                    <p className="text-xs text-muted-foreground">
+                                    <p
+                                        id="contact_email-hint"
+                                        className="text-xs text-muted-foreground"
+                                    >
                                         Independent of any Sign-in account
                                         email.
                                     </p>
                                     {errors.contact_email ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="contact_email-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.contact_email}
                                         </p>
                                     ) : null}
@@ -512,9 +655,16 @@ export default function StaffMemberEditPage({
                                             )
                                         }
                                         aria-invalid={Boolean(errors.phone)}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.phone && 'phone-error',
+                                        )}
                                     />
                                     {errors.phone ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="phone-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.phone}
                                         </p>
                                     ) : null}
@@ -539,9 +689,17 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.mailing_address,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.mailing_address &&
+                                                'mailing_address-error',
+                                        )}
                                     />
                                     {errors.mailing_address ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="mailing_address-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.mailing_address}
                                         </p>
                                     ) : null}
@@ -566,9 +724,17 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.birth_date,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.birth_date &&
+                                                'birth_date-error',
+                                        )}
                                     />
                                     {errors.birth_date ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="birth_date-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.birth_date}
                                         </p>
                                     ) : null}
@@ -591,9 +757,17 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.field_of_practice,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.field_of_practice &&
+                                                'field_of_practice-error',
+                                        )}
                                     />
                                     {errors.field_of_practice ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="field_of_practice-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.field_of_practice}
                                         </p>
                                     ) : null}
@@ -617,9 +791,17 @@ export default function StaffMemberEditPage({
                                         aria-invalid={Boolean(
                                             errors.licence_expiry_date,
                                         )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.licence_expiry_date &&
+                                                'licence_expiry_date-error',
+                                        )}
                                     />
                                     {errors.licence_expiry_date ? (
-                                        <p className="text-xs text-destructive">
+                                        <p
+                                            id="licence_expiry_date-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
                                             {errors.licence_expiry_date}
                                         </p>
                                     ) : null}
@@ -633,12 +815,12 @@ export default function StaffMemberEditPage({
                             aria-labelledby="edit-approval-heading"
                             className="space-y-3"
                         >
-                            <h2
+                            <h3
                                 id="edit-approval-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 External Approval Provenance (Optional)
-                            </h2>
+                            </h3>
 
                             <div className="space-y-2">
                                 <Label htmlFor="external_approval_reference">
@@ -657,7 +839,11 @@ export default function StaffMemberEditPage({
                                             event.target.value,
                                         )
                                     }
-                                    aria-describedby="external_approval_reference-hint"
+                                    aria-describedby={combineDescribedBy(
+                                        'external_approval_reference-hint',
+                                        errors.external_approval_reference &&
+                                            'external_approval_reference-error',
+                                    )}
                                     aria-invalid={Boolean(
                                         errors.external_approval_reference,
                                     )}
@@ -672,7 +858,11 @@ export default function StaffMemberEditPage({
                                     authorization outside ACMS.
                                 </p>
                                 {errors.external_approval_reference ? (
-                                    <p className="text-xs text-destructive">
+                                    <p
+                                        id="external_approval_reference-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
                                         {errors.external_approval_reference}
                                     </p>
                                 ) : null}
@@ -700,6 +890,6 @@ export default function StaffMemberEditPage({
                     </form>
                 </CardContent>
             </Card>
-        </AppLayout>
+        </StaffWorkspaceLayout>
     );
 }

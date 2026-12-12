@@ -16,6 +16,9 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
 
         const emailInput = page.getByLabel('Sign-in email');
         const passwordInput = page.getByLabel('Password');
+        const togglePasswordButton = page.getByRole('button', {
+            name: 'Show password',
+        });
         const submitButton = page.getByRole('button', { name: 'Sign in' });
 
         await expect(emailInput).toBeFocused();
@@ -24,6 +27,9 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
         await page.keyboard.press('Tab');
         await expect(passwordInput).toBeFocused();
         await passwordInput.fill('AcmsSynthetic!2026');
+
+        await page.keyboard.press('Tab');
+        await expect(togglePasswordButton).toBeFocused();
 
         await page.keyboard.press('Tab');
         await expect(submitButton).toBeFocused();
@@ -37,7 +43,7 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
         const nav = page.getByRole('navigation', {
             name: 'Primary navigation',
         });
-        const rosterNavLink = nav.getByRole('link', { name: 'Member Roster' });
+        const rosterNavLink = nav.getByRole('link', { name: 'Members' });
         await expect(rosterNavLink).toBeVisible();
         await expect(rosterNavLink).toHaveAttribute('aria-current', 'page');
         await expect(nav.getByRole('link', { name: 'My Profile' })).toHaveCount(
@@ -94,8 +100,8 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
         ).toBeVisible();
         await expect(page.getByText('+63 917 555 0101')).toBeVisible();
         await expect(page.getByText('Internal Medicine')).toBeVisible();
-        await expect(page.getByText('1978-04-12')).toBeVisible();
-        await expect(page.getByText('2028-04-12')).toBeVisible();
+        await expect(page.getByText('Apr 12, 1978')).toBeVisible();
+        await expect(page.getByText('Apr 12, 2028')).toBeVisible();
 
         const main = page.locator('main');
         await expect(main.locator('form')).toHaveCount(0);
@@ -143,9 +149,7 @@ test.describe('Staff roster browsing and read-only member detail smoke', () => {
         const profileLink = nav.getByRole('link', { name: 'My Profile' });
         await expect(profileLink).toBeVisible();
         await expect(profileLink).toHaveAttribute('aria-current', 'page');
-        await expect(
-            nav.getByRole('link', { name: 'Member Roster' }),
-        ).toHaveCount(0);
+        await expect(nav.getByRole('link', { name: 'Members' })).toHaveCount(0);
 
         const deniedResponse = await page.goto('/staff/members');
         expect(deniedResponse?.status()).toBe(403);

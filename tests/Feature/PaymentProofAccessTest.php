@@ -115,6 +115,10 @@ class PaymentProofAccessTest extends TestCase
         $this->assertStringContainsString('private', $cacheControl);
         $this->assertStringContainsString('no-store', $cacheControl);
         $disposition = (string) $ownerResponse->headers->get('Content-Disposition');
+        $this->assertStringContainsString(
+            sprintf('payment-proof-sub-%d-attempt-%d.pdf', $submission->id, $currentAttempt->attempt_number),
+            $disposition,
+        );
         $this->assertStringNotContainsString('Elena', $disposition);
         $this->assertStringNotContainsString('Santos', $disposition);
         $this->assertSame($currentBytes, $ownerResponse->streamedContent());
@@ -124,11 +128,19 @@ class PaymentProofAccessTest extends TestCase
                 ->get("/payment-proofs/{$currentAttempt->id}");
             $staffCurrent->assertOk();
             $staffCurrent->assertHeader('X-Content-Type-Options', 'nosniff');
+            $this->assertStringContainsString(
+                sprintf('payment-proof-sub-%d-attempt-%d.pdf', $submission->id, $currentAttempt->attempt_number),
+                (string) $staffCurrent->headers->get('Content-Disposition'),
+            );
             $this->assertSame($currentBytes, $staffCurrent->streamedContent());
 
             $staffSuperseded = $this->actingAs($authorizedStaff)
                 ->get("/payment-proofs/{$supersededAttempt->id}");
             $staffSuperseded->assertOk();
+            $this->assertStringContainsString(
+                sprintf('payment-proof-sub-%d-attempt-%d.pdf', $submission->id, $supersededAttempt->attempt_number),
+                (string) $staffSuperseded->headers->get('Content-Disposition'),
+            );
             $this->assertSame($supersededBytes, $staffSuperseded->streamedContent());
         }
     }

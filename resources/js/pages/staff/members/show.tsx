@@ -1,8 +1,9 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { ObligationList } from '@/components/obligation-list';
+import { MemberStandingBadge, StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,7 +17,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import AppLayout from '@/layouts/app-layout';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { formatCurrencyNbsp, formatDateOnly } from '@/lib/format';
+import { focusFirstError } from '@/lib/form-errors';
+import { sumMoneyStrings } from '@/lib/money';
+import { index as assessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
 import {
     edit as editStaffMember,
@@ -37,6 +43,7 @@ interface StaffMemberDetailPageProps {
     accountProvisioning: AccountProvisioningState | null;
     obligations: ObligationItem[];
     obligationManagement: MemberObligationManagementProps | null;
+    rosterReturnQuery?: Record<string, string>;
 }
 
 interface SyntheticSignInAccountFormData {
@@ -62,11 +69,16 @@ export default function StaffMemberDetailPage({
     accountProvisioning,
     obligations,
     obligationManagement,
+    rosterReturnQuery = {},
 }: StaffMemberDetailPageProps) {
     const { auth } = usePage().props;
     const canManageMembers = auth.account?.canManageMembers ?? false;
     const canSubmitPaymentsOnBehalf =
         auth.account?.canSubmitPaymentsOnBehalf ?? false;
+    const canManageFinanceAssessments =
+        auth.account?.canManageFinanceAssessments ?? false;
+
+    const accountFormRef = useRef<HTMLFormElement | null>(null);
 
     const accountForm = useForm<SyntheticSignInAccountFormData>({
         email: '',
@@ -74,10 +86,30 @@ export default function StaffMemberDetailPage({
         password_confirmation: '',
     });
 
+    const { bypassNextNavigation } = useUnsavedChangesGuard(
+        accountForm.isDirty,
+        'You have unsaved synthetic Sign-in account fields. Leave without saving?',
+    );
+
     function handleAccountSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        bypassNextNavigation();
         accountForm.post(storeMemberSignInAccount.url(member.id), {
-            onSuccess: () => accountForm.reset(),
+            onSuccess: () => {
+                accountForm.reset();
+                accountForm.setDefaults({
+                    email: '',
+                    password: '',
+                    password_confirmation: '',
+                });
+            },
+            onError: (errors) => {
+                focusFirstError(
+                    ['email', 'password', 'password_confirmation'],
+                    errors,
+                    accountFormRef.current,
+                );
+            },
         });
     }
 
@@ -88,19 +120,57 @@ export default function StaffMemberDetailPage({
     const hasAccountErrors = Object.keys(accountErrors).length > 0;
     const standingLabel = formatStandingLabel(member.standing);
 
+    const backToRosterUrl =
+        Object.keys(rosterReturnQuery).length > 0
+            ? staffRosterIndex.url({ query: rosterReturnQuery })
+            : staffRosterIndex.url();
+
+    const activeObligations = obligations.filter(
+        (item) => item.status === 'active',
+    );
+    const needsReviewCount = obligations.filter(
+        (item) => item.needsReview,
+    ).length;
+    const activeTotalAmount =
+        sumMoneyStrings(activeObligations.map((item) => item.amountOwed)) ??
+        '0.00';
+
+    const assessmentsShortcutUrl = assessmentsIndex.url({
+        query: {
+            search: member.pmaNumber ?? member.fullName,
+        },
+    });
+
     return (
-        <AppLayout title="Member Details">
-            <Head title={`${member.fullName} — Member Details`} />
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button asChild variant="outline" size="sm">
-                    <Link href={staffRosterIndex.url()}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
-                        Back to Member Roster
-                    </Link>
-                </Button>
-
+        <StaffWorkspaceLayout
+            title="Member Details"
+            description={
+                canManageMembers
+                    ? 'Member directory record, obligations summary, and preserved historical classification provenance.'
+                    : 'Read-only member directory record and obligation summary.'
+            }
+            width="standard"
+            breadcrumbs={[
+                { label: 'Member Roster', href: backToRosterUrl },
+                { label: 'Member Details' },
+            ]}
+            actions={
                 <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={backToRosterUrl}>
+                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            Back to Member Roster
+                        </Link>
+                    </Button>
+
+                    {canManageFinanceAssessments ? (
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={assessmentsShortcutUrl}>
+                                Assessments &amp; Balances
+                            </Link>
+                        </Button>
+                    ) : null}
+
                     {canSubmitPaymentsOnBehalf ? (
                         <Button asChild variant="outline" size="sm">
                             <Link
@@ -121,6 +191,44 @@ export default function StaffMemberDetailPage({
                         </Button>
                     ) : null}
                 </div>
+            }
+        >
+            <Head title={`${member.fullName} — Member Details`} />
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Card>
+                    <CardHeader className="pb-2">
+                        <CardDescription>Active obligations</CardDescription>
+                        <p className="text-xl font-semibold text-foreground tabular-nums">
+                            {activeObligations.length}
+                        </p>
+                    </CardHeader>
+                </Card>
+                <Card>
+                    <CardHeader className="pb-2">
+                        <CardDescription>Active amount owed</CardDescription>
+                        <p className="text-xl font-semibold text-foreground tabular-nums">
+                            {formatCurrencyNbsp(activeTotalAmount)}
+                        </p>
+                    </CardHeader>
+                </Card>
+                <Card>
+                    <CardHeader className="pb-2">
+                        <CardDescription>Review flags</CardDescription>
+                        <div className="flex items-center gap-2">
+                            <p className="text-xl font-semibold text-foreground tabular-nums">
+                                {needsReviewCount}
+                            </p>
+                            {needsReviewCount > 0 ? (
+                                <StatusBadge role="warning">
+                                    Needs Review
+                                </StatusBadge>
+                            ) : (
+                                <StatusBadge role="success">Clear</StatusBadge>
+                            )}
+                        </div>
+                    </CardHeader>
+                </Card>
             </div>
 
             <Card>
@@ -130,15 +238,7 @@ export default function StaffMemberDetailPage({
                             {member.fullName}
                         </CardTitle>
                         <div className="flex flex-wrap items-center gap-2">
-                            <Badge
-                                variant={
-                                    member.standing === 'active'
-                                        ? 'default'
-                                        : 'outline'
-                                }
-                            >
-                                {standingLabel}
-                            </Badge>
+                            <MemberStandingBadge standing={member.standing} />
                             <Badge variant="secondary">
                                 {member.membershipClassification}
                             </Badge>
@@ -149,22 +249,17 @@ export default function StaffMemberDetailPage({
                             ))}
                         </div>
                     </div>
-                    <CardDescription>
-                        {canManageMembers
-                            ? 'Member directory record with preserved historical classification provenance.'
-                            : 'Read-only member record. Staff editing is outside this workflow.'}
-                    </CardDescription>
                 </CardHeader>
 
                 <CardContent className="space-y-6">
                     <section aria-labelledby="staff-identity-heading">
-                        <h2
+                        <h3
                             id="staff-identity-heading"
                             className="mb-3 text-sm font-semibold text-foreground"
                         >
                             Society Identity and Classification
-                        </h2>
-                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        </h3>
+                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <DetailField
                                 label="First name"
                                 value={member.firstName}
@@ -179,11 +274,29 @@ export default function StaffMemberDetailPage({
                             />
                             <DetailField
                                 label="PMA number"
-                                value={member.pmaNumber}
+                                value={
+                                    member.pmaNumber ? (
+                                        <span
+                                            translate="no"
+                                            className="tabular-nums"
+                                        >
+                                            {member.pmaNumber}
+                                        </span>
+                                    ) : null
+                                }
                             />
                             <DetailField
                                 label="PRC number"
-                                value={member.prcNumber}
+                                value={
+                                    member.prcNumber ? (
+                                        <span
+                                            translate="no"
+                                            className="tabular-nums"
+                                        >
+                                            {member.prcNumber}
+                                        </span>
+                                    ) : null
+                                }
                             />
                             <DetailField
                                 label="Member standing"
@@ -213,12 +326,12 @@ export default function StaffMemberDetailPage({
                     <Separator />
 
                     <section aria-labelledby="staff-contact-heading">
-                        <h2
+                        <h3
                             id="staff-contact-heading"
                             className="mb-3 text-sm font-semibold text-foreground"
                         >
                             Contact and Practice Details
-                        </h2>
+                        </h3>
                         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <DetailField
                                 label="Contact email"
@@ -233,7 +346,11 @@ export default function StaffMemberDetailPage({
                             </div>
                             <DetailField
                                 label="Birth date"
-                                value={member.birthDate}
+                                value={
+                                    member.birthDate
+                                        ? formatDateOnly(member.birthDate)
+                                        : null
+                                }
                             />
                             <DetailField
                                 label="Field of practice"
@@ -241,10 +358,54 @@ export default function StaffMemberDetailPage({
                             />
                             <DetailField
                                 label="Licence expiry date"
-                                value={member.licenceExpiryDate}
+                                value={
+                                    member.licenceExpiryDate
+                                        ? formatDateOnly(
+                                              member.licenceExpiryDate,
+                                          )
+                                        : null
+                                }
                             />
                         </dl>
                     </section>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <CardTitle className="text-lg">
+                            Dues Assessments &amp; Historical Balances
+                        </CardTitle>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant="outline" className="tabular-nums">
+                                {obligations.length}{' '}
+                                {obligations.length === 1
+                                    ? 'record'
+                                    : 'records'}
+                            </Badge>
+                            {canManageFinanceAssessments ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={assessmentsShortcutUrl}>
+                                        Open in Assessments &amp; Balances
+                                    </Link>
+                                </Button>
+                            ) : null}
+                        </div>
+                    </div>
+                    <CardDescription>
+                        Authoritative obligation records, immutable original
+                        snapshots, classification-change review flags,
+                        provenance, and revision history.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ObligationList
+                        obligations={obligations}
+                        canManage={obligationManagement !== null}
+                        showMemberLink={false}
+                        emptyMessage="No Dues assessments or historical balances have been recorded for this member."
+                    />
                 </CardContent>
             </Card>
 
@@ -255,17 +416,17 @@ export default function StaffMemberDetailPage({
                             <CardTitle className="text-lg">
                                 Synthetic Sign-in Account Linking
                             </CardTitle>
-                            <Badge
-                                variant={
+                            <StatusBadge
+                                role={
                                     accountProvisioning.hasSignInAccount
-                                        ? 'secondary'
-                                        : 'outline'
+                                        ? 'information'
+                                        : 'neutral'
                                 }
                             >
                                 {accountProvisioning.hasSignInAccount
                                     ? 'Sign-in account linked'
                                     : 'No Sign-in account linked'}
-                            </Badge>
+                            </StatusBadge>
                         </div>
                         <CardDescription>
                             Non-production synthetic verification workflow only.
@@ -283,7 +444,7 @@ export default function StaffMemberDetailPage({
                                 returned to forms.
                             </p>
                         ) : !accountProvisioning.enabled ? (
-                            <Alert role="status">
+                            <Alert role="note">
                                 <AlertDescription>
                                     Synthetic Sign-in account linking is
                                     disabled by server configuration. Production
@@ -293,6 +454,7 @@ export default function StaffMemberDetailPage({
                             </Alert>
                         ) : (
                             <form
+                                ref={accountFormRef}
                                 onSubmit={handleAccountSubmit}
                                 noValidate
                                 className="space-y-4"
@@ -316,6 +478,7 @@ export default function StaffMemberDetailPage({
                                             name="email"
                                             type="email"
                                             autoComplete="off"
+                                            spellCheck={false}
                                             value={accountForm.data.email}
                                             onChange={(event) =>
                                                 accountForm.setData(
@@ -327,9 +490,18 @@ export default function StaffMemberDetailPage({
                                             aria-invalid={Boolean(
                                                 accountErrors.email,
                                             )}
+                                            aria-describedby={
+                                                accountErrors.email
+                                                    ? 'signin_email-error'
+                                                    : undefined
+                                            }
                                         />
                                         {accountErrors.email ? (
-                                            <p className="text-xs text-destructive">
+                                            <p
+                                                id="signin_email-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
                                                 {accountErrors.email}
                                             </p>
                                         ) : null}
@@ -355,9 +527,18 @@ export default function StaffMemberDetailPage({
                                             aria-invalid={Boolean(
                                                 accountErrors.password,
                                             )}
+                                            aria-describedby={
+                                                accountErrors.password
+                                                    ? 'signin_password-error'
+                                                    : undefined
+                                            }
                                         />
                                         {accountErrors.password ? (
-                                            <p className="text-xs text-destructive">
+                                            <p
+                                                id="signin_password-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
                                                 {accountErrors.password}
                                             </p>
                                         ) : null}
@@ -383,7 +564,26 @@ export default function StaffMemberDetailPage({
                                                 )
                                             }
                                             required
+                                            aria-invalid={Boolean(
+                                                accountErrors.password_confirmation,
+                                            )}
+                                            aria-describedby={
+                                                accountErrors.password_confirmation
+                                                    ? 'signin_password_confirmation-error'
+                                                    : undefined
+                                            }
                                         />
+                                        {accountErrors.password_confirmation ? (
+                                            <p
+                                                id="signin_password_confirmation-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {
+                                                    accountErrors.password_confirmation
+                                                }
+                                            </p>
+                                        ) : null}
                                     </div>
                                 </div>
 
@@ -405,33 +605,6 @@ export default function StaffMemberDetailPage({
                     </CardContent>
                 </Card>
             ) : null}
-
-            <Card>
-                <CardHeader className="space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle className="text-lg">
-                            Dues Assessments & Historical Balances
-                        </CardTitle>
-                        <Badge variant="outline">
-                            {obligations.length}{' '}
-                            {obligations.length === 1 ? 'record' : 'records'}
-                        </Badge>
-                    </div>
-                    <CardDescription>
-                        Authoritative Amount owed obligations, immutable
-                        original snapshots, Q17 review flags, provenance, and
-                        revision history.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <ObligationList
-                        obligations={obligations}
-                        canManage={obligationManagement !== null}
-                        showMemberLink={false}
-                        emptyMessage="No Dues assessments or historical balances have been recorded for this member."
-                    />
-                </CardContent>
-            </Card>
-        </AppLayout>
+        </StaffWorkspaceLayout>
     );
 }

@@ -65,20 +65,46 @@ test.describe('Member obligations and private payment proof submission smoke', (
         await expect(page).toHaveURL(/\/staff\/members$/);
 
         await page.goto('/staff/finance/assessments');
-        await page.getByLabel('Assignment scope').selectOption('cohort');
         await page
             .getByRole('button', { name: 'Assign dues assessment' })
+            .click();
+        const assignDialog = page.getByRole('dialog', {
+            name: 'Assign Dues Assessment',
+        });
+        await assignDialog
+            .getByLabel('Assignment scope')
+            .selectOption('cohort');
+        await assignDialog
+            .getByRole('button', { name: 'Preview impact' })
+            .click();
+        await assignDialog
+            .getByRole('button', {
+                name: 'Confirm and assign 1 dues assessment',
+            })
             .click();
         await expect(page.getByRole('status')).toContainText(
             'Assigned 1 dues assessment.',
         );
 
-        await page.getByLabel('Historical amount owed (PHP)').fill('1250.35');
         await page
+            .getByRole('button', { name: 'Encode historical balance' })
+            .click();
+        const balanceDialog = page.getByRole('dialog', {
+            name: 'Encode Historical Balance',
+        });
+        await balanceDialog
+            .getByLabel('Historical amount owed (PHP)')
+            .fill('1250.35');
+        await balanceDialog
             .getByLabel('Covered period label')
             .fill('Pre-2024 Paper Ledger');
-        await page.getByLabel('Provenance source').selectOption('paper_record');
-        await page
+        await balanceDialog
+            .getByLabel('Provenance source')
+            .selectOption('paper_record');
+        await balanceDialog
+            .getByLabel('Original assignment date/time (Asia/Manila)')
+            .fill('2023-06-15T09:30');
+        await balanceDialog
             .getByRole('button', { name: 'Record historical balance' })
             .click();
         await expect(page.getByRole('status')).toContainText(
@@ -96,6 +122,13 @@ test.describe('Member obligations and private payment proof submission smoke', (
         await page.getByLabel('Password').fill('AcmsSynthetic!2026');
         await page.getByRole('button', { name: 'Sign in' }).click();
         await expect(page).toHaveURL(/\/profile$/);
+
+        const mobileMenuButton = page.getByRole('button', {
+            name: 'Open navigation menu',
+        });
+        if (await mobileMenuButton.isVisible()) {
+            await mobileMenuButton.click();
+        }
 
         const nav = page.getByRole('navigation', {
             name: 'Primary navigation',

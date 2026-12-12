@@ -46,9 +46,22 @@ test.describe('Staff dues assessments and historical balances smoke', () => {
             }),
         ).toBeVisible();
 
-        await page.getByLabel('Assignment scope').selectOption('cohort');
         await page
             .getByRole('button', { name: 'Assign dues assessment' })
+            .click();
+        const assignDialog = page.getByRole('dialog', {
+            name: 'Assign Dues Assessment',
+        });
+        await assignDialog
+            .getByLabel('Assignment scope')
+            .selectOption('cohort');
+        await assignDialog
+            .getByRole('button', { name: 'Preview impact' })
+            .click();
+        await assignDialog
+            .getByRole('button', {
+                name: 'Confirm and assign 1 dues assessment',
+            })
             .click();
 
         await expect(page.getByRole('status')).toContainText(
@@ -62,15 +75,28 @@ test.describe('Staff dues assessments and historical balances smoke', () => {
         await expect(duesCard).toContainText('PHP 2,900.00');
         await expect(duesCard).toContainText('Original snapshot: PHP 2,900.00');
 
-        await page.getByLabel('Historical amount owed (PHP)').fill('1250.35');
         await page
+            .getByRole('button', { name: 'Encode historical balance' })
+            .click();
+        const balanceDialog = page.getByRole('dialog', {
+            name: 'Encode Historical Balance',
+        });
+        await balanceDialog
+            .getByLabel('Historical amount owed (PHP)')
+            .fill('1250.35');
+        await balanceDialog
             .getByLabel('Covered period label')
             .fill('Pre-2024 Paper Ledger');
-        await page.getByLabel('Provenance source').selectOption('paper_record');
-        await page
+        await balanceDialog
+            .getByLabel('Provenance source')
+            .selectOption('paper_record');
+        await balanceDialog
+            .getByLabel('Original assignment date/time (Asia/Manila)')
+            .fill('2023-06-15T09:30');
+        await balanceDialog
             .getByLabel('Provenance reference notes (optional)')
             .fill('Treasurer ledger p. 14.');
-        await page
+        await balanceDialog
             .getByRole('button', { name: 'Record historical balance' })
             .click();
 
@@ -86,22 +112,27 @@ test.describe('Staff dues assessments and historical balances smoke', () => {
         await expect(balanceCard).toContainText('Pre-2024 Paper Ledger');
 
         await duesCard.getByRole('button', { name: 'Revise unpaid' }).click();
-        await duesCard.getByLabel('PMA Dues amount (PHP)').fill('1500.10');
-        await duesCard
+        const reviseDialog = page.getByRole('dialog', {
+            name: 'Revise Unpaid Obligation',
+        });
+        await reviseDialog.getByLabel('PMA Dues amount (PHP)').fill('1500.10');
+        await reviseDialog
             .locator('label', { hasText: 'Exempt (0.00)' })
             .nth(1)
             .locator('input[type="checkbox"]')
             .check();
-        await duesCard
+        await reviseDialog
             .getByLabel('Mutual Aid Dues amount (PHP)')
             .fill('500.20');
-        await duesCard
+        await reviseDialog
             .getByLabel('Revision reason')
             .fill('Applied approved ACMS dues exemption.');
-        await duesCard
+        await reviseDialog
             .getByLabel('External approval reference (optional)')
             .fill('BOARD-2026-15');
-        await duesCard.getByRole('button', { name: 'Save revision' }).click();
+        await reviseDialog
+            .getByRole('button', { name: 'Save revision' })
+            .click();
 
         await expect(page.getByRole('status')).toContainText(
             'Obligation has been revised.',
@@ -115,10 +146,13 @@ test.describe('Staff dues assessments and historical balances smoke', () => {
         );
 
         await balanceCard.getByRole('button', { name: 'Void unpaid' }).click();
-        await balanceCard
+        const voidDialog = page.getByRole('alertdialog', {
+            name: 'Void Unpaid Obligation',
+        });
+        await voidDialog
             .getByLabel('Void reason')
             .fill('Superseded by audited balance.');
-        await balanceCard
+        await voidDialog
             .getByRole('button', { name: 'Confirm void obligation' })
             .click();
 

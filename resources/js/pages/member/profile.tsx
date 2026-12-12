@@ -1,5 +1,6 @@
-import { Form, Head } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
+import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +15,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import AppLayout from '@/layouts/app-layout';
+import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import MemberPortalLayout from '@/layouts/member-portal-layout';
+import { focusFirstError } from '@/lib/form-errors';
 import { update } from '@/routes/member/profile';
 import type { MemberProfile } from '@/types/member';
 
@@ -31,15 +35,71 @@ interface MemberProfilePageProps {
     member: MemberProfile;
 }
 
+const PROFILE_FIELD_ORDER = [
+    'contact_email',
+    'phone',
+    'mailing_address',
+    'birth_date',
+    'field_of_practice',
+    'licence_expiry_date',
+] as const;
+
+function combineDescribedBy(
+    ...ids: Array<string | false | null | undefined>
+): string | undefined {
+    const joined = ids.filter(Boolean).join(' ');
+
+    return joined.length > 0 ? joined : undefined;
+}
+
 export default function MemberProfilePage({ member }: MemberProfilePageProps) {
+    const { auth } = usePage().props;
+    const formRef = useRef<HTMLFormElement | null>(null);
+    const signInEmail = auth.account?.email ?? null;
+
+    const form = useForm<MemberProfileFormFields>({
+        contact_email: member.contactEmail ?? '',
+        phone: member.phone ?? '',
+        mailing_address: member.mailingAddress ?? '',
+        birth_date: member.birthDate ?? '',
+        field_of_practice: member.fieldOfPractice ?? '',
+        licence_expiry_date: member.licenceExpiryDate ?? '',
+    });
+
+    const { bypassNextNavigation } = useUnsavedChangesGuard(
+        form.isDirty && !form.processing,
+        'You have unsaved profile changes. Leave without saving?',
+    );
+
+    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        bypassNextNavigation();
+        form.patch(update.url(), {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.setDefaults();
+            },
+            onError: (errors) => {
+                focusFirstError(PROFILE_FIELD_ORDER, errors, formRef.current);
+            },
+        });
+    }
+
+    const errors = form.errors as Record<string, string | undefined>;
+    const hasErrors = Object.keys(errors).length > 0;
+
     return (
-        <AppLayout title="My Profile">
+        <MemberPortalLayout
+            title="My Profile"
+            description="Review your read-only society identity and keep your contact and practice details up to date."
+            width="standard"
+        >
             <Head title="My Profile" />
 
             <Card>
-                <CardHeader className="space-y-2">
+                <CardHeader className="space-y-1.5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle className="text-lg">
+                        <CardTitle as="h2" className="text-base sm:text-lg">
                             {member.fullName}
                         </CardTitle>
                         <div className="flex flex-wrap items-center gap-2">
@@ -54,20 +114,21 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                         </div>
                     </div>
                     <CardDescription>
-                        Name, PMA number, PRC number, and membership
-                        classification are read-only society records.
+                        Name, PMA number, PRC number, membership classification,
+                        and linked Sign-in account are maintained by chapter
+                        staff.
                     </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-6">
+                <CardContent className="space-y-4">
                     <section aria-labelledby="identity-heading">
-                        <h2
+                        <h3
                             id="identity-heading"
-                            className="mb-3 text-sm font-semibold text-foreground"
+                            className="mb-2 text-sm font-semibold text-foreground"
                         >
                             Society Identity (Read-only)
-                        </h2>
-                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        </h3>
+                        <dl className="grid grid-cols-1 gap-x-5 gap-y-2.5 rounded-lg border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
                             <DetailField
                                 label="First name"
                                 value={member.firstName}
@@ -81,274 +142,291 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                 value={member.lastName}
                             />
                             <DetailField
+                                label="Membership classification"
+                                value={member.membershipClassification}
+                            />
+                            <DetailField
                                 label="PMA number"
                                 value={member.pmaNumber}
+                                valueClassName="tabular-nums"
                             />
                             <DetailField
                                 label="PRC number"
                                 value={member.prcNumber}
+                                valueClassName="tabular-nums"
                             />
-                            <DetailField
-                                label="Membership classification"
-                                value={member.membershipClassification}
-                            />
+                            {signInEmail ? (
+                                <DetailField
+                                    label="Sign-in account"
+                                    value={signInEmail}
+                                    className="sm:col-span-2"
+                                />
+                            ) : null}
                         </dl>
                     </section>
 
                     <Separator />
 
                     <section aria-labelledby="contact-heading">
-                        <div className="mb-4 space-y-1">
-                            <h2
+                        <div className="mb-2.5 space-y-0.5">
+                            <h3
                                 id="contact-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
                                 Contact and Practice Details
-                            </h2>
+                            </h3>
                             <p className="text-xs text-muted-foreground">
                                 Update your contact and practice details below.
-                                Changing your contact email does not change your
-                                sign-in email.
                             </p>
                         </div>
 
-                        <Form<MemberProfileFormFields>
-                            {...update.form()}
+                        <form
+                            ref={formRef}
+                            onSubmit={handleSubmit}
                             noValidate
-                            className="space-y-4"
+                            className="space-y-3"
                         >
-                            {({ errors, hasErrors, processing }) => (
-                                <>
-                                    {hasErrors ? (
-                                        <Alert
-                                            variant="destructive"
-                                            role="alert"
+                            {hasErrors ? (
+                                <Alert variant="destructive" role="alert">
+                                    <AlertDescription>
+                                        Please review and correct the
+                                        highlighted profile fields.
+                                    </AlertDescription>
+                                </Alert>
+                            ) : null}
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="contact_email">
+                                        Contact email
+                                    </Label>
+                                    <Input
+                                        id="contact_email"
+                                        name="contact_email"
+                                        type="email"
+                                        autoComplete="email"
+                                        value={form.data.contact_email}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'contact_email',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            errors.contact_email,
+                                        )}
+                                        aria-describedby={combineDescribedBy(
+                                            'contact_email-hint',
+                                            errors.contact_email &&
+                                                'contact_email-error',
+                                        )}
+                                    />
+                                    <p
+                                        id="contact_email-hint"
+                                        className="text-xs text-muted-foreground"
+                                    >
+                                        Independent of your Sign-in account
+                                        email.
+                                    </p>
+                                    {errors.contact_email ? (
+                                        <p
+                                            id="contact_email-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
                                         >
-                                            <AlertDescription>
-                                                Please review and correct the
-                                                highlighted profile fields.
-                                            </AlertDescription>
-                                        </Alert>
+                                            {errors.contact_email}
+                                        </p>
                                     ) : null}
+                                </div>
 
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="contact_email">
-                                                Contact email
-                                            </Label>
-                                            <Input
-                                                id="contact_email"
-                                                name="contact_email"
-                                                type="email"
-                                                autoComplete="email"
-                                                defaultValue={
-                                                    member.contactEmail ?? ''
-                                                }
-                                                aria-invalid={Boolean(
-                                                    errors.contact_email,
-                                                )}
-                                                aria-describedby={
-                                                    errors.contact_email
-                                                        ? 'contact_email-error'
-                                                        : 'contact_email-hint'
-                                                }
-                                            />
-                                            <p
-                                                id="contact_email-hint"
-                                                className="text-xs text-muted-foreground"
-                                            >
-                                                Independent of your sign-in
-                                                account email.
-                                            </p>
-                                            {errors.contact_email ? (
-                                                <p
-                                                    id="contact_email-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {errors.contact_email}
-                                                </p>
-                                            ) : null}
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label htmlFor="phone">Phone</Label>
-                                            <Input
-                                                id="phone"
-                                                name="phone"
-                                                type="tel"
-                                                autoComplete="tel"
-                                                defaultValue={
-                                                    member.phone ?? ''
-                                                }
-                                                aria-invalid={Boolean(
-                                                    errors.phone,
-                                                )}
-                                                aria-describedby={
-                                                    errors.phone
-                                                        ? 'phone-error'
-                                                        : undefined
-                                                }
-                                            />
-                                            {errors.phone ? (
-                                                <p
-                                                    id="phone-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {errors.phone}
-                                                </p>
-                                            ) : null}
-                                        </div>
-
-                                        <div className="space-y-2 sm:col-span-2">
-                                            <Label htmlFor="mailing_address">
-                                                Mailing address
-                                            </Label>
-                                            <textarea
-                                                id="mailing_address"
-                                                name="mailing_address"
-                                                rows={3}
-                                                defaultValue={
-                                                    member.mailingAddress ?? ''
-                                                }
-                                                aria-invalid={Boolean(
-                                                    errors.mailing_address,
-                                                )}
-                                                aria-describedby={
-                                                    errors.mailing_address
-                                                        ? 'mailing_address-error'
-                                                        : undefined
-                                                }
-                                                className="flex min-h-20 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
-                                            />
-                                            {errors.mailing_address ? (
-                                                <p
-                                                    id="mailing_address-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {errors.mailing_address}
-                                                </p>
-                                            ) : null}
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label htmlFor="birth_date">
-                                                Birth date
-                                            </Label>
-                                            <Input
-                                                id="birth_date"
-                                                name="birth_date"
-                                                type="date"
-                                                defaultValue={
-                                                    member.birthDate ?? ''
-                                                }
-                                                aria-invalid={Boolean(
-                                                    errors.birth_date,
-                                                )}
-                                                aria-describedby={
-                                                    errors.birth_date
-                                                        ? 'birth_date-error'
-                                                        : undefined
-                                                }
-                                            />
-                                            {errors.birth_date ? (
-                                                <p
-                                                    id="birth_date-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {errors.birth_date}
-                                                </p>
-                                            ) : null}
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label htmlFor="field_of_practice">
-                                                Field of practice
-                                            </Label>
-                                            <Input
-                                                id="field_of_practice"
-                                                name="field_of_practice"
-                                                type="text"
-                                                defaultValue={
-                                                    member.fieldOfPractice ?? ''
-                                                }
-                                                aria-invalid={Boolean(
-                                                    errors.field_of_practice,
-                                                )}
-                                                aria-describedby={
-                                                    errors.field_of_practice
-                                                        ? 'field_of_practice-error'
-                                                        : undefined
-                                                }
-                                            />
-                                            {errors.field_of_practice ? (
-                                                <p
-                                                    id="field_of_practice-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {errors.field_of_practice}
-                                                </p>
-                                            ) : null}
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label htmlFor="licence_expiry_date">
-                                                Licence expiry date
-                                            </Label>
-                                            <Input
-                                                id="licence_expiry_date"
-                                                name="licence_expiry_date"
-                                                type="date"
-                                                defaultValue={
-                                                    member.licenceExpiryDate ??
-                                                    ''
-                                                }
-                                                aria-invalid={Boolean(
-                                                    errors.licence_expiry_date,
-                                                )}
-                                                aria-describedby={
-                                                    errors.licence_expiry_date
-                                                        ? 'licence_expiry_date-error'
-                                                        : undefined
-                                                }
-                                            />
-                                            {errors.licence_expiry_date ? (
-                                                <p
-                                                    id="licence_expiry_date-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {errors.licence_expiry_date}
-                                                </p>
-                                            ) : null}
-                                        </div>
-                                    </div>
-
-                                    <div className="pt-2">
-                                        <Button
-                                            type="submit"
-                                            className="w-full sm:w-auto"
-                                            disabled={processing}
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="phone">Phone</Label>
+                                    <Input
+                                        id="phone"
+                                        name="phone"
+                                        type="tel"
+                                        autoComplete="tel"
+                                        value={form.data.phone}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'phone',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(errors.phone)}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.phone && 'phone-error',
+                                        )}
+                                    />
+                                    {errors.phone ? (
+                                        <p
+                                            id="phone-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
                                         >
-                                            {processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
-                                            Save changes
-                                        </Button>
-                                    </div>
-                                </>
-                            )}
-                        </Form>
+                                            {errors.phone}
+                                        </p>
+                                    ) : null}
+                                </div>
+
+                                <div className="space-y-1.5 sm:col-span-2">
+                                    <Label htmlFor="mailing_address">
+                                        Mailing address
+                                    </Label>
+                                    <Textarea
+                                        id="mailing_address"
+                                        name="mailing_address"
+                                        autoComplete="street-address"
+                                        rows={2}
+                                        value={form.data.mailing_address}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'mailing_address',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            errors.mailing_address,
+                                        )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.mailing_address &&
+                                                'mailing_address-error',
+                                        )}
+                                    />
+                                    {errors.mailing_address ? (
+                                        <p
+                                            id="mailing_address-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
+                                            {errors.mailing_address}
+                                        </p>
+                                    ) : null}
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="birth_date">
+                                        Birth date
+                                    </Label>
+                                    <Input
+                                        id="birth_date"
+                                        name="birth_date"
+                                        type="date"
+                                        autoComplete="bday"
+                                        value={form.data.birth_date}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'birth_date',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            errors.birth_date,
+                                        )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.birth_date &&
+                                                'birth_date-error',
+                                        )}
+                                    />
+                                    {errors.birth_date ? (
+                                        <p
+                                            id="birth_date-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
+                                            {errors.birth_date}
+                                        </p>
+                                    ) : null}
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="field_of_practice">
+                                        Field of practice
+                                    </Label>
+                                    <Input
+                                        id="field_of_practice"
+                                        name="field_of_practice"
+                                        type="text"
+                                        value={form.data.field_of_practice}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'field_of_practice',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            errors.field_of_practice,
+                                        )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.field_of_practice &&
+                                                'field_of_practice-error',
+                                        )}
+                                    />
+                                    {errors.field_of_practice ? (
+                                        <p
+                                            id="field_of_practice-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
+                                            {errors.field_of_practice}
+                                        </p>
+                                    ) : null}
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="licence_expiry_date">
+                                        Licence expiry date
+                                    </Label>
+                                    <Input
+                                        id="licence_expiry_date"
+                                        name="licence_expiry_date"
+                                        type="date"
+                                        value={form.data.licence_expiry_date}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'licence_expiry_date',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            errors.licence_expiry_date,
+                                        )}
+                                        aria-describedby={combineDescribedBy(
+                                            errors.licence_expiry_date &&
+                                                'licence_expiry_date-error',
+                                        )}
+                                    />
+                                    {errors.licence_expiry_date ? (
+                                        <p
+                                            id="licence_expiry_date-error"
+                                            aria-live="polite"
+                                            className="text-xs text-destructive"
+                                        >
+                                            {errors.licence_expiry_date}
+                                        </p>
+                                    ) : null}
+                                </div>
+                            </div>
+
+                            <div className="pt-1">
+                                <Button
+                                    type="submit"
+                                    className="w-full sm:w-auto"
+                                    disabled={form.processing}
+                                >
+                                    {form.processing ? (
+                                        <Loader2
+                                            className="mr-1.5 size-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                    Save changes
+                                </Button>
+                            </div>
+                        </form>
                     </section>
                 </CardContent>
             </Card>
-        </AppLayout>
+        </MemberPortalLayout>
     );
 }

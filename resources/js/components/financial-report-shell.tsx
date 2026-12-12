@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { Printer } from 'lucide-react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import FinancialReportsNav from '@/components/financial-reports-nav';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -19,9 +19,11 @@ interface FinancialReportShellProps {
     reportTitle: string;
     dateBasisLabel: string;
     scopeNotice: string;
+    headerNotice?: ReactNode;
     period: ReportPeriodMetadata;
     reconciliation: UndatedRecordsReconciliation;
     buildReportUrl: (month: string) => string;
+    buildCommittedMonthUrl?: (month: string) => string;
     printFooterTotals: string;
     printFooterNotice?: string;
     extraFilters?: ReactNode;
@@ -33,9 +35,11 @@ export default function FinancialReportShell({
     reportTitle,
     dateBasisLabel,
     scopeNotice,
+    headerNotice,
     period,
     reconciliation,
     buildReportUrl,
+    buildCommittedMonthUrl,
     printFooterTotals,
     printFooterNotice,
     extraFilters,
@@ -45,19 +49,31 @@ export default function FinancialReportShell({
     const errors = page.props.errors as Record<string, string> | undefined;
     const [monthInput, setMonthInput] = useState(period.month);
     const [lastPeriodMonth, setLastPeriodMonth] = useState(period.month);
+    const [clientMonthError, setClientMonthError] = useState<string | null>(
+        null,
+    );
 
     if (period.month !== lastPeriodMonth) {
         setLastPeriodMonth(period.month);
         setMonthInput(period.month);
+        setClientMonthError(null);
     }
+
+    const monthLinkBuilder = buildCommittedMonthUrl ?? buildReportUrl;
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const trimmed = monthInput.trim();
 
         if (trimmed === '') {
+            setClientMonthError(
+                'Select a reporting month before running the report.',
+            );
+
             return;
         }
+
+        setClientMonthError(null);
 
         router.get(
             buildReportUrl(trimmed),
@@ -72,14 +88,18 @@ export default function FinancialReportShell({
         window.print();
     };
 
+    const monthError = clientMonthError ?? errors?.month ?? null;
+    const combinedErrors = [monthError, errors?.status].filter(Boolean);
+
     return (
-        <div className="space-y-6 print:space-y-4">
+        <div data-acms-report-print="" className="space-y-6 print:space-y-3">
             <FinancialReportsNav selectedMonth={period.month} />
 
             <Card className="print:hidden">
                 <CardContent className="pt-6">
                     <form
                         onSubmit={handleSubmit}
+                        noValidate
                         className="flex flex-wrap items-end justify-between gap-4"
                     >
                         <div className="flex flex-wrap items-end gap-3">
@@ -92,22 +112,31 @@ export default function FinancialReportShell({
                                     name="month"
                                     type="month"
                                     value={monthInput}
-                                    onChange={(event) =>
-                                        setMonthInput(event.target.value)
+                                    onChange={(event) => {
+                                        setMonthInput(event.target.value);
+                                        if (clientMonthError !== null) {
+                                            setClientMonthError(null);
+                                        }
+                                    }}
+                                    aria-invalid={Boolean(monthError)}
+                                    aria-describedby={
+                                        monthError
+                                            ? 'report-month-error'
+                                            : undefined
                                     }
-                                    aria-invalid={Boolean(errors?.month)}
                                     className="w-48"
                                 />
                             </div>
 
                             {extraFilters}
 
-                            <Button type="submit">Run report</Button>
-
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button type="submit" size="sm">
+                                    Run report
+                                </Button>
                                 <Button asChild variant="outline" size="sm">
                                     <Link
-                                        href={buildReportUrl(
+                                        href={monthLinkBuilder(
                                             period.previousMonth,
                                         )}
                                     >
@@ -116,7 +145,9 @@ export default function FinancialReportShell({
                                 </Button>
                                 <Button asChild variant="outline" size="sm">
                                     <Link
-                                        href={buildReportUrl(period.nextMonth)}
+                                        href={monthLinkBuilder(
+                                            period.nextMonth,
+                                        )}
                                     >
                                         Next month
                                     </Link>
@@ -127,22 +158,23 @@ export default function FinancialReportShell({
                         <Button
                             type="button"
                             variant="outline"
+                            size="sm"
                             onClick={handlePrint}
                         >
+                            <Printer className="size-4" aria-hidden="true" />
                             Print report
                         </Button>
                     </form>
 
-                    {errors?.month || errors?.status ? (
+                    {combinedErrors.length > 0 ? (
                         <Alert
                             variant="destructive"
+                            role="alert"
                             aria-live="polite"
                             className="mt-4"
                         >
-                            <AlertDescription>
-                                {[errors.month, errors.status]
-                                    .filter(Boolean)
-                                    .join(' ')}
+                            <AlertDescription id="report-month-error">
+                                {combinedErrors.join(' ')}
                             </AlertDescription>
                         </Alert>
                     ) : null}
@@ -157,13 +189,15 @@ export default function FinancialReportShell({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="outline">{reportCode}</Badge>
+                            <Badge variant="outline" translate="no">
+                                {reportCode}
+                            </Badge>
                             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase print:text-black">
                                 Angeles City Medical Society · Operational
                                 Financial Report
                             </span>
                         </div>
-                        <h2 className="text-xl font-semibold tracking-tight">
+                        <h2 className="text-xl font-semibold tracking-tight text-foreground print:text-black">
                             {reportTitle} — {period.label}
                         </h2>
                     </div>
@@ -171,9 +205,12 @@ export default function FinancialReportShell({
                     <div className="text-left text-xs text-muted-foreground sm:text-right print:text-right print:text-black">
                         <div>
                             Period: <strong>{period.label}</strong> (
-                            {period.month})
+                            <span translate="no" className="tabular-nums">
+                                {period.month}
+                            </span>
+                            )
                         </div>
-                        <div>
+                        <div className="tabular-nums">
                             Generated:{' '}
                             <strong>{period.generatedAtManila}</strong>
                         </div>
@@ -185,7 +222,7 @@ export default function FinancialReportShell({
                         <dt className="font-medium text-muted-foreground print:text-black">
                             Authoritative Date Basis
                         </dt>
-                        <dd className="mt-0.5 text-foreground">
+                        <dd className="mt-0.5 text-foreground print:text-black">
                             {dateBasisLabel}
                         </dd>
                     </div>
@@ -193,7 +230,7 @@ export default function FinancialReportShell({
                         <dt className="font-medium text-muted-foreground print:text-black">
                             Asia/Manila Month Window
                         </dt>
-                        <dd className="mt-0.5 font-mono text-foreground">
+                        <dd className="mt-0.5 text-foreground tabular-nums print:text-black">
                             {period.startsAtManila} to{' '}
                             {period.endsAtExclusiveManila} (exclusive)
                         </dd>
@@ -203,6 +240,12 @@ export default function FinancialReportShell({
                 <p className="mt-3 text-sm text-muted-foreground print:text-black">
                     {scopeNotice}
                 </p>
+
+                {headerNotice ? (
+                    <div className="mt-3 border-t pt-3 print:border-black/30">
+                        {headerNotice}
+                    </div>
+                ) : null}
             </section>
 
             <UndatedReconciliationCallout reconciliation={reconciliation} />
@@ -218,11 +261,11 @@ export default function FinancialReportShell({
                         {reportCode} · {reportTitle} · {period.label} (
                         {period.timezone})
                     </span>
-                    <span className="font-medium text-foreground print:text-black">
+                    <span className="font-medium text-foreground tabular-nums print:text-black">
                         {printFooterTotals}
                     </span>
                 </div>
-                <div className="mt-1">
+                <div className="mt-1 tabular-nums">
                     Generated {period.generatedAtManila} (UTC:{' '}
                     {period.generatedAtUtc})
                 </div>

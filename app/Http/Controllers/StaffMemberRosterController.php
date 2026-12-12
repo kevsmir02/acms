@@ -60,6 +60,8 @@ class StaffMemberRosterController
                 'pma_number',
                 'membership_classification_id',
                 'membership_classification',
+                'standing',
+                'designations',
             ]);
 
         if ($search !== '') {
@@ -89,13 +91,26 @@ class StaffMemberRosterController
             );
         }
 
-        $members = $query
+        $paginator = $query
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->orderBy('middle_name')
             ->orderBy('id')
-            ->get()
+            ->paginate(25)
+            ->withQueryString();
+
+        $members = $paginator->getCollection()
             ->map(static fn (Member $member): array => MemberPresenter::rosterRow($member))
+            ->values()
+            ->all();
+
+        $links = $paginator->linkCollection()
+            ->map(static fn (array $link): array => [
+                'url' => is_string($link['url'] ?? null) ? $link['url'] : null,
+                'label' => is_string($link['label'] ?? null) ? $link['label'] : '',
+                'active' => (bool) ($link['active'] ?? false),
+            ])
+            ->values()
             ->all();
 
         $classificationOptions = MembershipClassification::filterOptions()
@@ -104,6 +119,17 @@ class StaffMemberRosterController
 
         return Inertia::render('staff/members/index', [
             'members' => $members,
+            'pagination' => [
+                'currentPage' => $paginator->currentPage(),
+                'lastPage' => $paginator->lastPage(),
+                'perPage' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prevPageUrl' => $paginator->previousPageUrl(),
+                'nextPageUrl' => $paginator->nextPageUrl(),
+                'links' => $links,
+            ],
             'filters' => [
                 'search' => $search,
                 'classification' => $selectedClassificationId !== null ? (string) $selectedClassificationId : null,
@@ -200,12 +226,53 @@ class StaffMemberRosterController
             ]
             : null;
 
+        $rosterReturnQuery = $this->resolveRosterReturnQuery($request);
+
         return Inertia::render('staff/members/show', [
             'member' => MemberPresenter::staffDetail($record),
             'accountProvisioning' => $accountProvisioning,
             'obligations' => $obligations,
             'obligationManagement' => $obligationManagement,
+            'rosterReturnQuery' => $rosterReturnQuery,
         ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function resolveRosterReturnQuery(Request $request): array
+    {
+        $query = [];
+
+        $rawSearch = $request->query('search');
+
+        if (is_string($rawSearch) && trim($rawSearch) !== '') {
+            $query['search'] = mb_substr(trim($rawSearch), 0, 128);
+        }
+
+        $rawClassification = $request->query('classification');
+        $classificationId = is_string($rawClassification)
+            ? filter_var($rawClassification, FILTER_VALIDATE_INT)
+            : false;
+
+        if ($classificationId !== false && $classificationId > 0) {
+            $query['classification'] = (string) $classificationId;
+        }
+
+        $rawDesignation = $request->query('designation');
+
+        if (is_string($rawDesignation) && trim($rawDesignation) !== '') {
+            $query['designation'] = mb_substr(trim($rawDesignation), 0, 128);
+        }
+
+        $rawPage = $request->query('page');
+        $page = is_string($rawPage) ? filter_var($rawPage, FILTER_VALIDATE_INT) : false;
+
+        if ($page !== false && $page > 1) {
+            $query['page'] = (string) $page;
+        }
+
+        return $query;
     }
 
     private function escapeLikePattern(string $value): string

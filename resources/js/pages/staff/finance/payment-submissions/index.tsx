@@ -1,7 +1,16 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
-import { type FormEvent, useRef, useState } from 'react';
+import { AlertTriangle, Loader2, UserSearch } from 'lucide-react';
+import { type FormEvent, useMemo, useRef, useState } from 'react';
+import {
+    MemberCombobox,
+    type MemberComboboxOption,
+} from '@/components/member-combobox';
 import { ReplacementProofForm } from '@/components/replacement-proof-form';
+import {
+    ObligationDisplayStatusBadge,
+    PaymentSubmissionStatusBadge,
+    ReviewAttemptDecisionBadge,
+} from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,33 +21,33 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { FileUploadField } from '@/components/ui/file-upload-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
-import AppLayout from '@/layouts/app-layout';
-import { formatMaxFileSize, formatUtcTimestamp } from '@/lib/format';
-import { formatPhpCurrency, sumMoneyStrings } from '@/lib/money';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { focusFirstError } from '@/lib/form-errors';
+import {
+    formatCurrencyNbsp,
+    formatDateOnly,
+    formatManilaDateTime,
+    formatObligationPeriod,
+    formatUtcTimestamp,
+} from '@/lib/format';
+import { sumMoneyStrings } from '@/lib/money';
 import { store as storeStaffPaymentSubmission } from '@/routes/staff/finance/members/payment-submissions';
 import {
     index as staffPaymentSubmissionsIndex,
     replace as replaceStaffPaymentSubmission,
 } from '@/routes/staff/finance/payment-submissions';
 import type {
-    MemberObligationDisplayStatusValue,
     MemberObligationItem,
     MemberObligationsPageData,
 } from '@/types/finance';
 
-interface StaffPaymentEntryMemberOption {
-    id: string;
-    fullName: string;
-    pmaNumber: string | null;
-    membershipClassification: string;
-}
-
 interface StaffPaymentSubmissionsPageProps {
-    memberOptions: StaffPaymentEntryMemberOption[];
+    memberOptions: MemberComboboxOption[];
     selectedMemberId: string | null;
     selectedMember: MemberObligationsPageData | null;
 }
@@ -50,42 +59,52 @@ interface StaffSubmissionFormData {
     proof_file: File | null;
 }
 
-function statusBadgeVariant(
-    status: MemberObligationDisplayStatusValue,
-): 'default' | 'secondary' | 'destructive' | 'outline' {
-    switch (status) {
-        case 'paid':
-            return 'default';
-        case 'awaiting_review':
-            return 'secondary';
-        case 'declined':
-            return 'destructive';
-        case 'unpaid':
-            return 'outline';
-    }
-}
+const SUBMISSION_FIELD_ORDER = [
+    'obligation_ids',
+    'submitted_amount',
+    'transfer_date',
+    'proof_file',
+] as const;
 
 export default function StaffPaymentSubmissionsPage({
     memberOptions,
     selectedMemberId,
     selectedMember,
 }: StaffPaymentSubmissionsPageProps) {
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const formRef = useRef<HTMLFormElement | null>(null);
     const [replacingSubmissionId, setReplacingSubmissionId] = useState<
         string | null
     >(null);
+    const [replaceOrigin, setReplaceOrigin] = useState<'top' | 'history'>(
+        'history',
+    );
+    const [isReplacementDirty, setIsReplacementDirty] = useState(false);
 
-    const selectableObligations: MemberObligationItem[] = [];
+    const selectableObligations: MemberObligationItem[] = useMemo(() => {
+        if (selectedMember === null) {
+            return [];
+        }
 
-    if (selectedMember !== null) {
+        const list: MemberObligationItem[] = [];
         for (const group of selectedMember.groups) {
             for (const obligation of group.obligations) {
                 if (obligation.canSelectForSubmission) {
-                    selectableObligations.push(obligation);
+                    list.push(obligation);
                 }
             }
         }
-    }
+
+        return list;
+    }, [selectedMember]);
+
+    const replaceableDeclinedSubmissions = useMemo(
+        () =>
+            selectedMember?.submissions.filter(
+                (submission) =>
+                    submission.status === 'declined' && submission.canReplace,
+            ) ?? [],
+        [selectedMember],
+    );
 
     const form = useForm<StaffSubmissionFormData>({
         obligation_ids: [],
@@ -93,6 +112,14 @@ export default function StaffPaymentSubmissionsPage({
         transfer_date: '',
         proof_file: null,
     });
+
+    const isAnyFormDirty =
+        (form.isDirty && !form.processing) || isReplacementDirty;
+
+    const { confirmDiscard, bypassNextNavigation } = useUnsavedChangesGuard(
+        isAnyFormDirty,
+        'You have unsaved payment proof entry fields. Leave without submitting?',
+    );
 
     const selectedObligations = selectableObligations.filter((item) =>
         form.data.obligation_ids.includes(item.id),
@@ -109,13 +136,47 @@ export default function StaffPaymentSubmissionsPage({
             return;
         }
 
+        if (!confirmDiscard()) {
+            return;
+        }
+
         setReplacingSubmissionId(null);
+        setIsReplacementDirty(false);
         form.reset();
+        form.clearErrors();
+        bypassNextNavigation();
         router.get(
             staffPaymentSubmissionsIndex.url(),
             memberId ? { member: memberId } : {},
             { preserveScroll: true },
         );
+    };
+
+    const openReplacementForm = (
+        submissionId: string,
+        origin: 'top' | 'history',
+    ) => {
+        if (
+            replacingSubmissionId !== null &&
+            replacingSubmissionId !== submissionId &&
+            isReplacementDirty &&
+            !confirmDiscard()
+        ) {
+            return;
+        }
+
+        setReplaceOrigin(origin);
+        setIsReplacementDirty(false);
+        setReplacingSubmissionId(submissionId);
+    };
+
+    const closeReplacementForm = (confirmIfDirty: boolean) => {
+        if (confirmIfDirty && isReplacementDirty && !confirmDiscard()) {
+            return;
+        }
+
+        setReplacingSubmissionId(null);
+        setIsReplacementDirty(false);
     };
 
     const toggleObligation = (obligationId: string) => {
@@ -133,14 +194,20 @@ export default function StaffPaymentSubmissionsPage({
             return;
         }
 
+        bypassNextNavigation();
         form.post(storeStaffPaymentSubmission.url(selectedMember.member.id), {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
-                if (fileInputRef.current !== null) {
-                    fileInputRef.current.value = '';
-                }
+                form.clearErrors();
+            },
+            onError: (errors) => {
+                focusFirstError(
+                    SUBMISSION_FIELD_ORDER,
+                    errors,
+                    formRef.current,
+                );
             },
         });
     };
@@ -149,20 +216,30 @@ export default function StaffPaymentSubmissionsPage({
         (message): message is string => Boolean(message),
     );
 
+    const selectedMemberOption = useMemo(
+        () =>
+            memberOptions.find((option) => option.id === selectedMemberId) ??
+            null,
+        [memberOptions, selectedMemberId],
+    );
+
     return (
-        <AppLayout title="Staff Payment Entry">
+        <StaffWorkspaceLayout
+            title="Staff Payment Entry"
+            description="Submit initial or replacement payment proof on a member's behalf. Every submission enters the verification queue as Awaiting Review and is never auto-approved."
+            width="standard"
+        >
             <Head title="Staff Payment Entry" />
 
             <Card>
                 <CardHeader className="space-y-1">
-                    <CardTitle className="text-base">
+                    <CardTitle as="h2" className="text-base">
                         Select Member Record
                     </CardTitle>
                     <CardDescription>
-                        Submit initial or replacement payment proof on a
-                        member&apos;s behalf for both Dues assessments and
-                        historical Balances. All entries enter the verification
-                        queue as Awaiting Review and are never auto-approved.
+                        Choose the member before recording bank transfer or
+                        deposit slip proof for Dues assessments or historical
+                        Balances.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -171,41 +248,57 @@ export default function StaffPaymentSubmissionsPage({
                             No member records are available.
                         </p>
                     ) : (
-                        <div className="max-w-md space-y-2">
+                        <div className="max-w-lg space-y-2">
                             <Label htmlFor="staff-payment-member-select">
                                 Member
                             </Label>
-                            <NativeSelect
+                            <MemberCombobox
                                 id="staff-payment-member-select"
                                 name="member"
+                                options={memberOptions}
                                 value={selectedMemberId ?? ''}
-                                onChange={(event) =>
-                                    handleMemberChange(event.target.value)
-                                }
-                            >
-                                {memberOptions.map((option) => (
-                                    <option key={option.id} value={option.id}>
-                                        {option.fullName}
-                                        {option.pmaNumber
-                                            ? ` (${option.pmaNumber})`
-                                            : ''}{' '}
-                                        — {option.membershipClassification}
-                                    </option>
-                                ))}
-                            </NativeSelect>
+                                onValueChange={handleMemberChange}
+                                placeholder="Select a member…"
+                                allowClear={selectedMemberId !== null}
+                            />
                         </div>
                     )}
                 </CardContent>
             </Card>
 
-            {selectedMember !== null ? (
+            {selectedMember === null ? (
+                <Card>
+                    <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+                        <UserSearch
+                            aria-hidden="true"
+                            className="size-8 text-muted-foreground"
+                        />
+                        <h2 className="text-base font-semibold text-foreground">
+                            Select a member to begin payment entry
+                        </h2>
+                        <p className="max-w-md text-sm text-muted-foreground">
+                            Search by member name or PMA number above to review
+                            unpaid dues, declined submissions, and upload
+                            payment proof on the member&apos;s behalf.
+                        </p>
+                    </CardContent>
+                </Card>
+            ) : (
                 <>
                     <Card>
                         <CardHeader className="space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <CardTitle className="text-lg">
-                                    {selectedMember.member.fullName}
-                                </CardTitle>
+                                <div className="space-y-0.5">
+                                    <CardTitle as="h2" className="text-lg">
+                                        {selectedMember.member.fullName}
+                                    </CardTitle>
+                                    {selectedMemberOption?.pmaNumber ? (
+                                        <p className="text-xs text-muted-foreground tabular-nums">
+                                            PMA:{' '}
+                                            {selectedMemberOption.pmaNumber}
+                                        </p>
+                                    ) : null}
+                                </div>
                                 <Badge variant="secondary">
                                     {
                                         selectedMember.member
@@ -225,7 +318,7 @@ export default function StaffPaymentSubmissionsPage({
                                         Unpaid Total
                                     </dt>
                                     <dd className="mt-1 text-base font-semibold tabular-nums">
-                                        {formatPhpCurrency(
+                                        {formatCurrencyNbsp(
                                             selectedMember.summary
                                                 .totalUnpaidAmount,
                                         )}
@@ -235,7 +328,7 @@ export default function StaffPaymentSubmissionsPage({
                                     <dt className="text-xs text-muted-foreground">
                                         Unpaid / Declined
                                     </dt>
-                                    <dd className="mt-1 text-base font-semibold">
+                                    <dd className="mt-1 text-base font-semibold tabular-nums">
                                         {selectedMember.summary.unpaidCount +
                                             selectedMember.summary
                                                 .declinedCount}
@@ -245,7 +338,7 @@ export default function StaffPaymentSubmissionsPage({
                                     <dt className="text-xs text-muted-foreground">
                                         Awaiting Review
                                     </dt>
-                                    <dd className="mt-1 text-base font-semibold">
+                                    <dd className="mt-1 text-base font-semibold tabular-nums">
                                         {
                                             selectedMember.summary
                                                 .awaitingReviewCount
@@ -256,7 +349,7 @@ export default function StaffPaymentSubmissionsPage({
                                     <dt className="text-xs text-muted-foreground">
                                         Paid
                                     </dt>
-                                    <dd className="mt-1 text-base font-semibold">
+                                    <dd className="mt-1 text-base font-semibold tabular-nums">
                                         {selectedMember.summary.paidCount}
                                     </dd>
                                 </div>
@@ -264,20 +357,195 @@ export default function StaffPaymentSubmissionsPage({
                         </CardContent>
                     </Card>
 
+                    {replaceableDeclinedSubmissions.length > 0 ? (
+                        <section
+                            aria-labelledby="staff-declined-guidance-heading"
+                            className="space-y-3"
+                        >
+                            <Card className="border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/35">
+                                <CardHeader className="space-y-1.5 pb-2">
+                                    <div className="flex items-center gap-2 text-[var(--status-danger-text)]">
+                                        <AlertTriangle
+                                            className="size-4 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <CardTitle
+                                            as="h2"
+                                            id="staff-declined-guidance-heading"
+                                            className="text-base text-foreground"
+                                        >
+                                            {replaceableDeclinedSubmissions.length ===
+                                            1
+                                                ? 'Action Required: Declined Payment Submission'
+                                                : `Action Required: ${replaceableDeclinedSubmissions.length} Declined Payment Submissions`}
+                                        </CardTitle>
+                                    </div>
+                                    <CardDescription className="text-foreground/85">
+                                        {replaceableDeclinedSubmissions.length ===
+                                        1
+                                            ? `Review the verifier feedback for ${selectedMember.member.fullName} below and upload a replacement proof on their behalf.`
+                                            : `${selectedMember.member.fullName} has multiple declined submissions. Review each submission separately and upload replacement proof for the matching submission.`}
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                    {replaceableDeclinedSubmissions.map(
+                                        (submission) => {
+                                            const isReplacingTop =
+                                                replacingSubmissionId ===
+                                                    submission.submissionId &&
+                                                replaceOrigin === 'top';
+
+                                            return (
+                                                <div
+                                                    key={
+                                                        submission.submissionId
+                                                    }
+                                                    data-declined-guidance-item={
+                                                        submission.submissionId
+                                                    }
+                                                    className="rounded-lg border border-[var(--status-danger-border)] bg-background p-4"
+                                                >
+                                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                                        <div className="min-w-0 space-y-1.5">
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <h3 className="text-sm font-semibold text-foreground tabular-nums">
+                                                                    Submission
+                                                                    Ref #
+                                                                    {
+                                                                        submission.submissionId
+                                                                    }{' '}
+                                                                    · Attempt #
+                                                                    {
+                                                                        submission.attemptNumber
+                                                                    }
+                                                                </h3>
+                                                                <PaymentSubmissionStatusBadge
+                                                                    status={
+                                                                        submission.status
+                                                                    }
+                                                                    label={
+                                                                        submission.statusLabel
+                                                                    }
+                                                                />
+                                                            </div>
+                                                            <p className="text-xs text-muted-foreground tabular-nums">
+                                                                Submitted
+                                                                amount:{' '}
+                                                                <span className="font-medium text-foreground">
+                                                                    {formatCurrencyNbsp(
+                                                                        submission.submittedAmount,
+                                                                    )}
+                                                                </span>
+                                                                {submission.transferDate
+                                                                    ? ` · Transfer date ${formatDateOnly(submission.transferDate)}`
+                                                                    : ''}
+                                                            </p>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                Covers:{' '}
+                                                                {submission.claimedObligations
+                                                                    .map(
+                                                                        (
+                                                                            item,
+                                                                        ) =>
+                                                                            `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)}) — ${formatCurrencyNbsp(item.amountOwed)}`,
+                                                                    )
+                                                                    .join(', ')}
+                                                            </p>
+                                                            {submission.declineReasonLabel ? (
+                                                                <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                                                                    Decline
+                                                                    reason:{' '}
+                                                                    {
+                                                                        submission.declineReasonLabel
+                                                                    }
+                                                                    {submission.decisionNotes
+                                                                        ? ` — ${submission.decisionNotes}`
+                                                                        : ''}
+                                                                </p>
+                                                            ) : null}
+                                                        </div>
+
+                                                        {!isReplacingTop ? (
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() =>
+                                                                    openReplacementForm(
+                                                                        submission.submissionId,
+                                                                        'top',
+                                                                    )
+                                                                }
+                                                            >
+                                                                Upload
+                                                                replacement
+                                                                proof on behalf
+                                                            </Button>
+                                                        ) : null}
+                                                    </div>
+
+                                                    {isReplacingTop ? (
+                                                        <ReplacementProofForm
+                                                            submission={
+                                                                submission
+                                                            }
+                                                            selectableObligations={
+                                                                selectableObligations
+                                                            }
+                                                            uploadConstraints={
+                                                                selectedMember.uploadConstraints
+                                                            }
+                                                            actionUrl={replaceStaffPaymentSubmission.url(
+                                                                submission.submissionId,
+                                                            )}
+                                                            submitLabel="Submit replacement proof on behalf"
+                                                            autoFocus
+                                                            onDirtyChange={
+                                                                setIsReplacementDirty
+                                                            }
+                                                            onBeforeSubmit={
+                                                                bypassNextNavigation
+                                                            }
+                                                            onCancel={() =>
+                                                                closeReplacementForm(
+                                                                    true,
+                                                                )
+                                                            }
+                                                            onSuccess={() =>
+                                                                closeReplacementForm(
+                                                                    false,
+                                                                )
+                                                            }
+                                                        />
+                                                    ) : null}
+                                                </div>
+                                            );
+                                        },
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </section>
+                    ) : null}
+
                     {selectableObligations.length > 0 ? (
                         <Card>
                             <CardHeader className="space-y-1">
-                                <CardTitle className="text-base">
+                                <CardTitle as="h2" className="text-base">
                                     Submit Payment Proof on Behalf
                                 </CardTitle>
                                 <CardDescription>
-                                    Select the exact Dues assessment(s) and/or
+                                    Recording proof on behalf of{' '}
+                                    <strong className="font-medium text-foreground">
+                                        {selectedMember.member.fullName}
+                                    </strong>
+                                    . Select the exact Dues assessment(s) and/or
                                     historical Balance(s) covered by this bank
                                     transfer or deposit slip.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
                                 <form
+                                    ref={formRef}
                                     onSubmit={handleSubmit}
                                     noValidate
                                     className="space-y-5"
@@ -295,7 +563,11 @@ export default function StaffPaymentSubmissionsPage({
                                         </Alert>
                                     ) : null}
 
-                                    <fieldset className="space-y-3">
+                                    <fieldset
+                                        data-error-target="obligation_ids"
+                                        tabIndex={-1}
+                                        className="space-y-3"
+                                    >
                                         <legend className="text-sm font-medium text-foreground">
                                             Obligations covered by this transfer
                                         </legend>
@@ -360,7 +632,7 @@ export default function StaffPaymentSubmissionsPage({
                                                                 </span>
                                                             </span>
                                                             <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                                                                {formatPhpCurrency(
+                                                                {formatCurrencyNbsp(
                                                                     obligation.amountOwed,
                                                                 )}
                                                             </span>
@@ -375,7 +647,7 @@ export default function StaffPaymentSubmissionsPage({
                                                 <span>
                                                     Selected obligations total:{' '}
                                                     <strong className="font-semibold text-foreground tabular-nums">
-                                                        {formatPhpCurrency(
+                                                        {formatCurrencyNbsp(
                                                             selectedTotal,
                                                         )}
                                                     </strong>
@@ -398,8 +670,9 @@ export default function StaffPaymentSubmissionsPage({
 
                                         {form.errors.obligation_ids ? (
                                             <p
-                                                role="alert"
-                                                className="text-sm text-destructive"
+                                                id="staff-obligation_ids-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
                                             >
                                                 {form.errors.obligation_ids}
                                             </p>
@@ -419,6 +692,7 @@ export default function StaffPaymentSubmissionsPage({
                                                 type="text"
                                                 inputMode="decimal"
                                                 placeholder="2900.00"
+                                                className="tabular-nums"
                                                 value={
                                                     form.data.submitted_amount
                                                 }
@@ -432,11 +706,17 @@ export default function StaffPaymentSubmissionsPage({
                                                     form.errors
                                                         .submitted_amount,
                                                 )}
+                                                aria-describedby={
+                                                    form.errors.submitted_amount
+                                                        ? 'staff_submitted_amount-error'
+                                                        : undefined
+                                                }
                                             />
                                             {form.errors.submitted_amount ? (
                                                 <p
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
+                                                    id="staff_submitted_amount-error"
+                                                    aria-live="polite"
+                                                    className="text-xs text-destructive"
                                                 >
                                                     {
                                                         form.errors
@@ -464,61 +744,48 @@ export default function StaffPaymentSubmissionsPage({
                                                 aria-invalid={Boolean(
                                                     form.errors.transfer_date,
                                                 )}
+                                                aria-describedby={
+                                                    form.errors.transfer_date
+                                                        ? 'staff_transfer_date-error'
+                                                        : undefined
+                                                }
                                             />
                                             {form.errors.transfer_date ? (
                                                 <p
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
+                                                    id="staff_transfer_date-error"
+                                                    aria-live="polite"
+                                                    className="text-xs text-destructive"
                                                 >
                                                     {form.errors.transfer_date}
                                                 </p>
                                             ) : null}
                                         </div>
 
-                                        <div className="space-y-2 sm:col-span-2">
-                                            <Label htmlFor="staff_proof_file">
-                                                Bank transfer or deposit slip
-                                                file
-                                            </Label>
-                                            <Input
-                                                ref={fileInputRef}
+                                        <div className="sm:col-span-2">
+                                            <FileUploadField
                                                 id="staff_proof_file"
                                                 name="proof_file"
-                                                type="file"
+                                                label="Bank transfer or deposit slip file"
                                                 accept={
                                                     selectedMember
                                                         .uploadConstraints
                                                         .acceptAttribute
                                                 }
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'proof_file',
-                                                        event.target
-                                                            .files?.[0] ?? null,
-                                                    )
-                                                }
-                                                aria-invalid={Boolean(
-                                                    form.errors.proof_file,
-                                                )}
-                                            />
-                                            <p className="text-xs text-muted-foreground">
-                                                Accepted formats: JPEG, PNG,
-                                                WebP, or PDF (maximum{' '}
-                                                {formatMaxFileSize(
+                                                maxSizeBytes={
                                                     selectedMember
                                                         .uploadConstraints
-                                                        .maxSizeBytes,
-                                                )}
-                                                ). Stored privately.
-                                            </p>
-                                            {form.errors.proof_file ? (
-                                                <p
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {form.errors.proof_file}
-                                                </p>
-                                            ) : null}
+                                                        .maxSizeBytes
+                                                }
+                                                file={form.data.proof_file}
+                                                onFileChange={(file) =>
+                                                    form.setData(
+                                                        'proof_file',
+                                                        file,
+                                                    )
+                                                }
+                                                error={form.errors.proof_file}
+                                                disabled={form.processing}
+                                            />
                                         </div>
                                     </div>
 
@@ -557,12 +824,15 @@ export default function StaffPaymentSubmissionsPage({
                                 <Card key={group.groupKey}>
                                     <CardHeader className="pb-3">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <CardTitle className="text-base">
+                                            <CardTitle
+                                                as="h3"
+                                                className="text-base"
+                                            >
                                                 {group.groupLabel}
                                             </CardTitle>
                                             <span className="text-sm font-medium text-muted-foreground tabular-nums">
                                                 Group total:{' '}
-                                                {formatPhpCurrency(
+                                                {formatCurrencyNbsp(
                                                     group.totalOwed,
                                                 )}
                                             </span>
@@ -577,11 +847,11 @@ export default function StaffPaymentSubmissionsPage({
                                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                                     <div className="space-y-1">
                                                         <div className="flex flex-wrap items-center gap-2">
-                                                            <h3 className="text-sm font-semibold text-foreground">
+                                                            <h4 className="text-sm font-semibold text-foreground">
                                                                 {
                                                                     obligation.title
                                                                 }
-                                                            </h3>
+                                                            </h4>
                                                             <Badge variant="outline">
                                                                 {
                                                                     obligation.obligationKindLabel
@@ -599,19 +869,18 @@ export default function StaffPaymentSubmissionsPage({
                                                     </div>
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span className="text-sm font-semibold tabular-nums">
-                                                            {formatPhpCurrency(
+                                                            {formatCurrencyNbsp(
                                                                 obligation.amountOwed,
                                                             )}
                                                         </span>
-                                                        <Badge
-                                                            variant={statusBadgeVariant(
-                                                                obligation.displayStatus,
-                                                            )}
-                                                        >
-                                                            {
+                                                        <ObligationDisplayStatusBadge
+                                                            status={
+                                                                obligation.displayStatus
+                                                            }
+                                                            label={
                                                                 obligation.displayStatusLabel
                                                             }
-                                                        </Badge>
+                                                        />
                                                     </div>
                                                 </div>
                                             </article>
@@ -644,9 +913,10 @@ export default function StaffPaymentSubmissionsPage({
                                 <CardContent className="space-y-4 pt-6">
                                     {selectedMember.submissions.map(
                                         (submission) => {
-                                            const isReplacing =
+                                            const isReplacingHistory =
                                                 replacingSubmissionId ===
-                                                submission.submissionId;
+                                                    submission.submissionId &&
+                                                replaceOrigin === 'history';
 
                                             return (
                                                 <article
@@ -664,25 +934,18 @@ export default function StaffPaymentSubmissionsPage({
                                                                         submission.submissionId
                                                                     }{' '}
                                                                     ·{' '}
-                                                                    {formatPhpCurrency(
+                                                                    {formatCurrencyNbsp(
                                                                         submission.submittedAmount,
                                                                     )}
                                                                 </span>
-                                                                <Badge
-                                                                    variant={
-                                                                        submission.status ===
-                                                                        'confirmed'
-                                                                            ? 'default'
-                                                                            : submission.status ===
-                                                                                'declined'
-                                                                              ? 'destructive'
-                                                                              : 'secondary'
+                                                                <PaymentSubmissionStatusBadge
+                                                                    status={
+                                                                        submission.status
                                                                     }
-                                                                >
-                                                                    {
+                                                                    label={
                                                                         submission.statusLabel
                                                                     }
-                                                                </Badge>
+                                                                />
                                                                 <Badge variant="outline">
                                                                     Attempt #
                                                                     {
@@ -706,9 +969,19 @@ export default function StaffPaymentSubmissionsPage({
                                                                     )
                                                                     .join(', ')}
                                                             </p>
-                                                            <p className="text-xs text-muted-foreground">
+                                                            <p
+                                                                className="text-xs text-muted-foreground tabular-nums"
+                                                                title={
+                                                                    submission.submittedAt &&
+                                                                    !submission.submittedDateUnknown
+                                                                        ? formatUtcTimestamp(
+                                                                              submission.submittedAt,
+                                                                          )
+                                                                        : undefined
+                                                                }
+                                                            >
                                                                 Submitted:{' '}
-                                                                {formatUtcTimestamp(
+                                                                {formatManilaDateTime(
                                                                     submission.submittedAt,
                                                                     submission.submittedDateUnknown,
                                                                 )}
@@ -716,7 +989,7 @@ export default function StaffPaymentSubmissionsPage({
                                                                     ? ` by ${submission.submittedByEmail}`
                                                                     : ''}
                                                                 {submission.transferDate
-                                                                    ? ` · Transfer date ${submission.transferDate}`
+                                                                    ? ` · Transfer date ${formatDateOnly(submission.transferDate)}`
                                                                     : ''}
                                                             </p>
                                                         </div>
@@ -737,14 +1010,15 @@ export default function StaffPaymentSubmissionsPage({
                                                             ) : null}
 
                                                             {submission.canReplace &&
-                                                            !isReplacing ? (
+                                                            !isReplacingHistory ? (
                                                                 <Button
                                                                     type="button"
                                                                     variant="outline"
                                                                     size="sm"
                                                                     onClick={() =>
-                                                                        setReplacingSubmissionId(
+                                                                        openReplacementForm(
                                                                             submission.submissionId,
+                                                                            'history',
                                                                         )
                                                                     }
                                                                 >
@@ -758,7 +1032,7 @@ export default function StaffPaymentSubmissionsPage({
                                                     </div>
 
                                                     {submission.declineReasonLabel ? (
-                                                        <p className="mt-2 text-xs text-destructive">
+                                                        <p className="mt-2 text-xs text-[var(--status-danger-text)]">
                                                             Decline reason:{' '}
                                                             {
                                                                 submission.declineReasonLabel
@@ -769,7 +1043,7 @@ export default function StaffPaymentSubmissionsPage({
                                                         </p>
                                                     ) : null}
 
-                                                    {isReplacing ? (
+                                                    {isReplacingHistory ? (
                                                         <ReplacementProofForm
                                                             submission={
                                                                 submission
@@ -784,14 +1058,21 @@ export default function StaffPaymentSubmissionsPage({
                                                                 submission.submissionId,
                                                             )}
                                                             submitLabel="Submit replacement proof on behalf"
+                                                            autoFocus
+                                                            onDirtyChange={
+                                                                setIsReplacementDirty
+                                                            }
+                                                            onBeforeSubmit={
+                                                                bypassNextNavigation
+                                                            }
                                                             onCancel={() =>
-                                                                setReplacingSubmissionId(
-                                                                    null,
+                                                                closeReplacementForm(
+                                                                    true,
                                                                 )
                                                             }
                                                             onSuccess={() =>
-                                                                setReplacingSubmissionId(
-                                                                    null,
+                                                                closeReplacementForm(
+                                                                    false,
                                                                 )
                                                             }
                                                         />
@@ -811,30 +1092,38 @@ export default function StaffPaymentSubmissionsPage({
                                                                         }
                                                                         className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
                                                                     >
-                                                                        <span>
-                                                                            Attempt
-                                                                            #
-                                                                            {
-                                                                                attempt.attemptNumber
-                                                                            }{' '}
-                                                                            (
-                                                                            {
-                                                                                attempt.decisionLabel
-                                                                            }
-                                                                            ) ·{' '}
-                                                                            {formatPhpCurrency(
-                                                                                attempt.submittedAmount,
-                                                                            )}{' '}
-                                                                            ·{' '}
-                                                                            {
-                                                                                attempt.submittedByRoleLabel
-                                                                            }
-                                                                            {attempt.submittedByEmail
-                                                                                ? ` (${attempt.submittedByEmail})`
-                                                                                : ''}
-                                                                            {attempt.declineReasonLabel
-                                                                                ? ` — ${attempt.declineReasonLabel}`
-                                                                                : ''}
+                                                                        <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                                                                            <span>
+                                                                                Attempt
+                                                                                #
+                                                                                {
+                                                                                    attempt.attemptNumber
+                                                                                }
+                                                                            </span>
+                                                                            <ReviewAttemptDecisionBadge
+                                                                                decision={
+                                                                                    attempt.decision
+                                                                                }
+                                                                                label={
+                                                                                    attempt.decisionLabel
+                                                                                }
+                                                                            />
+                                                                            <span>
+                                                                                ·{' '}
+                                                                                {formatCurrencyNbsp(
+                                                                                    attempt.submittedAmount,
+                                                                                )}{' '}
+                                                                                ·{' '}
+                                                                                {
+                                                                                    attempt.submittedByRoleLabel
+                                                                                }
+                                                                                {attempt.submittedByEmail
+                                                                                    ? ` (${attempt.submittedByEmail})`
+                                                                                    : ''}
+                                                                                {attempt.declineReasonLabel
+                                                                                    ? ` — ${attempt.declineReasonLabel}`
+                                                                                    : ''}
+                                                                            </span>
                                                                         </span>
                                                                         {attempt.proofUrl ? (
                                                                             <a
@@ -868,7 +1157,7 @@ export default function StaffPaymentSubmissionsPage({
                         </section>
                     ) : null}
                 </>
-            ) : null}
-        </AppLayout>
+            )}
+        </StaffWorkspaceLayout>
     );
 }

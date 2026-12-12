@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,8 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import AppLayout from '@/layouts/app-layout';
+import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
+import { formatManilaDateTime, formatUtcTimestamp } from '@/lib/format';
 import { show } from '@/routes/staff/migration/reconciliation';
 import type { LegacyReconciliationBatchSummary } from '@/types/migration';
 
@@ -22,7 +24,11 @@ export default function StaffLegacyReconciliationIndexPage({
     batches,
 }: ReconciliationIndexPageProps) {
     return (
-        <AppLayout title="Legacy Migration Reconciliation">
+        <StaffWorkspaceLayout
+            title="Legacy Migration Reconciliation"
+            description="Inspect staged legacy dataset completeness, conversion status, and production readiness gates."
+            width="wide"
+        >
             <Head title="Legacy Migration Reconciliation" />
 
             <Alert>
@@ -38,11 +44,13 @@ export default function StaffLegacyReconciliationIndexPage({
             {batches.length === 0 ? (
                 <Card>
                     <CardHeader>
-                        <CardTitle>No Staged Batches Found</CardTitle>
+                        <CardTitle as="h2" className="text-base">
+                            No Staged Batches Found
+                        </CardTitle>
                         <CardDescription>
                             Stage a synthetic or designated legacy dataset via
                             the guarded Artisan staging CLI to inspect control
-                            totals and Q25 discrepancies.
+                            totals and recorded discrepancies.
                         </CardDescription>
                     </CardHeader>
                 </Card>
@@ -53,11 +61,12 @@ export default function StaffLegacyReconciliationIndexPage({
                             key={batch.id}
                             data-testid={`batch-card-${batch.id}`}
                         >
-                            <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
-                                <div className="min-w-0 space-y-1">
+                            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="min-w-0 space-y-1.5">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <CardTitle
-                                            className="text-lg break-words"
+                                            as="h2"
+                                            className="text-base break-words sm:text-lg"
                                             translate="no"
                                         >
                                             {batch.datasetId}
@@ -73,14 +82,6 @@ export default function StaffLegacyReconciliationIndexPage({
                                                 ? 'Synthetic rehearsal'
                                                 : 'Non-synthetic'}
                                         </Badge>
-                                        <Badge variant="destructive">
-                                            Production readiness:{' '}
-                                            {
-                                                batch
-                                                    .productionMigrationReadiness
-                                                    .label
-                                            }
-                                        </Badge>
                                     </div>
                                     <CardDescription>
                                         {batch.sourceLabel}
@@ -92,12 +93,24 @@ export default function StaffLegacyReconciliationIndexPage({
                                         SHA-256: {batch.sourceSha256}
                                     </p>
                                     {batch.stagedAt ? (
-                                        <p className="text-xs text-muted-foreground tabular-nums">
-                                            Staged at (UTC): {batch.stagedAt}
+                                        <p
+                                            className="text-xs text-muted-foreground tabular-nums"
+                                            title={formatUtcTimestamp(
+                                                batch.stagedAt,
+                                            )}
+                                        >
+                                            Staged:{' '}
+                                            {formatManilaDateTime(
+                                                batch.stagedAt,
+                                            )}
                                         </p>
                                     ) : null}
                                 </div>
-                                <Button asChild size="sm">
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    className="w-full shrink-0 sm:w-auto"
+                                >
                                     <Link href={show.url(batch.id)}>
                                         Inspect batch reconciliation
                                     </Link>
@@ -109,25 +122,25 @@ export default function StaffLegacyReconciliationIndexPage({
                             <CardContent className="grid gap-4 pt-4 md:grid-cols-3">
                                 <section
                                     aria-label="Staging completeness"
-                                    className="space-y-1.5 rounded-md border bg-background p-3"
+                                    className="space-y-1.5 rounded-md border bg-background p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                             1. Staging completeness
-                                        </h2>
-                                        <Badge
-                                            variant={
+                                        </h3>
+                                        <StatusBadge
+                                            role={
                                                 batch.stagingCompleteness
                                                     .isComplete
-                                                    ? 'default'
-                                                    : 'destructive'
+                                                    ? 'success'
+                                                    : 'danger'
                                             }
                                         >
                                             {batch.stagingCompleteness
                                                 .isComplete
                                                 ? 'Complete'
                                                 : 'Incomplete'}
-                                        </Badge>
+                                        </StatusBadge>
                                     </div>
                                     <p className="text-sm font-medium tabular-nums">
                                         {batch.stagingCompleteness.summaryLabel}
@@ -136,18 +149,18 @@ export default function StaffLegacyReconciliationIndexPage({
 
                                 <section
                                     aria-label="Conversion completeness"
-                                    className="space-y-1.5 rounded-md border bg-background p-3"
+                                    className="space-y-1.5 rounded-md border bg-background p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                             2. Conversion completeness
-                                        </h2>
-                                        <Badge variant="outline">
+                                        </h3>
+                                        <StatusBadge role="neutral">
                                             {batch.conversionCompleteness
                                                 .isStageOnly
                                                 ? 'Stage-only'
                                                 : 'Partial'}
-                                        </Badge>
+                                        </StatusBadge>
                                     </div>
                                     <p className="text-sm font-medium tabular-nums">
                                         {
@@ -171,19 +184,19 @@ export default function StaffLegacyReconciliationIndexPage({
 
                                 <section
                                     aria-label="Production migration readiness"
-                                    className="space-y-1.5 rounded-md border bg-background p-3"
+                                    className="space-y-1.5 rounded-md border bg-background p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                             3. Production migration readiness
-                                        </h2>
-                                        <Badge variant="destructive">
+                                        </h3>
+                                        <StatusBadge role="danger">
                                             {
                                                 batch
                                                     .productionMigrationReadiness
                                                     .label
                                             }
-                                        </Badge>
+                                        </StatusBadge>
                                     </div>
                                     <p className="text-sm font-medium tabular-nums">
                                         {
@@ -215,6 +228,6 @@ export default function StaffLegacyReconciliationIndexPage({
                     ))}
                 </div>
             )}
-        </AppLayout>
+        </StaffWorkspaceLayout>
     );
 }

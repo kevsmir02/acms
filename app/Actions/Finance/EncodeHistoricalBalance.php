@@ -35,6 +35,18 @@ class EncodeHistoricalBalance
      */
     public function execute(User $actor, array $payload): Obligation
     {
+        if ($payload['assigned_date_unknown'] && $payload['assigned_at'] !== null) {
+            throw ValidationException::withMessages([
+                'assigned_at' => 'Leave assigned timestamp empty when marking the original assignment date as unknown.',
+            ]);
+        }
+
+        if (! $payload['assigned_date_unknown'] && $payload['assigned_at'] === null) {
+            throw ValidationException::withMessages([
+                'assigned_at' => 'Provide an explicit assigned timestamp or mark the assignment date as unknown.',
+            ]);
+        }
+
         try {
             /** @var Obligation $created */
             $created = DB::transaction(static function () use ($actor, $payload): Obligation {
