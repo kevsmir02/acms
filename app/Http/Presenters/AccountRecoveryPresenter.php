@@ -4,6 +4,7 @@ namespace App\Http\Presenters;
 
 use App\Enums\AccountContactChannelOwnership;
 use App\Enums\AccountVerificationDecisionStatus;
+use App\Enums\AccountVerificationHandlingMode;
 use App\Enums\AccountVerificationPurpose;
 use App\Models\AccountVerificationDecision;
 use App\Models\Member;
@@ -28,12 +29,19 @@ class AccountRecoveryPresenter
      *         purposeLabel: string,
      *         permittedUse: string,
      *         permittedUseLabel: string,
+     *         handlingMode: string,
+     *         handlingModeLabel: string,
      *         targetEmail: string,
      *         channelOwnership: string,
      *         channelOwnershipLabel: string,
+     *         channelFailureReason: string|null,
+     *         channelFailureReasonLabel: string|null,
+     *         verificationMethod: string|null,
+     *         verificationMethodLabel: string|null,
      *         status: string,
      *         statusLabel: string,
      *         evidenceReference: string,
+     *         evidenceVerifiedAt: string|null,
      *         isSynthetic: bool,
      *         actorEmail: string|null,
      *         decidedAt: string,
@@ -49,12 +57,19 @@ class AccountRecoveryPresenter
      *         purposeLabel: string,
      *         permittedUse: string,
      *         permittedUseLabel: string,
+     *         handlingMode: string,
+     *         handlingModeLabel: string,
      *         targetEmail: string,
      *         channelOwnership: string,
      *         channelOwnershipLabel: string,
+     *         channelFailureReason: string|null,
+     *         channelFailureReasonLabel: string|null,
+     *         verificationMethod: string|null,
+     *         verificationMethodLabel: string|null,
      *         status: string,
      *         statusLabel: string,
      *         evidenceReference: string,
+     *         evidenceVerifiedAt: string|null,
      *         isSynthetic: bool,
      *         actorEmail: string|null,
      *         decidedAt: string,
@@ -83,6 +98,7 @@ class AccountRecoveryPresenter
         $recentDecisions = $member->accountVerificationDecisions()
             ->with('actor:id,email')
             ->where('purpose', AccountVerificationPurpose::AccountRecovery->value)
+            ->where('handling_mode', AccountVerificationHandlingMode::SelfService->value)
             ->orderByDesc('decided_at')
             ->orderByDesc('id')
             ->limit(10)

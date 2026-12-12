@@ -75,6 +75,11 @@ class MemberPolicy
         return $user->hasPermission(Permission::ProvisionAccounts);
     }
 
+    public function assistAccountAccess(User $user, ?Member $member = null): bool
+    {
+        return $user->hasPermission(Permission::AssistAccountAccess);
+    }
+
     public function submitPaymentOnBehalf(User $user, ?Member $member = null): bool
     {
         return $user->hasPermission(Permission::SubmitPaymentsOnBehalf);

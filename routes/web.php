@@ -26,6 +26,7 @@ use App\Http\Controllers\StaffFiscalYearController;
 use App\Http\Controllers\StaffLegacyReconciliationController;
 use App\Http\Controllers\StaffMemberAccountActivationController;
 use App\Http\Controllers\StaffMemberAccountRecoveryController;
+use App\Http\Controllers\StaffMemberAssistedAccountAccessController;
 use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
@@ -145,6 +146,13 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/staff/members/{member}/account-recovery/{decision}/revoke', [StaffMemberAccountRecoveryController::class, 'revoke'])
         ->whereNumber('decision')
         ->name('staff.members.account-recovery.revoke');
+
+    Route::post('/staff/members/{member}/assisted-account-access', [StaffMemberAssistedAccountAccessController::class, 'store'])
+        ->name('staff.members.assisted-account-access.store');
+
+    Route::post('/staff/members/{member}/assisted-account-access/{decision}/revoke', [StaffMemberAssistedAccountAccessController::class, 'revoke'])
+        ->whereNumber('decision')
+        ->name('staff.members.assisted-account-access.revoke');
 
     Route::get('/staff/classifications', [StaffMembershipClassificationController::class, 'index'])
         ->name('staff.classifications.index');

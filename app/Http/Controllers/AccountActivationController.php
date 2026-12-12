@@ -27,6 +27,7 @@ class AccountActivationController
             'verifiedEmail' => $inspection['verifiedEmail'],
             'expiresAt' => $inspection['expiresAt'],
             'isSynthetic' => $inspection['isSynthetic'],
+            'handlingMode' => $inspection['handlingMode'],
         ])->toResponse($request);
 
         $response->headers->set('Referrer-Policy', 'no-referrer');

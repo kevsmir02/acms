@@ -5,6 +5,7 @@ namespace App\Actions\Accounts;
 use App\Enums\AccountContactChannelOwnership;
 use App\Enums\AccountRecoveryRequestReason;
 use App\Enums\AccountVerificationDecisionStatus;
+use App\Enums\AccountVerificationHandlingMode;
 use App\Models\AccountVerificationDecision;
 use App\Models\Member;
 use App\Models\User;
@@ -100,6 +101,7 @@ class RequestAccountRecovery
 
         if (
             $latestDecisionForEmail === null
+            || $latestDecisionForEmail->handling_mode !== AccountVerificationHandlingMode::SelfService
             || $latestDecisionForEmail->channel_ownership !== AccountContactChannelOwnership::VerifiedMemberOwned
             || ! in_array($latestDecisionForEmail->status, [
                 AccountVerificationDecisionStatus::Approved,

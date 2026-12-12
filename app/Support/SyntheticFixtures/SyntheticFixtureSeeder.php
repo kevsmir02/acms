@@ -29,6 +29,8 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_MEMBERS_EMAIL = 'staff.members@synthetic.acms.test';
 
+    public const string STAFF_ACCOUNTS_HELPER_EMAIL = 'staff.accounts.helper@synthetic.acms.test';
+
     public const string STAFF_FINANCE_SCHEDULES_EMAIL = 'staff.finance@synthetic.acms.test';
 
     public const string STAFF_FINANCE_ASSESSMENTS_EMAIL = 'staff.assessments@synthetic.acms.test';
@@ -218,6 +220,19 @@ class SyntheticFixtureSeeder
             $membersManager->grantPermission(Permission::BrowseRoster);
             $membersManager->grantPermission(Permission::ManageMembers);
             $membersManager->grantPermission(Permission::ProvisionAccounts);
+
+            $accountsHelper = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ACCOUNTS_HELPER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $accountsHelper->setConnection($connectionName);
+            $accountsHelper->grantPermission(Permission::BrowseRoster);
+            $accountsHelper->grantPermission(Permission::AssistAccountAccess);
 
             $financeSchedulesManager = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_FINANCE_SCHEDULES_EMAIL],

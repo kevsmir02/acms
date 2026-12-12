@@ -4,6 +4,7 @@ namespace App\Http\Presenters;
 
 use App\Enums\AccountContactChannelOwnership;
 use App\Enums\AccountVerificationDecisionStatus;
+use App\Enums\AccountVerificationHandlingMode;
 use App\Enums\AccountVerificationPurpose;
 use App\Models\AccountVerificationDecision;
 use App\Models\Member;
@@ -19,12 +20,19 @@ class AccountActivationPresenter
      *     purposeLabel: string,
      *     permittedUse: string,
      *     permittedUseLabel: string,
+     *     handlingMode: string,
+     *     handlingModeLabel: string,
      *     targetEmail: string,
      *     channelOwnership: string,
      *     channelOwnershipLabel: string,
+     *     channelFailureReason: string|null,
+     *     channelFailureReasonLabel: string|null,
+     *     verificationMethod: string|null,
+     *     verificationMethodLabel: string|null,
      *     status: string,
      *     statusLabel: string,
      *     evidenceReference: string,
+     *     evidenceVerifiedAt: string|null,
      *     isSynthetic: bool,
      *     actorEmail: string|null,
      *     decidedAt: string,
@@ -43,12 +51,19 @@ class AccountActivationPresenter
             'purposeLabel' => $decision->purpose->label(),
             'permittedUse' => $decision->permitted_use->value,
             'permittedUseLabel' => $decision->permitted_use->label(),
+            'handlingMode' => $decision->handling_mode->value,
+            'handlingModeLabel' => $decision->handling_mode->label(),
             'targetEmail' => $decision->target_email,
             'channelOwnership' => $decision->channel_ownership->value,
             'channelOwnershipLabel' => $decision->channel_ownership->label(),
+            'channelFailureReason' => $decision->channel_failure_reason?->value,
+            'channelFailureReasonLabel' => $decision->channel_failure_reason?->label(),
+            'verificationMethod' => $decision->verification_method?->value,
+            'verificationMethodLabel' => $decision->verification_method?->label(),
             'status' => $decision->status->value,
             'statusLabel' => $decision->status->label(),
             'evidenceReference' => $decision->evidence_reference,
+            'evidenceVerifiedAt' => $decision->evidence_verified_at?->toIso8601String(),
             'isSynthetic' => $decision->is_synthetic,
             'actorEmail' => $decision->actor?->email,
             'decidedAt' => $decision->decided_at->toIso8601String(),
@@ -76,12 +91,19 @@ class AccountActivationPresenter
      *         purposeLabel: string,
      *         permittedUse: string,
      *         permittedUseLabel: string,
+     *         handlingMode: string,
+     *         handlingModeLabel: string,
      *         targetEmail: string,
      *         channelOwnership: string,
      *         channelOwnershipLabel: string,
+     *         channelFailureReason: string|null,
+     *         channelFailureReasonLabel: string|null,
+     *         verificationMethod: string|null,
+     *         verificationMethodLabel: string|null,
      *         status: string,
      *         statusLabel: string,
      *         evidenceReference: string,
+     *         evidenceVerifiedAt: string|null,
      *         isSynthetic: bool,
      *         actorEmail: string|null,
      *         decidedAt: string,
@@ -97,12 +119,19 @@ class AccountActivationPresenter
      *         purposeLabel: string,
      *         permittedUse: string,
      *         permittedUseLabel: string,
+     *         handlingMode: string,
+     *         handlingModeLabel: string,
      *         targetEmail: string,
      *         channelOwnership: string,
      *         channelOwnershipLabel: string,
+     *         channelFailureReason: string|null,
+     *         channelFailureReasonLabel: string|null,
+     *         verificationMethod: string|null,
+     *         verificationMethodLabel: string|null,
      *         status: string,
      *         statusLabel: string,
      *         evidenceReference: string,
+     *         evidenceVerifiedAt: string|null,
      *         isSynthetic: bool,
      *         actorEmail: string|null,
      *         decidedAt: string,
@@ -131,6 +160,7 @@ class AccountActivationPresenter
         $recentDecisions = $member->accountVerificationDecisions()
             ->with('actor:id,email')
             ->where('purpose', AccountVerificationPurpose::AccountActivation->value)
+            ->where('handling_mode', AccountVerificationHandlingMode::SelfService->value)
             ->orderByDesc('decided_at')
             ->orderByDesc('id')
             ->limit(10)
