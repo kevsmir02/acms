@@ -7,10 +7,13 @@ use App\Enums\MemberObligationDisplayStatus;
 use App\Enums\ObligationProvenanceSource;
 use App\Enums\PaymentReviewDecision;
 use App\Enums\PaymentSubmissionStatus;
+use App\Models\ConfirmedPayment;
 use App\Models\Member;
 use App\Models\Obligation;
+use App\Models\PaymentAllocation;
 use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
+use App\Support\Finance\MultiYearReviewAid;
 use App\Support\Finance\RelatedTransferSummary;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyTotal;
@@ -47,6 +50,12 @@ class MemberObligationPresenter
      *             displayStatus: string,
      *             displayStatusLabel: string,
      *             canSelectForSubmission: bool,
+     *             confirmedAllocation: array{
+     *                 confirmedPaymentId: string,
+     *                 allocatedAmount: string,
+     *                 approvedAt: string|null,
+     *                 approvalDateUnknown: bool,
+     *             }|null,
      *             latestSubmission: array{
      *                 submissionId: string,
      *                 status: string,
@@ -103,6 +112,42 @@ class MemberObligationPresenter
      *             fiscalYearLabel: string|null,
      *             coveredPeriodLabel: string|null,
      *             amountOwed: string,
+     *         }>,
+     *         effectiveAllocations: list<array{
+     *             allocationId: string,
+     *             obligationId: string,
+     *             title: string,
+     *             fiscalYearLabel: string|null,
+     *             coveredPeriodLabel: string|null,
+     *             allocatedAmount: string,
+     *         }>,
+     *         allocationCorrections: list<array{
+     *             id: string,
+     *             correctionDisposition: string,
+     *             correctionDispositionLabel: string,
+     *             correctionScope: string,
+     *             correctionScopeLabel: string,
+     *             externalAuthorityReference: string,
+     *             reason: string,
+     *             effectiveDateLocal: string,
+     *             occurredAt: string,
+     *             actorEmail: string|null,
+     *             beforeAllocations: list<array{
+     *                 obligationId: string,
+     *                 title: string,
+     *                 obligationKind: string,
+     *                 fiscalYearLabel: string|null,
+     *                 coveredPeriodLabel: string|null,
+     *                 allocatedAmount: string,
+     *             }>,
+     *             afterAllocations: list<array{
+     *                 obligationId: string,
+     *                 title: string,
+     *                 obligationKind: string,
+     *                 fiscalYearLabel: string|null,
+     *                 coveredPeriodLabel: string|null,
+     *                 allocatedAmount: string,
+     *             }>,
      *         }>,
      *         attempts: list<array{
      *             attemptId: string,
@@ -199,6 +244,12 @@ class MemberObligationPresenter
          *         displayStatus: string,
          *         displayStatusLabel: string,
          *         canSelectForSubmission: bool,
+         *         confirmedAllocation: array{
+         *             confirmedPaymentId: string,
+         *             allocatedAmount: string,
+         *             approvedAt: string|null,
+         *             approvalDateUnknown: bool,
+         *         }|null,
          *         latestSubmission: array{
          *             submissionId: string,
          *             status: string,
@@ -289,6 +340,18 @@ class MemberObligationPresenter
                 ?? ($balanceDefinition !== null ? $balanceDefinition->title : null)
                 ?? $obligation->obligation_kind->label();
 
+            $confirmedAllocationSummary = null;
+            $allocation = $obligation->paymentAllocation;
+
+            if ($allocation instanceof PaymentAllocation && $allocation->confirmedPayment instanceof ConfirmedPayment) {
+                $confirmedAllocationSummary = [
+                    'confirmedPaymentId' => (string) $allocation->confirmedPayment->id,
+                    'allocatedAmount' => $allocation->allocated_amount->toDecimalString(),
+                    'approvedAt' => $allocation->confirmedPayment->approved_at?->utc()->toIso8601String(),
+                    'approvalDateUnknown' => $allocation->confirmedPayment->approval_date_unknown,
+                ];
+            }
+
             $grouped[$groupKey]['amounts'][] = $obligation->amount_owed;
             $grouped[$groupKey]['obligations'][] = [
                 'id' => (string) $obligation->id,
@@ -306,6 +369,7 @@ class MemberObligationPresenter
                 'displayStatus' => $displayStatus->value,
                 'displayStatusLabel' => $displayStatus->label(),
                 'canSelectForSubmission' => $canSelect,
+                'confirmedAllocation' => $confirmedAllocationSummary,
                 'latestSubmission' => $primarySubmission !== null
                     ? self::obligationSubmissionSummary($primarySubmission)
                     : null,
@@ -400,11 +464,18 @@ class MemberObligationPresenter
         array $relatedSubmissions,
         ObligationSettlementGuard $settlementGuard,
     ): array {
-        $confirmedSubmission = self::firstByStatus($relatedSubmissions, PaymentSubmissionStatus::Confirmed);
         $settlementStatus = $settlementGuard->inspect($obligation);
 
-        if ($confirmedSubmission !== null || $settlementStatus->hasConfirmedSettlement()) {
+        if ($settlementStatus->hasConfirmedSettlement()) {
+            $confirmedSubmission = self::firstByStatus($relatedSubmissions, PaymentSubmissionStatus::Confirmed);
+
             return [MemberObligationDisplayStatus::Paid, $confirmedSubmission];
+        }
+
+        $unreallocatedConfirmedSubmission = self::firstUnreallocatedConfirmedSubmission($relatedSubmissions);
+
+        if ($unreallocatedConfirmedSubmission !== null) {
+            return [MemberObligationDisplayStatus::Paid, $unreallocatedConfirmedSubmission];
         }
 
         $awaitingSubmission = self::firstByStatus($relatedSubmissions, PaymentSubmissionStatus::AwaitingReview);
@@ -424,6 +495,23 @@ class MemberObligationPresenter
         }
 
         return [MemberObligationDisplayStatus::Unpaid, null];
+    }
+
+    /**
+     * @param  list<PaymentSubmission>  $submissions
+     */
+    private static function firstUnreallocatedConfirmedSubmission(array $submissions): ?PaymentSubmission
+    {
+        foreach ($submissions as $submission) {
+            if (
+                $submission->status === PaymentSubmissionStatus::Confirmed
+                && ! $submission->hasReallocatedConfirmedPayment()
+            ) {
+                return $submission;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -535,6 +623,42 @@ class MemberObligationPresenter
      *         coveredPeriodLabel: string|null,
      *         amountOwed: string,
      *     }>,
+     *     effectiveAllocations: list<array{
+     *         allocationId: string,
+     *         obligationId: string,
+     *         title: string,
+     *         fiscalYearLabel: string|null,
+     *         coveredPeriodLabel: string|null,
+     *         allocatedAmount: string,
+     *     }>,
+     *     allocationCorrections: list<array{
+     *         id: string,
+     *         correctionDisposition: string,
+     *         correctionDispositionLabel: string,
+     *         correctionScope: string,
+     *         correctionScopeLabel: string,
+     *         externalAuthorityReference: string,
+     *         reason: string,
+     *         effectiveDateLocal: string,
+     *         occurredAt: string,
+     *         actorEmail: string|null,
+     *         beforeAllocations: list<array{
+     *             obligationId: string,
+     *             title: string,
+     *             obligationKind: string,
+     *             fiscalYearLabel: string|null,
+     *             coveredPeriodLabel: string|null,
+     *             allocatedAmount: string,
+     *         }>,
+     *         afterAllocations: list<array{
+     *             obligationId: string,
+     *             title: string,
+     *             obligationKind: string,
+     *             fiscalYearLabel: string|null,
+     *             coveredPeriodLabel: string|null,
+     *             allocatedAmount: string,
+     *         }>,
+     *     }>,
      *     attempts: list<array{
      *         attemptId: string,
      *         attemptNumber: int,
@@ -620,6 +744,52 @@ class MemberObligationPresenter
             }
         }
 
+        $confirmedPayment = $submission->resolveConfirmedPayment();
+        $effectiveAllocations = [];
+        $allocationCorrections = [];
+
+        if ($confirmedPayment instanceof ConfirmedPayment) {
+            if ($confirmedPayment->relationLoaded('allocations')) {
+                foreach ($confirmedPayment->allocations as $allocation) {
+                    $allocatedObligation = $allocation->obligation;
+                    $allocatedFiscalYear = $allocatedObligation?->fiscalYear;
+                    $fiscalYearLabel = $allocatedFiscalYear !== null
+                        ? $allocatedFiscalYear->label
+                        : ($allocatedObligation?->original_schedule_snapshot['fiscalYearLabel'] ?? null);
+
+                    $effectiveAllocations[] = [
+                        'allocationId' => (string) $allocation->id,
+                        'obligationId' => (string) $allocation->obligation_id,
+                        'title' => $allocatedObligation !== null
+                            ? MultiYearReviewAid::resolveTitle($allocatedObligation)
+                            : 'Obligation #'.$allocation->obligation_id,
+                        'fiscalYearLabel' => $fiscalYearLabel,
+                        'coveredPeriodLabel' => $allocatedObligation?->covered_period_label,
+                        'allocatedAmount' => $allocation->allocated_amount->toDecimalString(),
+                    ];
+                }
+            }
+
+            if ($confirmedPayment->relationLoaded('allocationCorrections')) {
+                foreach ($confirmedPayment->allocationCorrections as $correction) {
+                    $allocationCorrections[] = [
+                        'id' => (string) $correction->id,
+                        'correctionDisposition' => $correction->correction_disposition->value,
+                        'correctionDispositionLabel' => $correction->correction_disposition->label(),
+                        'correctionScope' => $correction->correction_scope->value,
+                        'correctionScopeLabel' => $correction->correction_scope->label(),
+                        'externalAuthorityReference' => $correction->external_authority_reference,
+                        'reason' => $correction->reason,
+                        'effectiveDateLocal' => $correction->effective_date_local->toDateString(),
+                        'occurredAt' => $correction->occurred_at->utc()->toIso8601String(),
+                        'actorEmail' => $correction->actor?->email,
+                        'beforeAllocations' => $correction->before_allocations_snapshot,
+                        'afterAllocations' => $correction->after_allocations_snapshot,
+                    ];
+                }
+            }
+        }
+
         return [
             'submissionId' => (string) $submission->id,
             'status' => $submission->status->value,
@@ -647,6 +817,8 @@ class MemberObligationPresenter
             'proofMimeType' => $attempt->proof_mime_type,
             'coveredObligationIds' => $coveredObligationIds,
             'claimedObligations' => $attempt->claimed_obligations_snapshot,
+            'effectiveAllocations' => $effectiveAllocations,
+            'allocationCorrections' => $allocationCorrections,
             'attempts' => $attempts,
         ];
     }

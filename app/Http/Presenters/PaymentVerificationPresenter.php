@@ -4,16 +4,20 @@ namespace App\Http\Presenters;
 
 use App\Enums\MemberObligationDisplayStatus;
 use App\Enums\ObligationStatus;
+use App\Enums\PaidAllocationCorrectionDisposition;
+use App\Enums\PaidAllocationCorrectionScope;
 use App\Enums\PaymentDeclineReason;
 use App\Enums\PaymentSubmissionStatus;
 use App\Models\ConfirmedPayment;
 use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
+use App\Support\Finance\ManilaReportMonth;
 use App\Support\Finance\MultiYearReviewAid;
 use App\Support\Finance\RelatedTransferSummary;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyTotal;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 class PaymentVerificationPresenter
@@ -175,6 +179,8 @@ class PaymentVerificationPresenter
         Collection $memberActiveObligations,
         Collection $memberSubmissions,
         array $queueContext,
+        bool $canVerify = true,
+        bool $canCorrectPaidAllocations = false,
     ): array {
         $member = $submission->member;
         $currentAttempt = $submission->currentAttempt;
@@ -263,6 +269,8 @@ class PaymentVerificationPresenter
 
         $confirmedPayment = $submission->resolveConfirmedPayment();
         $presentedConfirmedPayment = null;
+        $nowManila = CarbonImmutable::now(ManilaReportMonth::TIMEZONE);
+        $currentMonthStartManila = $nowManila->startOfMonth()->toDateString();
 
         if ($confirmedPayment instanceof ConfirmedPayment) {
             $allocations = [];
@@ -280,6 +288,9 @@ class PaymentVerificationPresenter
                     'title' => $allocatedObligation !== null
                         ? MultiYearReviewAid::resolveTitle($allocatedObligation)
                         : 'Obligation #'.$allocation->obligation_id,
+                    'fiscalYearId' => $allocatedObligation?->fiscal_year_id !== null
+                        ? (string) $allocatedObligation->fiscal_year_id
+                        : null,
                     'fiscalYearLabel' => $fiscalYearLabel,
                     'coveredPeriodLabel' => $allocatedObligation?->covered_period_label,
                     'allocatedAmount' => $allocation->allocated_amount->toDecimalString(),
@@ -338,15 +349,97 @@ class PaymentVerificationPresenter
                 ];
             }
 
+            $presentedCorrections = [];
+
+            foreach ($confirmedPayment->allocationCorrections as $correction) {
+                $presentedCorrections[] = [
+                    'id' => (string) $correction->id,
+                    'correctionDisposition' => $correction->correction_disposition->value,
+                    'correctionDispositionLabel' => $correction->correction_disposition->label(),
+                    'correctionScope' => $correction->correction_scope->value,
+                    'correctionScopeLabel' => $correction->correction_scope->label(),
+                    'externalAuthorityReference' => $correction->external_authority_reference,
+                    'reason' => $correction->reason,
+                    'effectiveDateLocal' => $correction->effective_date_local->toDateString(),
+                    'occurredAt' => $correction->occurred_at->utc()->toIso8601String(),
+                    'actorEmail' => $correction->actor?->email,
+                    'expectedAllocationVersion' => $correction->expected_allocation_version,
+                    'resultingAllocationVersion' => $correction->resulting_allocation_version,
+                    'beforeAllocatedTotal' => $correction->before_allocated_total->toDecimalString(),
+                    'afterAllocatedTotal' => $correction->after_allocated_total->toDecimalString(),
+                    'beforeAllocations' => $correction->before_allocations_snapshot,
+                    'afterAllocations' => $correction->after_allocations_snapshot,
+                ];
+            }
+
+            $isClosedPeriod = $confirmedPayment->approval_date_unknown
+                || $confirmedPayment->approved_at === null
+                || $confirmedPayment->approved_at->setTimezone(ManilaReportMonth::TIMEZONE)->toDateString() < $currentMonthStartManila;
+
+            $closedPeriodReason = null;
+
+            if ($confirmedPayment->approval_date_unknown || $confirmedPayment->approved_at === null) {
+                $closedPeriodReason = 'Undated historical confirmed payments cannot be reallocated under closed-period guardrails pending GATE-04.';
+            } elseif ($isClosedPeriod) {
+                $closedPeriodReason = 'This payment was approved in a prior closed reporting month. Closed-period reallocations remain blocked pending GATE-04.';
+            }
+
             $presentedConfirmedPayment = [
                 'id' => (string) $confirmedPayment->id,
                 'confirmedAmount' => $confirmedPayment->confirmed_amount->toDecimalString(),
                 'approvedByEmail' => $confirmedPayment->approvedBy?->email,
                 'approvedAt' => $confirmedPayment->approved_at?->utc()->toIso8601String(),
                 'approvalDateUnknown' => $confirmedPayment->approval_date_unknown,
+                'allocationVersion' => $confirmedPayment->allocation_version,
+                'isClosedPeriod' => $isClosedPeriod,
+                'closedPeriodReason' => $closedPeriodReason,
                 'allocations' => $allocations,
                 'transfers' => $confirmedTransfers,
+                'corrections' => $presentedCorrections,
             ];
+        }
+
+        $eligibleTargetObligations = [];
+
+        if ($confirmedPayment instanceof ConfirmedPayment && $canCorrectPaidAllocations) {
+            foreach ($memberActiveObligations as $candidateObligation) {
+                if (
+                    $candidateObligation->status !== ObligationStatus::Active
+                    || ! $candidateObligation->amount_owed->isPositive()
+                    || $candidateObligation->paymentAllocation !== null
+                ) {
+                    continue;
+                }
+
+                [$candidateState] = MultiYearReviewAid::derivePaymentState(
+                    $candidateObligation,
+                    $submissionsByObligation[$candidateObligation->id] ?? [],
+                );
+
+                if (
+                    $candidateState !== MemberObligationDisplayStatus::Unpaid
+                    && $candidateState !== MemberObligationDisplayStatus::Declined
+                ) {
+                    continue;
+                }
+
+                $candidateFiscalYear = $candidateObligation->fiscalYear;
+                $candidateFiscalYearLabel = $candidateFiscalYear !== null
+                    ? $candidateFiscalYear->label
+                    : ($candidateObligation->original_schedule_snapshot['fiscalYearLabel'] ?? null);
+
+                $eligibleTargetObligations[] = [
+                    'id' => (string) $candidateObligation->id,
+                    'title' => MultiYearReviewAid::resolveTitle($candidateObligation),
+                    'obligationKindLabel' => $candidateObligation->obligation_kind->label(),
+                    'fiscalYearId' => $candidateObligation->fiscal_year_id !== null
+                        ? (string) $candidateObligation->fiscal_year_id
+                        : null,
+                    'fiscalYearLabel' => $candidateFiscalYearLabel,
+                    'coveredPeriodLabel' => $candidateObligation->covered_period_label,
+                    'amountOwed' => $candidateObligation->amount_owed->toDecimalString(),
+                ];
+            }
         }
 
         $relatedTransfers = RelatedTransferSummary::forVerificationDetail(
@@ -360,10 +453,13 @@ class PaymentVerificationPresenter
                 'id' => (string) $submission->id,
                 'status' => $submission->status->value,
                 'statusLabel' => $submission->status->label(),
-                'canDecide' => $submission->status === PaymentSubmissionStatus::AwaitingReview
+                'canDecide' => $canVerify
+                    && $submission->status === PaymentSubmissionStatus::AwaitingReview
                     && $currentAttempt instanceof PaymentReviewAttempt
                     && $currentAttempt->is_current
                     && $currentAttempt->decision->value === 'pending',
+                'canCorrectPaidAllocation' => $canCorrectPaidAllocations
+                    && $confirmedPayment instanceof ConfirmedPayment,
                 'submittedByRole' => $currentAttempt instanceof PaymentReviewAttempt
                     ? $currentAttempt->submitted_by_role->value
                     : $submission->submitted_by_role->value,
@@ -400,6 +496,15 @@ class PaymentVerificationPresenter
                 ],
                 PaymentDeclineReason::cases(),
             ),
+            'paidAllocationCorrectionOptions' => [
+                'dispositions' => PaidAllocationCorrectionDisposition::options(),
+                'scopes' => PaidAllocationCorrectionScope::options(),
+                'defaultEffectiveDateLocal' => $nowManila->toDateString(),
+                'openMonthStartLocal' => $currentMonthStartManila,
+                'openMonthEndLocal' => $nowManila->endOfMonth()->toDateString(),
+                'openMonthLabel' => $nowManila->format('F Y'),
+                'eligibleTargetObligations' => $eligibleTargetObligations,
+            ],
         ];
     }
 

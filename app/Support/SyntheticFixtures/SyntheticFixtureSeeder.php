@@ -37,6 +37,8 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_PAYMENT_VERIFIER_EMAIL = 'staff.verifier@synthetic.acms.test';
 
+    public const string STAFF_FINANCE_CORRECTIONS_EMAIL = 'staff.finance.corrections@synthetic.acms.test';
+
     public const string STAFF_PAYMENT_SUBMITTER_EMAIL = 'staff.onbehalf@synthetic.acms.test';
 
     public const string STAFF_FINANCE_REPORTS_EMAIL = 'staff.reports@synthetic.acms.test';
@@ -270,6 +272,18 @@ class SyntheticFixtureSeeder
             );
             $paymentVerifier->setConnection($connectionName);
             $paymentVerifier->grantPermission(Permission::VerifyPayments);
+
+            $financeCorrectionsOfficer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_FINANCE_CORRECTIONS_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $financeCorrectionsOfficer->setConnection($connectionName);
+            $financeCorrectionsOfficer->grantPermission(Permission::CorrectPaidAllocations);
 
             $paymentSubmitter = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_PAYMENT_SUBMITTER_EMAIL],

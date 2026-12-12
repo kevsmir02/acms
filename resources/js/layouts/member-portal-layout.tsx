@@ -92,7 +92,7 @@ export function resolveStaffWorkspaceHomeUrl(
         return staffAssessmentsIndex.url();
     }
 
-    if (account.canVerifyPayments) {
+    if (account.canVerifyPayments || account.canCorrectPaidAllocations) {
         return staffVerificationsIndex.url();
     }
 

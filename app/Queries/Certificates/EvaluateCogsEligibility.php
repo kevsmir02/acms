@@ -107,6 +107,8 @@ class EvaluateCogsEligibility
                 'currentAttempt.decidedBy:id,email',
                 'obligationLinks:id,payment_submission_id,obligation_id',
                 'confirmedPayment.approvedBy:id,email',
+                'confirmedPayment.allocationCorrections:id,confirmed_payment_id',
+                'confirmedPaymentTransfer.confirmedPayment.allocationCorrections:id,confirmed_payment_id',
             ])
             ->whereIn('member_id', $memberIds)
             ->orderByDesc('id')
@@ -1217,7 +1219,11 @@ class EvaluateCogsEligibility
                 $hasAwaitingSubmission = true;
             }
 
-            if ($submission->status === PaymentSubmissionStatus::Confirmed && ! $isSettledByAllocation) {
+            if (
+                $submission->status === PaymentSubmissionStatus::Confirmed
+                && ! $isSettledByAllocation
+                && ! $submission->hasReallocatedConfirmedPayment()
+            ) {
                 $hasConfirmedSubmissionWithoutAllocation = true;
             }
         }

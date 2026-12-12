@@ -118,6 +118,7 @@ class User extends Authenticatable
             [Permission::ManageFinanceSchedules->value, 'staff.finance.fee-schedules.index', 'Finance Setup'],
             [Permission::ManageFinanceAssessments->value, 'staff.finance.assessments.index', 'Assessments & Balances'],
             [Permission::VerifyPayments->value, 'staff.finance.verifications.index', 'Payment Verification'],
+            [Permission::CorrectPaidAllocations->value, 'staff.finance.verifications.index', 'Payment Verification'],
             [Permission::SubmitPaymentsOnBehalf->value, 'staff.finance.payment-submissions.index', 'Payment Entry'],
             [Permission::ViewFinancialReports->value, 'staff.finance.reports.verified-collections', 'Financial Reports'],
             [Permission::ViewMigrationReconciliation->value, 'staff.migration.reconciliation.index', 'Migration Reconciliation'],

@@ -71,6 +71,7 @@ class StaffPaymentSubmissionController
                 ->with([
                     'fiscalYear:id,label,starts_on,ends_on',
                     'balanceDefinition:id,title',
+                    'paymentAllocation.confirmedPayment',
                 ])
                 ->where('member_id', $selectedMember->id)
                 ->where('status', ObligationStatus::Active->value)
@@ -85,6 +86,12 @@ class StaffPaymentSubmissionController
                     'attempts.submittedBy:id,email',
                     'attempts.decidedBy:id,email',
                     'obligationLinks:id,payment_submission_id,obligation_id',
+                    'confirmedPayment.allocations.obligation.fiscalYear:id,label',
+                    'confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+                    'confirmedPayment.allocationCorrections.actor:id,email',
+                    'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.fiscalYear:id,label',
+                    'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+                    'confirmedPaymentTransfer.confirmedPayment.allocationCorrections.actor:id,email',
                 ])
                 ->where('member_id', $selectedMember->id)
                 ->orderByDesc('id')

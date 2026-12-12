@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
+import { PaidAllocationCorrectionPanel } from '@/components/finance/paid-allocation-correction-panel';
 import { ProofViewer } from '@/components/finance/proof-viewer';
 import {
     ObligationDisplayStatusBadge,
@@ -64,6 +65,7 @@ import {
 } from '@/routes/staff/finance/verifications';
 import type {
     MultiYearReviewAidData,
+    PaidAllocationCorrectionOptions,
     PaymentDeclineReasonOption,
     PaymentVerificationQueueContext,
     PaymentVerificationSubmissionDetail,
@@ -76,6 +78,7 @@ interface StaffPaymentVerificationShowProps {
     reviewAid: MultiYearReviewAidData;
     queueContext: PaymentVerificationQueueContext;
     declineReasons: PaymentDeclineReasonOption[];
+    paidAllocationCorrectionOptions: PaidAllocationCorrectionOptions;
 }
 
 interface ConfirmAllocationPayloadItem {
@@ -107,6 +110,7 @@ function VerificationDetailWorkbench({
     reviewAid,
     queueContext,
     declineReasons,
+    paidAllocationCorrectionOptions,
 }: StaffPaymentVerificationShowProps) {
     const currentAttempt = submission.currentAttempt;
     const currentAttemptId = currentAttempt?.id ?? '';
@@ -116,6 +120,7 @@ function VerificationDetailWorkbench({
         [],
     );
     const [declineDialogOpen, setDeclineDialogOpen] = useState(false);
+    const [isCorrectionDirty, setIsCorrectionDirty] = useState(false);
 
     const confirmFormRef = useRef<HTMLFormElement | null>(null);
     const declineFormRef = useRef<HTMLFormElement | null>(null);
@@ -134,12 +139,13 @@ function VerificationDetailWorkbench({
     });
 
     const isDirty =
-        submission.canDecide &&
-        (confirmedIds.length > 0 ||
-            selectedCompanionIds.length > 0 ||
-            confirmForm.data.decision_notes.trim() !== '' ||
-            declineForm.data.decline_reason !== '' ||
-            declineForm.data.decision_notes.trim() !== '');
+        (submission.canDecide &&
+            (confirmedIds.length > 0 ||
+                selectedCompanionIds.length > 0 ||
+                confirmForm.data.decision_notes.trim() !== '' ||
+                declineForm.data.decline_reason !== '' ||
+                declineForm.data.decision_notes.trim() !== '')) ||
+        isCorrectionDirty;
 
     const { bypassNextNavigation } = useUnsavedChangesGuard(
         isDirty,
@@ -722,6 +728,20 @@ function VerificationDetailWorkbench({
                                 ) : null}
                             </CardContent>
                         </Card>
+                    ) : null}
+
+                    {submission.confirmedPayment !== null ? (
+                        <PaidAllocationCorrectionPanel
+                            submissionId={submission.id}
+                            confirmedPayment={submission.confirmedPayment}
+                            canCorrectPaidAllocation={
+                                submission.canCorrectPaidAllocation
+                            }
+                            options={paidAllocationCorrectionOptions}
+                            statusQuery={statusQuery}
+                            onDirtyChange={setIsCorrectionDirty}
+                            onBeforeSubmit={bypassNextNavigation}
+                        />
                     ) : null}
 
                     {submission.canDecide &&
@@ -1996,10 +2016,12 @@ export default function StaffPaymentVerificationShow(
     props: StaffPaymentVerificationShowProps,
 ) {
     const attemptKey = props.submission.currentAttempt?.id ?? 'none';
+    const allocationVersionKey =
+        props.submission.confirmedPayment?.allocationVersion ?? 0;
 
     return (
         <VerificationDetailWorkbench
-            key={`${props.submission.id}-${attemptKey}`}
+            key={`${props.submission.id}-${attemptKey}-v${allocationVersionKey}`}
             {...props}
         />
     );
