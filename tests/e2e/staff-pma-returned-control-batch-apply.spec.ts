@@ -156,6 +156,7 @@ test.describe('Returned PMA control batch apply through individual issuance', ()
             .fill('staff.pma.controls@synthetic.acms.test');
         await page.getByLabel('Password').fill('AcmsSynthetic!2026');
         await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page).toHaveURL(/\/staff\/pma\/returned-controls$/);
 
         await page.goto(`/staff/pma/returned-control-batches/${batchId}`);
         await expect(
