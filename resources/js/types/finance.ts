@@ -58,10 +58,14 @@ export interface FeeScheduleItem {
     membershipClassificationId: string | null;
     membershipClassificationName: string | null;
     membershipClassificationActive: boolean | null;
+    targetDesignation: string | null;
     nominalTotal: string;
     isActive: boolean;
     deactivatedAt: string | null;
     exemptionMetadata: FeeScheduleExemptionMetadata | null;
+    effectiveFrom: string | null;
+    effectiveUntil: string | null;
+    evidenceReference: string | null;
     components: FeeScheduleComponentItem[];
 }
 
@@ -95,6 +99,10 @@ export interface ObligationScheduleSnapshot {
     fiscalYearLabel: string | null;
     membershipClassificationId: string | null;
     membershipClassificationName: string | null;
+    targetDesignation?: string | null;
+    effectiveFrom?: string | null;
+    effectiveUntil?: string | null;
+    evidenceReference?: string | null;
     nominalTotal: string;
 }
 
@@ -196,6 +204,13 @@ export interface AssessmentRegisterSummary {
     provenanceSubtotals?: ObligationProvenanceSubtotal[];
 }
 
+export interface DuesAssessmentGate04Hold {
+    memberId: string;
+    memberName: string;
+    reasonCode: string;
+    reason: string;
+}
+
 export interface DuesAssessmentPreview {
     previewFingerprint: string;
     targetMode: 'batch' | 'cohort';
@@ -208,6 +223,10 @@ export interface DuesAssessmentPreview {
         fiscalYearLabel: string | null;
         membershipClassificationId: string | null;
         membershipClassificationName: string | null;
+        targetDesignation: string | null;
+        effectiveFrom: string | null;
+        effectiveUntil: string | null;
+        evidenceReference: string | null;
     };
     targetClassification: {
         id: string;
@@ -221,6 +240,8 @@ export interface DuesAssessmentPreview {
     excludedByDesignationNames: string[];
     designatedEligibleCount: number;
     designatedEligibleNames: string[];
+    heldByGate04Count: number;
+    heldByGate04Members: DuesAssessmentGate04Hold[];
     mismatchedMemberNames: string[];
     duplicateCount: number;
     duplicateMemberIds: string[];
@@ -229,6 +250,8 @@ export interface DuesAssessmentPreview {
     eligibleMemberIds: string[];
     perMemberAmount: string;
     totalNewAmount: string;
+    isZeroOutcome: boolean;
+    exemptionBasis: FeeScheduleExemptionMetadata | null;
     canExecute: boolean;
     blockingReasons: string[];
 }

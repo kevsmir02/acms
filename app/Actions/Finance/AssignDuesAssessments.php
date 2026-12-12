@@ -2,15 +2,19 @@
 
 namespace App\Actions\Finance;
 
+use App\Enums\FeeScheduleKind;
+use App\Enums\MemberAdminEventType;
 use App\Enums\MemberStanding;
 use App\Enums\ObligationKind;
 use App\Enums\ObligationStatus;
 use App\Enums\SocietyDesignation;
 use App\Models\FeeSchedule;
 use App\Models\Member;
+use App\Models\MemberAdminEvent;
 use App\Models\MembershipClassification;
 use App\Models\Obligation;
 use App\Models\User;
+use App\Support\Finance\ManilaReportMonth;
 use App\Support\Money\InvalidMoneyAmountException;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -41,6 +45,10 @@ class AssignDuesAssessments
      *         fiscalYearLabel: string|null,
      *         membershipClassificationId: string|null,
      *         membershipClassificationName: string|null,
+     *         targetDesignation: string|null,
+     *         effectiveFrom: string|null,
+     *         effectiveUntil: string|null,
+     *         evidenceReference: string|null,
      *     },
      *     targetClassification: array{id: string, name: string}|null,
      *     matchingMemberCount: int,
@@ -51,6 +59,8 @@ class AssignDuesAssessments
      *     excludedByDesignationNames: list<string>,
      *     designatedEligibleCount: int,
      *     designatedEligibleNames: list<string>,
+     *     heldByGate04Count: int,
+     *     heldByGate04Members: list<array{memberId: string, memberName: string, reasonCode: string, reason: string}>,
      *     mismatchedMemberNames: list<string>,
      *     duplicateCount: int,
      *     duplicateMemberIds: list<string>,
@@ -59,6 +69,8 @@ class AssignDuesAssessments
      *     eligibleMemberIds: list<string>,
      *     perMemberAmount: string,
      *     totalNewAmount: string,
+     *     isZeroOutcome: bool,
+     *     exemptionBasis: array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null,
      *     canExecute: bool,
      *     blockingReasons: list<string>,
      * }
@@ -86,6 +98,10 @@ class AssignDuesAssessments
                     ? (string) $schedule->membership_classification_id
                     : null,
                 'membershipClassificationName' => $schedule->membershipClassification?->name,
+                'targetDesignation' => $schedule->target_designation,
+                'effectiveFrom' => $schedule->effective_from?->toDateString(),
+                'effectiveUntil' => $schedule->effective_until?->toDateString(),
+                'evidenceReference' => $schedule->evidence_reference,
             ],
             'targetClassification' => $classification !== null
                 ? [
@@ -101,6 +117,8 @@ class AssignDuesAssessments
             'excludedByDesignationNames' => $evaluation['excludedByDesignationNames'],
             'designatedEligibleCount' => $evaluation['designatedEligibleCount'],
             'designatedEligibleNames' => $evaluation['designatedEligibleNames'],
+            'heldByGate04Count' => count($evaluation['heldByGate04Members']),
+            'heldByGate04Members' => $evaluation['heldByGate04Members'],
             'mismatchedMemberNames' => $evaluation['mismatchedMemberNames'],
             'duplicateCount' => $evaluation['duplicateCount'],
             'duplicateMemberIds' => array_map(
@@ -117,6 +135,8 @@ class AssignDuesAssessments
             ),
             'perMemberAmount' => $evaluation['perMemberAmount']->toDecimalString(),
             'totalNewAmount' => $evaluation['totalNewAmount']->toDecimalString(),
+            'isZeroOutcome' => $evaluation['perMemberAmount']->isZero(),
+            'exemptionBasis' => $evaluation['exemptionBasis'],
             'canExecute' => $evaluation['canExecute'],
             'blockingReasons' => $evaluation['blockingReasons'],
         ];
@@ -184,6 +204,10 @@ class AssignDuesAssessments
                         ? (string) $schedule->membership_classification_id
                         : null,
                     'membershipClassificationName' => $schedule->membershipClassification?->name,
+                    'targetDesignation' => $schedule->target_designation,
+                    'effectiveFrom' => $schedule->effective_from?->toDateString(),
+                    'effectiveUntil' => $schedule->effective_until?->toDateString(),
+                    'evidenceReference' => $schedule->evidence_reference,
                     'nominalTotal' => $totalAmount->toDecimalString(),
                 ];
 
@@ -275,6 +299,7 @@ class AssignDuesAssessments
      *     excludedByDesignationNames: list<string>,
      *     designatedEligibleCount: int,
      *     designatedEligibleNames: list<string>,
+     *     heldByGate04Members: list<array{memberId: string, memberName: string, reasonCode: string, reason: string}>,
      *     mismatchedMemberNames: list<string>,
      *     duplicateCount: int,
      *     duplicateMemberIds: list<int>,
@@ -320,6 +345,17 @@ class AssignDuesAssessments
             );
         }
 
+        $effectiveDateManila = CarbonImmutable::now(ManilaReportMonth::TIMEZONE)->toDateString();
+        $effectiveViolation = $schedule->effectiveWindowViolationMessage($effectiveDateManila);
+
+        if ($effectiveViolation !== null) {
+            $blockingException = $this->throwOrRecordScheduleError(
+                $effectiveViolation,
+                $allowInactiveSchedule,
+                $blockingException,
+            );
+        }
+
         $componentSummary = $this->resolveScheduleComponents(
             $schedule,
             $allowInactiveSchedule,
@@ -331,10 +367,21 @@ class AssignDuesAssessments
 
         $exemptionBasis = $this->normalizeExemptionBasis($schedule->exemption_metadata);
 
+        if ($perMemberAmount->isZero() && ! $schedule->hasDocumentedExemptionBasis()) {
+            $blockingException = $this->throwOrRecordScheduleError(
+                'Zero-amount fee schedules require a documented exemption basis (rule label or notes) before assignment.',
+                $allowInactiveSchedule,
+                $blockingException,
+            );
+        }
+
+        $targetDesignation = $schedule->targetDesignationEnum();
         $classification = null;
         $cohortClassificationId = null;
         $cohortClassificationIsActive = null;
         $blockingReasons = [];
+        /** @var list<array{memberId: string, memberName: string, reasonCode: string, reason: string}> $heldByGate04Members */
+        $heldByGate04Members = [];
 
         if ($payload['target_mode'] === 'cohort') {
             $classificationId = $payload['membership_classification_id'] ?? $schedule->membership_classification_id;
@@ -400,20 +447,73 @@ class AssignDuesAssessments
             $cohortCandidateMembers = $activeMembers;
 
             if ($schedule->requiresDesignationSensitiveCohortSafeguard()) {
+                $excludedByDesignationList = [];
+                $candidateList = [];
+
+                foreach ($activeMembers as $member) {
+                    $designations = SocietyDesignation::canonicalize($member->designations ?? []);
+                    $hasPastPresident = in_array(SocietyDesignation::PastPresident->value, $designations, true);
+                    $hasOfficer = in_array(SocietyDesignation::Officer->value, $designations, true);
+
+                    if ($hasOfficer) {
+                        $excludedByDesignationList[] = $member;
+                        $heldByGate04Members[] = [
+                            'memberId' => (string) $member->id,
+                            'memberName' => $member->fullName(),
+                            'reasonCode' => 'unsupported_officer_overlap',
+                            'reason' => $hasPastPresident
+                                ? sprintf('Unsupported Past President + Officer overlap for %s is held pending GATE-04.', $member->fullName())
+                                : sprintf('Unconfirmed Officer designation treatment for %s is held pending GATE-04.', $member->fullName()),
+                        ];
+
+                        continue;
+                    }
+
+                    if ($targetDesignation === SocietyDesignation::PastPresident) {
+                        if (! $hasPastPresident) {
+                            $excludedByDesignationList[] = $member;
+
+                            continue;
+                        }
+
+                        $candidateList[] = $member;
+
+                        continue;
+                    }
+
+                    if ($designations !== []) {
+                        $excludedByDesignationList[] = $member;
+
+                        continue;
+                    }
+
+                    $candidateList[] = $member;
+                }
+
                 /** @var Collection<int, Member> $excludedByDesignationMembers */
-                $excludedByDesignationMembers = $activeMembers
-                    ->filter(static fn (Member $member): bool => SocietyDesignation::canonicalize($member->designations ?? []) !== [])
-                    ->values();
+                $excludedByDesignationMembers = new Collection($excludedByDesignationList);
 
                 /** @var Collection<int, Member> $cohortCandidateMembers */
-                $cohortCandidateMembers = $activeMembers
-                    ->filter(static fn (Member $member): bool => SocietyDesignation::canonicalize($member->designations ?? []) === [])
-                    ->values();
+                $cohortCandidateMembers = new Collection($candidateList);
             }
 
             $excludedByDesignationMemberIds = $this->extractMemberIds($excludedByDesignationMembers);
             $excludedByDesignationNames = $this->extractMemberNamesWithDesignations($excludedByDesignationMembers);
             $excludedByDesignationCount = count($excludedByDesignationMemberIds);
+
+            $automaticHoldResult = $this->resolveAutomaticCohortGate04Holds($schedule, $cohortCandidateMembers);
+            $heldCohortMemberIds = $automaticHoldResult['heldMemberIds'];
+
+            foreach ($automaticHoldResult['holds'] as $hold) {
+                $heldByGate04Members[] = $hold;
+            }
+
+            if ($heldCohortMemberIds !== []) {
+                /** @var Collection<int, Member> $cohortCandidateMembers */
+                $cohortCandidateMembers = $cohortCandidateMembers
+                    ->reject(static fn (Member $member): bool => in_array((int) $member->id, $heldCohortMemberIds, true))
+                    ->values();
+            }
 
             $duplicateSummary = $this->resolveDuplicateAssessmentMembers($schedule, $cohortCandidateMembers, 'active');
             $duplicateMemberIds = $duplicateSummary['duplicateMemberIds'];
@@ -433,13 +533,29 @@ class AssignDuesAssessments
                 $blockingException ??= ValidationException::withMessages([
                     'assessment' => $reason,
                 ]);
-            } elseif ($cohortCandidateMembers->isEmpty() && $excludedByDesignationCount > 0) {
+            } elseif ($cohortCandidateMembers->isEmpty() && $heldCohortMemberIds !== []) {
                 $reason = sprintf(
-                    'All %d active %s in "%s" hold society designations (Past President / Officer) and must be assigned an explicit applicable schedule individually or by batch.',
-                    $excludedByDesignationCount,
-                    $excludedByDesignationCount === 1 ? 'member' : 'members',
+                    'All remaining active %s in "%s" are held under GATE-04 (unsupported officer overlaps, transfers, retrospective changes, or conflicting fiscal-year assessments) and cannot be automatically assigned.',
+                    count($heldCohortMemberIds) === 1 ? 'member' : 'members',
                     $classification->name,
                 );
+                $blockingReasons[] = $reason;
+                $blockingException ??= ValidationException::withMessages([
+                    'assessment' => $reason,
+                ]);
+            } elseif ($cohortCandidateMembers->isEmpty() && $excludedByDesignationCount > 0) {
+                $reason = $targetDesignation !== null
+                    ? sprintf(
+                        'No active members in "%s" hold an eligible %s designation without GATE-04 overlaps.',
+                        $classification->name,
+                        $targetDesignation->value,
+                    )
+                    : sprintf(
+                        'All %d active %s in "%s" hold society designations (Past President / Officer) and must be assigned an explicit applicable schedule individually or by batch.',
+                        $excludedByDesignationCount,
+                        $excludedByDesignationCount === 1 ? 'member' : 'members',
+                        $classification->name,
+                    );
                 $blockingReasons[] = $reason;
                 $blockingException ??= ValidationException::withMessages([
                     'assessment' => $reason,
@@ -508,6 +624,51 @@ class AssignDuesAssessments
             $mismatchedMemberNames = $this->extractMemberNames($mismatchedMembers);
             $excludedByClassificationCount = count($mismatchedMemberIds);
 
+            $excludedByDesignationList = [];
+            $designationMismatchMembers = [];
+            $officerOverlapMembers = [];
+
+            if ($targetDesignation === SocietyDesignation::PastPresident) {
+                foreach ($matchingMembers as $member) {
+                    $designations = SocietyDesignation::canonicalize($member->designations ?? []);
+                    $hasPastPresident = in_array(SocietyDesignation::PastPresident->value, $designations, true);
+                    $hasOfficer = in_array(SocietyDesignation::Officer->value, $designations, true);
+
+                    if ($hasOfficer) {
+                        $excludedByDesignationList[] = $member;
+                        $officerOverlapMembers[] = $member;
+                        $heldByGate04Members[] = [
+                            'memberId' => (string) $member->id,
+                            'memberName' => $member->fullName(),
+                            'reasonCode' => 'unsupported_officer_overlap',
+                            'reason' => $hasPastPresident
+                                ? sprintf('Unsupported Past President + Officer overlap for %s is held pending GATE-04.', $member->fullName())
+                                : sprintf('Unconfirmed Officer designation treatment for %s is held pending GATE-04.', $member->fullName()),
+                        ];
+
+                        continue;
+                    }
+
+                    if (! $hasPastPresident) {
+                        $excludedByDesignationList[] = $member;
+                        $designationMismatchMembers[] = $member;
+                    }
+                }
+            }
+
+            /** @var Collection<int, Member> $excludedByDesignationMembers */
+            $excludedByDesignationMembers = new Collection($excludedByDesignationList);
+            $excludedByDesignationMemberIds = $this->extractMemberIds($excludedByDesignationMembers);
+            $excludedByDesignationCount = count($excludedByDesignationMemberIds);
+            $excludedByDesignationNames = $this->extractMemberNamesWithDesignations($excludedByDesignationMembers);
+
+            $conflictResult = $this->resolveDirectFiscalYearConflicts($schedule, $matchingMembers);
+            $conflictingMemberIds = $conflictResult['heldMemberIds'];
+
+            foreach ($conflictResult['holds'] as $hold) {
+                $heldByGate04Members[] = $hold;
+            }
+
             $duplicateSummary = $this->resolveDuplicateAssessmentMembers($schedule, $matchingMembers, 'selected');
             $duplicateMemberIds = $duplicateSummary['duplicateMemberIds'];
             $duplicateMemberNames = $duplicateSummary['duplicateMemberNames'];
@@ -517,13 +678,11 @@ class AssignDuesAssessments
                 ->reject(
                     static fn (Member $member): bool => in_array((int) $member->id, $closedMemberIds, true)
                         || in_array((int) $member->id, $mismatchedMemberIds, true)
+                        || in_array((int) $member->id, $excludedByDesignationMemberIds, true)
+                        || in_array((int) $member->id, $conflictingMemberIds, true)
                         || in_array((int) $member->id, $duplicateMemberIds, true),
                 )
                 ->values();
-
-            $excludedByDesignationMemberIds = [];
-            $excludedByDesignationCount = 0;
-            $excludedByDesignationNames = [];
 
             /** @var Collection<int, Member> $designatedEligibleMembers */
             $designatedEligibleMembers = $schedule->requiresDesignationSensitiveCohortSafeguard()
@@ -570,6 +729,48 @@ class AssignDuesAssessments
                 ]);
             }
 
+            if ($officerOverlapMembers !== []) {
+                $firstOverlap = $officerOverlapMembers[0];
+                $overlapNames = array_map(static fn (Member $member): string => $member->fullName(), $officerOverlapMembers);
+                $blockingReasons[] = sprintf(
+                    '%d selected %s an unsupported Officer overlap held pending GATE-04 (%s).',
+                    count($officerOverlapMembers),
+                    count($officerOverlapMembers) === 1 ? 'member has' : 'members have',
+                    implode(', ', array_slice($overlapNames, 0, 3)),
+                );
+                $blockingException ??= ValidationException::withMessages([
+                    'assessment' => sprintf(
+                        'Member "%s" has an unsupported Officer designation overlap held pending GATE-04 and cannot be assigned this schedule.',
+                        $firstOverlap->fullName(),
+                    ),
+                ]);
+            }
+
+            if ($designationMismatchMembers !== []) {
+                $firstDesignationMismatch = $designationMismatchMembers[0];
+                $mismatchDesigNames = array_map(static fn (Member $member): string => $member->fullName(), $designationMismatchMembers);
+                $blockingReasons[] = sprintf(
+                    '%d selected %s not hold the required Past President designation (%s).',
+                    count($designationMismatchMembers),
+                    count($designationMismatchMembers) === 1 ? 'member does' : 'members do',
+                    implode(', ', array_slice($mismatchDesigNames, 0, 3)),
+                );
+                $blockingException ??= ValidationException::withMessages([
+                    'assessment' => sprintf(
+                        'Member "%s" does not hold the required Past President designation for this fee schedule.',
+                        $firstDesignationMismatch->fullName(),
+                    ),
+                ]);
+            }
+
+            if ($conflictResult['holds'] !== []) {
+                $firstConflict = $conflictResult['holds'][0];
+                $blockingReasons[] = $firstConflict['reason'];
+                $blockingException ??= ValidationException::withMessages([
+                    'assessment' => $firstConflict['reason'],
+                ]);
+            }
+
             if ($duplicateSummary['blockingReason'] !== null) {
                 $blockingReasons[] = $duplicateSummary['blockingReason'];
                 $blockingException ??= $duplicateSummary['blockingException'];
@@ -590,6 +791,7 @@ class AssignDuesAssessments
 
         $previewFingerprint = $this->buildPreviewFingerprint(
             $schedule,
+            $effectiveDateManila,
             $componentBreakdown,
             $exemptionBasis,
             $perMemberAmount,
@@ -598,6 +800,7 @@ class AssignDuesAssessments
             $cohortClassificationIsActive,
             $matchingMembers,
             $excludedByDesignationMemberIds,
+            $heldByGate04Members,
             $duplicateMemberIds,
             $eligibleMemberIds,
             $totalNewAmount,
@@ -620,6 +823,7 @@ class AssignDuesAssessments
             'excludedByDesignationNames' => $excludedByDesignationNames,
             'designatedEligibleCount' => $designatedEligibleCount,
             'designatedEligibleNames' => $designatedEligibleNames,
+            'heldByGate04Members' => $heldByGate04Members,
             'mismatchedMemberNames' => $mismatchedMemberNames,
             'duplicateCount' => count($duplicateMemberIds),
             'duplicateMemberIds' => $duplicateMemberIds,
@@ -630,6 +834,317 @@ class AssignDuesAssessments
             'blockingException' => $blockingException,
             'previewFingerprint' => $previewFingerprint,
         ];
+    }
+
+    /**
+     * @param  Collection<int, Member>  $candidateMembers
+     * @return array{
+     *     heldMemberIds: list<int>,
+     *     holds: list<array{memberId: string, memberName: string, reasonCode: string, reason: string}>,
+     * }
+     */
+    private function resolveAutomaticCohortGate04Holds(
+        FeeSchedule $schedule,
+        Collection $candidateMembers,
+    ): array {
+        if (! $schedule->requiresDesignationSensitiveCohortSafeguard() || $candidateMembers->isEmpty()) {
+            return [
+                'heldMemberIds' => [],
+                'holds' => [],
+            ];
+        }
+
+        $candidateIds = $this->extractMemberIds($candidateMembers);
+        $fiscalYear = $schedule->fiscalYear;
+
+        $q17MemberIds = [];
+        $conflictingFyMemberIds = [];
+        $priorDuesMemberIds = [];
+        $midYearChangeDatesByMember = [];
+
+        if ($fiscalYear !== null) {
+            /** @var list<int> $q17MemberIds */
+            $q17MemberIds = Obligation::query()
+                ->whereIn('member_id', $candidateIds)
+                ->where('fiscal_year_id', $fiscalYear->id)
+                ->where('status', ObligationStatus::Active->value)
+                ->where('needs_review', true)
+                ->pluck('member_id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if (in_array($schedule->kind, [FeeScheduleKind::AnnualDues, FeeScheduleKind::NewMember], true)) {
+                /** @var list<int> $conflictingFyMemberIds */
+                $conflictingFyMemberIds = Obligation::query()
+                    ->whereIn('member_id', $candidateIds)
+                    ->where('fiscal_year_id', $fiscalYear->id)
+                    ->where('status', ObligationStatus::Active->value)
+                    ->whereIn('obligation_kind', [
+                        ObligationKind::AnnualDues->value,
+                        ObligationKind::NewMember->value,
+                    ])
+                    ->where(static function ($query) use ($schedule): void {
+                        $query->whereNull('fee_schedule_id')
+                            ->orWhere('fee_schedule_id', '!=', $schedule->id);
+                    })
+                    ->pluck('member_id')
+                    ->map(static fn (mixed $id): int => (int) $id)
+                    ->unique()
+                    ->values()
+                    ->all();
+            }
+
+            if ($schedule->kind === FeeScheduleKind::NewMember) {
+                /** @var list<int> $priorDuesMemberIds */
+                $priorDuesMemberIds = Obligation::query()
+                    ->whereIn('member_id', $candidateIds)
+                    ->where('status', ObligationStatus::Active->value)
+                    ->whereIn('obligation_kind', [
+                        ObligationKind::AnnualDues->value,
+                        ObligationKind::NewMember->value,
+                    ])
+                    ->where(static function ($query) use ($fiscalYear): void {
+                        $query->whereNull('fiscal_year_id')
+                            ->orWhere('fiscal_year_id', '!=', $fiscalYear->id);
+                    })
+                    ->pluck('member_id')
+                    ->map(static fn (mixed $id): int => (int) $id)
+                    ->unique()
+                    ->values()
+                    ->all();
+            }
+
+            $fiscalYearStartUtc = CarbonImmutable::parse(
+                $fiscalYear->starts_on->toDateString().' 00:00:00',
+                ManilaReportMonth::TIMEZONE,
+            )->utc();
+
+            $midYearEvents = MemberAdminEvent::query()
+                ->whereIn('member_id', $candidateIds)
+                ->where('event_type', MemberAdminEventType::Updated->value)
+                ->where('occurred_at', '>=', $fiscalYearStartUtc)
+                ->whereRaw("jsonb_exists_any(changed_fields, array['membership_classification_id', 'designations'])")
+                ->orderByDesc('occurred_at')
+                ->orderByDesc('id')
+                ->get(['member_id', 'occurred_at']);
+
+            foreach ($midYearEvents as $event) {
+                $memberId = (int) $event->member_id;
+
+                if (! isset($midYearChangeDatesByMember[$memberId])) {
+                    $midYearChangeDatesByMember[$memberId] = $event->occurred_at
+                        ->setTimezone(ManilaReportMonth::TIMEZONE)
+                        ->toDateString();
+                }
+            }
+        }
+
+        $heldMemberIds = [];
+        $holds = [];
+
+        $fiscalYearLabel = $fiscalYear !== null ? $fiscalYear->label : 'fiscal year';
+
+        foreach ($candidateMembers as $member) {
+            $memberId = (int) $member->id;
+
+            if (in_array($memberId, $q17MemberIds, true)) {
+                $heldMemberIds[] = $memberId;
+                $holds[] = [
+                    'memberId' => (string) $memberId,
+                    'memberName' => $member->fullName(),
+                    'reasonCode' => 'pending_q17_review',
+                    'reason' => sprintf(
+                        '%s has an active %s assessment flagged for Q17 review; automatic assignment is held pending GATE-04.',
+                        $member->fullName(),
+                        $fiscalYearLabel,
+                    ),
+                ];
+
+                continue;
+            }
+
+            if (in_array($memberId, $conflictingFyMemberIds, true)) {
+                $heldMemberIds[] = $memberId;
+                $holds[] = [
+                    'memberId' => (string) $memberId,
+                    'memberName' => $member->fullName(),
+                    'reasonCode' => 'conflicting_fiscal_year_assessment',
+                    'reason' => sprintf(
+                        '%s already holds another active dues assessment for %s; automatic re-assessment is held pending GATE-04.',
+                        $member->fullName(),
+                        $fiscalYearLabel,
+                    ),
+                ];
+
+                continue;
+            }
+
+            if (in_array($memberId, $priorDuesMemberIds, true)) {
+                $heldMemberIds[] = $memberId;
+                $holds[] = [
+                    'memberId' => (string) $memberId,
+                    'memberName' => $member->fullName(),
+                    'reasonCode' => 'existing_member_not_new_enrolment',
+                    'reason' => sprintf(
+                        '%s already has prior annual dues history and is excluded from automatic new-member cohort assignment pending GATE-04.',
+                        $member->fullName(),
+                    ),
+                ];
+
+                continue;
+            }
+
+            if (isset($midYearChangeDatesByMember[$memberId])) {
+                $heldMemberIds[] = $memberId;
+                $holds[] = [
+                    'memberId' => (string) $memberId,
+                    'memberName' => $member->fullName(),
+                    'reasonCode' => 'retrospective_or_midyear_change',
+                    'reason' => sprintf(
+                        '%s had a classification or designation change on %s (on or after %s start); transfers and retrospective changes are held from automatic cohort assignment pending GATE-04.',
+                        $member->fullName(),
+                        $midYearChangeDatesByMember[$memberId],
+                        $fiscalYearLabel,
+                    ),
+                ];
+
+                continue;
+            }
+
+            if ($this->hasTransferHold($member)) {
+                $heldMemberIds[] = $memberId;
+                $holds[] = [
+                    'memberId' => (string) $memberId,
+                    'memberName' => $member->fullName(),
+                    'reasonCode' => 'member_transfer_hold',
+                    'reason' => sprintf(
+                        '%s shows a classification transfer or historical classification divergence (%s → %s); transfers are held from automatic cohort assignment pending GATE-04.',
+                        $member->fullName(),
+                        $member->historical_classification ?? 'Unspecified',
+                        $member->membershipClassificationLabel(),
+                    ),
+                ];
+            }
+        }
+
+        return [
+            'heldMemberIds' => $heldMemberIds,
+            'holds' => $holds,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Member>  $selectedMembers
+     * @return array{
+     *     heldMemberIds: list<int>,
+     *     holds: list<array{memberId: string, memberName: string, reasonCode: string, reason: string}>,
+     * }
+     */
+    private function resolveDirectFiscalYearConflicts(
+        FeeSchedule $schedule,
+        Collection $selectedMembers,
+    ): array {
+        if (
+            ! in_array($schedule->kind, [FeeScheduleKind::AnnualDues, FeeScheduleKind::NewMember], true)
+            || $schedule->fiscal_year_id === null
+            || $selectedMembers->isEmpty()
+        ) {
+            return [
+                'heldMemberIds' => [],
+                'holds' => [],
+            ];
+        }
+
+        $memberIds = $this->extractMemberIds($selectedMembers);
+        $fiscalYearLabel = $schedule->fiscalYear !== null ? $schedule->fiscalYear->label : 'this fiscal year';
+
+        /** @var list<int> $q17MemberIds */
+        $q17MemberIds = Obligation::query()
+            ->whereIn('member_id', $memberIds)
+            ->where('fiscal_year_id', $schedule->fiscal_year_id)
+            ->where('status', ObligationStatus::Active->value)
+            ->where('needs_review', true)
+            ->pluck('member_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        /** @var list<int> $conflictingFyMemberIds */
+        $conflictingFyMemberIds = Obligation::query()
+            ->whereIn('member_id', $memberIds)
+            ->where('fiscal_year_id', $schedule->fiscal_year_id)
+            ->where('status', ObligationStatus::Active->value)
+            ->whereIn('obligation_kind', [
+                ObligationKind::AnnualDues->value,
+                ObligationKind::NewMember->value,
+            ])
+            ->where(static function ($query) use ($schedule): void {
+                $query->whereNull('fee_schedule_id')
+                    ->orWhere('fee_schedule_id', '!=', $schedule->id);
+            })
+            ->pluck('member_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $heldMemberIds = [];
+        $holds = [];
+
+        foreach ($selectedMembers as $member) {
+            $memberId = (int) $member->id;
+
+            if (in_array($memberId, $q17MemberIds, true)) {
+                $heldMemberIds[] = $memberId;
+                $holds[] = [
+                    'memberId' => (string) $memberId,
+                    'memberName' => $member->fullName(),
+                    'reasonCode' => 'pending_q17_review',
+                    'reason' => sprintf(
+                        'Member "%s" has an active %s assessment flagged for Q17 review. Resolve the flagged assessment instead of assigning a conflicting schedule.',
+                        $member->fullName(),
+                        $fiscalYearLabel,
+                    ),
+                ];
+
+                continue;
+            }
+
+            if (in_array($memberId, $conflictingFyMemberIds, true)) {
+                $heldMemberIds[] = $memberId;
+                $holds[] = [
+                    'memberId' => (string) $memberId,
+                    'memberName' => $member->fullName(),
+                    'reasonCode' => 'conflicting_fiscal_year_assessment',
+                    'reason' => sprintf(
+                        'Member "%s" already holds another active dues assessment for %s. Revise or void the existing unpaid assessment instead of assigning a conflicting schedule.',
+                        $member->fullName(),
+                        $fiscalYearLabel,
+                    ),
+                ];
+            }
+        }
+
+        return [
+            'heldMemberIds' => $heldMemberIds,
+            'holds' => $holds,
+        ];
+    }
+
+    private function hasTransferHold(Member $member): bool
+    {
+        $currentClassification = trim($member->membershipClassificationLabel());
+
+        if (str_contains(mb_strtolower($currentClassification), 'transfer')) {
+            return true;
+        }
+
+        $historical = is_string($member->historical_classification) ? trim($member->historical_classification) : '';
+
+        return $historical !== '' && strcasecmp($historical, $currentClassification) !== 0;
     }
 
     /**
@@ -859,11 +1374,13 @@ class AssignDuesAssessments
      * @param  array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null  $exemptionBasis
      * @param  Collection<int, Member>  $matchingMembers
      * @param  list<int>  $excludedByDesignationMemberIds
+     * @param  list<array{memberId: string, memberName: string, reasonCode: string, reason: string}>  $heldByGate04Members
      * @param  list<int>  $duplicateMemberIds
      * @param  list<int>  $eligibleMemberIds
      */
     private function buildPreviewFingerprint(
         FeeSchedule $schedule,
+        string $effectiveDateManila,
         array $componentBreakdown,
         ?array $exemptionBasis,
         Money $perMemberAmount,
@@ -872,6 +1389,7 @@ class AssignDuesAssessments
         ?bool $cohortClassificationIsActive,
         Collection $matchingMembers,
         array $excludedByDesignationMemberIds,
+        array $heldByGate04Members,
         array $duplicateMemberIds,
         array $eligibleMemberIds,
         Money $totalNewAmount,
@@ -885,10 +1403,20 @@ class AssignDuesAssessments
         $sortedExcludedByDesignationIds = $excludedByDesignationMemberIds;
         sort($sortedExcludedByDesignationIds);
 
+        $heldFingerprintRows = array_map(
+            static fn (array $hold): array => [
+                'memberId' => $hold['memberId'],
+                'reasonCode' => $hold['reasonCode'],
+            ],
+            $heldByGate04Members,
+        );
+        usort($heldFingerprintRows, static fn (array $a, array $b): int => [$a['memberId'], $a['reasonCode']] <=> [$b['memberId'], $b['reasonCode']]);
+
         $memberFingerprintRows = $matchingMembers
             ->map(static fn (Member $member): array => [
                 'id' => (int) $member->id,
                 'membership_classification_id' => (int) $member->membership_classification_id,
+                'historical_classification' => $member->historical_classification,
                 'standing' => $member->standing->value,
                 'designations' => SocietyDesignation::canonicalize($member->designations ?? []),
             ])
@@ -896,6 +1424,7 @@ class AssignDuesAssessments
             ->all();
 
         $fingerprintPayload = [
+            'effective_date_manila' => $effectiveDateManila,
             'schedule' => [
                 'id' => (int) $schedule->id,
                 'is_active' => (bool) $schedule->is_active,
@@ -911,6 +1440,10 @@ class AssignDuesAssessments
                     ? (int) $schedule->membership_classification_id
                     : null,
                 'membership_classification_name' => $schedule->membershipClassification?->name,
+                'target_designation' => $schedule->target_designation,
+                'effective_from' => $schedule->effective_from?->toDateString(),
+                'effective_until' => $schedule->effective_until?->toDateString(),
+                'evidence_reference' => $schedule->evidence_reference,
                 'nominal_total' => $schedule->nominal_total->toDecimalString(),
                 'per_member_amount' => $perMemberAmount->toDecimalString(),
                 'components' => $componentBreakdown,
@@ -921,6 +1454,7 @@ class AssignDuesAssessments
             'classification_is_active' => $cohortClassificationIsActive,
             'members' => $memberFingerprintRows,
             'excluded_by_designation_member_ids' => $sortedExcludedByDesignationIds,
+            'held_by_gate04' => $heldFingerprintRows,
             'duplicate_member_ids' => $sortedDuplicateMemberIds,
             'eligible_member_ids' => $sortedEligibleMemberIds,
             'eligible_member_count' => count($sortedEligibleMemberIds),

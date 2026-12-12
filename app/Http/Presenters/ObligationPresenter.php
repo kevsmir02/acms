@@ -36,6 +36,10 @@ class ObligationPresenter
      *         fiscalYearLabel: string|null,
      *         membershipClassificationId: string|null,
      *         membershipClassificationName: string|null,
+     *         targetDesignation?: string|null,
+     *         effectiveFrom?: string|null,
+     *         effectiveUntil?: string|null,
+     *         evidenceReference?: string|null,
      *         nominalTotal: string,
      *     }|null,
      *     originalMemberClassificationSnapshot: array{
