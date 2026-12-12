@@ -2,8 +2,10 @@
 
 namespace App\Http\Presenters;
 
+use App\Enums\CogsCertificateDispositionType;
 use App\Enums\CogsEligibilityOverallStatus;
 use App\Models\CogsCertificate;
+use App\Models\CogsCertificateDisposition;
 use App\Models\CogsCertificateRelease;
 use App\Models\FiscalYear;
 use App\Models\PrcLicenceVerification;
@@ -237,6 +239,10 @@ class CogsEligibilityPresenter
      *         expiresOn: string|null,
      *         releasedAtManila: string|null,
      *         isSyntheticSpecimen: bool,
+     *         versionNumber: int|null,
+     *         isReplacementVersion: bool,
+     *         isWithdrawn: bool,
+     *         supersededVisibilityNotice: string|null,
      *     },
      *     requirements: list<array{
      *         code: string,
@@ -269,31 +275,77 @@ class CogsEligibilityPresenter
         };
 
         $release = $certificate?->release;
-        $isReleased = $certificate instanceof CogsCertificate && $release instanceof CogsCertificateRelease;
+        $disposition = $certificate?->disposition;
+        $isWithdrawn = $disposition instanceof CogsCertificateDisposition
+            && $disposition->disposition_type === CogsCertificateDispositionType::Withdrawn;
+        $isSuperseded = $disposition instanceof CogsCertificateDisposition
+            && $disposition->disposition_type === CogsCertificateDispositionType::Replaced;
+        $isReleased = $certificate instanceof CogsCertificate
+            && $release instanceof CogsCertificateRelease
+            && ! $isWithdrawn
+            && ! $isSuperseded;
+        $isReplacementVersion = $certificate instanceof CogsCertificate && $certificate->version_number > 1;
+        $supersededVisibilityNotice = $isReplacementVersion
+            ? 'Prior superseded certificate versions are preserved in authorized ACMS custody; Member Portal visibility of superseded records remains held pending GATE-06 policy sign-off.'
+            : null;
 
-        if ($isReleased) {
+        if ($isWithdrawn) {
+            $certificateAvailability = [
+                'isReleased' => false,
+                'downloadUrl' => null,
+                'statusLabel' => 'Withdrawn — unavailable for download',
+                'message' => 'The previously issued Certificate of Good Standing for this fiscal period has been withdrawn by ACMS issuing authority. Member visibility and re-issuance rules remain held pending GATE-03 / GATE-06 policy sign-off. Please contact ACMS Secretariat for assistance.',
+                'controlNumberLiteral' => null,
+                'certificateDate' => null,
+                'expiresOn' => null,
+                'releasedAtManila' => null,
+                'isSyntheticSpecimen' => true,
+                'versionNumber' => $certificate->version_number,
+                'isReplacementVersion' => $isReplacementVersion,
+                'isWithdrawn' => true,
+                'supersededVisibilityNotice' => 'Withdrawn certificate artifacts remain preserved in authorized ACMS custody (no automatic deletion); Member Portal access remains held pending GATE-03 / GATE-06.',
+            ];
+        } elseif ($isReleased) {
             $certificateAvailability = [
                 'isReleased' => true,
                 'downloadUrl' => route('cogs-certificates.download', ['certificate' => $certificate->id]),
                 'statusLabel' => 'Released and available for download',
-                'message' => 'Your preserved Certificate of Good Standing (synthetic specimen pending ART-03 / GATE-03 approval) has been issued and explicitly released by ACMS staff.',
+                'message' => $isReplacementVersion
+                    ? sprintf(
+                        'Your corrected replacement Certificate of Good Standing (Version v%d synthetic specimen pending ART-03 / GATE-03 approval) has been issued and explicitly released by ACMS staff.',
+                        $certificate->version_number,
+                    )
+                    : 'Your preserved Certificate of Good Standing (synthetic specimen pending ART-03 / GATE-03 approval) has been issued and explicitly released by ACMS staff.',
                 'controlNumberLiteral' => $certificate->control_number_literal,
                 'certificateDate' => $certificate->certificate_date->toDateString(),
                 'expiresOn' => $certificate->expires_on->toDateString(),
                 'releasedAtManila' => ManilaReportMonth::formatManilaTimestamp($release->released_at),
                 'isSyntheticSpecimen' => true,
+                'versionNumber' => $certificate->version_number,
+                'isReplacementVersion' => $isReplacementVersion,
+                'isWithdrawn' => false,
+                'supersededVisibilityNotice' => $supersededVisibilityNotice,
             ];
-        } elseif ($certificate instanceof CogsCertificate) {
+        } elseif ($certificate instanceof CogsCertificate && ! $isSuperseded) {
             $certificateAvailability = [
                 'isReleased' => false,
                 'downloadUrl' => null,
                 'statusLabel' => 'Issued — awaiting release authorization',
-                'message' => 'Your Certificate of Good Standing has been prepared and preserved, and is awaiting explicit release authorization by ACMS staff before download becomes available.',
+                'message' => $isReplacementVersion
+                    ? sprintf(
+                        'A corrected replacement Certificate of Good Standing (Version v%d) has been prepared and preserved, and is awaiting explicit release authorization by ACMS staff before download becomes available.',
+                        $certificate->version_number,
+                    )
+                    : 'Your Certificate of Good Standing has been prepared and preserved, and is awaiting explicit release authorization by ACMS staff before download becomes available.',
                 'controlNumberLiteral' => null,
                 'certificateDate' => null,
                 'expiresOn' => $certificate->expires_on->toDateString(),
                 'releasedAtManila' => null,
                 'isSyntheticSpecimen' => true,
+                'versionNumber' => $certificate->version_number,
+                'isReplacementVersion' => $isReplacementVersion,
+                'isWithdrawn' => false,
+                'supersededVisibilityNotice' => $supersededVisibilityNotice,
             ];
         } else {
             $certificateAvailability = [
@@ -306,6 +358,10 @@ class CogsEligibilityPresenter
                 'expiresOn' => null,
                 'releasedAtManila' => null,
                 'isSyntheticSpecimen' => false,
+                'versionNumber' => null,
+                'isReplacementVersion' => false,
+                'isWithdrawn' => false,
+                'supersededVisibilityNotice' => null,
             ];
         }
 

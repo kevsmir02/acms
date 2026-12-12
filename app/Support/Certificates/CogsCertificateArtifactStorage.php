@@ -264,6 +264,8 @@ class CogsCertificateArtifactStorage
             'Content-Length' => (string) $certificate->artifact_size_bytes,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
+            'X-ACMS-Artifact-SHA256' => $certificate->artifact_sha256,
+            'X-ACMS-Certificate-Version' => (string) $certificate->version_number,
         ];
 
         return response()->stream(static function () use ($stream): void {

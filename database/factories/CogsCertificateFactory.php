@@ -54,6 +54,9 @@ class CogsCertificateFactory extends Factory
             ],
             'idempotency_key' => null,
             'request_fingerprint' => hash('sha256', 'req-'.$controlLiteral),
+            'version_number' => 1,
+            'replaces_certificate_id' => null,
+            'lineage_root_certificate_id' => null,
         ];
     }
 }

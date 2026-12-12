@@ -50,6 +50,7 @@ class HandleInertiaRequests extends Middleware
                     'canViewCogsCertificates' => $user->hasPermission(Permission::ViewCogsCertificates),
                     'canIssueCogsCertificates' => $user->hasPermission(Permission::IssueCogsCertificates),
                     'canReleaseCogsCertificates' => $user->hasPermission(Permission::ReleaseCogsCertificates),
+                    'canRecordCogsCertificateDispositions' => $user->hasPermission(Permission::RecordCogsCertificateDispositions),
                     'canViewElections' => $user->hasPermission(Permission::ViewElections),
                     'canManageElectionSetup' => $user->hasPermission(Permission::ManageElectionSetup),
                     'canManageElectionVoterRoll' => $user->hasPermission(Permission::ManageElectionVoterRoll),

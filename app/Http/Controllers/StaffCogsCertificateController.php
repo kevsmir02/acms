@@ -4,12 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Actions\Certificates\IssueCogsCertificate;
 use App\Actions\Certificates\ReleaseCogsCertificate;
+use App\Actions\Certificates\ReplaceCogsCertificate;
+use App\Actions\Certificates\WithdrawCogsCertificate;
+use App\Enums\CogsCertificateDispositionReasonCategory;
+use App\Enums\CogsCertificateDispositionType;
 use App\Enums\Permission;
 use App\Enums\ReturnedControlStagingStatus;
 use App\Http\Presenters\CogsCertificatePresenter;
 use App\Http\Requests\ReleaseCogsCertificateRequest;
+use App\Http\Requests\ReplaceCogsCertificateRequest;
 use App\Http\Requests\StoreCogsCertificateRequest;
+use App\Http\Requests\WithdrawCogsCertificateRequest;
 use App\Models\CogsCertificate;
+use App\Models\CogsCertificateDisposition;
 use App\Models\FiscalYear;
 use App\Models\Member;
 use App\Models\ReturnedControlNumber;
@@ -41,6 +48,11 @@ class StaffCogsCertificateController
             ? $rawReleaseStatus
             : 'all';
 
+        $rawLifecycleStatus = $request->query('lifecycle_status');
+        $lifecycleStatus = is_string($rawLifecycleStatus) && in_array($rawLifecycleStatus, ['all', 'current', 'replaced', 'withdrawn'], true)
+            ? $rawLifecycleStatus
+            : 'all';
+
         $rawFiscalYear = $request->query('fiscal_year_id');
         $fiscalYearFilter = is_string($rawFiscalYear) && ctype_digit($rawFiscalYear)
             ? $rawFiscalYear
@@ -52,6 +64,8 @@ class StaffCogsCertificateController
                 'fiscalYear:id,label',
                 'issuedBy:id,email',
                 'release.releasedBy:id,email',
+                'disposition',
+                'replacesCertificate:id,control_number_literal',
             ]);
 
         if ($search !== '') {
@@ -74,6 +88,18 @@ class StaffCogsCertificateController
             $query->whereHas('release');
         } elseif ($releaseStatus === 'unreleased') {
             $query->whereDoesntHave('release');
+        }
+
+        if ($lifecycleStatus === 'current') {
+            $query->whereDoesntHave('disposition');
+        } elseif ($lifecycleStatus === 'replaced') {
+            $query->whereHas('disposition', static function (Builder $dispositionQuery): void {
+                $dispositionQuery->where('disposition_type', CogsCertificateDispositionType::Replaced->value);
+            });
+        } elseif ($lifecycleStatus === 'withdrawn') {
+            $query->whereHas('disposition', static function (Builder $dispositionQuery): void {
+                $dispositionQuery->where('disposition_type', CogsCertificateDispositionType::Withdrawn->value);
+            });
         }
 
         if ($fiscalYearFilter !== 'all') {
@@ -101,7 +127,14 @@ class StaffCogsCertificateController
             ->all();
 
         $totalIssued = CogsCertificate::query()->count();
-        $releasedCount = CogsCertificate::query()->whereHas('release')->count();
+        $releasedCount = CogsCertificate::query()->whereHas('release')->whereDoesntHave('disposition')->count();
+        $awaitingReleaseCount = CogsCertificate::query()->whereDoesntHave('release')->whereDoesntHave('disposition')->count();
+        $supersededCount = CogsCertificateDisposition::query()
+            ->where('disposition_type', CogsCertificateDispositionType::Replaced->value)
+            ->count();
+        $withdrawnCount = CogsCertificateDisposition::query()
+            ->where('disposition_type', CogsCertificateDispositionType::Withdrawn->value)
+            ->count();
 
         $fiscalYearOptions = FiscalYear::selectableOptions()
             ->map(static fn (FiscalYear $fy): array => [
@@ -116,7 +149,9 @@ class StaffCogsCertificateController
             'summaryCounts' => [
                 'totalIssued' => $totalIssued,
                 'released' => $releasedCount,
-                'awaitingRelease' => max(0, $totalIssued - $releasedCount),
+                'awaitingRelease' => $awaitingReleaseCount,
+                'superseded' => $supersededCount,
+                'withdrawn' => $withdrawnCount,
             ],
             'pagination' => [
                 'currentPage' => $paginator->currentPage(),
@@ -132,6 +167,7 @@ class StaffCogsCertificateController
             'filters' => [
                 'search' => $search,
                 'releaseStatus' => $releaseStatus,
+                'lifecycleStatus' => $lifecycleStatus,
                 'fiscalYearId' => $fiscalYearFilter,
             ],
             'fiscalYearOptions' => $fiscalYearOptions,
@@ -231,8 +267,11 @@ class StaffCogsCertificateController
             ->with('status', $statusMessage);
     }
 
-    public function show(Request $request, string $certificate): Response
-    {
+    public function show(
+        Request $request,
+        string $certificate,
+        EvaluateCogsEligibility $evaluator,
+    ): Response {
         $user = $request->user();
 
         if ($user === null) {
@@ -253,10 +292,47 @@ class StaffCogsCertificateController
                 'fiscalYear',
                 'issuedBy:id,email',
                 'release.releasedBy:id,email',
+                'replacesCertificate:id,control_number_literal,version_number',
+                'disposition.recordedBy:id,email',
+                'disposition.replacementCertificate:id,control_number_literal,version_number',
             ])
             ->findOrFail($certificateId);
 
         Gate::forUser($user)->authorize('view', $record);
+
+        $canReplace = $user->hasPermission(Permission::RecordCogsCertificateDispositions)
+            && $user->hasPermission(Permission::IssueCogsCertificates);
+        $canWithdraw = $user->hasPermission(Permission::RecordCogsCertificateDispositions);
+
+        $replacementControlOptions = [];
+
+        if ($canReplace && $record->disposition === null) {
+            $member = $record->member;
+            $fiscalYear = $record->fiscalYear;
+            $evaluation = ($member instanceof Member && $fiscalYear instanceof FiscalYear)
+                ? $evaluator->evaluate($member, $fiscalYear)
+                : null;
+
+            $stagedReplacementControls = ReturnedControlNumber::query()
+                ->with(['member.classification:id,name', 'fiscalYear'])
+                ->where('member_id', $record->member_id)
+                ->where('fiscal_year_id', $record->fiscal_year_id)
+                ->where('staging_status', ReturnedControlStagingStatus::StagedForReview->value)
+                ->whereDoesntHave('cogsCertificate')
+                ->where('control_number_normalized', '<>', $record->control_number_normalized)
+                ->orderByDesc('encoded_at')
+                ->orderByDesc('id')
+                ->limit(50)
+                ->get();
+
+            foreach ($stagedReplacementControls as $control) {
+                if ($control->hold_reasons !== []) {
+                    continue;
+                }
+
+                $replacementControlOptions[] = CogsCertificatePresenter::assignableControlOption($control, $evaluation);
+            }
+        }
 
         return Inertia::render('staff/cogs/certificates/show', [
             'certificate' => CogsCertificatePresenter::detail(
@@ -266,7 +342,13 @@ class StaffCogsCertificateController
                 canBrowseRoster: $user->hasPermission(Permission::BrowseRoster),
             ),
             'canAuthorizeRelease' => $user->hasPermission(Permission::ReleaseCogsCertificates),
+            'canReplaceCertificate' => $canReplace,
+            'canWithdrawCertificate' => $canWithdraw,
+            'replacementControlOptions' => $replacementControlOptions,
+            'replacementCategoryOptions' => CogsCertificateDispositionReasonCategory::optionsForType(CogsCertificateDispositionType::Replaced),
+            'withdrawalCategoryOptions' => CogsCertificateDispositionReasonCategory::optionsForType(CogsCertificateDispositionType::Withdrawn),
             'authorityLimitsNotice' => CogsCertificatePresenter::SYNTHETIC_SPECIMEN_NOTICE,
+            'dispositionHoldNotice' => CogsCertificatePresenter::DISPOSITION_HOLD_NOTICE,
         ]);
     }
 
@@ -301,6 +383,116 @@ class StaffCogsCertificateController
         $statusMessage = $result->wasReplay
             ? 'Matching COGS release authorization was already recorded.'
             : 'COGS certificate release explicitly authorized. Preserved PDF is now available in the Member Portal.';
+
+        if (! $user->hasPermission(Permission::ViewCogsCertificates)) {
+            return redirect()
+                ->route($user->defaultHomeRouteName())
+                ->with('status', $statusMessage);
+        }
+
+        return redirect()
+            ->route('staff.cogs.certificates.show', ['certificate' => $record->id])
+            ->with('status', $statusMessage);
+    }
+
+    public function replace(
+        ReplaceCogsCertificateRequest $request,
+        string $certificate,
+        ReplaceCogsCertificate $replaceCertificate,
+    ): RedirectResponse {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $certificateId = filter_var($certificate, FILTER_VALIDATE_INT);
+
+        if ($certificateId === false || $certificateId <= 0) {
+            abort(404);
+        }
+
+        $record = CogsCertificate::query()->findOrFail($certificateId);
+        Gate::forUser($user)->authorize('replace', $record);
+
+        $replacementControl = ReturnedControlNumber::query()
+            ->findOrFail($request->returnedControlNumberId());
+
+        $result = $replaceCertificate->execute(
+            actor: $user,
+            targetCertificate: $record,
+            replacementControl: $replacementControl,
+            reasonCategory: $request->reasonCategory(),
+            dispositionReason: $request->dispositionReason(),
+            authorityReference: $request->authorityReference(),
+            evidenceSummary: $request->evidenceSummary(),
+            certificateDate: $request->certificateDate(),
+            authorizeRelease: $request->authorizeRelease(),
+            releaseReason: $request->releaseReason(),
+            releaseAuthorityReference: $request->releaseAuthorityReference(),
+            idempotencyKey: $request->idempotencyKey(),
+        );
+
+        if ($result->wasReplay) {
+            $statusMessage = 'Matching COGS replacement disposition was already recorded (idempotent retry; preserved original and replacement PDFs unchanged).';
+        } elseif ($result->replacementCertificate->isReleased()) {
+            $statusMessage = sprintf(
+                'Evidenced replacement COGS v%d preserved and linked to v%d (original hash retained intact), with explicit Member Portal release authorized.',
+                $result->replacementCertificate->version_number,
+                $result->originalCertificate->version_number,
+            );
+        } else {
+            $statusMessage = sprintf(
+                'Evidenced replacement COGS v%d preserved and linked to v%d (original hash retained intact; awaiting separate release authorization).',
+                $result->replacementCertificate->version_number,
+                $result->originalCertificate->version_number,
+            );
+        }
+
+        if (! $user->hasPermission(Permission::ViewCogsCertificates)) {
+            return redirect()
+                ->route($user->defaultHomeRouteName())
+                ->with('status', $statusMessage);
+        }
+
+        return redirect()
+            ->route('staff.cogs.certificates.show', ['certificate' => $result->replacementCertificate->id])
+            ->with('status', $statusMessage);
+    }
+
+    public function withdraw(
+        WithdrawCogsCertificateRequest $request,
+        string $certificate,
+        WithdrawCogsCertificate $withdrawCertificate,
+    ): RedirectResponse {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $certificateId = filter_var($certificate, FILTER_VALIDATE_INT);
+
+        if ($certificateId === false || $certificateId <= 0) {
+            abort(404);
+        }
+
+        $record = CogsCertificate::query()->findOrFail($certificateId);
+        Gate::forUser($user)->authorize('withdraw', $record);
+
+        $result = $withdrawCertificate->execute(
+            actor: $user,
+            certificate: $record,
+            reasonCategory: $request->reasonCategory(),
+            dispositionReason: $request->dispositionReason(),
+            authorityReference: $request->authorityReference(),
+            evidenceSummary: $request->evidenceSummary(),
+            idempotencyKey: $request->idempotencyKey(),
+        );
+
+        $statusMessage = $result->wasReplay
+            ? 'Matching COGS withdrawal disposition was already recorded (original preserved PDF unchanged).'
+            : 'Evidenced COGS withdrawal disposition recorded. Original record and preserved PDF artifact remain intact in authorized custody (no deletion).';
 
         if (! $user->hasPermission(Permission::ViewCogsCertificates)) {
             return redirect()

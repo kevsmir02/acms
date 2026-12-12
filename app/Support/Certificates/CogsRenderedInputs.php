@@ -29,6 +29,9 @@ final readonly class CogsRenderedInputs
         public ?string $prcVerifiedNumber,
         public ?string $prcVerifiedExpiryDate,
         public string $specimenBanner = self::SYNTHETIC_SPECIMEN_BANNER,
+        public int $versionNumber = 1,
+        public ?int $replacesCertificateId = null,
+        public ?string $replacesControlNumberLiteral = null,
     ) {}
 
     public static function fromRecords(
@@ -37,6 +40,9 @@ final readonly class CogsRenderedInputs
         ReturnedControlNumber $returnedControl,
         PrcLicenceVerification $prcVerification,
         string $certificateDate,
+        int $versionNumber = 1,
+        ?int $replacesCertificateId = null,
+        ?string $replacesControlNumberLiteral = null,
     ): self {
         return new self(
             memberId: $member->id,
@@ -55,13 +61,16 @@ final readonly class CogsRenderedInputs
             prcLicenceVerificationId: $prcVerification->id,
             prcVerifiedNumber: $prcVerification->verified_prc_number,
             prcVerifiedExpiryDate: $prcVerification->verified_expiry_date?->toDateString(),
+            versionNumber: $versionNumber,
+            replacesCertificateId: $replacesCertificateId,
+            replacesControlNumberLiteral: $replacesControlNumberLiteral,
         );
     }
 
     /** @return array<string, int|string|null> */
     public function toSnapshotArray(): array
     {
-        return [
+        $snapshot = [
             'member_id' => $this->memberId,
             'member_full_name' => $this->memberFullName,
             'pma_number' => $this->pmaNumber,
@@ -80,6 +89,14 @@ final readonly class CogsRenderedInputs
             'prc_verified_expiry_date' => $this->prcVerifiedExpiryDate,
             'specimen_banner' => $this->specimenBanner,
         ];
+
+        if ($this->versionNumber > 1 || $this->replacesCertificateId !== null) {
+            $snapshot['version_number'] = $this->versionNumber;
+            $snapshot['replaces_certificate_id'] = $this->replacesCertificateId;
+            $snapshot['replaces_control_number_literal'] = $this->replacesControlNumberLiteral;
+        }
+
+        return $snapshot;
     }
 
     public function digest(): string

@@ -36,11 +36,15 @@ export default function StaffCogsCertificatesIndexPage({
 
     const [search, setSearch] = useState(filters.search);
     const [releaseStatus, setReleaseStatus] = useState(filters.releaseStatus);
+    const [lifecycleStatus, setLifecycleStatus] = useState(
+        filters.lifecycleStatus,
+    );
     const [fiscalYearId, setFiscalYearId] = useState(filters.fiscalYearId);
 
     function applyFilters(next: {
         search: string;
         releaseStatus: string;
+        lifecycleStatus: string;
         fiscalYearId: string;
     }) {
         const query: Record<string, string> = {};
@@ -51,6 +55,10 @@ export default function StaffCogsCertificatesIndexPage({
 
         if (next.releaseStatus !== 'all') {
             query.release_status = next.releaseStatus;
+        }
+
+        if (next.lifecycleStatus !== 'all') {
+            query.lifecycle_status = next.lifecycleStatus;
         }
 
         if (next.fiscalYearId !== 'all') {
@@ -65,7 +73,12 @@ export default function StaffCogsCertificatesIndexPage({
 
     function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        applyFilters({ search, releaseStatus, fiscalYearId });
+        applyFilters({
+            search,
+            releaseStatus,
+            lifecycleStatus,
+            fiscalYearId,
+        });
     }
 
     return (
@@ -89,15 +102,16 @@ export default function StaffCogsCertificatesIndexPage({
             <Alert>
                 <ShieldAlert className="size-4" aria-hidden="true" />
                 <AlertTitle>
-                    Synthetic Specimen Notice (ART-03 / GATE-03)
+                    Synthetic Specimen &amp; Policy Holds (ART-03 / GATE-03 /
+                    GATE-06)
                 </AlertTitle>
                 <AlertDescription>{authorityLimitsNotice}</AlertDescription>
             </Alert>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Card>
                     <CardHeader className="pb-2">
-                        <CardDescription>Total Issued</CardDescription>
+                        <CardDescription>Total Preserved</CardDescription>
                         <CardTitle className="text-2xl tabular-nums">
                             {summaryCounts.totalIssued}
                         </CardTitle>
@@ -123,6 +137,16 @@ export default function StaffCogsCertificatesIndexPage({
                         </CardTitle>
                     </CardHeader>
                 </Card>
+                <Card>
+                    <CardHeader className="pb-2">
+                        <CardDescription>
+                            Superseded / Withdrawn
+                        </CardDescription>
+                        <CardTitle className="text-2xl tabular-nums">
+                            {summaryCounts.superseded + summaryCounts.withdrawn}
+                        </CardTitle>
+                    </CardHeader>
+                </Card>
             </div>
 
             <Card>
@@ -134,7 +158,7 @@ export default function StaffCogsCertificatesIndexPage({
                 <CardContent>
                     <form
                         onSubmit={handleSearchSubmit}
-                        className="grid grid-cols-1 gap-4 md:grid-cols-4"
+                        className="grid grid-cols-1 gap-4 md:grid-cols-5"
                     >
                         <div className="space-y-1.5 md:col-span-2">
                             <Label htmlFor="cogs-certificates-search">
@@ -180,6 +204,7 @@ export default function StaffCogsCertificatesIndexPage({
                                     applyFilters({
                                         search,
                                         releaseStatus: nextStatus,
+                                        lifecycleStatus,
                                         fiscalYearId,
                                     });
                                 }}
@@ -190,6 +215,35 @@ export default function StaffCogsCertificatesIndexPage({
                                     Awaiting release
                                 </option>
                                 <option value="released">Released</option>
+                            </NativeSelect>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="cogs-certificates-lifecycle-status">
+                                Lifecycle status
+                            </Label>
+                            <NativeSelect
+                                id="cogs-certificates-lifecycle-status"
+                                name="lifecycle_status"
+                                value={lifecycleStatus}
+                                onChange={(event) => {
+                                    const nextLifecycle = event.target.value;
+                                    setLifecycleStatus(nextLifecycle);
+                                    applyFilters({
+                                        search,
+                                        releaseStatus,
+                                        lifecycleStatus: nextLifecycle,
+                                        fiscalYearId,
+                                    });
+                                }}
+                                className="min-h-11 lg:min-h-9"
+                            >
+                                <option value="all">All versions</option>
+                                <option value="current">Current active</option>
+                                <option value="replaced">
+                                    Superseded (Replaced)
+                                </option>
+                                <option value="withdrawn">Withdrawn</option>
                             </NativeSelect>
                         </div>
 
@@ -207,6 +261,7 @@ export default function StaffCogsCertificatesIndexPage({
                                     applyFilters({
                                         search,
                                         releaseStatus,
+                                        lifecycleStatus,
                                         fiscalYearId: nextFy,
                                     });
                                 }}
@@ -259,20 +314,54 @@ export default function StaffCogsCertificatesIndexPage({
                                                     certificate.controlNumberLiteral
                                                 }
                                             </Link>
-                                            <StatusBadge
-                                                role={
-                                                    certificate.isReleased
-                                                        ? 'success'
-                                                        : 'warning'
-                                                }
-                                            >
-                                                {certificate.releaseStatusLabel}
+                                            <StatusBadge role="neutral">
+                                                v{certificate.versionNumber}
                                             </StatusBadge>
+                                            {certificate.lifecycleStatus ===
+                                            'replaced' ? (
+                                                <StatusBadge role="warning">
+                                                    {
+                                                        certificate.lifecycleStatusLabel
+                                                    }
+                                                </StatusBadge>
+                                            ) : certificate.lifecycleStatus ===
+                                              'withdrawn' ? (
+                                                <StatusBadge role="danger">
+                                                    {
+                                                        certificate.lifecycleStatusLabel
+                                                    }
+                                                </StatusBadge>
+                                            ) : (
+                                                <StatusBadge
+                                                    role={
+                                                        certificate.isReleased
+                                                            ? 'success'
+                                                            : 'warning'
+                                                    }
+                                                >
+                                                    {
+                                                        certificate.releaseStatusLabel
+                                                    }
+                                                </StatusBadge>
+                                            )}
                                         </div>
 
                                         <p className="text-sm font-medium text-foreground">
                                             {certificate.member.fullName} ·{' '}
                                             {certificate.fiscalYear.label}
+                                            {certificate.replacesControlNumberLiteral ? (
+                                                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                                                    Replaces{' '}
+                                                    <span
+                                                        translate="no"
+                                                        className="font-mono"
+                                                    >
+                                                        {
+                                                            certificate.replacesControlNumberLiteral
+                                                        }
+                                                    </span>
+                                                </span>
+                                            ) : null}
                                         </p>
                                         <p className="text-xs text-muted-foreground tabular-nums">
                                             Certificate date:{' '}

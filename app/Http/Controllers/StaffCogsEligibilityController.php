@@ -150,9 +150,11 @@ class StaffCogsEligibilityController
 
         $issuedCertificate = $selectedFiscalYear !== null
             ? CogsCertificate::query()
-                ->with('release')
+                ->with(['release', 'disposition'])
                 ->where('member_id', $memberModel->id)
                 ->where('fiscal_year_id', $selectedFiscalYear->id)
+                ->orderByDesc('version_number')
+                ->orderByDesc('id')
                 ->first()
             : null;
 
