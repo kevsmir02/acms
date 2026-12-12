@@ -150,12 +150,10 @@ test.describe('F3 paid allocation correction under authority', () => {
             .getByRole('button', { name: 'Review & record correction…' })
             .click();
         await expect(
-            formCard
-                .locator('p[role="alert"]')
-                .filter({
-                    hasText:
-                        'An approved external authority reference is required for every paid allocation correction.',
-                }),
+            formCard.locator('p[role="alert"]').filter({
+                hasText:
+                    'An approved external authority reference is required for every paid allocation correction.',
+            }),
         ).toBeVisible();
         await expect(
             page.getByTestId('paid-allocation-correction-history'),
