@@ -24,7 +24,7 @@ interface ReplacementProofFormProps {
     onCancel: () => void;
     onSuccess: () => void;
     onDirtyChange?: (dirty: boolean) => void;
-    onBeforeSubmit?: () => void;
+    preserveStateOnSuccess?: boolean;
     headingLevel?: 'h3' | 'h4';
     autoFocus?: boolean;
 }
@@ -45,7 +45,7 @@ export function ReplacementProofForm({
     onCancel,
     onSuccess,
     onDirtyChange,
-    onBeforeSubmit,
+    preserveStateOnSuccess = false,
     headingLevel = 'h3',
     autoFocus = false,
 }: ReplacementProofFormProps) {
@@ -140,17 +140,26 @@ export function ReplacementProofForm({
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        onBeforeSubmit?.();
+
+        const resetReplacementForm = () => {
+            form.reset();
+            if (fileInputRef.current !== null) {
+                fileInputRef.current.value = '';
+            }
+            onDirtyChange?.(false);
+        };
 
         form.post(actionUrl, {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => {
-                form.reset();
-                if (fileInputRef.current !== null) {
-                    fileInputRef.current.value = '';
+            preserveState: preserveStateOnSuccess ? true : 'errors',
+            onBeforeUpdate: (page) => {
+                if (Object.keys(page.props.errors ?? {}).length === 0) {
+                    resetReplacementForm();
                 }
-                onDirtyChange?.(false);
+            },
+            onSuccess: () => {
+                resetReplacementForm();
                 onSuccess();
             },
             onError: (errors) => {

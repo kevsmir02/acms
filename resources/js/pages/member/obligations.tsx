@@ -171,14 +171,13 @@ export default function MemberObligationsPage({
 
     const isSubmitFormDirty =
         selectableObligations.length > 0 &&
-        !form.processing &&
         (form.isDirty ||
             form.data.obligation_ids.length > 0 ||
             form.data.submitted_amount.trim() !== '' ||
             form.data.transfer_date.trim() !== '' ||
             form.data.proof_file !== null);
 
-    const { confirmDiscard, bypassNextNavigation } = useUnsavedChangesGuard(
+    const { confirmDiscard } = useUnsavedChangesGuard(
         isSubmitFormDirty || isReplacementDirty,
     );
 
@@ -327,15 +326,24 @@ export default function MemberObligationsPage({
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        bypassNextNavigation();
+        const resetSubmitForm = () => {
+            form.reset();
+            if (fileInputRef.current !== null) {
+                fileInputRef.current.value = '';
+            }
+        };
+
         form.post(storePaymentSubmission.url(), {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => {
-                form.reset();
-                if (fileInputRef.current !== null) {
-                    fileInputRef.current.value = '';
+            preserveState: isReplacementDirty ? true : 'errors',
+            onBeforeUpdate: (page) => {
+                if (Object.keys(page.props.errors ?? {}).length === 0) {
+                    resetSubmitForm();
                 }
+            },
+            onSuccess: () => {
+                resetSubmitForm();
             },
             onError: (errors) => {
                 focusFirstError(
@@ -572,8 +580,8 @@ export default function MemberObligationsPage({
                                                     onDirtyChange={
                                                         handleDirtyChange
                                                     }
-                                                    onBeforeSubmit={
-                                                        bypassNextNavigation
+                                                    preserveStateOnSuccess={
+                                                        isSubmitFormDirty
                                                     }
                                                     onCancel={() =>
                                                         closeReplacementForm(
@@ -1250,8 +1258,8 @@ export default function MemberObligationsPage({
                                                 onDirtyChange={
                                                     handleDirtyChange
                                                 }
-                                                onBeforeSubmit={
-                                                    bypassNextNavigation
+                                                preserveStateOnSuccess={
+                                                    isSubmitFormDirty
                                                 }
                                                 onCancel={() =>
                                                     closeReplacementForm(

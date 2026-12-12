@@ -915,6 +915,316 @@ class DuesAssessmentPreviewAndDriftGuardTest extends TestCase
         $this->assertNotEmpty($allDesignatedPreview->json('blockingReasons'));
     }
 
+    public function test_mixed_special_assessment_enforces_fiscal_year_designation_separation_and_drift_while_standalone_special_remains_unblocked(): void
+    {
+        $regular = MembershipClassification::activeDefault();
+        $fy = FiscalYear::factory()->forStartYear(2025)->create(['label' => 'FY 2025-2026']);
+
+        $plainMember = Member::factory()->forClassification($regular)->create([
+            'first_name' => 'Ana',
+            'last_name' => 'Reyes',
+            'standing' => MemberStanding::Active,
+            'designations' => [],
+        ]);
+        $designatedMember = Member::factory()->forClassification($regular)->create([
+            'first_name' => 'Ben',
+            'last_name' => 'Santos',
+            'standing' => MemberStanding::Active,
+            'designations' => ['Past President'],
+        ]);
+
+        $operator = $this->createAssessmentsOperator();
+        $operator->grantPermission(Permission::ManageFinanceSchedules);
+
+        $yearlessMixed = FeeSchedule::factory()->create([
+            'name' => 'Legacy Yearless Mixed Special',
+            'kind' => FeeScheduleKind::SpecialAssessment,
+            'fiscal_year_id' => null,
+            'membership_classification_id' => $regular->id,
+            'nominal_total' => '1800.00',
+            'is_active' => true,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $yearlessMixed->id,
+            'component_type' => FeeScheduleComponentType::PmaDues,
+            'label' => 'PMA Dues',
+            'amount' => '1500.00',
+            'is_exempt' => false,
+            'sort_order' => 0,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $yearlessMixed->id,
+            'component_type' => FeeScheduleComponentType::AdditionalFee,
+            'label' => 'Convention Levy',
+            'amount' => '300.00',
+            'is_exempt' => false,
+            'sort_order' => 1,
+        ]);
+
+        $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $yearlessMixed->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('fee_schedule_id');
+
+        $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $yearlessMixed->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $plainMember->id],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('fee_schedule_id');
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $yearlessMixed->id,
+                'target_mode' => 'individual',
+                'member_id' => (string) $plainMember->id,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasErrors('fee_schedule_id');
+
+        $this->assertSame(0, Obligation::query()->count());
+
+        $mixedWithFy = FeeSchedule::factory()->create([
+            'name' => 'Mixed Special FY 2025-2026',
+            'kind' => FeeScheduleKind::SpecialAssessment,
+            'fiscal_year_id' => $fy->id,
+            'membership_classification_id' => $regular->id,
+            'nominal_total' => '1800.00',
+            'is_active' => true,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $mixedWithFy->id,
+            'component_type' => FeeScheduleComponentType::PmaDues,
+            'label' => 'PMA Dues',
+            'amount' => '1500.00',
+            'is_exempt' => false,
+            'sort_order' => 0,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $mixedWithFy->id,
+            'component_type' => FeeScheduleComponentType::AdditionalFee,
+            'label' => 'Convention Levy',
+            'amount' => '300.00',
+            'is_exempt' => false,
+            'sort_order' => 1,
+        ]);
+
+        $mixedCohortPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $mixedWithFy->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk();
+
+        $mixedCohortPreview
+            ->assertJsonPath('activeMemberCount', 2)
+            ->assertJsonPath('excludedByDesignationCount', 1)
+            ->assertJsonPath('excludedByDesignationNames.0', sprintf('%s (Past President)', $designatedMember->fullName()))
+            ->assertJsonPath('eligibleMemberCount', 1)
+            ->assertJsonPath('totalNewAmount', '1800.00')
+            ->assertJsonPath('canExecute', true);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $mixedWithFy->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+                'preview_fingerprint' => (string) $mixedCohortPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Obligation::query()->where('fee_schedule_id', $mixedWithFy->id)->count());
+        $this->assertSame($plainMember->id, Obligation::query()->where('fee_schedule_id', $mixedWithFy->id)->sole()->member_id);
+
+        $mixedBatchPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $mixedWithFy->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $designatedMember->id],
+            ])
+            ->assertOk();
+
+        $mixedBatchPreview
+            ->assertJsonPath('eligibleMemberCount', 1)
+            ->assertJsonPath('designatedEligibleCount', 1)
+            ->assertJsonPath('designatedEligibleNames.0', sprintf('%s (Past President)', $designatedMember->fullName()))
+            ->assertJsonPath('canExecute', true);
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $mixedWithFy->id,
+                'target_mode' => 'batch',
+                'member_ids' => [(string) $designatedMember->id],
+                'preview_fingerprint' => (string) $mixedBatchPreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Obligation::query()->where('fee_schedule_id', $mixedWithFy->id)->count());
+
+        $newMemberSchedule = FeeSchedule::factory()->create([
+            'name' => 'New Member FY 2025-2026',
+            'kind' => FeeScheduleKind::NewMember,
+            'fiscal_year_id' => $fy->id,
+            'membership_classification_id' => $regular->id,
+            'nominal_total' => '3250.00',
+            'is_active' => true,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $newMemberSchedule->id,
+            'component_type' => FeeScheduleComponentType::PmaDues,
+            'label' => 'PMA Dues',
+            'amount' => '1500.00',
+            'is_exempt' => false,
+            'sort_order' => 0,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $newMemberSchedule->id,
+            'component_type' => FeeScheduleComponentType::AcmsDues,
+            'label' => 'ACMS Dues',
+            'amount' => '900.00',
+            'is_exempt' => false,
+            'sort_order' => 1,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $newMemberSchedule->id,
+            'component_type' => FeeScheduleComponentType::MutualAidDues,
+            'label' => 'Mutual Aid Dues',
+            'amount' => '500.00',
+            'is_exempt' => false,
+            'sort_order' => 2,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $newMemberSchedule->id,
+            'component_type' => FeeScheduleComponentType::AdditionalFee,
+            'label' => 'Induction Fee',
+            'amount' => '350.00',
+            'is_exempt' => false,
+            'sort_order' => 3,
+        ]);
+
+        $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $newMemberSchedule->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('excludedByDesignationCount', 1)
+            ->assertJsonPath('eligibleMemberCount', 1)
+            ->assertJsonPath('canExecute', true);
+
+        $standaloneSpecial = FeeSchedule::factory()->create([
+            'name' => 'Standalone Building Levy',
+            'kind' => FeeScheduleKind::SpecialAssessment,
+            'fiscal_year_id' => null,
+            'membership_classification_id' => $regular->id,
+            'nominal_total' => '500.00',
+            'is_active' => true,
+        ]);
+        FeeScheduleComponent::factory()->create([
+            'fee_schedule_id' => $standaloneSpecial->id,
+            'component_type' => FeeScheduleComponentType::AdditionalFee,
+            'label' => 'Building Levy',
+            'amount' => '500.00',
+            'is_exempt' => false,
+            'sort_order' => 0,
+        ]);
+
+        $standaloneCohortPreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $standaloneSpecial->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk();
+
+        $standaloneCohortPreview
+            ->assertJsonPath('activeMemberCount', 2)
+            ->assertJsonPath('excludedByDesignationCount', 0)
+            ->assertJsonPath('eligibleMemberCount', 2)
+            ->assertJsonPath('totalNewAmount', '1000.00')
+            ->assertJsonPath('canExecute', true);
+
+        $standaloneFingerprintBeforeDrift = (string) $standaloneCohortPreview->json('previewFingerprint');
+
+        $this->actingAs($operator)
+            ->patch("/staff/finance/fee-schedules/{$standaloneSpecial->id}", [
+                'name' => $standaloneSpecial->name,
+                'kind' => FeeScheduleKind::SpecialAssessment->value,
+                'fiscal_year_id' => (string) $fy->id,
+                'membership_classification_id' => (string) $regular->id,
+                'components' => [
+                    ['component_type' => FeeScheduleComponentType::PmaDues->value, 'label' => 'PMA Dues', 'amount' => '0.00', 'is_exempt' => true],
+                    ['component_type' => FeeScheduleComponentType::AdditionalFee->value, 'label' => 'Building Levy', 'amount' => '500.00', 'is_exempt' => false],
+                ],
+            ])
+            ->assertRedirect('/staff/finance/fee-schedules')
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $standaloneSpecial->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+                'preview_fingerprint' => $standaloneFingerprintBeforeDrift,
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasErrors('preview_fingerprint');
+
+        $this->assertSame(0, Obligation::query()->where('fee_schedule_id', $standaloneSpecial->id)->count());
+
+        $this->actingAs($operator)
+            ->patch("/staff/finance/fee-schedules/{$standaloneSpecial->id}", [
+                'name' => $standaloneSpecial->name,
+                'kind' => FeeScheduleKind::SpecialAssessment->value,
+                'fiscal_year_id' => null,
+                'membership_classification_id' => (string) $regular->id,
+                'components' => [
+                    ['component_type' => FeeScheduleComponentType::AdditionalFee->value, 'label' => 'Building Levy', 'amount' => '500.00', 'is_exempt' => false],
+                ],
+            ])
+            ->assertRedirect('/staff/finance/fee-schedules')
+            ->assertSessionHasNoErrors();
+
+        $freshStandalonePreview = $this->actingAs($operator)
+            ->postJson('/staff/finance/assessments/preview', [
+                'fee_schedule_id' => (string) $standaloneSpecial->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+            ])
+            ->assertOk();
+
+        $this->actingAs($operator)
+            ->from('/staff/finance/assessments')
+            ->post('/staff/finance/assessments', [
+                'fee_schedule_id' => (string) $standaloneSpecial->id,
+                'target_mode' => 'cohort',
+                'membership_classification_id' => (string) $regular->id,
+                'preview_fingerprint' => (string) $freshStandalonePreview->json('previewFingerprint'),
+                'confirmed_preview' => true,
+            ])
+            ->assertRedirect('/staff/finance/assessments')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Obligation::query()->where('fee_schedule_id', $standaloneSpecial->id)->count());
+    }
+
     private function createAnnualScheduleForFiscalYear(
         FiscalYear $fiscalYear,
         string $name,

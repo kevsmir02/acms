@@ -4,6 +4,7 @@ namespace App\Http\Presenters;
 
 use App\Contracts\Finance\ObligationSettlementGuard;
 use App\Enums\MemberObligationDisplayStatus;
+use App\Enums\PaymentReviewDecision;
 use App\Enums\PaymentSubmissionStatus;
 use App\Models\Member;
 use App\Models\Obligation;
@@ -147,6 +148,8 @@ class MemberObligationPresenter
         $declinedCount = 0;
         $paidCount = 0;
         $unpaidAmounts = [];
+        /** @var array<int, true> $selectableObligationIds */
+        $selectableObligationIds = [];
 
         /** @var array<string, array{
          *     groupKey: string,
@@ -210,6 +213,7 @@ class MemberObligationPresenter
             };
 
             if ($canSelect) {
+                $selectableObligationIds[$obligation->id] = true;
                 $unpaidAmounts[] = $obligation->amount_owed;
             }
 
@@ -294,7 +298,7 @@ class MemberObligationPresenter
         $presentedSubmissions = [];
 
         foreach ($submissions as $submission) {
-            $row = self::submissionRow($submission, $includeAttemptHistory);
+            $row = self::submissionRow($submission, $selectableObligationIds, $includeAttemptHistory);
 
             if ($row !== null) {
                 $presentedSubmissions[] = $row;
@@ -429,6 +433,7 @@ class MemberObligationPresenter
     }
 
     /**
+     * @param  array<int, true>  $selectableObligationIds
      * @return array{
      *     submissionId: string,
      *     status: string,
@@ -482,8 +487,11 @@ class MemberObligationPresenter
      *     }>,
      * }|null
      */
-    private static function submissionRow(PaymentSubmission $submission, bool $includeAttemptHistory = false): ?array
-    {
+    private static function submissionRow(
+        PaymentSubmission $submission,
+        array $selectableObligationIds,
+        bool $includeAttemptHistory = false,
+    ): ?array {
         $attempt = $submission->currentAttempt;
 
         if (! $attempt instanceof PaymentReviewAttempt) {
@@ -491,9 +499,14 @@ class MemberObligationPresenter
         }
 
         $coveredObligationIds = [];
+        $hasPayableCoveredObligation = false;
 
         foreach ($submission->obligationLinks as $link) {
             $coveredObligationIds[] = (string) $link->obligation_id;
+
+            if (isset($selectableObligationIds[$link->obligation_id])) {
+                $hasPayableCoveredObligation = true;
+            }
         }
 
         $attempts = [];
@@ -533,7 +546,8 @@ class MemberObligationPresenter
             'statusLabel' => $submission->status->label(),
             'canReplace' => $submission->status === PaymentSubmissionStatus::Declined
                 && $attempt->is_current
-                && $attempt->decision->value === 'declined',
+                && $attempt->decision === PaymentReviewDecision::Declined
+                && $hasPayableCoveredObligation,
             'submittedByRole' => $attempt->submitted_by_role->value,
             'submittedByRoleLabel' => $attempt->submitted_by_role->label(),
             'submittedByEmail' => $includeAttemptHistory ? $attempt->submittedBy?->email : null,

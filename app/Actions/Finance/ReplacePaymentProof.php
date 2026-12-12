@@ -198,6 +198,40 @@ class ReplacePaymentProof
                     ];
                 }
 
+                if ($requestedIds !== null) {
+                    $hasReplaceableCoveredObligation = false;
+
+                    foreach ($existingIds as $existingObligationId) {
+                        $existingObligation = $lockedObligations->get($existingObligationId);
+
+                        if (
+                            ! $existingObligation instanceof Obligation
+                            || $existingObligation->member_id !== $lockedSubmission->member_id
+                            || $existingObligation->status !== ObligationStatus::Active
+                            || ! $existingObligation->amount_owed->isPositive()
+                        ) {
+                            continue;
+                        }
+
+                        $existingSettlementStatus = $this->settlementGuard->inspect($existingObligation);
+
+                        if (
+                            ! $existingSettlementStatus->hasConfirmedSettlement()
+                            && ! $existingSettlementStatus->hasActiveAwaitingReviewSubmissions
+                        ) {
+                            $hasReplaceableCoveredObligation = true;
+
+                            break;
+                        }
+                    }
+
+                    if (! $hasReplaceableCoveredObligation) {
+                        throw ValidationException::withMessages([
+                            'submission' => 'This declined submission no longer has any payable covered obligations eligible for replacement.',
+                        ]);
+                    }
+                }
+
                 $storedProof = $this->proofStorage->store($validatedProof);
                 $submittedAt = CarbonImmutable::now('UTC');
 

@@ -339,4 +339,512 @@ test.describe('Post-reconciliation interaction and dashboard safeguards', () => 
         ).toHaveCount(0);
         await expect(stage2).toContainText('Partial provenance match');
     });
+
+    test('protects in-flight member payment upload across link navigation, browser Back, logout, validation failure, success, and independently dirty replacement forms', async ({
+        page,
+    }) => {
+        const samplePdf = Buffer.from(
+            '%PDF-1.4\n%inflight-guard-test\n%%EOF\n',
+            'utf-8',
+        );
+
+        execFileSync(
+            'php',
+            [
+                '-r',
+                `
+                require 'vendor/autoload.php';
+                $app = require 'bootstrap/app.php';
+                $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
+                $member = App\\Models\\Member::query()->where('last_name', 'Reyes')->firstOrFail();
+                $memberUser = App\\Models\\User::query()->where('member_id', $member->id)->firstOrFail();
+                $verifier = App\\Models\\User::query()->where('email', 'staff.verifier@synthetic.acms.test')->firstOrFail();
+                $fy = App\\Models\\FiscalYear::query()->firstOrFail();
+                $balanceDef = App\\Models\\BalanceDefinition::factory()->create(['title' => 'Synthetic Historical Arrears']);
+
+                App\\Models\\Obligation::factory()->create([
+                    'member_id' => $member->id,
+                    'fiscal_year_id' => $fy->id,
+                    'obligation_kind' => App\\Enums\\ObligationKind::AnnualDues,
+                    'original_amount_owed' => '2900.00',
+                    'amount_owed' => '2900.00',
+                    'status' => App\\Enums\\ObligationStatus::Active,
+                ]);
+
+                $declinedObligation = App\\Models\\Obligation::factory()->historicalBalance($balanceDef)->create([
+                    'member_id' => $member->id,
+                    'original_amount_owed' => '1250.00',
+                    'amount_owed' => '1250.00',
+                    'covered_period_label' => 'FY 2023-2024',
+                    'status' => App\\Enums\\ObligationStatus::Active,
+                ]);
+
+                $declinedSubmission = App\\Models\\PaymentSubmission::factory()->declined()->create([
+                    'member_id' => $member->id,
+                    'created_by_user_id' => $memberUser->id,
+                    'submitted_by_role' => App\\Enums\\PaymentSubmitterRole::Member,
+                    'submitted_amount' => '1000.00',
+                ]);
+                App\\Models\\PaymentSubmissionObligation::query()->create([
+                    'payment_submission_id' => $declinedSubmission->id,
+                    'obligation_id' => $declinedObligation->id,
+                ]);
+                App\\Models\\PaymentReviewAttempt::factory()->declined()->create([
+                    'payment_submission_id' => $declinedSubmission->id,
+                    'attempt_number' => 1,
+                    'is_current' => true,
+                    'submitted_by_user_id' => $memberUser->id,
+                    'submitted_by_role' => App\\Enums\\PaymentSubmitterRole::Member,
+                    'submitted_amount' => '1000.00',
+                    'decided_by_user_id' => $verifier->id,
+                    'decline_reason' => App\\Enums\\PaymentDeclineReason::InsufficientAmount,
+                    'decision_notes' => 'Short by PHP 250.00.',
+                ]);
+
+                $zeroRevisedObligation = App\\Models\\Obligation::factory()->historicalBalance($balanceDef)->create([
+                    'member_id' => $member->id,
+                    'original_amount_owed' => '750.00',
+                    'amount_owed' => '0.00',
+                    'covered_period_label' => 'FY 2022-2023',
+                    'status' => App\\Enums\\ObligationStatus::Active,
+                ]);
+                $zeroDeclinedSubmission = App\\Models\\PaymentSubmission::factory()->declined()->create([
+                    'member_id' => $member->id,
+                    'created_by_user_id' => $memberUser->id,
+                    'submitted_by_role' => App\\Enums\\PaymentSubmitterRole::Member,
+                    'submitted_amount' => '750.00',
+                ]);
+                App\\Models\\PaymentSubmissionObligation::query()->create([
+                    'payment_submission_id' => $zeroDeclinedSubmission->id,
+                    'obligation_id' => $zeroRevisedObligation->id,
+                ]);
+                App\\Models\\PaymentReviewAttempt::factory()->declined()->create([
+                    'payment_submission_id' => $zeroDeclinedSubmission->id,
+                    'attempt_number' => 1,
+                    'is_current' => true,
+                    'submitted_by_user_id' => $memberUser->id,
+                    'submitted_by_role' => App\\Enums\\PaymentSubmitterRole::Member,
+                    'submitted_amount' => '750.00',
+                    'decided_by_user_id' => $verifier->id,
+                    'decline_reason' => App\\Enums\\PaymentDeclineReason::UnreadableOrWrongProof,
+                    'decision_notes' => 'Legacy zero-revised declined submission.',
+                ]);
+                `,
+            ],
+            { env: testDbEnv, stdio: 'pipe' },
+        );
+
+        await page.goto('/login');
+        await page
+            .getByLabel('Sign-in email')
+            .fill('member.reyes@synthetic.acms.test');
+        await page.getByLabel('Password').fill('AcmsSynthetic!2026');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page).toHaveURL(/\/profile$/);
+
+        await page.getByRole('link', { name: 'My Obligations' }).click();
+        await expect(page).toHaveURL(/\/obligations$/);
+
+        await expect(page.getByText('No Payment Due')).toBeVisible();
+        await expect(
+            page.getByText('Legacy zero-revised declined submission.'),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Upload replacement proof' }),
+        ).toHaveCount(1);
+        await expect(
+            page.getByRole('button', { name: 'Replace proof' }),
+        ).toHaveCount(1);
+
+        let releaseUpload: (() => void) | null = null;
+        let uploadStartedResolve: (() => void) | null = null;
+        let uploadStarted = new Promise<void>((resolve) => {
+            uploadStartedResolve = resolve;
+        });
+
+        const armDelayedUpload = () => {
+            uploadStarted = new Promise<void>((resolve) => {
+                uploadStartedResolve = resolve;
+            });
+            releaseUpload = null;
+        };
+
+        await page.route('**/obligations/submissions', async (route) => {
+            if (route.request().method() !== 'POST') {
+                await route.continue();
+
+                return;
+            }
+
+            const gate = new Promise<void>((resolve) => {
+                releaseUpload = resolve;
+            });
+            uploadStartedResolve?.();
+            await gate;
+
+            try {
+                await route.continue();
+            } catch {
+                return;
+            }
+        });
+
+        try {
+            armDelayedUpload();
+            await page.getByLabel('Submitted amount (PHP)').fill('0.00');
+            await page
+                .getByLabel('Bank transfer date (optional)')
+                .fill('2026-06-21');
+            await page
+                .getByLabel('Bank transfer or deposit slip file')
+                .setInputFiles({
+                    name: 'delayed-invalid-slip.pdf',
+                    mimeType: 'application/pdf',
+                    buffer: samplePdf,
+                });
+            await expect(
+                page.getByText('delayed-invalid-slip.pdf'),
+            ).toBeVisible();
+
+            await page
+                .getByRole('button', { name: 'Submit payment proof' })
+                .click();
+            await uploadStarted;
+
+            let dialogs = 0;
+            page.once('dialog', (dialog) => {
+                dialogs++;
+                void dialog.dismiss();
+            });
+            await page.getByRole('link', { name: 'My Profile' }).click();
+            expect(dialogs).toBe(1);
+            await expect(page).toHaveURL(/\/obligations$/);
+            await expect(page.getByLabel('Submitted amount (PHP)')).toHaveValue(
+                '0.00',
+            );
+            await expect(
+                page.getByLabel('Bank transfer date (optional)'),
+            ).toHaveValue('2026-06-21');
+            await expect(
+                page.getByText('delayed-invalid-slip.pdf'),
+            ).toBeVisible();
+
+            page.once('dialog', (dialog) => {
+                dialogs++;
+                void dialog.dismiss();
+            });
+            await page.goBack();
+            await expect.poll(() => dialogs).toBe(2);
+            await expect(page).toHaveURL(/\/obligations$/);
+            await expect(page.getByLabel('Submitted amount (PHP)')).toHaveValue(
+                '0.00',
+            );
+            await expect(
+                page.getByText('delayed-invalid-slip.pdf'),
+            ).toBeVisible();
+
+            page.once('dialog', (dialog) => {
+                dialogs++;
+                void dialog.dismiss();
+            });
+            await page.getByRole('button', { name: 'Sign out' }).click();
+            expect(dialogs).toBe(3);
+            await expect(page).toHaveURL(/\/obligations$/);
+            await expect(
+                page.getByText('delayed-invalid-slip.pdf'),
+            ).toBeVisible();
+
+            releaseUpload?.();
+            await expect(
+                page.getByText(
+                    'Select at least one unpaid obligation that this payment covers.',
+                ),
+            ).toBeVisible();
+
+            page.once('dialog', (dialog) => {
+                dialogs++;
+                void dialog.dismiss();
+            });
+            await page.getByRole('link', { name: 'My Profile' }).click();
+            expect(dialogs).toBe(4);
+            await expect(page).toHaveURL(/\/obligations$/);
+            await expect(page.getByLabel('Submitted amount (PHP)')).toHaveValue(
+                '0.00',
+            );
+            await expect(
+                page.getByText('delayed-invalid-slip.pdf'),
+            ).toBeVisible();
+
+            armDelayedUpload();
+            await page
+                .getByRole('button', { name: 'Submit payment proof' })
+                .click();
+            await uploadStarted;
+
+            let backDialogs = 0;
+            const onBackDialog = (dialog: { accept: () => Promise<void> }) => {
+                backDialogs++;
+                void dialog.accept();
+            };
+            page.on('dialog', onBackDialog);
+            await page.goBack();
+            await expect.poll(() => backDialogs).toBe(1);
+            await expect(page).toHaveURL(/\/profile$/);
+            page.off('dialog', onBackDialog);
+            releaseUpload?.();
+            expect(backDialogs).toBe(1);
+
+            await page.getByRole('link', { name: 'My Obligations' }).click();
+            await expect(page).toHaveURL(/\/obligations$/);
+
+            armDelayedUpload();
+            await page.getByLabel('Submitted amount (PHP)').fill('2900.00');
+            await page
+                .getByLabel('Bank transfer or deposit slip file')
+                .setInputFiles({
+                    name: 'delayed-cancel-nav.pdf',
+                    mimeType: 'application/pdf',
+                    buffer: samplePdf,
+                });
+            await page
+                .getByRole('button', { name: 'Submit payment proof' })
+                .click();
+            await uploadStarted;
+
+            let linkDialogs = 0;
+            const onLinkDialog = (dialog: { accept: () => Promise<void> }) => {
+                linkDialogs++;
+                void dialog.accept();
+            };
+            page.on('dialog', onLinkDialog);
+            await page.getByRole('link', { name: 'My Profile' }).click();
+            await expect(page).toHaveURL(/\/profile$/);
+            page.off('dialog', onLinkDialog);
+            releaseUpload?.();
+            expect(linkDialogs).toBe(1);
+
+            await page.getByRole('link', { name: 'My Obligations' }).click();
+            await expect(page).toHaveURL(/\/obligations$/);
+
+            await page
+                .getByRole('button', { name: 'Upload replacement proof' })
+                .first()
+                .click();
+            await page.getByLabel('Replacement amount (PHP)').fill('1250.00');
+            await page
+                .getByLabel('Replacement bank transfer or deposit slip file')
+                .setInputFiles({
+                    name: 'independent-replacement-draft.pdf',
+                    mimeType: 'application/pdf',
+                    buffer: samplePdf,
+                });
+            await expect(
+                page.getByText('independent-replacement-draft.pdf'),
+            ).toBeVisible();
+
+            armDelayedUpload();
+            await page
+                .locator(
+                    'form:not([data-replacement-form]) input[name="obligation_ids[]"]',
+                )
+                .first()
+                .check();
+            await page.getByLabel('Submitted amount (PHP)').fill('2900.00');
+            await page
+                .getByLabel('Bank transfer or deposit slip file', {
+                    exact: true,
+                })
+                .setInputFiles({
+                    name: 'main-valid-slip.pdf',
+                    mimeType: 'application/pdf',
+                    buffer: samplePdf,
+                });
+
+            let mainSubmitDialogs = 0;
+            const onUnexpectedDialog = (dialog: {
+                dismiss: () => Promise<void>;
+            }) => {
+                mainSubmitDialogs++;
+                void dialog.dismiss();
+            };
+            page.on('dialog', onUnexpectedDialog);
+
+            await page
+                .getByRole('button', { name: 'Submit payment proof' })
+                .click();
+            await uploadStarted;
+
+            await page.getByRole('link', { name: 'My Profile' }).click();
+            expect(mainSubmitDialogs).toBe(1);
+            await expect(page).toHaveURL(/\/obligations\?replace=\d+$/);
+
+            releaseUpload?.();
+            await expect(page.getByRole('status')).toContainText(
+                'Your payment proof has been submitted for review.',
+            );
+            expect(mainSubmitDialogs).toBe(1);
+
+            await expect(
+                page.getByLabel('Replacement amount (PHP)'),
+            ).toHaveValue('1250.00');
+            await expect(
+                page.getByText('independent-replacement-draft.pdf'),
+            ).toBeVisible();
+
+            await page.getByRole('link', { name: 'My Profile' }).click();
+            expect(mainSubmitDialogs).toBe(2);
+            await expect(page).toHaveURL(/\/obligations(?:\?replace=\d+)?$/);
+
+            page.off('dialog', onUnexpectedDialog);
+
+            let releaseReplacementUpload: (() => void) | null = null;
+            let replacementUploadStartedResolve: (() => void) | null = null;
+            const replacementUploadStarted = new Promise<void>((resolve) => {
+                replacementUploadStartedResolve = resolve;
+            });
+
+            await page.route(
+                '**/obligations/submissions/*/replace',
+                async (route) => {
+                    if (route.request().method() !== 'POST') {
+                        await route.continue();
+
+                        return;
+                    }
+
+                    const gate = new Promise<void>((resolve) => {
+                        releaseReplacementUpload = resolve;
+                    });
+                    replacementUploadStartedResolve?.();
+                    await gate;
+
+                    try {
+                        await route.continue();
+                    } catch {
+                        return;
+                    }
+                },
+            );
+
+            try {
+                let replacementInFlightDialogs = 0;
+                const onReplacementInFlightDialog = (dialog: {
+                    dismiss: () => Promise<void>;
+                }) => {
+                    replacementInFlightDialogs++;
+                    void dialog.dismiss();
+                };
+                page.on('dialog', onReplacementInFlightDialog);
+
+                await page
+                    .getByRole('button', { name: 'Submit replacement proof' })
+                    .click();
+                await replacementUploadStarted;
+
+                await page.getByRole('link', { name: 'My Profile' }).click();
+                expect(replacementInFlightDialogs).toBe(1);
+                await expect(page).toHaveURL(
+                    /\/obligations(?:\?replace=\d+)?$/,
+                );
+
+                releaseReplacementUpload?.();
+                await expect(page.getByRole('status')).toContainText(
+                    'Your replacement payment proof has been submitted for review.',
+                );
+                expect(replacementInFlightDialogs).toBe(1);
+
+                page.off('dialog', onReplacementInFlightDialog);
+
+                let postSuccessDialogs = 0;
+                const trackPostSuccessDialog = (dialog: {
+                    accept: () => Promise<void>;
+                }) => {
+                    postSuccessDialogs++;
+                    void dialog.accept();
+                };
+                page.on('dialog', trackPostSuccessDialog);
+
+                await page.getByRole('link', { name: 'My Profile' }).click();
+                await expect(page).toHaveURL(/\/profile$/);
+                expect(postSuccessDialogs).toBe(0);
+
+                await page.getByRole('button', { name: 'Sign out' }).click();
+                await expect(page).toHaveURL(/\/login$/);
+                expect(postSuccessDialogs).toBe(0);
+                page.off('dialog', trackPostSuccessDialog);
+            } finally {
+                releaseReplacementUpload?.();
+                await page.unroute('**/obligations/submissions/*/replace');
+            }
+
+            await page
+                .getByLabel('Sign-in email')
+                .fill('member.reyes@synthetic.acms.test');
+            await page.getByLabel('Password').fill('AcmsSynthetic!2026');
+            await page.getByRole('button', { name: 'Sign in' }).click();
+            await expect(page).toHaveURL(/\/profile$/);
+
+            execFileSync(
+                'php',
+                [
+                    '-r',
+                    `
+                    require 'vendor/autoload.php';
+                    $app = require 'bootstrap/app.php';
+                    $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
+                    $member = App\\Models\\Member::query()->where('last_name', 'Reyes')->firstOrFail();
+                    $balanceDef = App\\Models\\BalanceDefinition::query()->firstOrFail();
+                    App\\Models\\Obligation::factory()->historicalBalance($balanceDef)->create([
+                        'member_id' => $member->id,
+                        'original_amount_owed' => '450.00',
+                        'amount_owed' => '450.00',
+                        'covered_period_label' => 'FY 2021-2022',
+                        'status' => App\\Enums\\ObligationStatus::Active,
+                    ]);
+                    `,
+                ],
+                { env: testDbEnv, stdio: 'pipe' },
+            );
+
+            await page.getByRole('link', { name: 'My Obligations' }).click();
+            await expect(page).toHaveURL(/\/obligations$/);
+
+            armDelayedUpload();
+            await page
+                .locator(
+                    'form:not([data-replacement-form]) input[name="obligation_ids[]"]',
+                )
+                .first()
+                .check();
+            await page.getByLabel('Submitted amount (PHP)').fill('450.00');
+            await page
+                .getByLabel('Bank transfer or deposit slip file')
+                .setInputFiles({
+                    name: 'delayed-logout-slip.pdf',
+                    mimeType: 'application/pdf',
+                    buffer: samplePdf,
+                });
+            await page
+                .getByRole('button', { name: 'Submit payment proof' })
+                .click();
+            await uploadStarted;
+
+            let logoutDialogs = 0;
+            const onLogoutDialog = (dialog: {
+                accept: () => Promise<void>;
+            }) => {
+                logoutDialogs++;
+                void dialog.accept();
+            };
+            page.on('dialog', onLogoutDialog);
+            await page.getByRole('button', { name: 'Sign out' }).click();
+            await expect(page).toHaveURL(/\/login$/);
+            page.off('dialog', onLogoutDialog);
+            releaseUpload?.();
+            expect(logoutDialogs).toBe(1);
+        } finally {
+            releaseUpload?.();
+            await page.unroute('**/obligations/submissions');
+        }
+    });
 });

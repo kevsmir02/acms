@@ -216,6 +216,12 @@ function FeeScheduleDialog({
         form.data.components.map((component) => component.amount),
     );
 
+    const requiresFiscalYear =
+        form.data.kind !== 'special_assessment' ||
+        form.data.components.some(
+            (component) => component.component_type !== 'additional_fee',
+        );
+
     const hasInactiveCurrentClassification =
         schedule !== undefined &&
         schedule.membershipClassificationId !== null &&
@@ -443,17 +449,15 @@ function FeeScheduleDialog({
 
                         <div className="space-y-2">
                             <Label htmlFor={`${idPrefix}_fiscal_year_id`}>
-                                {form.data.kind === 'special_assessment'
-                                    ? 'Fiscal year (optional)'
-                                    : 'Fiscal year'}
+                                {requiresFiscalYear
+                                    ? 'Fiscal year'
+                                    : 'Fiscal year (optional)'}
                             </Label>
                             <NativeSelect
                                 id={`${idPrefix}_fiscal_year_id`}
                                 name="fiscal_year_id"
                                 value={form.data.fiscal_year_id}
-                                required={
-                                    form.data.kind !== 'special_assessment'
-                                }
+                                required={requiresFiscalYear}
                                 onChange={(event) =>
                                     form.setData(
                                         'fiscal_year_id',

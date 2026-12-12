@@ -72,6 +72,7 @@ export default function StaffPaymentSubmissionsPage({
     selectedMember,
 }: StaffPaymentSubmissionsPageProps) {
     const formRef = useRef<HTMLFormElement | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [replacingSubmissionId, setReplacingSubmissionId] = useState<
         string | null
     >(null);
@@ -115,7 +116,6 @@ export default function StaffPaymentSubmissionsPage({
 
     const isSubmitFormDirty =
         selectableObligations.length > 0 &&
-        !form.processing &&
         (form.isDirty ||
             form.data.obligation_ids.length > 0 ||
             form.data.submitted_amount.trim() !== '' ||
@@ -152,7 +152,10 @@ export default function StaffPaymentSubmissionsPage({
         setIsReplacementDirty(false);
         form.reset();
         form.clearErrors();
-        bypassNextNavigation();
+        bypassNextNavigation({
+            method: 'get',
+            url: staffPaymentSubmissionsIndex.url(),
+        });
         router.get(
             staffPaymentSubmissionsIndex.url(),
             memberId ? { member: memberId } : {},
@@ -218,13 +221,25 @@ export default function StaffPaymentSubmissionsPage({
             return;
         }
 
-        bypassNextNavigation();
+        const resetSubmitForm = () => {
+            form.reset();
+            form.clearErrors();
+            if (fileInputRef.current !== null) {
+                fileInputRef.current.value = '';
+            }
+        };
+
         form.post(storeStaffPaymentSubmission.url(selectedMember.member.id), {
             forceFormData: true,
             preserveScroll: true,
+            preserveState: isReplacementDirty ? true : 'errors',
+            onBeforeUpdate: (page) => {
+                if (Object.keys(page.props.errors ?? {}).length === 0) {
+                    resetSubmitForm();
+                }
+            },
             onSuccess: () => {
-                form.reset();
-                form.clearErrors();
+                resetSubmitForm();
             },
             onError: (errors) => {
                 focusFirstError(
@@ -527,8 +542,8 @@ export default function StaffPaymentSubmissionsPage({
                                                             onDirtyChange={
                                                                 setIsReplacementDirty
                                                             }
-                                                            onBeforeSubmit={
-                                                                bypassNextNavigation
+                                                            preserveStateOnSuccess={
+                                                                isSubmitFormDirty
                                                             }
                                                             onCancel={() =>
                                                                 closeReplacementForm(
@@ -787,6 +802,7 @@ export default function StaffPaymentSubmissionsPage({
 
                                         <div className="sm:col-span-2">
                                             <FileUploadField
+                                                inputRef={fileInputRef}
                                                 id="staff_proof_file"
                                                 name="proof_file"
                                                 label="Bank transfer or deposit slip file"
@@ -1086,8 +1102,8 @@ export default function StaffPaymentSubmissionsPage({
                                                             onDirtyChange={
                                                                 setIsReplacementDirty
                                                             }
-                                                            onBeforeSubmit={
-                                                                bypassNextNavigation
+                                                            preserveStateOnSuccess={
+                                                                isSubmitFormDirty
                                                             }
                                                             onCancel={() =>
                                                                 closeReplacementForm(

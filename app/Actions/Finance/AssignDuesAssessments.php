@@ -310,15 +310,15 @@ class AssignDuesAssessments
             ]);
         }
 
-        if ($schedule->kind->requiresFiscalYear() && $schedule->fiscal_year_id === null) {
+        $schedule->load(['fiscalYear', 'membershipClassification', 'components']);
+
+        if ($schedule->requiresFiscalYear() && $schedule->fiscal_year_id === null) {
             $blockingException = $this->throwOrRecordScheduleError(
-                'Annual dues and new-member assessments require a fee schedule assigned to a fiscal year.',
+                'Assessments that include annual dues components require a fee schedule assigned to a fiscal year.',
                 $allowInactiveSchedule,
                 $blockingException,
             );
         }
-
-        $schedule->load(['fiscalYear', 'membershipClassification', 'components']);
 
         $componentSummary = $this->resolveScheduleComponents(
             $schedule,
@@ -399,7 +399,7 @@ class AssignDuesAssessments
             $excludedByDesignationMembers = new Collection;
             $cohortCandidateMembers = $activeMembers;
 
-            if ($schedule->kind->requiresFiscalYear()) {
+            if ($schedule->requiresDesignationSensitiveCohortSafeguard()) {
                 /** @var Collection<int, Member> $excludedByDesignationMembers */
                 $excludedByDesignationMembers = $activeMembers
                     ->filter(static fn (Member $member): bool => SocietyDesignation::canonicalize($member->designations ?? []) !== [])
@@ -517,7 +517,7 @@ class AssignDuesAssessments
             $excludedByDesignationNames = [];
 
             /** @var Collection<int, Member> $designatedEligibleMembers */
-            $designatedEligibleMembers = $schedule->kind->requiresFiscalYear()
+            $designatedEligibleMembers = $schedule->requiresDesignationSensitiveCohortSafeguard()
                 ? $eligibleMembers
                     ->filter(static fn (Member $member): bool => SocietyDesignation::canonicalize($member->designations ?? []) !== [])
                     ->values()
@@ -876,6 +876,8 @@ class AssignDuesAssessments
                 'description' => $schedule->description,
                 'kind' => $schedule->kind->value,
                 'obligation_kind' => ObligationKind::fromFeeScheduleKind($schedule->kind)->value,
+                'contains_annual_dues_components' => $schedule->containsAnnualDuesComponents(),
+                'requires_fiscal_year' => $schedule->requiresFiscalYear(),
                 'fiscal_year_id' => $schedule->fiscal_year_id !== null ? (int) $schedule->fiscal_year_id : null,
                 'fiscal_year_label' => $schedule->fiscalYear?->label,
                 'membership_classification_id' => $schedule->membership_classification_id !== null

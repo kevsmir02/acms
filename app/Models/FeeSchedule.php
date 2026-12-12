@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\MoneyCast;
+use App\Enums\FeeScheduleComponentType;
 use App\Enums\FeeScheduleKind;
 use App\Support\Money\Money;
 use Database\Factories\FeeScheduleFactory;
@@ -60,6 +61,35 @@ class FeeSchedule extends Model
         return $this->hasMany(FeeScheduleComponent::class, 'fee_schedule_id')
             ->orderBy('sort_order')
             ->orderBy('id');
+    }
+
+    public function containsAnnualDuesComponents(): bool
+    {
+        if ($this->relationLoaded('components')) {
+            return $this->components->contains(
+                static fn (FeeScheduleComponent $component): bool => $component->component_type->isAnnualDuesComponent(),
+            );
+        }
+
+        return $this->components()
+            ->whereIn(
+                'component_type',
+                array_map(
+                    static fn (FeeScheduleComponentType $type): string => $type->value,
+                    FeeScheduleComponentType::annualDuesCases(),
+                ),
+            )
+            ->exists();
+    }
+
+    public function requiresFiscalYear(): bool
+    {
+        return $this->kind->requiresFiscalYear() || $this->containsAnnualDuesComponents();
+    }
+
+    public function requiresDesignationSensitiveCohortSafeguard(): bool
+    {
+        return $this->requiresFiscalYear();
     }
 
     /** @param Builder<self> $query */

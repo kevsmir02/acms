@@ -170,6 +170,7 @@ test.describe('Staff payment verification queue, Q13 multi-year review aid, conf
         await page
             .getByRole('button', { name: 'Submit payment proof' })
             .click();
+        await expect(remainingCheckbox).toHaveCount(0);
         await expect(page.getByRole('status')).toContainText(
             'Your payment proof has been submitted for review.',
         );
