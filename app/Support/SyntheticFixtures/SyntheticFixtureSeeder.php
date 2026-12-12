@@ -51,6 +51,10 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_PMA_RETURNED_CONTROLS_VIEWER_EMAIL = 'staff.pma.controls.viewer@synthetic.acms.test';
 
+    public const string STAFF_COGS_ELIGIBILITY_VIEWER_EMAIL = 'staff.cogs.viewer@synthetic.acms.test';
+
+    public const string STAFF_COGS_PRC_VERIFIER_EMAIL = 'staff.cogs.verifier@synthetic.acms.test';
+
     public const string STAFF_ELECTION_OPERATOR_EMAIL = 'staff.elections@synthetic.acms.test';
 
     public const string STAFF_ELECTION_OBSERVER_EMAIL = 'staff.elections.viewer@synthetic.acms.test';
@@ -335,6 +339,31 @@ class SyntheticFixtureSeeder
             );
             $pmaReturnedControlsViewer->setConnection($connectionName);
             $pmaReturnedControlsViewer->grantPermission(Permission::ViewReturnedControlNumbers);
+
+            $cogsEligibilityViewer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_ELIGIBILITY_VIEWER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsEligibilityViewer->setConnection($connectionName);
+            $cogsEligibilityViewer->grantPermission(Permission::ViewCogsEligibility);
+
+            $cogsPrcVerifier = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_COGS_PRC_VERIFIER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $cogsPrcVerifier->setConnection($connectionName);
+            $cogsPrcVerifier->grantPermission(Permission::ViewCogsEligibility);
+            $cogsPrcVerifier->grantPermission(Permission::VerifyPrcLicenceEvidence);
 
             $electionOperator = User::on($connectionName)->updateOrCreate(
                 ['email' => self::STAFF_ELECTION_OPERATOR_EMAIL],
