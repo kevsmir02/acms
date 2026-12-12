@@ -38,6 +38,7 @@ import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatCurrencyNbsp, formatManilaDateTime } from '@/lib/format';
 import { focusFirstError } from '@/lib/form-errors';
+import { show as showStaffMember } from '@/routes/staff/members';
 import { index, show } from '@/routes/staff/migration/reconciliation';
 import { store as storeDisposition } from '@/routes/staff/migration/reconciliation/dispositions';
 import type { PaginationMeta } from '@/types/member';
@@ -45,6 +46,7 @@ import type {
     LegacyBatchDetailMeta,
     LegacyChronologySummaryReport,
     LegacyConversionCompletenessReport,
+    LegacyConversionRunsReport,
     LegacyDiscrepancyFilters,
     LegacyDiscrepancyRow,
     LegacyDispositionOption,
@@ -57,6 +59,7 @@ interface ReconciliationShowPageProps {
     batch: LegacyBatchDetailMeta;
     stagingCompleteness: LegacyStagingCompletenessReport;
     conversionCompleteness: LegacyConversionCompletenessReport;
+    conversionRuns: LegacyConversionRunsReport;
     sourceInventory: LegacySourceInventoryReport;
     chronologySummary: LegacyChronologySummaryReport;
     productionMigrationReadiness: LegacyProductionMigrationReadinessReport;
@@ -74,6 +77,7 @@ interface ReconciliationShowPageProps {
         statuses: LegacyDispositionOption[];
     };
     canRecordDispositions: boolean;
+    canBrowseRoster: boolean;
 }
 
 function formatClassificationLabel(value: string): string {
@@ -180,6 +184,53 @@ function dispositionStatusRole(value: string): StatusRole {
             return 'warning';
         default:
             return 'neutral';
+    }
+}
+
+function conversionRunStatusRole(value: string): StatusRole {
+    switch (value) {
+        case 'completed':
+            return 'success';
+        case 'interrupted':
+        case 'running':
+            return 'warning';
+        case 'failed':
+            return 'danger';
+        default:
+            return 'neutral';
+    }
+}
+
+function conversionUnitStatusRole(value: string): StatusRole {
+    switch (value) {
+        case 'converted':
+            return 'success';
+        case 'reused':
+        case 'excluded':
+            return 'information';
+        case 'held':
+            return 'warning';
+        case 'failed':
+            return 'danger';
+        default:
+            return 'neutral';
+    }
+}
+
+function formatConversionUnitStatusLabel(value: string): string {
+    switch (value) {
+        case 'converted':
+            return 'Converted';
+        case 'reused':
+            return 'Reused (idempotent)';
+        case 'held':
+            return 'Held';
+        case 'excluded':
+            return 'Explicitly excluded';
+        case 'failed':
+            return 'Failed';
+        default:
+            return 'Pending';
     }
 }
 
@@ -742,6 +793,7 @@ export default function StaffLegacyReconciliationShowPage({
     batch,
     stagingCompleteness,
     conversionCompleteness,
+    conversionRuns,
     sourceInventory,
     chronologySummary,
     productionMigrationReadiness,
@@ -751,6 +803,7 @@ export default function StaffLegacyReconciliationShowPage({
     filterOptions,
     dispositionOptions,
     canRecordDispositions,
+    canBrowseRoster,
 }: ReconciliationShowPageProps) {
     const [collectionFilter, setCollectionFilter] = useState(
         filters.collection,
@@ -1516,6 +1569,378 @@ export default function StaffLegacyReconciliationShowPage({
                                     </TableRow>
                                 </TableBody>
                             </Table>
+                        </div>
+
+                        <Separator />
+
+                        <div
+                            className="space-y-4"
+                            data-testid="conversion-runs-ledger"
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="text-sm font-semibold">
+                                        Resumable Operational Conversion Runs
+                                    </h3>
+                                    <p className="text-xs text-muted-foreground">
+                                        Bound to immutable staged snapshots,
+                                        mapping versions, and reconciliation
+                                        dispositions. Synthetic conversion runs
+                                        confer no production authority and
+                                        import no credentials or inferred
+                                        contact verification.
+                                    </p>
+                                </div>
+                                <Badge
+                                    variant="outline"
+                                    className="tabular-nums"
+                                >
+                                    {conversionRuns.totalRunCount}{' '}
+                                    {conversionRuns.totalRunCount === 1
+                                        ? 'run'
+                                        : 'runs'}
+                                </Badge>
+                            </div>
+
+                            {conversionRuns.runs.length === 0 ? (
+                                <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+                                    No operational conversion runs executed yet
+                                    for this batch. Unconfirmed production
+                                    conversion remains unavailable.
+                                </p>
+                            ) : (
+                                <div className="space-y-4">
+                                    <div className="overflow-x-auto">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead scope="col">
+                                                        Run
+                                                    </TableHead>
+                                                    <TableHead scope="col">
+                                                        Scope &amp; mapping
+                                                    </TableHead>
+                                                    <TableHead scope="col">
+                                                        Status
+                                                    </TableHead>
+                                                    <TableHead scope="col">
+                                                        Authorization
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Converted
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Reused
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Held
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Excluded
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="text-right"
+                                                    >
+                                                        Failed
+                                                    </TableHead>
+                                                    <TableHead scope="col">
+                                                        Snapshots &amp; cursor
+                                                    </TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {conversionRuns.runs.map(
+                                                    (run) => (
+                                                        <TableRow key={run.id}>
+                                                            <TableCell className="align-top text-xs">
+                                                                <span
+                                                                    className="font-mono font-medium"
+                                                                    translate="no"
+                                                                >
+                                                                    #{run.id}
+                                                                </span>
+                                                                <span
+                                                                    className="mt-0.5 block text-muted-foreground tabular-nums"
+                                                                    title={
+                                                                        run.startedAt
+                                                                    }
+                                                                >
+                                                                    {formatManilaDateTime(
+                                                                        run.startedAt,
+                                                                    )}
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="align-top text-xs">
+                                                                <span className="font-medium">
+                                                                    {
+                                                                        run.scopeLabel
+                                                                    }
+                                                                </span>
+                                                                <span
+                                                                    className="mt-0.5 block font-mono text-muted-foreground"
+                                                                    translate="no"
+                                                                >
+                                                                    {
+                                                                        run.mappingVersion
+                                                                    }
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="align-top">
+                                                                <StatusBadge
+                                                                    role={conversionRunStatusRole(
+                                                                        run.status,
+                                                                    )}
+                                                                >
+                                                                    {
+                                                                        run.statusLabel
+                                                                    }
+                                                                </StatusBadge>
+                                                                {run.resumedCount >
+                                                                0 ? (
+                                                                    <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+                                                                        Resumed{' '}
+                                                                        {
+                                                                            run.resumedCount
+                                                                        }
+                                                                        ×
+                                                                    </span>
+                                                                ) : null}
+                                                            </TableCell>
+                                                            <TableCell className="align-top text-xs">
+                                                                <span
+                                                                    className="font-mono"
+                                                                    translate="no"
+                                                                >
+                                                                    {
+                                                                        run.authorizationReference
+                                                                    }
+                                                                </span>
+                                                                {run.initiatedByEmail ? (
+                                                                    <span className="mt-0.5 block text-muted-foreground">
+                                                                        {
+                                                                            run.initiatedByEmail
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.convertedUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.reusedUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.heldUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.excludedUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="text-right align-top tabular-nums">
+                                                                {
+                                                                    run.failedUnitsCount
+                                                                }
+                                                            </TableCell>
+                                                            <TableCell className="align-top text-xs">
+                                                                <span
+                                                                    className="block font-mono text-muted-foreground"
+                                                                    translate="no"
+                                                                >
+                                                                    In:{' '}
+                                                                    {run.inputSnapshotSha256.slice(
+                                                                        0,
+                                                                        12,
+                                                                    )}
+                                                                    …
+                                                                </span>
+                                                                <span
+                                                                    className="block font-mono text-muted-foreground"
+                                                                    translate="no"
+                                                                >
+                                                                    Disp:{' '}
+                                                                    {run.dispositionsSnapshotSha256.slice(
+                                                                        0,
+                                                                        12,
+                                                                    )}
+                                                                    …
+                                                                </span>
+                                                                {run.lastProcessedCursor ? (
+                                                                    <span
+                                                                        className="block font-mono text-muted-foreground"
+                                                                        translate="no"
+                                                                    >
+                                                                        Cursor:{' '}
+                                                                        {
+                                                                            run.lastProcessedCursor
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                                {run.failureSummary ? (
+                                                                    <span className="mt-1 block break-words text-destructive">
+                                                                        {
+                                                                            run.failureSummary
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ),
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+
+                                    {conversionRuns.runs[0] &&
+                                    conversionRuns.runs[0].units.length > 0 ? (
+                                        <div className="space-y-2">
+                                            <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                Latest Run Unit Mapping Ledger (
+                                                <span translate="no">
+                                                    Run #
+                                                    {conversionRuns.runs[0].id}
+                                                </span>
+                                                )
+                                            </h4>
+                                            <div className="overflow-x-auto">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead scope="col">
+                                                                Source unit key
+                                                            </TableHead>
+                                                            <TableHead scope="col">
+                                                                Outcome
+                                                            </TableHead>
+                                                            <TableHead scope="col">
+                                                                Linked target
+                                                            </TableHead>
+                                                            <TableHead scope="col">
+                                                                Hold / failure
+                                                                detail
+                                                            </TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {conversionRuns.runs[0].units.map(
+                                                            (unit) => (
+                                                                <TableRow
+                                                                    key={
+                                                                        unit.id
+                                                                    }
+                                                                >
+                                                                    <TableCell
+                                                                        className="font-mono text-xs"
+                                                                        translate="no"
+                                                                    >
+                                                                        {
+                                                                            unit.unitKey
+                                                                        }
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <StatusBadge
+                                                                            role={conversionUnitStatusRole(
+                                                                                unit.status,
+                                                                            )}
+                                                                        >
+                                                                            {formatConversionUnitStatusLabel(
+                                                                                unit.status,
+                                                                            )}
+                                                                        </StatusBadge>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-xs">
+                                                                        {unit.convertedTargetType &&
+                                                                        unit.convertedTargetId ? (
+                                                                            canBrowseRoster &&
+                                                                            unit.convertedTargetType ===
+                                                                                'member' ? (
+                                                                                <Link
+                                                                                    href={showStaffMember.url(
+                                                                                        unit.convertedTargetId,
+                                                                                    )}
+                                                                                    className="font-mono text-primary underline-offset-4 hover:underline"
+                                                                                    translate="no"
+                                                                                >
+                                                                                    member
+                                                                                    #
+                                                                                    {
+                                                                                        unit.convertedTargetId
+                                                                                    }
+                                                                                </Link>
+                                                                            ) : (
+                                                                                <span
+                                                                                    className="font-mono"
+                                                                                    translate="no"
+                                                                                >
+                                                                                    {
+                                                                                        unit.convertedTargetType
+                                                                                    }{' '}
+                                                                                    #
+                                                                                    {
+                                                                                        unit.convertedTargetId
+                                                                                    }
+                                                                                </span>
+                                                                            )
+                                                                        ) : (
+                                                                            <span className="text-muted-foreground">
+                                                                                None
+                                                                            </span>
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-xs">
+                                                                        {unit.holdOrFailureCode ? (
+                                                                            <div className="space-y-0.5">
+                                                                                <span
+                                                                                    className="font-mono text-muted-foreground"
+                                                                                    translate="no"
+                                                                                >
+                                                                                    {
+                                                                                        unit.holdOrFailureCode
+                                                                                    }
+                                                                                </span>
+                                                                                {unit.holdOrFailureReason ? (
+                                                                                    <p className="break-words text-muted-foreground">
+                                                                                        {
+                                                                                            unit.holdOrFailureReason
+                                                                                        }
+                                                                                    </p>
+                                                                                ) : null}
+                                                                            </div>
+                                                                        ) : (
+                                                                            <span className="text-muted-foreground">
+                                                                                —
+                                                                            </span>
+                                                                        )}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ),
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        </div>
+                                    ) : null}
+                                </div>
+                            )}
                         </div>
                     </CardContent>
                 </Card>

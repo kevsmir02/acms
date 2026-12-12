@@ -53,4 +53,10 @@ class LegacyStagedRecord extends Model
     {
         return $this->hasMany(LegacyReconciliationDiscrepancy::class, 'staged_record_id');
     }
+
+    /** @return HasMany<LegacyConversionUnit, $this> */
+    public function conversionUnits(): HasMany
+    {
+        return $this->hasMany(LegacyConversionUnit::class, 'staged_record_id');
+    }
 }

@@ -65,6 +65,11 @@ class LegacyReconciliationPresenter
                     'rowsWithMissingChronologyCount' => $report['chronologySummary']['totals']['rowsWithMissingChronologyCount'],
                     'fabricatedMonthsCount' => $report['chronologySummary']['fabricatedMonthsCount'],
                 ],
+                'conversionRunSummary' => [
+                    'totalRunCount' => $report['conversionRuns']['totalRunCount'],
+                    'latestRunStatus' => $report['conversionRuns']['latestRunStatus'],
+                    'latestMappingVersion' => $report['conversionRuns']['latestMappingVersion'],
+                ],
                 'productionMigrationReadiness' => [
                     'status' => $report['productionMigrationReadiness']['status'],
                     'label' => $report['productionMigrationReadiness']['label'],
@@ -100,6 +105,7 @@ class LegacyReconciliationPresenter
         array $pagination,
         array $filters,
         bool $canRecordDispositions,
+        bool $canBrowseRoster = false,
     ): array {
         $report = $reportBuilder->buildForBatch($batch);
 
@@ -116,6 +122,7 @@ class LegacyReconciliationPresenter
             ],
             'stagingCompleteness' => $report['stagingCompleteness'],
             'conversionCompleteness' => $report['conversionCompleteness'],
+            'conversionRuns' => $report['conversionRuns'],
             'sourceInventory' => $report['sourceInventory'],
             'chronologySummary' => $report['chronologySummary'],
             'productionMigrationReadiness' => $report['productionMigrationReadiness'],
@@ -172,6 +179,7 @@ class LegacyReconciliationPresenter
                 ],
             ],
             'canRecordDispositions' => $canRecordDispositions,
+            'canBrowseRoster' => $canBrowseRoster,
         ];
     }
 

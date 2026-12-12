@@ -1148,4 +1148,52 @@ class LegacyReconciliationDashboardTest extends TestCase
                 $this->assertSame(1, $summary['totals']['coverageMissingCount']);
             });
     }
+
+    public function test_dashboard_surfaces_conversion_runs_linked_member_targets_and_keeps_production_readiness_not_ready_after_synthetic_member_conversion(): void
+    {
+        $operator = User::factory()->create(['email' => 'operator.dashboard@synthetic.acms.test']);
+        $operator->grantPermission(Permission::ViewMigrationReconciliation);
+        $operator->grantPermission(Permission::RecordMigrationDispositions);
+        $operator->grantPermission(Permission::BrowseRoster);
+
+        $this->artisan('acms:stage-legacy-dataset', ['--synthetic' => true])
+            ->assertSuccessful();
+        $batch = LegacyImportBatch::query()->sole();
+
+        $this->artisan('acms:convert-legacy-members', [
+            '--batch' => (string) $batch->id,
+            '--synthetic' => true,
+            '--operator' => $operator->email,
+            '--authorization-ref' => 'SYN-H2-DASH-01',
+        ])->assertSuccessful();
+
+        $this->actingAs($operator)
+            ->get('/staff/migration/reconciliation/'.$batch->id)
+            ->assertOk()
+            ->assertInertia(function (Assert $page): void {
+                $page
+                    ->component('staff/migration/reconciliation/show')
+                    ->where('canBrowseRoster', true)
+                    ->where('conversionCompleteness.isStageOnly', false)
+                    ->where('conversionCompleteness.hasProvenanceMismatch', false)
+                    ->where('conversionCompleteness.convertedCount', 3)
+                    ->where('conversionCompleteness.operationalProvenance.membersCount', 3)
+                    ->where('productionMigrationReadiness.status', 'not_ready')
+                    ->where('productionMigrationReadiness.isSynthetic', true)
+                    ->where('conversionRuns.totalRunCount', 1)
+                    ->where('conversionRuns.latestRunStatus', 'completed')
+                    ->where('conversionRuns.runs.0.scope', 'members')
+                    ->where('conversionRuns.runs.0.mappingVersion', 'members-v1')
+                    ->where('conversionRuns.runs.0.authorizationReference', 'SYN-H2-DASH-01')
+                    ->where('conversionRuns.runs.0.convertedUnitsCount', 3)
+                    ->where('conversionRuns.runs.0.heldUnitsCount', 6)
+                    ->has('conversionRuns.runs.0.units', 9);
+
+                $props = $page->toArray()['props'];
+                $blockerCodes = array_column($props['productionMigrationReadiness']['blockingReasons'], 'code');
+                $this->assertContains('synthetic_dataset', $blockerCodes);
+                $this->assertContains('external_gates_unsigned', $blockerCodes);
+                $this->assertContains('conversion_incomplete', $blockerCodes);
+            });
+    }
 }
