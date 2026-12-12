@@ -168,11 +168,26 @@ export interface AssessmentMemberOption {
     standing: string;
 }
 
+export interface ObligationProvenanceSubtotal {
+    source: ObligationProvenanceSourceValue;
+    label: string;
+    count: number;
+    totalAmount: string;
+}
+
+export interface OutstandingProvenanceSubtotal {
+    source: ObligationProvenanceSourceValue;
+    label: string;
+    count: number;
+    amountTotal: string;
+}
+
 export interface AssessmentRegisterSummary {
     totalCount: number;
     activeCount: number;
     needsReviewCount: number;
     totalActiveAmountOwed: string;
+    provenanceSubtotals?: ObligationProvenanceSubtotal[];
 }
 
 export interface DuesAssessmentPreview {
@@ -264,6 +279,11 @@ export interface MemberObligationItem {
     fiscalYearLabel: string | null;
     coveredPeriodLabel: string | null;
     amountOwed: string;
+    provenanceSource?: ObligationProvenanceSourceValue | null;
+    provenanceSourceLabel?: string | null;
+    assignedAt?: string | null;
+    assignedDateUnknown?: boolean;
+    exemptionBasis?: FeeScheduleExemptionMetadata | null;
     displayStatus: MemberObligationDisplayStatusValue;
     displayStatusLabel: string;
     canSelectForSubmission: boolean;
@@ -363,6 +383,7 @@ export interface MemberObligationsSummary {
     declinedCount: number;
     paidCount: number;
     totalUnpaidAmount: string;
+    provenanceSubtotals?: ObligationProvenanceSubtotal[];
 }
 
 export interface PaymentProofUploadConstraints {
@@ -674,6 +695,7 @@ export interface UndatedRecordsReconciliation {
     dateFieldLabel: string;
     recordKindLabel: string;
     summaryMessage: string;
+    provenanceSubtotals?: OutstandingProvenanceSubtotal[];
 }
 
 export interface FinancialReportMemberSummary {
@@ -861,6 +883,7 @@ export interface OutstandingObligationsSummary {
     duesAssessmentsAmountTotal: string;
     historicalBalancesCount: number;
     historicalBalancesAmountTotal: string;
+    provenanceSubtotals?: OutstandingProvenanceSubtotal[];
     monthFilterCounts: {
         allUnsettled: number;
         unpaidOrDeclined: number;

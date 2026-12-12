@@ -5,11 +5,13 @@ namespace App\Enums;
 enum LegacyConversionScope: string
 {
     case Members = 'members';
+    case Obligations = 'obligations';
 
     public function label(): string
     {
         return match ($this) {
             self::Members => 'Approved Member History',
+            self::Obligations => 'Obligations and Historical Balances',
         };
     }
 

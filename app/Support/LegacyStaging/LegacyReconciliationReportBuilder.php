@@ -8,6 +8,7 @@ use App\Enums\LegacyDiscrepancyClassification;
 use App\Enums\LegacyDiscrepancyDispositionStatus;
 use App\Enums\LegacyImportBatchStatus;
 use App\Enums\LegacySourceCollection;
+use App\Enums\ObligationProvenanceSource;
 use App\Enums\ProductionMigrationReadiness;
 use App\Models\ConfirmedPayment;
 use App\Models\LegacyConversionRun;
@@ -76,6 +77,17 @@ class LegacyReconciliationReportBuilder
      *             totalMatchedOperationalRows: int,
      *             obligationsTotalAmount: string,
      *             confirmedPaymentsTotalAmount: string,
+     *             obligationsByProvenanceSource: list<array{
+     *                 source: string,
+     *                 label: string,
+     *                 count: int,
+     *                 totalAmount: string,
+     *                 datedCount: int,
+     *                 datedTotalAmount: string,
+     *                 undatedCount: int,
+     *                 undatedTotalAmount: string,
+     *                 hasNegativeAmount: bool,
+     *             }>,
      *         },
      *     },
      *     sourceInventory: array{
@@ -317,7 +329,7 @@ class LegacyReconciliationReportBuilder
             $stagingCompleteness['allMonetaryTotalsMatch'],
             $conversionCompleteness,
             $discrepancies,
-            $conversionRunModels->first(),
+            $conversionRunModels,
         );
 
         return [
@@ -339,6 +351,17 @@ class LegacyReconciliationReportBuilder
      *     confirmedPaymentsCount: int,
      *     obligationsTotalAmount: string,
      *     confirmedPaymentsTotalAmount: string,
+     *     obligationsByProvenanceSource: list<array{
+     *         source: string,
+     *         label: string,
+     *         count: int,
+     *         totalAmount: string,
+     *         datedCount: int,
+     *         datedTotalAmount: string,
+     *         undatedCount: int,
+     *         undatedTotalAmount: string,
+     *         hasNegativeAmount: bool,
+     *     }>,
      * }
      */
     private function loadOperationalProvenanceIndex(LegacyImportBatch $batch): array
@@ -353,7 +376,14 @@ class LegacyReconciliationReportBuilder
             ->where('legacy_source_dataset', $batch->dataset_id)
             ->whereNotNull('legacy_source_collection')
             ->whereNotNull('legacy_source_record_ref')
-            ->get(['legacy_source_collection', 'legacy_source_record_ref', 'amount_owed']);
+            ->get([
+                'legacy_source_collection',
+                'legacy_source_record_ref',
+                'amount_owed',
+                'provenance_source',
+                'assigned_at',
+                'assigned_date_unknown',
+            ]);
 
         $matchedPaymentSubmissions = PaymentSubmission::query()
             ->where('legacy_source_dataset', $batch->dataset_id)
@@ -376,13 +406,83 @@ class LegacyReconciliationReportBuilder
             }
         }
 
+        /** @var array<string, array{
+         *     count: int,
+         *     totalAmount: string,
+         *     datedCount: int,
+         *     datedTotalAmount: string,
+         *     undatedCount: int,
+         *     undatedTotalAmount: string,
+         *     hasNegativeAmount: bool,
+         * }> $byProvenanceSource */
+        $byProvenanceSource = [];
+
+        foreach (ObligationProvenanceSource::cases() as $source) {
+            $byProvenanceSource[$source->value] = [
+                'count' => 0,
+                'totalAmount' => '0.00',
+                'datedCount' => 0,
+                'datedTotalAmount' => '0.00',
+                'undatedCount' => 0,
+                'undatedTotalAmount' => '0.00',
+                'hasNegativeAmount' => false,
+            ];
+        }
+
         $obligationsTotal = '0.00';
         foreach ($matchedObligations as $obligation) {
             if (is_string($obligation->legacy_source_collection) && is_string($obligation->legacy_source_record_ref)) {
                 $provenanceKeys[$obligation->legacy_source_collection.'::'.$obligation->legacy_source_record_ref] = true;
             }
 
-            $obligationsTotal = $this->addDecimalStrings($obligationsTotal, $obligation->amount_owed->toDecimalString());
+            $amountString = $obligation->amount_owed->toDecimalString();
+            $obligationsTotal = $this->addDecimalStrings($obligationsTotal, $amountString);
+
+            if ($obligation->provenance_source !== null) {
+                $sourceKey = $obligation->provenance_source->value;
+                $bucket = $byProvenanceSource[$sourceKey];
+                $bucket['count']++;
+                $bucket['totalAmount'] = $this->addDecimalStrings(
+                    $bucket['totalAmount'],
+                    $amountString,
+                );
+
+                if ($obligation->amount_owed->isNegative()) {
+                    $bucket['hasNegativeAmount'] = true;
+                }
+
+                if ($obligation->assigned_date_unknown || $obligation->assigned_at === null) {
+                    $bucket['undatedCount']++;
+                    $bucket['undatedTotalAmount'] = $this->addDecimalStrings(
+                        $bucket['undatedTotalAmount'],
+                        $amountString,
+                    );
+                } else {
+                    $bucket['datedCount']++;
+                    $bucket['datedTotalAmount'] = $this->addDecimalStrings(
+                        $bucket['datedTotalAmount'],
+                        $amountString,
+                    );
+                }
+
+                $byProvenanceSource[$sourceKey] = $bucket;
+            }
+        }
+
+        $obligationsByProvenanceSource = [];
+        foreach (ObligationProvenanceSource::cases() as $source) {
+            $bucket = $byProvenanceSource[$source->value];
+            $obligationsByProvenanceSource[] = [
+                'source' => $source->value,
+                'label' => $source->label(),
+                'count' => $bucket['count'],
+                'totalAmount' => $bucket['totalAmount'],
+                'datedCount' => $bucket['datedCount'],
+                'datedTotalAmount' => $bucket['datedTotalAmount'],
+                'undatedCount' => $bucket['undatedCount'],
+                'undatedTotalAmount' => $bucket['undatedTotalAmount'],
+                'hasNegativeAmount' => $bucket['hasNegativeAmount'],
+            ];
         }
 
         foreach ($matchedPaymentSubmissions as $submission) {
@@ -408,6 +508,7 @@ class LegacyReconciliationReportBuilder
             'confirmedPaymentsCount' => $matchedConfirmedPayments->count(),
             'obligationsTotalAmount' => $obligationsTotal,
             'confirmedPaymentsTotalAmount' => $confirmedPaymentsTotal,
+            'obligationsByProvenanceSource' => $obligationsByProvenanceSource,
         ];
     }
 
@@ -799,6 +900,17 @@ class LegacyReconciliationReportBuilder
      *     confirmedPaymentsCount: int,
      *     obligationsTotalAmount: string,
      *     confirmedPaymentsTotalAmount: string,
+     *     obligationsByProvenanceSource: list<array{
+     *         source: string,
+     *         label: string,
+     *         count: int,
+     *         totalAmount: string,
+     *         datedCount: int,
+     *         datedTotalAmount: string,
+     *         undatedCount: int,
+     *         undatedTotalAmount: string,
+     *         hasNegativeAmount: bool,
+     *     }>,
      * }  $operationalIndex
      * @param  array<string, array{
      *     isOperational: bool,
@@ -829,6 +941,17 @@ class LegacyReconciliationReportBuilder
      *         totalMatchedOperationalRows: int,
      *         obligationsTotalAmount: string,
      *         confirmedPaymentsTotalAmount: string,
+     *         obligationsByProvenanceSource: list<array{
+     *             source: string,
+     *             label: string,
+     *             count: int,
+     *             totalAmount: string,
+     *             datedCount: int,
+     *             datedTotalAmount: string,
+     *             undatedCount: int,
+     *             undatedTotalAmount: string,
+     *             hasNegativeAmount: bool,
+     *         }>,
      *     },
      * }
      */
@@ -939,6 +1062,7 @@ class LegacyReconciliationReportBuilder
                 'totalMatchedOperationalRows' => $membersCount + $obligationsCount + $paymentSubmissionsCount + $confirmedPaymentsCount,
                 'obligationsTotalAmount' => $operationalIndex['obligationsTotalAmount'],
                 'confirmedPaymentsTotalAmount' => $operationalIndex['confirmedPaymentsTotalAmount'],
+                'obligationsByProvenanceSource' => $operationalIndex['obligationsByProvenanceSource'],
             ],
         ];
     }
@@ -1400,9 +1524,21 @@ class LegacyReconciliationReportBuilder
      *         totalMatchedOperationalRows: int,
      *         obligationsTotalAmount: string,
      *         confirmedPaymentsTotalAmount: string,
+     *         obligationsByProvenanceSource: list<array{
+     *             source: string,
+     *             label: string,
+     *             count: int,
+     *             totalAmount: string,
+     *             datedCount: int,
+     *             datedTotalAmount: string,
+     *             undatedCount: int,
+     *             undatedTotalAmount: string,
+     *             hasNegativeAmount: bool,
+     *         }>,
      *     },
      * }  $conversionCompleteness
      * @param  iterable<int, LegacyReconciliationDiscrepancy>  $discrepancies
+     * @param  iterable<int, LegacyConversionRun>  $conversionRuns
      * @return array{
      *     status: string,
      *     label: string,
@@ -1437,7 +1573,7 @@ class LegacyReconciliationReportBuilder
         bool $allMonetaryTotalsMatch,
         array $conversionCompleteness,
         iterable $discrepancies,
-        ?LegacyConversionRun $latestRun = null,
+        iterable $conversionRuns = [],
     ): array {
         $total = 0;
         $unclassified = 0;
@@ -1534,25 +1670,38 @@ class LegacyReconciliationReportBuilder
             ];
         }
 
-        if ($latestRun instanceof LegacyConversionRun && $latestRun->status === LegacyConversionRunStatus::Interrupted) {
-            $blockingReasons[] = [
-                'code' => 'conversion_run_interrupted',
-                'label' => 'Operational conversion run interrupted',
-                'detail' => sprintf(
-                    'Conversion run #%d (%s, %s) is interrupted at cursor %s and must be resumed or reconciled.',
-                    $latestRun->id,
-                    $latestRun->conversion_scope->value,
-                    $latestRun->mapping_version,
-                    $latestRun->last_processed_cursor ?? '(start)',
-                ),
-            ];
-        } elseif ($latestRun instanceof LegacyConversionRun && $latestRun->status === LegacyConversionRunStatus::Failed) {
-            $blockingReasons[] = [
-                'code' => 'conversion_run_failed',
-                'label' => 'Latest operational conversion run failed',
-                'detail' => $latestRun->failure_summary
-                    ?? sprintf('Conversion run #%d failed and requires reconciliation.', $latestRun->id),
-            ];
+        /** @var array<string, LegacyConversionRun> $latestRunByScope */
+        $latestRunByScope = [];
+
+        foreach ($conversionRuns as $conversionRun) {
+            $scopeKey = $conversionRun->conversion_scope->value;
+
+            if (! isset($latestRunByScope[$scopeKey])) {
+                $latestRunByScope[$scopeKey] = $conversionRun;
+            }
+        }
+
+        foreach ($latestRunByScope as $latestRun) {
+            if ($latestRun->status === LegacyConversionRunStatus::Interrupted) {
+                $blockingReasons[] = [
+                    'code' => 'conversion_run_interrupted',
+                    'label' => 'Operational conversion run interrupted',
+                    'detail' => sprintf(
+                        'Conversion run #%d (%s, %s) is interrupted at cursor %s and must be resumed or reconciled.',
+                        $latestRun->id,
+                        $latestRun->conversion_scope->value,
+                        $latestRun->mapping_version,
+                        $latestRun->last_processed_cursor ?? '(start)',
+                    ),
+                ];
+            } elseif ($latestRun->status === LegacyConversionRunStatus::Failed) {
+                $blockingReasons[] = [
+                    'code' => 'conversion_run_failed',
+                    'label' => 'Latest operational conversion run failed',
+                    'detail' => $latestRun->failure_summary
+                        ?? sprintf('Conversion run #%d failed and requires reconciliation.', $latestRun->id),
+                ];
+            }
         }
 
         if ($unresolvedChronologyDiscrepancies > 0) {
