@@ -713,7 +713,56 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
                 'source' => 'Remittance Form 26-27 and PMA email reply',
                 'basis' => 'Confirmed same number on Remittance Form 26-27 and PMA Secretariat email reply dated July 4, 2026.',
             ],
+            [
+                'request_reference' => 'COGS-REQ-2026-06-004',
+                'source' => 'PMA COGS Sheet 2026-2027',
+                'basis' => 'PMA 2026-2027 COGS sheet lists filing PMA-REM-2026-06-001 beside this batch request.',
+            ],
+            [
+                'request_reference' => 'COGS-REQ-2026-06-005',
+                'source' => 'PMA Email 2026-07-04',
+                'basis' => 'PMA Secretariat email dated July 4, 2026 confirms the June filing covers this request.',
+            ],
+            [
+                'request_reference' => 'COGS-REQ-2026-06-006',
+                'source' => 'Binder 2026-07 Tab 4',
+                'basis' => 'Secretariat binder tab 4 cross-references PMA-REM-2026-06-001 with this request.',
+            ],
+            [
+                'request_reference' => 'COGS-REQ-2026-06-007',
+                'source' => 'COGS Log #14',
+                'basis' => 'COGS log entry 14 matches the June remittance filing receipt and batch list.',
+            ],
         ];
+
+        $rejectedSources = [
+            'PMA-REM-2026-06-999',
+            'COGS-REQ-2026-07',
+            'Ref: PMA-REM-2026-06-999',
+            'See PMA-REM-2026-06-999',
+            'COGSREQ202607',
+            'PMA-REM-2026-06-001 / COGS-REQ-2026-06-900',
+        ];
+
+        foreach ($rejectedSources as $index => $source) {
+            $payload = [
+                'request_reference' => sprintf('COGS-REQ-2026-07-4%02d', $index),
+                'relationship_evidence_source' => $source,
+                'relationship_evidence_basis' => 'Secretariat logbook entry 44 confirms this COGS request belongs to the filing.',
+                'relationship_confirmed' => true,
+            ];
+
+            $this->actingAs($actor)
+                ->from("/staff/pma/remittance-filings/{$filing->id}")
+                ->post("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", $payload)
+                ->assertRedirect("/staff/pma/remittance-filings/{$filing->id}")
+                ->assertSessionHasErrors('relationship_evidence_source');
+
+            $this->actingAs($actor)
+                ->postJson("/staff/pma/remittance-filings/{$filing->id}/cogs-requests", $payload)
+                ->assertStatus(422)
+                ->assertJsonValidationErrors('relationship_evidence_source');
+        }
 
         foreach ($legitimateCases as $case) {
             $this->actingAs($actor)
@@ -728,8 +777,8 @@ class CogsControlNumberRequestLinkWorkflowTest extends TestCase
                 ->assertSessionHasNoErrors();
         }
 
-        $this->assertSame(3, CogsControlNumberRequest::query()->count());
-        $this->assertSame(3, CogsControlNumberRequestLink::query()->count());
+        $this->assertSame(count($legitimateCases), CogsControlNumberRequest::query()->count());
+        $this->assertSame(count($legitimateCases), CogsControlNumberRequestLink::query()->count());
     }
 
     public function test_sequential_replay_preserves_attribution_while_same_filing_conflicts_and_idempotency_reuse_are_rejected(): void

@@ -25,6 +25,10 @@ import {
     index as staffRosterIndex,
 } from '@/routes/staff/members';
 import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migration/reconciliation';
+import {
+    create as createStaffPmaFiling,
+    index as staffPmaFilingsIndex,
+} from '@/routes/staff/pma/remittance-filings';
 import type { AuthAccount } from '@/types/global';
 
 export type MemberPortalWidth = 'focused' | 'standard' | 'wide';
@@ -90,6 +94,14 @@ export function resolveStaffWorkspaceHomeUrl(
 
     if (account.canViewMigrationReconciliation) {
         return staffMigrationReconciliationIndex.url();
+    }
+
+    if (account.canViewPmaRemittanceFilings) {
+        return staffPmaFilingsIndex.url();
+    }
+
+    if (account.canRecordPmaRemittanceFilings) {
+        return createStaffPmaFiling.url();
     }
 
     return null;

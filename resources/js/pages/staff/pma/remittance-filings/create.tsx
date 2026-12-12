@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { usePmaUnsavedChangesGuard } from '@/hooks/use-pma-unsaved-changes-guard';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatFileSizeNbsp } from '@/lib/format';
 import { generateClientIdempotencyKey } from '@/lib/idempotency';
@@ -93,10 +93,9 @@ export default function StaffPmaRemittanceFilingCreatePage({
 
     const form = useForm<PmaFilingCreateFormData>(initialData);
 
-    const { allowNextSubmit, resetGuardBypass } = usePmaUnsavedChangesGuard({
-        isDirty: form.isDirty,
-        isProcessing: form.processing,
-    });
+    const { bypassNextNavigation, resetBypass } = useUnsavedChangesGuard(
+        form.isDirty && !form.processing,
+    );
 
     function focusFirstError(validationErrors: Record<string, string>) {
         const orderedTargets: Array<{
@@ -185,7 +184,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
         form.post(storeFiling.url(), {
             forceFormData: true,
             onBefore: () => {
-                allowNextSubmit();
+                bypassNextNavigation();
             },
             onSuccess: () => {
                 if (fileInputRef.current) {
@@ -197,14 +196,14 @@ export default function StaffPmaRemittanceFilingCreatePage({
                 form.clearErrors();
             },
             onError: (validationErrors) => {
-                resetGuardBypass();
+                resetBypass();
                 focusFirstError(validationErrors);
             },
             onCancel: () => {
-                resetGuardBypass();
+                resetBypass();
             },
             onFinish: () => {
-                resetGuardBypass();
+                resetBypass();
             },
         });
     }

@@ -40,7 +40,7 @@ class CogsRequestLinkValidator
             $errors['relationship_evidence_source'] = 'Name a verifiable record or source rather than supplying a bare URL.';
         } elseif (mb_strlen($collapsedSource, 'UTF-8') < 5) {
             $errors['relationship_evidence_source'] = 'Enter at least 5 characters naming the source that links this request to the filing.';
-        } elseif (self::merelyRepeatsIdentifiers($collapsedSource, $normalizedRequestReference, $filingReportReference)) {
+        } elseif (self::sourceMerelyRepeatsIdentifiers($collapsedSource, $normalizedRequestReference, $filingReportReference)) {
             $errors['relationship_evidence_source'] = 'Name the source record or document rather than repeating an identifier.';
         } elseif (self::isNonAttributablePlaceholderOrUncertaintyOnly($collapsedSource)) {
             $errors['relationship_evidence_source'] = 'Name an identifiable source record rather than a placeholder or unconfirmed guess.';
@@ -210,6 +210,83 @@ class CogsRequestLinkValidator
         }
 
         return false;
+    }
+
+    private static function sourceMerelyRepeatsIdentifiers(
+        string $source,
+        string $requestReference,
+        ?string $reportReference,
+    ): bool {
+        $alnumSource = self::alphanumericLower($source);
+        $alnumRequest = self::alphanumericLower($requestReference);
+        $alnumReport = $reportReference !== null ? self::alphanumericLower($reportReference) : '';
+
+        if ($alnumSource === '') {
+            return true;
+        }
+
+        if ($alnumRequest !== '' && $alnumSource === $alnumRequest) {
+            return true;
+        }
+
+        if ($alnumReport !== '' && $alnumSource === $alnumReport) {
+            return true;
+        }
+
+        if (
+            $alnumRequest !== ''
+            && $alnumReport !== ''
+            && ($alnumSource === $alnumRequest.$alnumReport || $alnumSource === $alnumReport.$alnumRequest)
+        ) {
+            return true;
+        }
+
+        $stripped = $source;
+
+        foreach (array_filter([$requestReference, $reportReference]) as $identifier) {
+            $stripped = str_ireplace($identifier, ' ', $stripped);
+        }
+
+        $tokens = preg_split('/\s+/u', trim($stripped), -1, PREG_SPLIT_NO_EMPTY);
+
+        if ($tokens === false || $tokens === []) {
+            return true;
+        }
+
+        $alnumReferences = array_values(array_filter(
+            [$alnumRequest, $alnumReport],
+            static fn (string $reference): bool => $reference !== '',
+        ));
+        $leadInWords = ['ref', 'see', 're', 'id', 'no', 'for', 'and', 'or', 'the', 'via'];
+        $sourceWordCount = 0;
+        $sourceCharCount = 0;
+
+        foreach ($tokens as $token) {
+            if (preg_match('/\d/', $token) === 1 || preg_match('/[-\/_#:]/', $token) === 1) {
+                continue;
+            }
+
+            $word = trim($token, ".,;!?\"'()[]{}");
+
+            if ($word === '' || preg_match('/^\p{L}{2,}$/u', $word) !== 1) {
+                continue;
+            }
+
+            $lowerWord = mb_strtolower($word, 'UTF-8');
+
+            if (in_array($lowerWord, $leadInWords, true)) {
+                continue;
+            }
+
+            if (mb_strlen($lowerWord, 'UTF-8') >= 6 && self::sharesAlphanumericStem($lowerWord, $alnumReferences)) {
+                continue;
+            }
+
+            $sourceWordCount++;
+            $sourceCharCount += mb_strlen($word, 'UTF-8');
+        }
+
+        return $sourceWordCount < 1 || $sourceCharCount < 5;
     }
 
     private static function merelyRepeatsIdentifiers(

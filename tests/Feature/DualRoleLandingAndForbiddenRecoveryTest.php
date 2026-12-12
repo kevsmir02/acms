@@ -100,6 +100,8 @@ class DualRoleLandingAndForbiddenRecoveryTest extends TestCase
             ->get('/')
             ->assertRedirect('/profile');
 
+        $this->post('/logout')->assertRedirect('/login');
+
         $unlinkedZeroPermission = User::factory()->create([
             'email' => 'unlinked.zero@synthetic.acms.test',
             'member_id' => null,
@@ -116,6 +118,56 @@ class DualRoleLandingAndForbiddenRecoveryTest extends TestCase
 
         $this->assertTrue($provisionOnlyMember->hasAnyStaffPermission());
         $this->assertSame('member.profile.show', $provisionOnlyMember->permittedHomeRouteName());
+
+        $pmaViewerMember = User::factory()->forMember(Member::factory()->create())->create([
+            'email' => 'dual.pma.viewer@synthetic.acms.test',
+            'password' => 'FreshSecret!2026',
+        ]);
+        $pmaViewerMember->grantPermission(Permission::ViewPmaRemittanceFilings);
+
+        $this->assertTrue($pmaViewerMember->hasAnyStaffPermission());
+        $this->assertSame('staff.pma.remittance-filings.index', $pmaViewerMember->permittedHomeRouteName());
+        $this->assertSame('PMA Filings', $pmaViewerMember->permittedHomeLabel());
+
+        $this->post('/login', [
+            'email' => 'dual.pma.viewer@synthetic.acms.test',
+            'password' => 'FreshSecret!2026',
+        ])->assertRedirect('/staff/pma/remittance-filings');
+
+        $this->actingAs($pmaViewerMember)
+            ->get('/staff/members')
+            ->assertForbidden()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('errors/forbidden')
+                ->where('homeUrl', '/staff/pma/remittance-filings')
+                ->where('homeLabel', 'Return to PMA Filings')
+            );
+
+        $this->post('/logout')->assertRedirect('/login');
+
+        $pmaRecorderMember = User::factory()->forMember(Member::factory()->create())->create([
+            'email' => 'dual.pma.recorder@synthetic.acms.test',
+            'password' => 'FreshSecret!2026',
+        ]);
+        $pmaRecorderMember->grantPermission(Permission::RecordPmaRemittanceFilings);
+
+        $this->assertTrue($pmaRecorderMember->hasAnyStaffPermission());
+        $this->assertSame('staff.pma.remittance-filings.create', $pmaRecorderMember->permittedHomeRouteName());
+        $this->assertSame('Record PMA Filing', $pmaRecorderMember->permittedHomeLabel());
+
+        $this->post('/login', [
+            'email' => 'dual.pma.recorder@synthetic.acms.test',
+            'password' => 'FreshSecret!2026',
+        ])->assertRedirect('/staff/pma/remittance-filings/create');
+
+        $this->actingAs($pmaRecorderMember)
+            ->get('/staff/pma/remittance-filings')
+            ->assertForbidden()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('errors/forbidden')
+                ->where('homeUrl', '/staff/pma/remittance-filings/create')
+                ->where('homeLabel', 'Return to Record PMA Filing')
+            );
     }
 
     public function test_web_and_inertia_403_responses_render_branded_recovery_page_without_leaking_data_while_json_stays_json(): void
