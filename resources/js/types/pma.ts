@@ -29,6 +29,7 @@ export interface PmaRemittanceFilingSummary {
 export interface CogsControlNumberRequestLinkDetail {
     id: string;
     filingId: string;
+    requestId: string;
     requestReference: string;
     relationshipEvidenceSource: string;
     relationshipEvidenceBasis: string;

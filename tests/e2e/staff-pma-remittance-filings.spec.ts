@@ -231,6 +231,69 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
         await expect(page.getByText(externalRef)).toBeVisible();
         await expect(page.locator(`a[href="${externalRef}"]`)).toHaveCount(0);
 
+        await sidebar.getByRole('link', { name: 'PMA Filings' }).click();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings$/);
+        await page
+            .getByRole('link', { name: 'Record PMA filing' })
+            .first()
+            .click();
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+
+        await page
+            .getByLabel('Report reference')
+            .fill('PMA-REM-2026-07-E2E-02');
+        await page
+            .getByLabel('Remittance date unknown (preserve as unknown)')
+            .check();
+        await page
+            .getByLabel('Filing date unknown (preserve as unknown)')
+            .check();
+        await page
+            .getByRole('radio', { name: 'External custody reference' })
+            .check();
+        await page
+            .getByLabel('Approved custody location')
+            .fill('ACMS Secretariat Filing Cabinet B');
+        await page
+            .getByLabel('External evidence reference')
+            .fill('Binder 2026-07 Tab 4');
+        await page
+            .getByLabel('Reference attribution')
+            .fill('ACMS Chapter Secretary');
+        await page.getByRole('button', { name: 'Record filing' }).click();
+        await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings\/\d+$/);
+
+        await page
+            .getByLabel('COGS request reference')
+            .fill('COGS-REQ-2026-07-E2E-01');
+        await page
+            .getByLabel('Relationship evidence source')
+            .fill('PMA COGS Sheet FY 2026-2027 rows 19-34');
+        await page
+            .getByLabel('Relationship evidence basis')
+            .fill(
+                'PMA 2026-2027 COGS sheet Column G lists the matching reference PMA-REM-2026-07-E2E-02 for the supplemental batch.',
+            );
+        await page
+            .getByLabel(
+                /I confirm that supporting evidence establishes this COGS control-number request belongs to filing/,
+            )
+            .check();
+        await page.getByRole('button', { name: 'Link COGS request' }).click();
+
+        await expect(page.getByRole('status').first()).toContainText(
+            'COGS control-number request linked to filing.',
+        );
+        await expect(
+            page.getByRole('link', { name: 'COGS-REQ-2026-07-E2E-01' }),
+        ).toBeVisible();
+        await expect(page.getByText(externalRef)).toBeVisible();
+        await expect(
+            page.getByText('PMA COGS Sheet FY 2026-2027 rows 19-34'),
+        ).toBeVisible();
+
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect(page).toHaveURL(/\/login$/);
 
@@ -474,29 +537,54 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
 
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.getByLabel('Report reference').fill('PMA-REM-2026-BACK-01');
-        page.once('dialog', async (dialog) => {
+
+        let createBackDismissDialogs = 0;
+        const handleCreateBackDismiss = async (dialog: {
+            message: () => string;
+            dismiss: () => Promise<void>;
+        }) => {
+            expect(dialog.message()).toContain('You have unsaved changes');
+            createBackDismissDialogs += 1;
             await dialog.dismiss();
-        });
+        };
+        page.on('dialog', handleCreateBackDismiss);
         await page.goBack();
+        await expect.poll(() => createBackDismissDialogs).toBe(1);
         await expect(page).toHaveURL(
             /\/staff\/pma\/remittance-filings\/create$/,
         );
         await expect(page.getByLabel('Report reference')).toHaveValue(
             'PMA-REM-2026-BACK-01',
         );
+        page.off('dialog', handleCreateBackDismiss);
+        expect(createBackDismissDialogs).toBe(1);
 
-        page.once('dialog', async (dialog) => {
+        let createBackAcceptDialogs = 0;
+        const handleCreateBackAccept = async (dialog: {
+            message: () => string;
+            accept: () => Promise<void>;
+        }) => {
+            expect(dialog.message()).toContain('You have unsaved changes');
+            createBackAcceptDialogs += 1;
             await dialog.accept();
-        });
+        };
+        page.on('dialog', handleCreateBackAccept);
         await page.goBack();
         await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings$/);
-        await page
-            .getByRole('link', { name: 'Record PMA filing' })
-            .first()
-            .click();
+        await expect(
+            page.getByRole('heading', {
+                name: 'PMA Remittance Filings',
+                level: 1,
+            }),
+        ).toBeVisible();
+        page.off('dialog', handleCreateBackAccept);
+        expect(createBackAcceptDialogs).toBe(1);
+
+        await page.goForward();
         await expect(page).toHaveURL(
             /\/staff\/pma\/remittance-filings\/create$/,
         );
+        await expect(page.getByLabel('Report reference')).toHaveValue('');
 
         const longReportReference = `PMA-${'R'.repeat(124)}`;
         const longRequestReference = `COGS-${'Q'.repeat(123)}`;
@@ -540,14 +628,56 @@ test.describe('PMA remittance filings and evidenced COGS control-number request 
         await page.getByRole('link', { name: 'Back to PMA Filings' }).click();
         await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings\/\d+$/);
 
-        page.once('dialog', async (dialog) => {
+        let showBackDismissDialogs = 0;
+        const handleShowBackDismiss = async (dialog: {
+            message: () => string;
+            dismiss: () => Promise<void>;
+        }) => {
+            expect(dialog.message()).toContain('You have unsaved changes');
+            showBackDismissDialogs += 1;
             await dialog.dismiss();
-        });
+        };
+        page.on('dialog', handleShowBackDismiss);
         await page.goBack();
+        await expect.poll(() => showBackDismissDialogs).toBe(1);
         await expect(page).toHaveURL(/\/staff\/pma\/remittance-filings\/\d+$/);
         await expect(basisTextarea).toHaveValue(
             'Secretariat COGS register entry #18 confirms this request belongs to the filing.',
         );
+        page.off('dialog', handleShowBackDismiss);
+        expect(showBackDismissDialogs).toBe(1);
+
+        const showFilingUrl = page.url();
+        let showBackAcceptDialogs = 0;
+        const handleShowBackAccept = async (dialog: {
+            message: () => string;
+            accept: () => Promise<void>;
+        }) => {
+            expect(dialog.message()).toContain('You have unsaved changes');
+            showBackAcceptDialogs += 1;
+            await dialog.accept();
+        };
+        page.on('dialog', handleShowBackAccept);
+        await page.goBack();
+        await expect(page).toHaveURL(
+            /\/staff\/pma\/remittance-filings\/create$/,
+        );
+        await expect(
+            page.getByRole('heading', {
+                name: 'Record PMA Filing',
+                level: 1,
+            }),
+        ).toBeVisible();
+        page.off('dialog', handleShowBackAccept);
+        expect(showBackAcceptDialogs).toBe(1);
+
+        await page.goto(showFilingUrl);
+        await expect(page).toHaveURL(showFilingUrl);
+        await page
+            .getByLabel('Relationship evidence basis')
+            .fill(
+                'Secretariat COGS register entry #18 confirms this request belongs to the filing.',
+            );
 
         await page
             .getByLabel('COGS request reference')

@@ -45,20 +45,29 @@ export function usePmaUnsavedChangesGuard({
 
     useEffect(() => {
         const snapshot = () => {
+            bypassGuardRef.current = false;
             lastHistorySnapshotRef.current = {
                 state: window.history.state,
                 url: window.location.href,
             };
         };
 
+        const resetBypass = () => {
+            bypassGuardRef.current = false;
+        };
+
         snapshot();
 
         const removeNavigateListener = router.on('navigate', snapshot);
         const removeSuccessListener = router.on('success', snapshot);
+        const removeFinishListener = router.on('finish', resetBypass);
+        const removeErrorListener = router.on('error', resetBypass);
 
         return () => {
             removeNavigateListener();
             removeSuccessListener();
+            removeFinishListener();
+            removeErrorListener();
         };
     }, []);
 
@@ -121,6 +130,8 @@ export function usePmaUnsavedChangesGuard({
 
                 return true;
             }
+
+            bypassGuardRef.current = true;
 
             return false;
         };

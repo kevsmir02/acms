@@ -84,13 +84,16 @@ class PmaRemittanceFilingPresenter
      */
     public static function cogsRequestLink(CogsControlNumberRequestLink $requestLink): array
     {
+        $request = $requestLink->request;
+
         return [
             'id' => (string) $requestLink->id,
             'filingId' => (string) $requestLink->pma_remittance_filing_id,
-            'requestReference' => $requestLink->request_reference,
+            'requestId' => (string) $requestLink->cogs_control_number_request_id,
+            'requestReference' => $request->request_reference,
             'relationshipEvidenceSource' => $requestLink->relationship_evidence_source,
             'relationshipEvidenceBasis' => $requestLink->relationship_evidence_basis,
-            'externalCustodyReference' => $requestLink->external_custody_reference,
+            'externalCustodyReference' => $request->external_custody_reference,
             'relationshipConfirmed' => $requestLink->relationship_confirmed,
             'linkedAt' => $requestLink->linked_at->utc()->toIso8601String(),
             'linkedByEmail' => $requestLink->linkedBy?->email,

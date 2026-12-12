@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\CogsControlNumberRequestLink;
+use App\Models\PmaRemittanceFiling;
 use App\Support\Pma\CogsRequestLinkValidator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -94,6 +95,7 @@ class StoreCogsControlNumberRequestLinkRequest extends FormRequest
                 relationshipEvidenceBasis: is_string($evidenceBasis) ? $evidenceBasis : '',
                 externalCustodyReference: is_string($externalReference) ? $externalReference : null,
                 relationshipConfirmed: $confirmed,
+                filingReportReference: $this->resolveFilingReportReference(),
             );
 
             foreach ($domainErrors as $field => $message) {
@@ -136,5 +138,30 @@ class StoreCogsControlNumberRequestLinkRequest extends FormRequest
         $value = $this->validated('idempotency_key');
 
         return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function resolveFilingReportReference(): ?string
+    {
+        $filingParam = $this->route('filing');
+
+        if ($filingParam instanceof PmaRemittanceFiling) {
+            return $filingParam->report_reference;
+        }
+
+        if (! is_string($filingParam)) {
+            return null;
+        }
+
+        $filingId = filter_var($filingParam, FILTER_VALIDATE_INT);
+
+        if ($filingId === false || $filingId <= 0) {
+            return null;
+        }
+
+        $reportReference = PmaRemittanceFiling::query()
+            ->whereKey($filingId)
+            ->value('report_reference');
+
+        return is_string($reportReference) && $reportReference !== '' ? $reportReference : null;
     }
 }

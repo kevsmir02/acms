@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property bool $relationship_confirmed
  * @property CarbonImmutable $linked_at
+ * @property-read CogsControlNumberRequest|null $request
  */
 class CogsControlNumberRequestLink extends Model
 {
@@ -19,11 +20,9 @@ class CogsControlNumberRequestLink extends Model
 
     protected $fillable = [
         'pma_remittance_filing_id',
-        'request_reference',
-        'request_reference_normalized',
+        'cogs_control_number_request_id',
         'relationship_evidence_source',
         'relationship_evidence_basis',
-        'external_custody_reference',
         'relationship_confirmed',
         'linked_by_user_id',
         'linked_at',
@@ -40,6 +39,12 @@ class CogsControlNumberRequestLink extends Model
     public function filing(): BelongsTo
     {
         return $this->belongsTo(PmaRemittanceFiling::class, 'pma_remittance_filing_id');
+    }
+
+    /** @return BelongsTo<CogsControlNumberRequest, $this> */
+    public function request(): BelongsTo
+    {
+        return $this->belongsTo(CogsControlNumberRequest::class, 'cogs_control_number_request_id');
     }
 
     /** @return BelongsTo<User, $this> */

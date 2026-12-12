@@ -79,7 +79,7 @@ class StaffCogsControlNumberRequestLinkController
         Gate::forUser($user)->authorize('view', $requestLinkModel);
 
         $filingModel->load('recordedBy:id,email');
-        $requestLinkModel->load('linkedBy:id,email');
+        $requestLinkModel->load(['request', 'linkedBy:id,email']);
 
         return Inertia::render('staff/pma/remittance-filings/cogs-requests/show', [
             'filing' => PmaRemittanceFilingPresenter::detail($filingModel),

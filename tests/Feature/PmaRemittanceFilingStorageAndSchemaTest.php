@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Pma\PmaRemittanceFilingPersistenceException;
+use App\Actions\Pma\RecordPmaRemittanceFiling;
 use App\Enums\Permission;
 use App\Enums\PmaFilingEvidenceMode;
 use App\Models\PmaRemittanceFiling;
@@ -11,6 +12,7 @@ use App\Support\Pma\PmaRemittanceFilingArtifactStorage;
 use App\Support\Pma\StoredPmaFilingArtifact;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -382,8 +384,18 @@ class PmaRemittanceFilingStorageAndSchemaTest extends TestCase
             $disk->put($staleOrphanKey, "%PDF-1.4\n%orphaned-committed\n%%EOF\n");
             touch($tempRoot.'/'.$staleOrphanKey, now()->subMinutes(30)->getTimestamp());
 
+            $rootDotfile = '.gitignore';
+            $stagingDotfile = 'staging/.gitignore';
+            $committedDotfile = 'committed/.gitignore';
+            $disk->put($rootDotfile, "*\n");
+            $disk->put($stagingDotfile, "*\n");
+            $disk->put($committedDotfile, "*\n");
+            touch($tempRoot.'/'.$rootDotfile, now()->subHours(2)->getTimestamp());
+            touch($tempRoot.'/'.$stagingDotfile, now()->subHours(2)->getTimestamp());
+            touch($tempRoot.'/'.$committedDotfile, now()->subHours(2)->getTimestamp());
+
             $this->artisan('acms:pma-reconcile-artifacts', ['--dry-run' => true, '--min-age-minutes' => 15])
-                ->expectsOutputToContain('committed=1, missing_committed=0, abandoned_staging=1, orphaned_unreferenced=1, deleted=0, skipped_recent=1, dry_run=true')
+                ->expectsOutputToContain('committed=1, missing_committed=0, abandoned_staging=1, orphaned_unreferenced=1, deleted=0, failed_deletes=0, skipped_recent=1, dry_run=true')
                 ->assertSuccessful();
 
             $this->assertTrue($disk->exists($committedKey));
@@ -392,7 +404,7 @@ class PmaRemittanceFilingStorageAndSchemaTest extends TestCase
             $this->assertTrue($disk->exists($staleOrphanKey));
 
             $this->artisan('acms:pma-reconcile-artifacts', ['--min-age-minutes' => 15])
-                ->expectsOutputToContain('committed=1, missing_committed=0, abandoned_staging=1, orphaned_unreferenced=1, deleted=2, skipped_recent=1, dry_run=false')
+                ->expectsOutputToContain('committed=1, missing_committed=0, abandoned_staging=1, orphaned_unreferenced=1, deleted=2, failed_deletes=0, skipped_recent=1, dry_run=false')
                 ->doesntExpectOutputToContain('PMA-RECONCILE-SENSITIVE-REF')
                 ->doesntExpectOutputToContain('confidential-committed-file.pdf')
                 ->doesntExpectOutputToContain($staleStagingKey)
@@ -402,13 +414,464 @@ class PmaRemittanceFilingStorageAndSchemaTest extends TestCase
             $this->assertFalse($disk->exists($staleStagingKey));
             $this->assertTrue($disk->exists($freshStagingKey));
             $this->assertFalse($disk->exists($staleOrphanKey));
+            $this->assertTrue($disk->exists($rootDotfile));
+            $this->assertTrue($disk->exists($stagingDotfile));
+            $this->assertTrue($disk->exists($committedDotfile));
 
             $disk->delete($committedKey);
 
             $this->artisan('acms:pma-reconcile-artifacts', ['--dry-run' => true, '--min-age-minutes' => 15])
-                ->expectsOutputToContain('committed=1, missing_committed=1, abandoned_staging=0, orphaned_unreferenced=0, deleted=0, skipped_recent=1, dry_run=true')
+                ->expectsOutputToContain('committed=1, missing_committed=1, abandoned_staging=0, orphaned_unreferenced=0, deleted=0, failed_deletes=0, skipped_recent=1, dry_run=true')
                 ->assertExitCode(1);
         } finally {
+            Storage::clearResolvedInstances();
+            if (File::isDirectory($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+        }
+    }
+
+    public function test_commit_staged_verifies_final_promoted_artifact_integrity_and_cleans_up_on_corruption_or_visibility_failure(): void
+    {
+        $tempRoot = storage_path('framework/testing/pma-commit-integrity-'.uniqid('', true));
+        File::ensureDirectoryExists($tempRoot);
+        config()->set('filesystems.disks.pma_remittance_filings.root', $tempRoot);
+        Storage::forgetDisk('pma_remittance_filings');
+
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        try {
+            $realDisk = Storage::disk('pma_remittance_filings');
+            $storage = app(PmaRemittanceFilingArtifactStorage::class);
+            $pdfBytes = "%PDF-1.4\n%integrity-check-source-bytes\n%%EOF\n";
+            $upload = UploadedFile::fake()->createWithContent('confidential-promoted-check.pdf', $pdfBytes);
+            $validated = $storage->validate($upload);
+            $staged = $storage->stage($validated);
+            $committedKey = $storage->committedStorageKey($staged);
+
+            $corruptingDisk = \Mockery::mock(FilesystemAdapter::class);
+            $corruptingDisk->shouldReceive('move')
+                ->once()
+                ->with($staged->storageKey, $committedKey)
+                ->andReturnUsing(static function (string $from, string $to) use ($realDisk): bool {
+                    $realDisk->delete($from);
+                    $realDisk->put($to, "%PDF-1.4\n%corrupted-after-move\n%%EOF\n");
+
+                    return true;
+                });
+            $corruptingDisk->shouldReceive('setVisibility')
+                ->once()
+                ->with($committedKey, 'private')
+                ->andReturn(true);
+            $corruptingDisk->shouldReceive('readStream')
+                ->once()
+                ->with($committedKey)
+                ->andReturnUsing(static fn (string $key) => $realDisk->readStream($key));
+            $corruptingDisk->shouldReceive('delete')
+                ->twice()
+                ->andReturnUsing(static fn (string $key): bool => $realDisk->delete($key));
+
+            Storage::set('pma_remittance_filings', $corruptingDisk);
+
+            try {
+                $storage->commitStaged($staged, $committedKey);
+                $this->fail('Expected RuntimeException when promoted artifact fails SHA-256 verification.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Unable to finalize PMA remittance filing artifact in private storage.', $exception->getMessage());
+                $this->assertNull($exception->getPrevious());
+            }
+
+            $this->assertSame([], File::allFiles($tempRoot));
+
+            Storage::forgetDisk('pma_remittance_filings');
+            $realDisk = Storage::disk('pma_remittance_filings');
+            $stagedTwo = $storage->stage($validated);
+            $committedKeyTwo = $storage->committedStorageKey($stagedTwo);
+
+            $visibilityFailingDisk = \Mockery::mock(FilesystemAdapter::class);
+            $visibilityFailingDisk->shouldReceive('move')
+                ->once()
+                ->with($stagedTwo->storageKey, $committedKeyTwo)
+                ->andReturnUsing(static fn (string $from, string $to): bool => $realDisk->move($from, $to));
+            $visibilityFailingDisk->shouldReceive('setVisibility')
+                ->once()
+                ->with($committedKeyTwo, 'private')
+                ->andReturn(false);
+            $visibilityFailingDisk->shouldReceive('delete')
+                ->twice()
+                ->andReturnUsing(static fn (string $key): bool => $realDisk->delete($key));
+
+            Storage::set('pma_remittance_filings', $visibilityFailingDisk);
+
+            try {
+                $storage->commitStaged($stagedTwo, $committedKeyTwo);
+                $this->fail('Expected RuntimeException when setting private visibility fails on promoted artifact.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Unable to finalize PMA remittance filing artifact in private storage.', $exception->getMessage());
+                $this->assertNull($exception->getPrevious());
+            }
+
+            $this->assertSame([], File::allFiles($tempRoot));
+
+            $combinedLogs = implode("\n", $loggedMessages);
+            $this->assertStringNotContainsString('confidential-promoted-check', $combinedLogs);
+            $this->assertStringNotContainsString($committedKey, $combinedLogs);
+            $this->assertStringNotContainsString($committedKeyTwo, $combinedLogs);
+        } finally {
+            Storage::forgetDisk('pma_remittance_filings');
+            if (File::isDirectory($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+        }
+    }
+
+    public function test_delete_key_quietly_reports_false_and_logs_sanitized_error_when_delete_returns_false_for_existing_file(): void
+    {
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        try {
+            $mockDisk = \Mockery::mock(FilesystemAdapter::class);
+            $mockDisk->shouldReceive('delete')
+                ->once()
+                ->with('committed/secret-undeletable-key.pdf')
+                ->andReturn(false);
+            $mockDisk->shouldReceive('exists')
+                ->once()
+                ->with('committed/secret-undeletable-key.pdf')
+                ->andReturn(true);
+
+            $mockDisk->shouldReceive('delete')
+                ->once()
+                ->with('staging/already-gone-key.pdf')
+                ->andReturn(false);
+            $mockDisk->shouldReceive('exists')
+                ->once()
+                ->with('staging/already-gone-key.pdf')
+                ->andReturn(false);
+
+            Storage::shouldReceive('disk')
+                ->with('pma_remittance_filings')
+                ->andReturn($mockDisk);
+
+            $storage = app(PmaRemittanceFilingArtifactStorage::class);
+
+            $this->assertFalse($storage->deleteKeyQuietly('pma_remittance_filings', 'committed/secret-undeletable-key.pdf'));
+            $this->assertTrue($storage->deleteKeyQuietly('pma_remittance_filings', 'staging/already-gone-key.pdf'));
+
+            $this->assertCount(1, $loggedMessages);
+            $this->assertStringContainsString('Failed to clean up private PMA remittance filing artifact.', $loggedMessages[0]);
+            $this->assertStringNotContainsString('secret-undeletable-key', $loggedMessages[0]);
+        } finally {
+            Storage::clearResolvedInstances();
+        }
+    }
+
+    public function test_reconciliation_command_reports_failed_deletes_and_exits_with_failure_without_leaking_paths(): void
+    {
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        try {
+            $orphanKey = 'committed/aaaa1111-2222-4333-8444-555555555555.pdf';
+            $stagingKey = 'staging/bbbb1111-2222-4333-8444-555555555555.pdf';
+
+            $mockDisk = \Mockery::mock(FilesystemAdapter::class);
+            $mockDisk->shouldReceive('allFiles')
+                ->once()
+                ->andReturn([$orphanKey, $stagingKey]);
+            $mockDisk->shouldReceive('lastModified')
+                ->with($orphanKey)
+                ->andReturn(now()->subHours(2)->getTimestamp());
+            $mockDisk->shouldReceive('lastModified')
+                ->with($stagingKey)
+                ->andReturn(now()->subHours(2)->getTimestamp());
+            $mockDisk->shouldReceive('delete')
+                ->once()
+                ->with($orphanKey)
+                ->andReturn(false);
+            $mockDisk->shouldReceive('exists')
+                ->once()
+                ->with($orphanKey)
+                ->andReturn(true);
+            $mockDisk->shouldReceive('delete')
+                ->once()
+                ->with($stagingKey)
+                ->andThrow(new RuntimeException('unlink(/private/secret/bbbb1111.pdf): Permission denied'));
+
+            Storage::shouldReceive('disk')
+                ->with('pma_remittance_filings')
+                ->andReturn($mockDisk);
+
+            $this->artisan('acms:pma-reconcile-artifacts', ['--min-age-minutes' => 15])
+                ->expectsOutputToContain('committed=0, missing_committed=0, abandoned_staging=1, orphaned_unreferenced=1, deleted=0, failed_deletes=2, skipped_recent=0, dry_run=false')
+                ->doesntExpectOutputToContain($orphanKey)
+                ->doesntExpectOutputToContain($stagingKey)
+                ->assertExitCode(1);
+
+            $combinedLogs = implode("\n", $loggedMessages);
+            $this->assertCount(2, $loggedMessages);
+            $this->assertStringNotContainsString($orphanKey, $combinedLogs);
+            $this->assertStringNotContainsString($stagingKey, $combinedLogs);
+            $this->assertStringNotContainsString('/private/secret/', $combinedLogs);
+        } finally {
+            Storage::clearResolvedInstances();
+        }
+    }
+
+    public function test_reconciliation_command_skips_when_active_upload_holds_shared_artifact_lifecycle_lock(): void
+    {
+        $tempRoot = storage_path('framework/testing/pma-reconcile-lock-'.uniqid('', true));
+        File::ensureDirectoryExists($tempRoot);
+        config()->set('filesystems.disks.pma_remittance_filings.root', $tempRoot);
+        Storage::forgetDisk('pma_remittance_filings');
+        config()->set('database.connections.pgsql_lock_holder', config('database.connections.pgsql'));
+
+        $lockHeld = false;
+
+        try {
+            $disk = Storage::disk('pma_remittance_filings');
+            $staleStagingKey = 'staging/77777777-8888-4999-8aaa-bbbbbbbbbbbb.pdf';
+            $disk->put($staleStagingKey, "%PDF-1.4\n%active-upload-under-lock\n%%EOF\n");
+            touch($tempRoot.'/'.$staleStagingKey, now()->subHours(2)->getTimestamp());
+
+            DB::connection('pgsql_lock_holder')->statement(
+                'SELECT pg_advisory_lock_shared(hashtextextended(?, 0))',
+                [PmaRemittanceFilingArtifactStorage::ARTIFACT_LIFECYCLE_LOCK_KEY],
+            );
+            $lockHeld = true;
+
+            $this->artisan('acms:pma-reconcile-artifacts', ['--min-age-minutes' => 0])
+                ->expectsOutputToContain('active upload or reconciliation holds the artifact lifecycle lock')
+                ->assertExitCode(1);
+
+            $this->assertTrue($disk->exists($staleStagingKey));
+
+            DB::connection('pgsql_lock_holder')->statement(
+                'SELECT pg_advisory_unlock_shared(hashtextextended(?, 0))',
+                [PmaRemittanceFilingArtifactStorage::ARTIFACT_LIFECYCLE_LOCK_KEY],
+            );
+            $lockHeld = false;
+
+            $this->artisan('acms:pma-reconcile-artifacts', ['--min-age-minutes' => 0])
+                ->expectsOutputToContain('abandoned_staging=1, orphaned_unreferenced=0, deleted=1, failed_deletes=0, skipped_recent=0, dry_run=false')
+                ->assertSuccessful();
+
+            $this->assertFalse($disk->exists($staleStagingKey));
+        } finally {
+            if ($lockHeld) {
+                DB::connection('pgsql_lock_holder')->statement(
+                    'SELECT pg_advisory_unlock_shared(hashtextextended(?, 0))',
+                    [PmaRemittanceFilingArtifactStorage::ARTIFACT_LIFECYCLE_LOCK_KEY],
+                );
+            }
+
+            DB::purge('pgsql_lock_holder');
+            Storage::clearResolvedInstances();
+
+            if (File::isDirectory($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+        }
+    }
+
+    public function test_ambiguous_commit_outcome_preserves_promoted_artifact_when_row_is_committed_or_probe_fails(): void
+    {
+        $tempRoot = storage_path('framework/testing/pma-ambiguous-commit-'.uniqid('', true));
+        File::ensureDirectoryExists($tempRoot);
+        config()->set('filesystems.disks.pma_remittance_filings.root', $tempRoot);
+        Storage::forgetDisk('pma_remittance_filings');
+
+        $actor = User::factory()->create(['member_id' => null]);
+
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        $throwOnCommitProbe = false;
+        $realDb = app('db');
+        $realDb->connection()->beforeExecuting(static function (string $query) use (&$throwOnCommitProbe): void {
+            if ($throwOnCommitProbe && str_contains($query, 'artifact_storage_key')) {
+                throw new RuntimeException('SQLSTATE[08006]: Connection lost during commit probe for PMA-AMBIGUOUS-PROBE');
+            }
+        });
+
+        try {
+            $disk = Storage::disk('pma_remittance_filings');
+            $transactionCall = 0;
+
+            DB::shouldReceive('getDriverName')
+                ->andReturnUsing(static fn (): string => $realDb->getDriverName());
+            DB::shouldReceive('statement')
+                ->andReturnUsing(static fn (string $query, array $bindings = []): bool => $realDb->statement($query, $bindings));
+            DB::shouldReceive('transaction')
+                ->twice()
+                ->andReturnUsing(static function (callable $callback) use (&$transactionCall, &$throwOnCommitProbe): never {
+                    $transactionCall++;
+                    $callback();
+
+                    if ($transactionCall === 2) {
+                        $throwOnCommitProbe = true;
+                    }
+
+                    throw new RuntimeException('SQLSTATE[08006]: server closed the connection unexpectedly after COMMIT');
+                });
+
+            $pdfOne = UploadedFile::fake()->createWithContent(
+                'ambiguous-committed-one.pdf',
+                "%PDF-1.4\n%ambiguous-committed-one\n%%EOF\n",
+            );
+
+            try {
+                app(RecordPmaRemittanceFiling::class)->execute(
+                    actor: $actor,
+                    reportReference: 'PMA-AMBIGUOUS-COMMIT-1',
+                    evidenceMode: PmaFilingEvidenceMode::PrivateArtifact,
+                    remittanceDate: CarbonImmutable::parse('2026-07-01', 'UTC'),
+                    remittanceDateUnknown: false,
+                    filingDate: CarbonImmutable::parse('2026-07-02', 'UTC'),
+                    filingDateUnknown: false,
+                    artifactFile: $pdfOne,
+                    externalCustodyLocation: null,
+                    externalEvidenceReference: null,
+                    externalReferenceAttribution: null,
+                    provenanceNotes: 'Ambiguous commit sentinel 1',
+                );
+                $this->fail('Expected PmaRemittanceFilingPersistenceException after ambiguous commit.');
+            } catch (PmaRemittanceFilingPersistenceException $exception) {
+                $this->assertNull($exception->getPrevious());
+            }
+
+            $committedFiling = PmaRemittanceFiling::query()
+                ->where('report_reference', 'PMA-AMBIGUOUS-COMMIT-1')
+                ->firstOrFail();
+            $this->assertNotNull($committedFiling->artifact_storage_key);
+            $this->assertTrue($disk->exists($committedFiling->artifact_storage_key));
+
+            $pdfTwo = UploadedFile::fake()->createWithContent(
+                'ambiguous-probe-two.pdf',
+                "%PDF-1.4\n%ambiguous-probe-two\n%%EOF\n",
+            );
+
+            try {
+                app(RecordPmaRemittanceFiling::class)->execute(
+                    actor: $actor,
+                    reportReference: 'PMA-AMBIGUOUS-PROBE-2',
+                    evidenceMode: PmaFilingEvidenceMode::PrivateArtifact,
+                    remittanceDate: CarbonImmutable::parse('2026-07-03', 'UTC'),
+                    remittanceDateUnknown: false,
+                    filingDate: CarbonImmutable::parse('2026-07-04', 'UTC'),
+                    filingDateUnknown: false,
+                    artifactFile: $pdfTwo,
+                    externalCustodyLocation: null,
+                    externalEvidenceReference: null,
+                    externalReferenceAttribution: null,
+                    provenanceNotes: 'Ambiguous commit sentinel 2',
+                );
+                $this->fail('Expected PmaRemittanceFilingPersistenceException when commit probe fails.');
+            } catch (PmaRemittanceFilingPersistenceException $exception) {
+                $this->assertNull($exception->getPrevious());
+            }
+
+            $throwOnCommitProbe = false;
+
+            $committedFilingTwo = PmaRemittanceFiling::query()
+                ->where('report_reference', 'PMA-AMBIGUOUS-PROBE-2')
+                ->firstOrFail();
+            $this->assertNotNull($committedFilingTwo->artifact_storage_key);
+            $this->assertTrue($disk->exists($committedFilingTwo->artifact_storage_key));
+
+            $combinedLogs = implode("\n", $loggedMessages);
+            $this->assertStringContainsString('Preserved promoted PMA remittance filing artifact because the database filing record is committed.', $combinedLogs);
+            $this->assertStringContainsString('Preserved promoted PMA remittance filing artifact after ambiguous database commit outcome.', $combinedLogs);
+            $this->assertStringNotContainsString('PMA-AMBIGUOUS-COMMIT-1', $combinedLogs);
+            $this->assertStringNotContainsString('PMA-AMBIGUOUS-PROBE-2', $combinedLogs);
+            $this->assertStringNotContainsString($committedFiling->artifact_storage_key, $combinedLogs);
+            $this->assertStringNotContainsString($committedFilingTwo->artifact_storage_key, $combinedLogs);
+        } finally {
+            $throwOnCommitProbe = false;
+            DB::swap($realDb);
+            Storage::forgetDisk('pma_remittance_filings');
+            if (File::isDirectory($tempRoot)) {
+                File::deleteDirectory($tempRoot);
+            }
+        }
+    }
+
+    public function test_filing_conflict_recovery_database_failure_reports_sanitized_exception_and_cleans_up_staged_artifact(): void
+    {
+        $tempRoot = storage_path('framework/testing/pma-conflict-recovery-fail-'.uniqid('', true));
+        File::ensureDirectoryExists($tempRoot);
+        config()->set('filesystems.disks.pma_remittance_filings.root', $tempRoot);
+        Storage::forgetDisk('pma_remittance_filings');
+
+        $actor = User::factory()->create(['member_id' => null]);
+        $actor->grantPermission(Permission::RecordPmaRemittanceFilings);
+
+        PmaRemittanceFiling::factory()->create([
+            'report_reference' => 'PMA-EXISTING-RECOVERY-ROW',
+            'idempotency_key' => 'pma-recovery-fail-idem',
+            'recorded_by_user_id' => $actor->id,
+        ]);
+
+        $loggedMessages = [];
+        Log::listen(static function (MessageLogged $event) use (&$loggedMessages): void {
+            $loggedMessages[] = $event->message.' '.json_encode($event->context);
+        });
+
+        $inRecovery = false;
+
+        PmaRemittanceFiling::creating(static function () use (&$inRecovery): never {
+            $inRecovery = true;
+
+            throw new UniqueConstraintViolationException(
+                'pgsql',
+                'insert into pma_remittance_filings (PMA-CONFLICT-RECOVERY-SENSITIVE)',
+                [],
+                new RuntimeException('SQLSTATE[23505] duplicate key PMA-CONFLICT-RECOVERY-SENSITIVE'),
+            );
+        });
+
+        PmaRemittanceFiling::retrieved(static function () use (&$inRecovery): void {
+            if ($inRecovery) {
+                throw new RuntimeException('SQLSTATE[08006]: Connection dropped during recovery for PMA-CONFLICT-RECOVERY-SENSITIVE');
+            }
+        });
+
+        try {
+            $pdfBytes = "%PDF-1.4\n%conflict-recovery-fail-check\n%%EOF\n";
+            $upload = UploadedFile::fake()->createWithContent('secret-recovery-fail.pdf', $pdfBytes);
+
+            $response = $this->actingAs($actor)->post('/staff/pma/remittance-filings', [
+                'report_reference' => 'PMA-CONFLICT-RECOVERY-SENSITIVE',
+                'evidence_mode' => 'private_artifact',
+                'remittance_date' => '2026-07-08',
+                'remittance_date_unknown' => false,
+                'filing_date' => '2026-07-09',
+                'filing_date_unknown' => false,
+                'artifact_file' => $upload,
+                'provenance_notes' => 'Confidential recovery sentinel 909',
+            ]);
+
+            $response->assertStatus(500);
+            $this->assertInstanceOf(PmaRemittanceFilingPersistenceException::class, $response->exception);
+            $this->assertNull($response->exception?->getPrevious());
+            $this->assertSame([], File::allFiles($tempRoot));
+
+            $combinedLogs = implode("\n", $loggedMessages);
+            $this->assertStringNotContainsString('PMA-CONFLICT-RECOVERY-SENSITIVE', $combinedLogs);
+            $this->assertStringNotContainsString('secret-recovery-fail.pdf', $combinedLogs);
+            $this->assertStringNotContainsString('Confidential recovery sentinel 909', $combinedLogs);
+        } finally {
+            PmaRemittanceFiling::flushEventListeners();
             Storage::clearResolvedInstances();
             if (File::isDirectory($tempRoot)) {
                 File::deleteDirectory($tempRoot);

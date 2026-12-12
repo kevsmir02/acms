@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Permission;
+use App\Models\CogsControlNumberRequest;
 use App\Models\CogsControlNumberRequestLink;
 use App\Models\PmaRemittanceFiling;
 use App\Models\User;
@@ -28,10 +29,15 @@ class CogsControlNumberRequestLinkAuthorizationTest extends TestCase
             'recorded_by_user_id' => $recorder->id,
         ]);
 
-        $linkOnFilingOne = CogsControlNumberRequestLink::factory()->create([
-            'pma_remittance_filing_id' => $filingOne->id,
+        $canonicalRequest = CogsControlNumberRequest::factory()->create([
             'request_reference' => 'COGS-CONFIDENTIAL-REQ-001',
             'request_reference_normalized' => 'cogs-confidential-req-001',
+            'created_by_user_id' => $recorder->id,
+        ]);
+
+        $linkOnFilingOne = CogsControlNumberRequestLink::factory()->create([
+            'pma_remittance_filing_id' => $filingOne->id,
+            'cogs_control_number_request_id' => $canonicalRequest->id,
             'relationship_evidence_basis' => 'Confidential PMA National COGS acknowledgment match.',
             'linked_by_user_id' => $recorder->id,
         ]);
@@ -135,9 +141,13 @@ class CogsControlNumberRequestLinkAuthorizationTest extends TestCase
             ])
             ->assertRedirect();
 
+        $createdRequest = CogsControlNumberRequest::query()
+            ->where('request_reference', 'COGS-LINKER-ONLY-001')
+            ->firstOrFail();
+
         $this->assertDatabaseHas('cogs_control_number_request_links', [
             'pma_remittance_filing_id' => $filingOne->id,
-            'request_reference' => 'COGS-LINKER-ONLY-001',
+            'cogs_control_number_request_id' => $createdRequest->id,
             'linked_by_user_id' => $linkerOnly->id,
         ]);
     }

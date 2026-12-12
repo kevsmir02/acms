@@ -182,7 +182,7 @@ class StaffPmaRemittanceFilingController
         $filingModel->load([
             'recordedBy:id,email',
             'cogsRequestLinks' => static function ($query): void {
-                $query->with('linkedBy:id,email')
+                $query->with(['request', 'linkedBy:id,email'])
                     ->orderByDesc('linked_at')
                     ->orderByDesc('id');
             },

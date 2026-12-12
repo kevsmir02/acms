@@ -25,6 +25,8 @@ class CogsRequestLinkValidator
             $errors['request_reference'] = 'COGS control-number request reference must not exceed 128 characters.';
         } elseif (self::containsUrlOrUnsafeScheme($normalizedRequestReference)) {
             $errors['request_reference'] = 'Enter a COGS control-number request identifier, not a URL.';
+        } elseif (self::isAmbiguousContainerOrDateOnlyReference($normalizedRequestReference)) {
+            $errors['request_reference'] = 'Identify the specific logical COGS control-number request rather than a shared spreadsheet name, fiscal-year tab, or bare date alone.';
         }
 
         $trimmedSource = trim($relationshipEvidenceSource);
@@ -40,8 +42,8 @@ class CogsRequestLinkValidator
             $errors['relationship_evidence_source'] = 'Enter at least 5 characters naming the source that links this request to the filing.';
         } elseif (self::merelyRepeatsIdentifiers($collapsedSource, $normalizedRequestReference, $filingReportReference)) {
             $errors['relationship_evidence_source'] = 'Name the source record or document rather than repeating an identifier.';
-        } elseif (self::looksLikeSimilarityOrGuessOnly($collapsedSource)) {
-            $errors['relationship_evidence_source'] = 'Name an identifiable source record rather than relying on identifier similarity or an unconfirmed assumption.';
+        } elseif (self::isNonAttributablePlaceholderOrUncertaintyOnly($collapsedSource)) {
+            $errors['relationship_evidence_source'] = 'Name an identifiable source record rather than a placeholder or unconfirmed guess.';
         }
 
         $trimmedBasis = trim($relationshipEvidenceBasis);
@@ -57,8 +59,8 @@ class CogsRequestLinkValidator
             $errors['relationship_evidence_basis'] = 'Enter at least 10 characters describing how this COGS request belongs to the filing.';
         } elseif (self::merelyRepeatsIdentifiers($collapsedBasis, $normalizedRequestReference, $filingReportReference)) {
             $errors['relationship_evidence_basis'] = 'Describe the supporting evidence for the relationship instead of merely repeating the request or filing reference.';
-        } elseif (self::looksLikeSimilarityOrGuessOnly($collapsedBasis)) {
-            $errors['relationship_evidence_basis'] = 'Identifier similarity or unconfirmed assumptions cannot establish a link; cite verifiable evidence from an identifiable source.';
+        } elseif (self::isNonAttributablePlaceholderOrUncertaintyOnly($collapsedBasis)) {
+            $errors['relationship_evidence_basis'] = 'Provide verifiable supporting evidence rather than an unconfirmed guess or similarity-only claim.';
         }
 
         $normalizedExternalCustodyReference = self::normalizeOptionalString($externalCustodyReference);
@@ -80,10 +82,10 @@ class CogsRequestLinkValidator
 
     public static function normalizeRequestReference(string $value): string
     {
-        return trim((string) preg_replace('/\s+/', ' ', $value));
+        return trim((string) preg_replace('/\s+/', ' ', trim($value)));
     }
 
-    public static function canonicalRequestReference(string $value): string
+    public static function normalizeRequestReferenceKey(string $value): string
     {
         return mb_strtolower(self::normalizeRequestReference($value), 'UTF-8');
     }
@@ -91,6 +93,60 @@ class CogsRequestLinkValidator
     public static function normalizeOptionalString(?string $value): ?string
     {
         return PmaStringNormalizer::optionalString($value);
+    }
+
+    public static function normalizeCustodyReferenceForComparison(?string $value): ?string
+    {
+        $normalized = self::normalizeOptionalString($value);
+
+        if ($normalized === null) {
+            return null;
+        }
+
+        $collapsed = trim((string) preg_replace('/\s+/', ' ', $normalized));
+
+        return mb_strtolower($collapsed, 'UTF-8');
+    }
+
+    private static function isAmbiguousContainerOrDateOnlyReference(string $value): bool
+    {
+        $collapsed = trim((string) preg_replace('/\s+/', ' ', $value));
+
+        if (preg_match('/^(?:fy\s*)?\d{4}\s*[-–\/]\s*\d{2,4}$/iu', $collapsed) === 1) {
+            return true;
+        }
+
+        if (preg_match('/^\d{4}[-–\/]\d{1,2}[-–\/]\d{1,2}$/u', $collapsed) === 1) {
+            return true;
+        }
+
+        if (preg_match('/^\d{1,2}[-–\/]\d{1,2}[-–\/]\d{2,4}$/u', $collapsed) === 1) {
+            return true;
+        }
+
+        $months = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+
+        if (preg_match('/^\d{1,2}[\s\-\/]+(?:'.$months.')[\s,\-\/]+\d{2,4}$/iu', $collapsed) === 1) {
+            return true;
+        }
+
+        if (preg_match('/^(?:'.$months.')[\s\-\/]+\d{1,2}(?:,)?[\s\-\/]+\d{2,4}$/iu', $collapsed) === 1) {
+            return true;
+        }
+
+        if (preg_match('/\.(?:xlsx|xls|csv|ods|gsheet)$/i', $collapsed) === 1) {
+            return true;
+        }
+
+        if (preg_match('/^(?:pma\s+)?(?:shared\s+)?(?:request\s+for\s+)?cogs\s+(?:control[\s\-]+number\s+)?(?:request\s+)?(?:spreadsheet|sheet|workbook|file|tab)(?:\s+(?:fy\s*)?\d{4}\s*[-–\/]\s*\d{2,4})?$/iu', $collapsed) === 1) {
+            return true;
+        }
+
+        if (preg_match('/^request\s+for\s+cogs\s+control\s+number(?:\s+(?:fy\s*)?\d{4}\s*[-–\/]\s*\d{2,4})?$/iu', $collapsed) === 1) {
+            return true;
+        }
+
+        return false;
     }
 
     private static function containsUrlOrUnsafeScheme(string $value): bool
@@ -266,19 +322,27 @@ class CogsRequestLinkValidator
         return $matched;
     }
 
-    private static function looksLikeSimilarityOrGuessOnly(string $value): bool
+    private static function isNonAttributablePlaceholderOrUncertaintyOnly(string $value): bool
     {
-        $patterns = [
-            '/\b(?:look(?:s|ed|ing)?|seem(?:s|ed|ing)?|appear(?:s|ed|ing)?|sound(?:s|ed|ing)?)\s+(?:very\s+|pretty\s+|quite\s+)?(?:similar|alike|identical|close|related)\b/i',
-            '/\b(?:similar|matching|shared|common|same)\s+(?:identifier|identifiers|id|ids|reference|references|ref|refs|number|numbers|code|codes|prefix|prefixes|format|pattern|naming|sequence|series)\b/i',
-            '/\b(?:based\s+on\s+(?:identifier\s+|reference\s+)?similarity|by\s+similarity|similarity\s+(?:alone|only))\b/i',
-            '/\b(?:looks?\s+like\s+(?:the\s+)?same|match(?:es|ed|ing)?\s+by\s+(?:name|prefix|format|pattern|number|code|identifier))\b/i',
-            '/\b(?:assumed\s+match|tentative\s+match|unconfirmed\s+(?:match|link|relationship)|unverified\s+(?:match|link|relationship)|uncertain\s+(?:match|link|relationship)|by\s+guesswork|just\s+a\s+guess|probably\s+belongs?|possibly\s+belongs?|likely\s+belongs?|seems?\s+to\s+match|appears?\s+to\s+match)\b/i',
-            '/^(?:similar\s+identifier|looks\s+similar|same\s+prefix|assumed\s+match|uncertain|unverified|unconfirmed|guess)$/i',
+        $cleaned = trim($value, " \t\n\r\0\x0B.,;!?");
+
+        $standalonePatterns = [
+            '/^(?:similar\s+identifier|similar\s+reference|looks?\s+similar|same\s+prefix|assumed\s+match|tentative\s+match|unconfirmed(?:\s+(?:match|link|relationship))?|unverified(?:\s+(?:match|link|relationship))?|uncertain(?:\s+(?:match|link|relationship))?|guess|just\s+a\s+guess|by\s+guesswork|by\s+similarity|similarity\s+(?:alone|only)|tbd|n\/a|na|none|unknown)$/i',
         ];
 
-        foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $value) === 1) {
+        foreach ($standalonePatterns as $pattern) {
+            if (preg_match($pattern, $cleaned) === 1) {
+                return true;
+            }
+        }
+
+        $explicitUncertaintyPatterns = [
+            '/\b(?:by\s+similarity\s+(?:alone|only)|similarity\s+(?:alone|only)|based\s+on\s+(?:identifier\s+|reference\s+)?similarity\s+(?:alone|only))\b/i',
+            '/\b(?:assumed\s+match|tentative\s+match|unconfirmed\s+(?:match|link|relationship)|unverified\s+(?:match|link|relationship)|uncertain\s+(?:match|link|relationship)|by\s+guesswork|just\s+a\s+guess)\b/i',
+        ];
+
+        foreach ($explicitUncertaintyPatterns as $pattern) {
+            if (preg_match($pattern, $cleaned) === 1) {
                 return true;
             }
         }

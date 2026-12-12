@@ -654,10 +654,12 @@ export default function StaffPmaRemittanceFilingShowPage({
                                     id="request_reference-hint"
                                     className="text-xs text-muted-foreground"
                                 >
-                                    Enter the COGS control-number request
-                                    identifier already in use, not a URL. Each
-                                    request reference can be linked to at most
-                                    one filing.
+                                    Enter the specific logical COGS
+                                    control-number request identifier (not a
+                                    URL, shared spreadsheet name, fiscal-year
+                                    tab, or bare date alone). The same logical
+                                    request may be linked to multiple filings
+                                    when supported by filing-specific evidence.
                                 </p>
                                 {errors.request_reference ? (
                                     <p
@@ -705,7 +707,7 @@ export default function StaffPmaRemittanceFilingShowPage({
                                 >
                                     Name the verifiable record, transmittal log,
                                     or acknowledgment establishing this link
-                                    (not a bare URL or identifier similarity).
+                                    (not a bare URL or placeholder).
                                 </p>
                                 {errors.relationship_evidence_source ? (
                                     <p
@@ -797,9 +799,13 @@ export default function StaffPmaRemittanceFilingShowPage({
                                     id="external_custody_reference-hint"
                                     className="text-xs text-muted-foreground"
                                 >
-                                    Stored strictly as plain-text metadata. ACMS
-                                    never fetches, previews, or opens external
-                                    reference values.
+                                    Shared container or custody reference (e.g.,
+                                    PMA sheet/tab or binder location), stored
+                                    strictly as plain-text metadata. Leave blank
+                                    when linking an already recorded request to
+                                    reuse its established custody reference.
+                                    ACMS never fetches, previews, or opens
+                                    external values.
                                 </p>
                                 {errors.external_custody_reference ? (
                                     <p

@@ -5,7 +5,9 @@ namespace App\Support\Pma;
 use App\Enums\PmaFilingEvidenceMode;
 use App\Models\PmaRemittanceFiling;
 use finfo;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -19,6 +21,8 @@ class PmaRemittanceFilingArtifactStorage
     public const string STAGING_PREFIX = 'staging/';
 
     public const string COMMITTED_PREFIX = 'committed/';
+
+    public const string ARTIFACT_LIFECYCLE_LOCK_KEY = 'pma_remittance_filing_artifact_lifecycle';
 
     /** @var array<string, list<string>> */
     public const array ALLOWED_MIME_EXTENSIONS = [
@@ -50,6 +54,74 @@ class PmaRemittanceFilingArtifactStorage
         $configured = (int) config('acms.pma_remittance_filings.max_size_bytes', 15 * 1024 * 1024);
 
         return $configured > 0 ? $configured : 15 * 1024 * 1024;
+    }
+
+    public function isManagedArtifactKey(string $storageKey): bool
+    {
+        if (
+            ! str_starts_with($storageKey, self::STAGING_PREFIX)
+            && ! str_starts_with($storageKey, self::COMMITTED_PREFIX)
+        ) {
+            return false;
+        }
+
+        $baseName = basename($storageKey);
+
+        return $baseName !== '' && ! str_starts_with($baseName, '.');
+    }
+
+    public function acquireSharedLifecycleLock(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
+        DB::statement('SELECT pg_advisory_lock_shared(hashtextextended(?, 0))', [
+            self::ARTIFACT_LIFECYCLE_LOCK_KEY,
+        ]);
+    }
+
+    public function releaseSharedLifecycleLock(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
+        try {
+            DB::statement('SELECT pg_advisory_unlock_shared(hashtextextended(?, 0))', [
+                self::ARTIFACT_LIFECYCLE_LOCK_KEY,
+            ]);
+        } catch (Throwable) {
+            Log::warning('Unable to release shared PMA remittance filing artifact lifecycle lock.');
+        }
+    }
+
+    public function tryAcquireExclusiveLifecycleLock(): bool
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return true;
+        }
+
+        $row = DB::selectOne('SELECT pg_try_advisory_lock(hashtextextended(?, 0)) AS acquired', [
+            self::ARTIFACT_LIFECYCLE_LOCK_KEY,
+        ]);
+
+        return is_object($row) && property_exists($row, 'acquired') && (bool) $row->acquired;
+    }
+
+    public function releaseExclusiveLifecycleLock(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
+        try {
+            DB::statement('SELECT pg_advisory_unlock(hashtextextended(?, 0))', [
+                self::ARTIFACT_LIFECYCLE_LOCK_KEY,
+            ]);
+        } catch (Throwable) {
+            Log::warning('Unable to release exclusive PMA remittance filing artifact lifecycle lock.');
+        }
     }
 
     public function validate(UploadedFile $file, string $errorField = 'artifact_file'): ValidatedPmaFilingArtifact
@@ -182,39 +254,7 @@ class PmaRemittanceFilingArtifactStorage
         );
 
         try {
-            $verificationStream = $disk->readStream($storageKey);
-
-            if ($verificationStream === null) {
-                throw new RuntimeException('Unable to read back stored PMA remittance filing artifact for verification.');
-            }
-
-            try {
-                $hashContext = hash_init('sha256');
-                $storedSize = 0;
-
-                while (! feof($verificationStream)) {
-                    $chunk = fread($verificationStream, 8192);
-
-                    if ($chunk === false) {
-                        throw new RuntimeException('Failed reading stored PMA remittance filing artifact.');
-                    }
-
-                    if ($chunk !== '') {
-                        $storedSize += strlen($chunk);
-                        hash_update($hashContext, $chunk);
-                    }
-                }
-
-                $storedSha256 = strtolower(hash_final($hashContext));
-            } finally {
-                if (is_resource($verificationStream)) {
-                    fclose($verificationStream);
-                }
-            }
-
-            if ($storedSize !== $artifact->sizeBytes || ! hash_equals($artifact->sha256, $storedSha256)) {
-                throw new RuntimeException('Stored PMA remittance filing artifact failed integrity verification.');
-            }
+            $this->verifyStoredArtifact($disk, $storageKey, $artifact->sizeBytes, $artifact->sha256);
         } catch (Throwable) {
             $this->deleteQuietly($staged);
 
@@ -235,14 +275,17 @@ class PmaRemittanceFilingArtifactStorage
 
         try {
             $moved = $disk->move($staged->storageKey, $committedKey);
+
+            if ($moved === false) {
+                throw new RuntimeException('Unable to finalize PMA remittance filing artifact in private storage.');
+            }
+
+            if ($disk->setVisibility($committedKey, 'private') === false) {
+                throw new RuntimeException('Unable to set private visibility on finalized PMA remittance filing artifact.');
+            }
+
+            $this->verifyStoredArtifact($disk, $committedKey, $staged->sizeBytes, $staged->sha256);
         } catch (Throwable) {
-            $this->deleteKeyQuietly($staged->disk, $staged->storageKey);
-            $this->deleteKeyQuietly($staged->disk, $committedKey);
-
-            throw new RuntimeException('Unable to finalize PMA remittance filing artifact in private storage.');
-        }
-
-        if ($moved === false) {
             $this->deleteKeyQuietly($staged->disk, $staged->storageKey);
             $this->deleteKeyQuietly($staged->disk, $committedKey);
 
@@ -259,17 +302,28 @@ class PmaRemittanceFilingArtifactStorage
         );
     }
 
-    public function deleteQuietly(StoredPmaFilingArtifact $stored): void
+    public function deleteQuietly(StoredPmaFilingArtifact $stored): bool
     {
-        $this->deleteKeyQuietly($stored->disk, $stored->storageKey);
+        return $this->deleteKeyQuietly($stored->disk, $stored->storageKey);
     }
 
-    public function deleteKeyQuietly(string $disk, string $storageKey): void
+    public function deleteKeyQuietly(string $disk, string $storageKey): bool
     {
         try {
-            Storage::disk($disk)->delete($storageKey);
+            $diskInstance = Storage::disk($disk);
+            $deleted = $diskInstance->delete($storageKey);
+
+            if ($deleted === false && $diskInstance->exists($storageKey)) {
+                Log::error('Failed to clean up private PMA remittance filing artifact.');
+
+                return false;
+            }
+
+            return true;
         } catch (Throwable) {
-            Log::error('Failed to clean up private PMA remittance filing artifact after transaction failure.');
+            Log::error('Failed to clean up private PMA remittance filing artifact.');
+
+            return false;
         }
     }
 
@@ -321,6 +375,47 @@ class PmaRemittanceFilingArtifactStorage
                 }
             }
         }, 200, $headers);
+    }
+
+    private function verifyStoredArtifact(
+        Filesystem $disk,
+        string $storageKey,
+        int $expectedSizeBytes,
+        string $expectedSha256,
+    ): void {
+        $verificationStream = $disk->readStream($storageKey);
+
+        if ($verificationStream === null) {
+            throw new RuntimeException('Unable to read back stored PMA remittance filing artifact for verification.');
+        }
+
+        try {
+            $hashContext = hash_init('sha256');
+            $storedSize = 0;
+
+            while (! feof($verificationStream)) {
+                $chunk = fread($verificationStream, 8192);
+
+                if ($chunk === false) {
+                    throw new RuntimeException('Failed reading stored PMA remittance filing artifact.');
+                }
+
+                if ($chunk !== '') {
+                    $storedSize += strlen($chunk);
+                    hash_update($hashContext, $chunk);
+                }
+            }
+
+            $storedSha256 = strtolower(hash_final($hashContext));
+        } finally {
+            if (is_resource($verificationStream)) {
+                fclose($verificationStream);
+            }
+        }
+
+        if ($storedSize !== $expectedSizeBytes || ! hash_equals($expectedSha256, $storedSha256)) {
+            throw new RuntimeException('Stored PMA remittance filing artifact failed integrity verification.');
+        }
     }
 
     private function verifyTrueContent(string $realPath, string $detectedMime): bool
