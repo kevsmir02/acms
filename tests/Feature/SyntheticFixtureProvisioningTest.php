@@ -346,6 +346,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($cogsIssuer->hasPermission(Permission::ViewCogsCertificates));
         $this->assertTrue($cogsIssuer->hasPermission(Permission::IssueCogsCertificates));
         $this->assertFalse($cogsIssuer->hasPermission(Permission::ReleaseCogsCertificates));
+        $this->assertFalse($cogsIssuer->hasPermission(Permission::RecordCogsCertificateDispositions));
         $this->assertNull($cogsIssuer->member_id);
 
         $cogsReleaser = User::query()
@@ -356,6 +357,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($cogsReleaser->hasPermission(Permission::ViewCogsCertificates));
         $this->assertTrue($cogsReleaser->hasPermission(Permission::ReleaseCogsCertificates));
         $this->assertFalse($cogsReleaser->hasPermission(Permission::IssueCogsCertificates));
+        $this->assertFalse($cogsReleaser->hasPermission(Permission::RecordCogsCertificateDispositions));
         $this->assertNull($cogsReleaser->member_id);
 
         $cogsAuthority = User::query()
@@ -366,6 +368,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertTrue($cogsAuthority->hasPermission(Permission::ViewCogsCertificates));
         $this->assertTrue($cogsAuthority->hasPermission(Permission::IssueCogsCertificates));
         $this->assertTrue($cogsAuthority->hasPermission(Permission::ReleaseCogsCertificates));
+        $this->assertTrue($cogsAuthority->hasPermission(Permission::RecordCogsCertificateDispositions));
         $this->assertNull($cogsAuthority->member_id);
 
         $cogsBatchIssuer = User::query()

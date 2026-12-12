@@ -28,7 +28,7 @@ class CogsCertificateDownloadController
         }
 
         $record = CogsCertificate::query()
-            ->with('release')
+            ->with(['release', 'disposition'])
             ->findOrFail($certificateId);
 
         Gate::forUser($user)->authorize('download', $record);

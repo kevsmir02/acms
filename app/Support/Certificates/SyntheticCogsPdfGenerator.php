@@ -79,14 +79,26 @@ class SyntheticCogsPdfGenerator
             ['Specimen Classification', 'SYNTHETIC SPECIMEN (ART-03 / GATE-03)'],
         ];
 
+        if ($inputs->versionNumber > 1) {
+            $rows[] = [
+                'Version Attribution',
+                sprintf(
+                    'Replacement Version v%d (Replaces %s)',
+                    $inputs->versionNumber,
+                    $inputs->replacesControlNumberLiteral ?? '#'.(string) $inputs->replacesCertificateId,
+                ),
+            ];
+        }
+
         $y = 566;
+        $rowSpacing = count($rows) > 11 ? 27 : 30;
 
         foreach ($rows as [$label, $value]) {
             $commands[] = '0.35 0.40 0.48 rg';
             $commands[] = $this->textCommand('F1', 10, 64, $y, $label.':');
             $commands[] = '0.08 0.11 0.16 rg';
             $commands[] = $this->textCommand('F2', 11, 240, $y, $value);
-            $y -= 30;
+            $y -= $rowSpacing;
         }
 
         $commands[] = '0.82 0.85 0.89 RG 0.8 w 64 218 m 548 218 l S';

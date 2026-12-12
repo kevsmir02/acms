@@ -221,6 +221,22 @@ export default function MemberCogsStatusPage({
                                                 ) : null}
                                                 {evaluation
                                                     .certificateAvailability
+                                                    .isReplacementVersion &&
+                                                evaluation
+                                                    .certificateAvailability
+                                                    .versionNumber ? (
+                                                    <>
+                                                        Version v
+                                                        {
+                                                            evaluation
+                                                                .certificateAvailability
+                                                                .versionNumber
+                                                        }
+                                                        {' (Replacement) · '}
+                                                    </>
+                                                ) : null}
+                                                {evaluation
+                                                    .certificateAvailability
                                                     .expiresOn ? (
                                                     <>
                                                         Valid until{' '}
@@ -232,6 +248,16 @@ export default function MemberCogsStatusPage({
                                                     </>
                                                 ) : null}
                                             </p>
+                                            {evaluation.certificateAvailability
+                                                .supersededVisibilityNotice ? (
+                                                <p className="text-xs text-muted-foreground">
+                                                    {
+                                                        evaluation
+                                                            .certificateAvailability
+                                                            .supersededVisibilityNotice
+                                                    }
+                                                </p>
+                                            ) : null}
                                         </div>
 
                                         <Button
@@ -268,11 +294,24 @@ export default function MemberCogsStatusPage({
                                                 .statusLabel
                                         }
                                     </AlertTitle>
-                                    <AlertDescription>
-                                        {
-                                            evaluation.certificateAvailability
-                                                .message
-                                        }
+                                    <AlertDescription className="space-y-1.5">
+                                        <p>
+                                            {
+                                                evaluation
+                                                    .certificateAvailability
+                                                    .message
+                                            }
+                                        </p>
+                                        {evaluation.certificateAvailability
+                                            .supersededVisibilityNotice ? (
+                                            <p className="text-xs text-muted-foreground">
+                                                {
+                                                    evaluation
+                                                        .certificateAvailability
+                                                        .supersededVisibilityNotice
+                                                }
+                                            </p>
+                                        ) : null}
                                     </AlertDescription>
                                 </Alert>
                             )}

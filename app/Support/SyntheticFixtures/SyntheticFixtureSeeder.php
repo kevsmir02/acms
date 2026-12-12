@@ -454,6 +454,7 @@ class SyntheticFixtureSeeder
             $cogsAuthority->grantPermission(Permission::ViewCogsCertificates);
             $cogsAuthority->grantPermission(Permission::IssueCogsCertificates);
             $cogsAuthority->grantPermission(Permission::ReleaseCogsCertificates);
+            $cogsAuthority->grantPermission(Permission::RecordCogsCertificateDispositions);
             $cogsAuthority->grantPermission(Permission::ViewCogsEligibility);
             $cogsAuthority->grantPermission(Permission::ViewReturnedControlNumbers);
 

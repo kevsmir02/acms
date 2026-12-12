@@ -182,6 +182,10 @@ export interface MemberCogsEvaluation {
         expiresOn?: string | null;
         releasedAtManila?: string | null;
         isSyntheticSpecimen?: boolean;
+        versionNumber?: number | null;
+        isReplacementVersion?: boolean;
+        isWithdrawn?: boolean;
+        supersededVisibilityNotice?: string | null;
     };
     requirements: MemberCogsRequirementItem[];
 }
@@ -199,8 +203,18 @@ export interface MemberCogsStatusPageProps {
     evaluation: MemberCogsEvaluation | null;
 }
 
+export type CogsCertificateLifecycleStatusValue =
+    | 'current'
+    | 'replaced'
+    | 'withdrawn';
+
 export interface CogsCertificateSummaryRow {
     id: string;
+    versionNumber: number;
+    replacesCertificateId: string | null;
+    replacesControlNumberLiteral: string | null;
+    lifecycleStatus: CogsCertificateLifecycleStatusValue;
+    lifecycleStatusLabel: string;
     controlNumberLiteral: string;
     member: {
         id: string;
@@ -235,6 +249,8 @@ export interface StaffCogsCertificateIndexProps {
         totalIssued: number;
         released: number;
         awaitingRelease: number;
+        superseded: number;
+        withdrawn: number;
     };
     pagination: {
         currentPage: number;
@@ -254,6 +270,7 @@ export interface StaffCogsCertificateIndexProps {
     filters: {
         search: string;
         releaseStatus: string;
+        lifecycleStatus: string;
         fiscalYearId: string;
     };
     fiscalYearOptions: {
@@ -290,8 +307,61 @@ export interface StaffCogsCertificateCreateProps {
     authorityLimitsNotice: string;
 }
 
+export interface CogsCertificateDispositionDetail {
+    id: string;
+    dispositionType: 'replaced' | 'withdrawn';
+    dispositionTypeLabel: string;
+    reasonCategory: string;
+    reasonCategoryLabel: string;
+    dispositionReason: string;
+    authorityReference: string;
+    evidenceSummary: string;
+    recordedByEmail: string | null;
+    recordedAtUtc: string;
+    recordedAtManila: string;
+    originalArtifactSha256: string;
+    replacementCertificateId: string | null;
+    replacementControlNumberLiteral: string | null;
+    replacementVersionNumber: number | null;
+    replacementCertificateUrl: string | null;
+}
+
+export interface CogsCertificateLineageItem {
+    id: string;
+    isViewedRecord: boolean;
+    versionNumber: number;
+    controlNumberLiteral: string;
+    renderedMemberFullName: string;
+    certificateDate: string;
+    issuedAtUtc: string;
+    issuedAtManila: string;
+    issuedByEmail: string | null;
+    artifactSha256: string;
+    isReleased: boolean;
+    releaseStatusLabel: string;
+    lifecycleStatus: CogsCertificateLifecycleStatusValue;
+    lifecycleStatusLabel: string;
+    dispositionAuthorityReference: string | null;
+    dispositionReasonCategoryLabel: string | null;
+    detailUrl: string;
+    downloadUrl: string;
+}
+
+export interface CogsCertificateDispositionCategoryOption {
+    value: string;
+    label: string;
+}
+
 export interface CogsCertificateDetail {
     id: string;
+    versionNumber: number;
+    lineageRootCertificateId: string;
+    replacesCertificateId: string | null;
+    replacesControlNumberLiteral: string | null;
+    replacesCertificateUrl: string | null;
+    lifecycleStatus: CogsCertificateLifecycleStatusValue;
+    lifecycleStatusLabel: string;
+    isCurrentActive: boolean;
     controlNumberLiteral: string;
     controlNumberNormalized: string;
     returnedControlNumberId: string;
@@ -348,10 +418,18 @@ export interface CogsCertificateDetail {
         releaseAuthorityReference: string | null;
         prcLicenceVerificationId: string;
     } | null;
+    disposition: CogsCertificateDispositionDetail | null;
+    lineageHistory: CogsCertificateLineageItem[];
 }
 
 export interface StaffCogsCertificateShowProps {
     certificate: CogsCertificateDetail;
     canAuthorizeRelease: boolean;
+    canReplaceCertificate: boolean;
+    canWithdrawCertificate: boolean;
+    replacementControlOptions: AssignableReturnedControlOption[];
+    replacementCategoryOptions: CogsCertificateDispositionCategoryOption[];
+    withdrawalCategoryOptions: CogsCertificateDispositionCategoryOption[];
     authorityLimitsNotice: string;
+    dispositionHoldNotice: string;
 }

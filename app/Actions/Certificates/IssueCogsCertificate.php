@@ -2,11 +2,13 @@
 
 namespace App\Actions\Certificates;
 
+use App\Enums\CogsCertificateDispositionType;
 use App\Enums\CogsCertificateReleaseStatus;
 use App\Enums\CogsSpecimenMode;
 use App\Enums\Permission;
 use App\Enums\ReturnedControlStagingStatus;
 use App\Models\CogsCertificate;
+use App\Models\CogsCertificateDisposition;
 use App\Models\CogsCertificateRelease;
 use App\Models\FiscalYear;
 use App\Models\Member;
@@ -47,9 +49,14 @@ class IssueCogsCertificate
         ?string $releaseReason = null,
         ?string $releaseAuthorityReference = null,
         ?string $idempotencyKey = null,
+        ?CogsCertificateReplacementContext $replacement = null,
     ): IssueCogsCertificateResult {
         if (! $actor->hasPermission(Permission::IssueCogsCertificates)) {
             throw new AuthorizationException('You are not authorized to issue COGS certificates.');
+        }
+
+        if ($replacement !== null && ! $actor->hasPermission(Permission::RecordCogsCertificateDispositions)) {
+            throw new AuthorizationException('You are not authorized to record evidenced COGS certificate replacements.');
         }
 
         if ($authorizeRelease && ! $actor->hasPermission(Permission::ReleaseCogsCertificates)) {
@@ -75,15 +82,35 @@ class IssueCogsCertificate
             ->with(['member.classification:id,name', 'fiscalYear', 'cogsCertificate.release'])
             ->findOrFail($returnedControl->id);
 
-        $resolvedCertificateDate = $this->resolveCertificateDate($controlRecord, $certificateDate);
+        $targetRecord = $replacement !== null
+            ? CogsCertificate::query()
+                ->with('disposition')
+                ->findOrFail($replacement->targetCertificate->id)
+            : null;
 
-        $requestFingerprint = hash('sha256', json_encode([
+        $resolvedCertificateDate = $this->resolveCertificateDate(
+            $controlRecord,
+            $certificateDate,
+            $replacement !== null,
+        );
+
+        $fingerprintPayload = [
             'returned_control_number_id' => $controlRecord->id,
             'member_id' => $controlRecord->member_id,
             'fiscal_year_id' => $controlRecord->fiscal_year_id,
             'certificate_date' => $resolvedCertificateDate,
             'authorize_release' => $authorizeRelease,
-        ], JSON_THROW_ON_ERROR));
+        ];
+
+        if ($replacement !== null) {
+            $fingerprintPayload['replaces_certificate_id'] = $targetRecord->id;
+            $fingerprintPayload['reason_category'] = $replacement->reasonCategory->value;
+            $fingerprintPayload['disposition_reason'] = $replacement->dispositionReason;
+            $fingerprintPayload['authority_reference'] = $replacement->authorityReference;
+            $fingerprintPayload['evidence_summary'] = $replacement->evidenceSummary;
+        }
+
+        $requestFingerprint = hash('sha256', json_encode($fingerprintPayload, JSON_THROW_ON_ERROR));
 
         $existingReplay = $this->resolveExistingReplayOrConflict($normalizedIdempotencyKey, $requestFingerprint);
 
@@ -94,7 +121,11 @@ class IssueCogsCertificate
             );
         }
 
-        $this->assertControlAssignable($controlRecord);
+        if ($targetRecord instanceof CogsCertificate) {
+            $this->assertReplacementTargetMatches($targetRecord, $controlRecord);
+        }
+
+        $this->assertControlAssignable($controlRecord, $replacement !== null);
 
         $member = $controlRecord->member;
         $fiscalYear = $controlRecord->fiscalYear;
@@ -118,12 +149,21 @@ class IssueCogsCertificate
             ]);
         }
 
+        $versionNumber = $targetRecord instanceof CogsCertificate
+            ? $targetRecord->version_number + 1
+            : 1;
+        $replacesCertificateId = $targetRecord?->id;
+        $replacesControlNumberLiteral = $targetRecord?->control_number_literal;
+
         $initialInputs = CogsRenderedInputs::fromRecords(
             member: $member,
             fiscalYear: $fiscalYear,
             returnedControl: $controlRecord,
             prcVerification: $latestPrc,
             certificateDate: $resolvedCertificateDate,
+            versionNumber: $versionNumber,
+            replacesCertificateId: $replacesCertificateId,
+            replacesControlNumberLiteral: $replacesControlNumberLiteral,
         );
         $initialInputsDigest = $initialInputs->digest();
         $pdfBytes = $this->pdfGenerator->render($initialInputs);
@@ -144,6 +184,8 @@ class IssueCogsCertificate
             $outcome = DB::transaction(function () use (
                 $actor,
                 $controlRecord,
+                $targetRecord,
+                $replacement,
                 $member,
                 $fiscalYear,
                 $resolvedCertificateDate,
@@ -179,6 +221,13 @@ class IssueCogsCertificate
                     ->lockForUpdate()
                     ->firstOrFail();
 
+                $lockedTarget = $targetRecord instanceof CogsCertificate
+                    ? CogsCertificate::query()
+                        ->whereKey($targetRecord->id)
+                        ->lockForUpdate()
+                        ->firstOrFail()
+                    : null;
+
                 PrcLicenceVerification::query()
                     ->where('member_id', $lockedMember->id)
                     ->orderBy('id')
@@ -197,7 +246,30 @@ class IssueCogsCertificate
                     ];
                 }
 
-                $this->assertControlAssignable($lockedControl);
+                if ($lockedTarget instanceof CogsCertificate) {
+                    $this->assertReplacementTargetMatches($lockedTarget, $lockedControl);
+
+                    $existingDisposition = CogsCertificateDisposition::query()
+                        ->where('cogs_certificate_id', $lockedTarget->id)
+                        ->first();
+
+                    if ($existingDisposition !== null) {
+                        throw ValidationException::withMessages([
+                            'disposition_reason' => sprintf(
+                                'This COGS certificate already has an immutable disposition (%s) and cannot be replaced.',
+                                $existingDisposition->disposition_type->label(),
+                            ),
+                        ]);
+                    }
+
+                    if (! $this->artifactStorage->existsForCertificate($lockedTarget)) {
+                        throw ValidationException::withMessages([
+                            'disposition_reason' => 'Cannot record replacement because the original preserved PDF artifact failed integrity verification or is missing.',
+                        ]);
+                    }
+                }
+
+                $this->assertControlAssignable($lockedControl, $replacement !== null);
 
                 if (
                     $lockedControl->member_id !== $lockedMember->id
@@ -208,7 +280,7 @@ class IssueCogsCertificate
                     ]);
                 }
 
-                $this->assertNoDuplicateIssuance($lockedControl, $lockedMember, $lockedFiscalYear);
+                $this->assertNoDuplicateIssuance($lockedControl, $lockedMember, $lockedFiscalYear, $lockedTarget);
                 $this->assertFiscalYearExpiresMay31($lockedFiscalYear);
 
                 $commitNowUtc = CarbonImmutable::now('UTC');
@@ -231,12 +303,19 @@ class IssueCogsCertificate
                     ]);
                 }
 
+                $lockedVersionNumber = $lockedTarget instanceof CogsCertificate
+                    ? $lockedTarget->version_number + 1
+                    : 1;
+
                 $recheckedInputs = CogsRenderedInputs::fromRecords(
                     member: $lockedMember,
                     fiscalYear: $lockedFiscalYear,
                     returnedControl: $lockedControl,
                     prcVerification: $recheckedPrc,
                     certificateDate: $resolvedCertificateDate,
+                    versionNumber: $lockedVersionNumber,
+                    replacesCertificateId: $lockedTarget?->id,
+                    replacesControlNumberLiteral: $lockedTarget?->control_number_literal,
                 );
 
                 if (! hash_equals($initialInputsDigest, $recheckedInputs->digest())) {
@@ -274,7 +353,31 @@ class IssueCogsCertificate
                     'eligibility_basis_snapshot' => $eligibilitySnapshot,
                     'idempotency_key' => $normalizedIdempotencyKey,
                     'request_fingerprint' => $requestFingerprint,
+                    'version_number' => $lockedVersionNumber,
+                    'replaces_certificate_id' => $lockedTarget?->id,
+                    'lineage_root_certificate_id' => $lockedTarget instanceof CogsCertificate
+                        ? $lockedTarget->lineageRootId()
+                        : null,
                 ]);
+
+                if ($replacement !== null) {
+                    CogsCertificateDisposition::query()->create([
+                        'cogs_certificate_id' => $lockedTarget->id,
+                        'disposition_type' => CogsCertificateDispositionType::Replaced,
+                        'replacement_certificate_id' => $certificate->id,
+                        'reason_category' => $replacement->reasonCategory,
+                        'disposition_reason' => $replacement->dispositionReason,
+                        'authority_reference' => $replacement->authorityReference,
+                        'evidence_summary' => $replacement->evidenceSummary,
+                        'recorded_by_user_id' => $actor->id,
+                        'recorded_at' => $commitNowUtc,
+                        'original_artifact_sha256' => $lockedTarget->artifact_sha256,
+                        'idempotency_key' => $normalizedIdempotencyKey !== null
+                            ? substr('disposition-replace:'.$normalizedIdempotencyKey, 0, 128)
+                            : null,
+                        'request_fingerprint' => $requestFingerprint,
+                    ]);
+                }
 
                 if ($authorizeRelease) {
                     CogsCertificateRelease::query()->create([
@@ -332,6 +435,12 @@ class IssueCogsCertificate
                 );
             }
 
+            if ($replacement !== null) {
+                throw ValidationException::withMessages([
+                    'disposition_reason' => 'This COGS certificate was concurrently replaced or withdrawn, or the replacement control number was already assigned.',
+                ]);
+            }
+
             throw ValidationException::withMessages([
                 'returned_control_number_id' => 'This returned control number or Member fiscal-year COGS has already been issued.',
             ]);
@@ -349,13 +458,16 @@ class IssueCogsCertificate
     private function resolveCertificateDate(
         ReturnedControlNumber $returnedControl,
         ?string $certificateDate,
+        bool $isReplacement = false,
     ): string {
+        $encodedDateManila = $returnedControl->encoded_at
+            ->setTimezone(ManilaReportMonth::TIMEZONE)
+            ->toDateString();
+
         $trimmed = PmaStringNormalizer::optionalString($certificateDate);
 
         if ($trimmed === null) {
-            return $returnedControl->encoded_at
-                ->setTimezone(ManilaReportMonth::TIMEZONE)
-                ->toDateString();
+            return $encodedDateManila;
         }
 
         $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $trimmed, ManilaReportMonth::TIMEZONE);
@@ -363,6 +475,15 @@ class IssueCogsCertificate
         if ($parsed === null || $parsed->toDateString() !== $trimmed) {
             throw ValidationException::withMessages([
                 'certificate_date' => 'Provide a valid certificate date in YYYY-MM-DD format.',
+            ]);
+        }
+
+        if ($isReplacement && $parsed->toDateString() < $encodedDateManila) {
+            throw ValidationException::withMessages([
+                'certificate_date' => sprintf(
+                    'Backdating is not permitted on replacement certificates without approved GATE-03 policy; certificate date cannot precede the replacement control encoding date (%s, Asia/Manila).',
+                    $encodedDateManila,
+                ),
             ]);
         }
 
@@ -395,8 +516,44 @@ class IssueCogsCertificate
         ]);
     }
 
-    private function assertControlAssignable(ReturnedControlNumber $control): void
-    {
+    private function assertReplacementTargetMatches(
+        CogsCertificate $targetCertificate,
+        ReturnedControlNumber $replacementControl,
+    ): void {
+        $existingDisposition = $targetCertificate->currentDisposition();
+
+        if ($existingDisposition !== null) {
+            throw ValidationException::withMessages([
+                'disposition_reason' => sprintf(
+                    'This COGS certificate already has an immutable disposition (%s) and cannot be replaced.',
+                    $existingDisposition->disposition_type->label(),
+                ),
+            ]);
+        }
+
+        if (
+            $replacementControl->id === $targetCertificate->returned_control_number_id
+            || $replacementControl->control_number_normalized === $targetCertificate->control_number_normalized
+        ) {
+            throw ValidationException::withMessages([
+                'returned_control_number_id' => 'Control-number reuse is blocked: the original control number cannot be reused for a replacement certificate (ART-02 / GATE-03). Stage a distinct returned control number.',
+            ]);
+        }
+
+        if (
+            $replacementControl->member_id !== $targetCertificate->member_id
+            || $replacementControl->fiscal_year_id !== $targetCertificate->fiscal_year_id
+        ) {
+            throw ValidationException::withMessages([
+                'returned_control_number_id' => 'Replacement returned control number must match the same canonical Member and Fiscal Year as the original certificate.',
+            ]);
+        }
+    }
+
+    private function assertControlAssignable(
+        ReturnedControlNumber $control,
+        bool $isReplacement = false,
+    ): void {
         if (
             $control->staging_status !== ReturnedControlStagingStatus::StagedForReview
             || $control->hold_reasons !== []
@@ -408,7 +565,9 @@ class IssueCogsCertificate
 
         if (CogsCertificate::query()->where('returned_control_number_id', $control->id)->exists()) {
             throw ValidationException::withMessages([
-                'returned_control_number_id' => 'This returned control number has already been assigned to an issued COGS certificate.',
+                'returned_control_number_id' => $isReplacement
+                    ? 'Control-number reuse is blocked: this returned control number is already assigned to an issued COGS certificate (ART-02 / GATE-03).'
+                    : 'This returned control number has already been assigned to an issued COGS certificate.',
             ]);
         }
     }
@@ -417,17 +576,34 @@ class IssueCogsCertificate
         ReturnedControlNumber $control,
         Member $member,
         FiscalYear $fiscalYear,
+        ?CogsCertificate $targetCertificate = null,
     ): void {
+        $isReplacement = $targetCertificate instanceof CogsCertificate;
+
         if (CogsCertificate::query()->where('returned_control_number_id', $control->id)->exists()) {
             throw ValidationException::withMessages([
-                'returned_control_number_id' => 'This returned control number has already been assigned to an issued COGS certificate.',
+                'returned_control_number_id' => $isReplacement
+                    ? 'Control-number reuse is blocked: this returned control number is already assigned to an issued COGS certificate (ART-02 / GATE-03).'
+                    : 'This returned control number has already been assigned to an issued COGS certificate.',
             ]);
         }
 
         if (CogsCertificate::query()->where('control_number_normalized', $control->control_number_normalized)->exists()) {
             throw ValidationException::withMessages([
-                'returned_control_number_id' => 'This normalized control number has already been assigned to an issued COGS certificate.',
+                'returned_control_number_id' => $isReplacement
+                    ? 'Control-number reuse is blocked: this normalized control number is already assigned to an issued COGS certificate (ART-02 / GATE-03).'
+                    : 'This normalized control number has already been assigned to an issued COGS certificate.',
             ]);
+        }
+
+        if ($targetCertificate instanceof CogsCertificate) {
+            if (CogsCertificate::query()->where('replaces_certificate_id', $targetCertificate->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'disposition_reason' => 'This COGS certificate has already been replaced by a newer version.',
+                ]);
+            }
+
+            return;
         }
 
         if (
@@ -438,7 +614,7 @@ class IssueCogsCertificate
         ) {
             throw ValidationException::withMessages([
                 'returned_control_number_id' => sprintf(
-                    'A COGS certificate has already been issued to %s for %s.',
+                    'A COGS certificate has already been issued to %s for %s. Corrections or replacements require an evidenced issuer disposition on the existing certificate (GATE-03).',
                     $member->fullName(),
                     $fiscalYear->label,
                 ),

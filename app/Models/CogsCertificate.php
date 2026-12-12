@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\CogsCertificateDispositionType;
 use App\Enums\CogsCertificateReleaseStatus;
 use App\Enums\CogsSpecimenMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\CogsCertificateFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
 /**
+ * @property int $version_number
+ * @property int|null $replaces_certificate_id
+ * @property int|null $lineage_root_certificate_id
  * @property CogsSpecimenMode $specimen_mode
  * @property CarbonImmutable $control_encoded_at
  * @property CarbonImmutable $certificate_date
@@ -52,9 +57,13 @@ class CogsCertificate extends Model
         'eligibility_basis_snapshot',
         'idempotency_key',
         'request_fingerprint',
+        'version_number',
+        'replaces_certificate_id',
+        'lineage_root_certificate_id',
     ];
 
     protected $casts = [
+        'version_number' => 'integer',
         'specimen_mode' => CogsSpecimenMode::class,
         'control_encoded_at' => 'immutable_datetime',
         'certificate_date' => 'immutable_date',
@@ -144,6 +153,61 @@ class CogsCertificate extends Model
         };
     }
 
+    public function lineageRootId(): int
+    {
+        return $this->lineage_root_certificate_id ?? $this->id;
+    }
+
+    public function currentDisposition(): ?CogsCertificateDisposition
+    {
+        $disposition = $this->relationLoaded('disposition')
+            ? $this->disposition
+            : $this->disposition()->first();
+
+        return $disposition instanceof CogsCertificateDisposition ? $disposition : null;
+    }
+
+    public function isDisposed(): bool
+    {
+        return $this->currentDisposition() !== null;
+    }
+
+    public function isReplaced(): bool
+    {
+        return $this->currentDisposition()?->disposition_type === CogsCertificateDispositionType::Replaced;
+    }
+
+    public function isWithdrawn(): bool
+    {
+        return $this->currentDisposition()?->disposition_type === CogsCertificateDispositionType::Withdrawn;
+    }
+
+    public function isCurrentActive(): bool
+    {
+        return ! $this->isDisposed();
+    }
+
+    /** @return Collection<int, self> */
+    public function lineageVersions(): Collection
+    {
+        $rootId = $this->lineageRootId();
+
+        return self::query()
+            ->with([
+                'issuedBy:id,email',
+                'release.releasedBy:id,email',
+                'disposition.recordedBy:id,email',
+                'disposition.replacementCertificate:id,control_number_literal,version_number',
+            ])
+            ->where(static function ($query) use ($rootId): void {
+                $query->where('id', $rootId)
+                    ->orWhere('lineage_root_certificate_id', $rootId);
+            })
+            ->orderBy('version_number')
+            ->orderBy('id')
+            ->get();
+    }
+
     /** @return BelongsTo<Member, $this> */
     public function member(): BelongsTo
     {
@@ -178,5 +242,29 @@ class CogsCertificate extends Model
     public function release(): HasOne
     {
         return $this->hasOne(CogsCertificateRelease::class, 'cogs_certificate_id');
+    }
+
+    /** @return BelongsTo<self, $this> */
+    public function replacesCertificate(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'replaces_certificate_id');
+    }
+
+    /** @return BelongsTo<self, $this> */
+    public function lineageRootCertificate(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'lineage_root_certificate_id');
+    }
+
+    /** @return HasOne<self, $this> */
+    public function replacedByCertificate(): HasOne
+    {
+        return $this->hasOne(self::class, 'replaces_certificate_id');
+    }
+
+    /** @return HasOne<CogsCertificateDisposition, $this> */
+    public function disposition(): HasOne
+    {
+        return $this->hasOne(CogsCertificateDisposition::class, 'cogs_certificate_id');
     }
 }

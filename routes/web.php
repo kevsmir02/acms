@@ -345,6 +345,14 @@ Route::middleware('auth')->group(function (): void {
         ->whereNumber('certificate')
         ->name('staff.cogs.certificates.release');
 
+    Route::post('/staff/cogs/certificates/{certificate}/replace', [StaffCogsCertificateController::class, 'replace'])
+        ->whereNumber('certificate')
+        ->name('staff.cogs.certificates.replace');
+
+    Route::post('/staff/cogs/certificates/{certificate}/withdraw', [StaffCogsCertificateController::class, 'withdraw'])
+        ->whereNumber('certificate')
+        ->name('staff.cogs.certificates.withdraw');
+
     Route::get('/staff/elections', [StaffElectionController::class, 'index'])
         ->name('staff.elections.index');
 

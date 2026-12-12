@@ -5,6 +5,7 @@ namespace App\Actions\Certificates;
 use App\Enums\CogsCertificateReleaseStatus;
 use App\Enums\Permission;
 use App\Models\CogsCertificate;
+use App\Models\CogsCertificateDisposition;
 use App\Models\CogsCertificateRelease;
 use App\Models\FiscalYear;
 use App\Models\Member;
@@ -111,6 +112,19 @@ class ReleaseCogsCertificate
             if ($existingRelease !== null) {
                 throw ValidationException::withMessages([
                     'release_reason' => 'This COGS certificate has already been released.',
+                ]);
+            }
+
+            $existingDisposition = CogsCertificateDisposition::query()
+                ->where('cogs_certificate_id', $lockedCertificate->id)
+                ->first();
+
+            if ($existingDisposition !== null) {
+                throw ValidationException::withMessages([
+                    'release_reason' => sprintf(
+                        'Cannot authorize release for a COGS certificate that has been %s.',
+                        strtolower($existingDisposition->disposition_type->label()),
+                    ),
                 ]);
             }
 

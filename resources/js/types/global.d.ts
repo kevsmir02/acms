@@ -27,6 +27,7 @@ export interface AuthAccount {
     canViewCogsCertificates: boolean;
     canIssueCogsCertificates: boolean;
     canReleaseCogsCertificates: boolean;
+    canRecordCogsCertificateDispositions: boolean;
     canViewElections: boolean;
     canManageElectionSetup: boolean;
     canManageElectionVoterRoll: boolean;
