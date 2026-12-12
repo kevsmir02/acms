@@ -1,0 +1,56 @@
+{
+    "schema_version": "pma_returned_controls_export_v1",
+    "export_label": "Synthetic Multi-Tab PMA Return Export Demo",
+    "tabs": [
+        {
+            "tab_name": "FY 2025-2026 Returns",
+            "rows": [
+                {
+                    "row_number": 2,
+                    "row_kind": "control_return",
+                    "control_number": "PMA-CN-SYN-DEMO-001",
+                    "reported_member_name": "Elena Cruz Santos",
+                    "reported_pma_number": "PMA-SYN-1001",
+                    "fiscal_period": "FY 2025-2026",
+                    "external_return_date": "2026-07-14",
+                    "remittance_linkage_mode": "evidenced_no_remittance",
+                    "no_remittance_reason": "exempt_membership_classification",
+                    "no_remittance_evidence_source": "ACMS Secretariat Life Member Roster #2026-SYN",
+                    "no_remittance_evidence_basis": "Elena Cruz Santos holds an approved Life Member classification exempt from PMA dues remittance.",
+                    "no_remittance_confirmed": true
+                },
+                {
+                    "row_number": 3,
+                    "row_kind": "control_return",
+                    "control_number": "PMA-CN-SYN-DEMO-002",
+                    "reported_member_name": "Marco Dizon Reyes",
+                    "reported_pma_number": "PMA-SYN-1002",
+                    "fiscal_period": "FY 2025-2026",
+                    "external_return_date": null,
+                    "remittance_linkage_mode": "unlinked_pending_evidence"
+                }
+            ]
+        },
+        {
+            "tab_name": "Exceptions & Mixed",
+            "rows": [
+                {
+                    "row_number": 2,
+                    "row_kind": "control_return",
+                    "control_number": "PMA-CN-SYN-DEMO-001",
+                    "reported_member_name": "Marco Dizon Reyes",
+                    "reported_pma_number": "PMA-SYN-1002",
+                    "fiscal_period": null,
+                    "external_return_date": "2026-07-15",
+                    "remittance_linkage_mode": "unlinked_pending_evidence"
+                },
+                {
+                    "row_number": 3,
+                    "row_kind": "summary",
+                    "control_number": null,
+                    "notes": "Synthetic worksheet summary footer row"
+                }
+            ]
+        }
+    ]
+}
