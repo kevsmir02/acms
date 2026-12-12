@@ -4,6 +4,7 @@ namespace App\Http\Requests\Concerns;
 
 use App\Enums\FeeScheduleComponentType;
 use App\Enums\FeeScheduleKind;
+use App\Enums\SocietyDesignation;
 use App\Models\FeeSchedule;
 use App\Models\MembershipClassification;
 use App\Rules\ExactMoneyAmount;
@@ -22,13 +23,21 @@ trait ValidatesFeeSchedulePayload
         $description = $this->input('description');
         $fiscalYearId = $this->input('fiscal_year_id');
         $classificationId = $this->input('membership_classification_id');
+        $targetDesignation = $this->input('target_designation');
         $exemptionRuleLabel = $this->input('exemption_rule_label');
         $exemptionNotes = $this->input('exemption_notes');
+        $effectiveFrom = $this->input('effective_from');
+        $effectiveUntil = $this->input('effective_until');
+        $evidenceReference = $this->input('evidence_reference');
         $components = $this->input('components');
 
         $normalizedDescription = is_string($description) ? trim($description) : $description;
+        $normalizedTargetDesignation = is_string($targetDesignation) ? trim($targetDesignation) : $targetDesignation;
         $normalizedRuleLabel = is_string($exemptionRuleLabel) ? trim($exemptionRuleLabel) : $exemptionRuleLabel;
         $normalizedNotes = is_string($exemptionNotes) ? trim($exemptionNotes) : $exemptionNotes;
+        $normalizedEffectiveFrom = is_string($effectiveFrom) ? trim($effectiveFrom) : $effectiveFrom;
+        $normalizedEffectiveUntil = is_string($effectiveUntil) ? trim($effectiveUntil) : $effectiveUntil;
+        $normalizedEvidenceReference = is_string($evidenceReference) ? trim($evidenceReference) : $evidenceReference;
 
         $normalizedComponents = $components;
 
@@ -56,8 +65,12 @@ trait ValidatesFeeSchedulePayload
             'description' => $normalizedDescription === '' ? null : $normalizedDescription,
             'fiscal_year_id' => $fiscalYearId === '' ? null : $fiscalYearId,
             'membership_classification_id' => $classificationId === '' ? null : $classificationId,
+            'target_designation' => $normalizedTargetDesignation === '' ? null : $normalizedTargetDesignation,
             'exemption_rule_label' => $normalizedRuleLabel === '' ? null : $normalizedRuleLabel,
             'exemption_notes' => $normalizedNotes === '' ? null : $normalizedNotes,
+            'effective_from' => $normalizedEffectiveFrom === '' ? null : $normalizedEffectiveFrom,
+            'effective_until' => $normalizedEffectiveUntil === '' ? null : $normalizedEffectiveUntil,
+            'evidence_reference' => $normalizedEvidenceReference === '' ? null : $normalizedEvidenceReference,
             'components' => $normalizedComponents,
         ]);
     }
@@ -71,13 +84,26 @@ trait ValidatesFeeSchedulePayload
             'kind' => ['required', 'string', Rule::in(FeeScheduleKind::values())],
             'fiscal_year_id' => ['nullable', 'integer', 'exists:fiscal_years,id'],
             'membership_classification_id' => ['nullable', 'integer', 'exists:membership_classifications,id'],
+            'target_designation' => ['nullable', 'string', Rule::in([SocietyDesignation::PastPresident->value])],
             'exemption_rule_label' => ['nullable', 'string', 'max:160'],
             'exemption_notes' => ['nullable', 'string', 'max:500'],
+            'effective_from' => ['nullable', 'date_format:Y-m-d'],
+            'effective_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
+            'evidence_reference' => ['nullable', 'string', 'max:255'],
             'components' => ['required', 'array', 'min:1', 'max:20'],
             'components.*.component_type' => ['required', 'string', Rule::in(FeeScheduleComponentType::values())],
             'components.*.label' => ['required', 'string', 'max:120'],
             'components.*.amount' => ['required', new ExactMoneyAmount(allowZero: true, allowNegative: false)],
             'components.*.is_exempt' => ['required', 'boolean'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'target_designation.in' => 'Only Past President designation targeting is supported. Officer designation schedules and overlaps remain held pending GATE-04.',
+            'effective_until.after_or_equal' => 'Effective until date must be on or after the effective from date.',
         ];
     }
 
@@ -232,6 +258,33 @@ trait ValidatesFeeSchedulePayload
                 if ($kind === FeeScheduleKind::SpecialAssessment && $additionalCount < 1) {
                     $validator->errors()->add('components', 'Special assessment schedules must include at least one configurable fee component.');
                 }
+
+                $targetDesignation = $this->input('target_designation');
+
+                if (
+                    is_string($targetDesignation)
+                    && $targetDesignation !== ''
+                    && ! $requiresFiscalYear
+                    && ! $validator->errors()->has('target_designation')
+                ) {
+                    $validator->errors()->add('target_designation', 'Target designation applies only to schedules that include annual dues components.');
+                }
+
+                $ruleLabel = $this->input('exemption_rule_label');
+                $notes = $this->input('exemption_notes');
+                $hasDocumentedExemption = (is_string($ruleLabel) && trim($ruleLabel) !== '')
+                    || (is_string($notes) && trim($notes) !== '');
+
+                if (
+                    $runningTotal->isZero()
+                    && ! $hasDocumentedExemption
+                    && ! $validator->errors()->has('components')
+                ) {
+                    $validator->errors()->add(
+                        'exemption_rule_label',
+                        'Zero-amount fee schedules require a documented exemption rule label or exemption notes.',
+                    );
+                }
             },
         ];
     }
@@ -243,7 +296,11 @@ trait ValidatesFeeSchedulePayload
      *     kind: FeeScheduleKind,
      *     fiscal_year_id: int|null,
      *     membership_classification_id: int|null,
+     *     target_designation: string|null,
      *     exemption_metadata: array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null,
+     *     effective_from: string|null,
+     *     effective_until: string|null,
+     *     evidence_reference: string|null,
      *     components: list<array{component_type: FeeScheduleComponentType, label: string, amount: Money, is_exempt: bool}>,
      * }
      */
@@ -256,8 +313,12 @@ trait ValidatesFeeSchedulePayload
          *     kind: string,
          *     fiscal_year_id?: int|string|null,
          *     membership_classification_id?: int|string|null,
+         *     target_designation?: string|null,
          *     exemption_rule_label?: string|null,
          *     exemption_notes?: string|null,
+         *     effective_from?: string|null,
+         *     effective_until?: string|null,
+         *     evidence_reference?: string|null,
          *     components: list<array{component_type: string, label: string, amount: string|int, is_exempt: bool}>,
          * } $validated
          */
@@ -300,7 +361,11 @@ trait ValidatesFeeSchedulePayload
             'kind' => FeeScheduleKind::from($validated['kind']),
             'fiscal_year_id' => isset($validated['fiscal_year_id']) ? (int) $validated['fiscal_year_id'] : null,
             'membership_classification_id' => isset($validated['membership_classification_id']) ? (int) $validated['membership_classification_id'] : null,
+            'target_designation' => $validated['target_designation'] ?? null,
             'exemption_metadata' => $exemptionMetadata,
+            'effective_from' => $validated['effective_from'] ?? null,
+            'effective_until' => $validated['effective_until'] ?? null,
+            'evidence_reference' => $validated['evidence_reference'] ?? null,
             'components' => $components,
         ];
     }

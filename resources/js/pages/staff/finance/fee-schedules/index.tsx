@@ -79,8 +79,12 @@ interface FeeScheduleFormData {
     kind: FeeScheduleKindValue;
     fiscal_year_id: string;
     membership_classification_id: string;
+    target_designation: string;
     exemption_rule_label: string;
     exemption_notes: string;
+    effective_from: string;
+    effective_until: string;
+    evidence_reference: string;
     components: ComponentDraft[];
 }
 
@@ -124,8 +128,12 @@ function initialFormData(schedule?: FeeScheduleItem): FeeScheduleFormData {
             kind: 'annual_dues',
             fiscal_year_id: '',
             membership_classification_id: '',
+            target_designation: '',
             exemption_rule_label: '',
             exemption_notes: '',
+            effective_from: '',
+            effective_until: '',
+            evidence_reference: '',
             components: defaultAnnualDuesComponents(),
         };
     }
@@ -136,8 +144,12 @@ function initialFormData(schedule?: FeeScheduleItem): FeeScheduleFormData {
         kind: schedule.kind,
         fiscal_year_id: schedule.fiscalYearId ?? '',
         membership_classification_id: schedule.membershipClassificationId ?? '',
+        target_designation: schedule.targetDesignation ?? '',
         exemption_rule_label: schedule.exemptionMetadata?.ruleLabel ?? '',
         exemption_notes: schedule.exemptionMetadata?.notes ?? '',
+        effective_from: schedule.effectiveFrom ?? '',
+        effective_until: schedule.effectiveUntil ?? '',
+        evidence_reference: schedule.evidenceReference ?? '',
         components: schedule.components.map((component) => ({
             component_type: component.componentType,
             label: component.label,
@@ -295,11 +307,15 @@ function FeeScheduleDialog({
             'kind',
             'fiscal_year_id',
             'membership_classification_id',
+            'target_designation',
             'description',
             'components',
             ...componentKeys,
             'exemption_rule_label',
             'exemption_notes',
+            'effective_from',
+            'effective_until',
+            'evidence_reference',
         ];
     }
 
@@ -551,6 +567,54 @@ function FeeScheduleDialog({
                                     className="text-xs text-destructive"
                                 >
                                     {formErrors.membership_classification_id}
+                                </p>
+                            ) : null}
+                        </div>
+                        <div className="space-y-2 sm:col-span-2">
+                            <Label htmlFor={`${idPrefix}_target_designation`}>
+                                Target designation (optional)
+                            </Label>
+                            <NativeSelect
+                                id={`${idPrefix}_target_designation`}
+                                name="target_designation"
+                                value={form.data.target_designation}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'target_designation',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(
+                                    formErrors.target_designation,
+                                )}
+                                aria-describedby={
+                                    formErrors.target_designation
+                                        ? `${idPrefix}_target_designation-error`
+                                        : `${idPrefix}_target_designation-help`
+                                }
+                            >
+                                <option value="">
+                                    None (standard / non-designated members)
+                                </option>
+                                <option value="Past President">
+                                    Past President
+                                </option>
+                            </NativeSelect>
+                            <p
+                                id={`${idPrefix}_target_designation-help`}
+                                className="text-xs text-muted-foreground"
+                            >
+                                Officer designation exemptions and overlaps
+                                remain unavailable for automatic targeting
+                                pending GATE-04.
+                            </p>
+                            {formErrors.target_designation ? (
+                                <p
+                                    id={`${idPrefix}_target_designation-error`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {formErrors.target_designation}
                                 </p>
                             ) : null}
                         </div>
@@ -888,6 +952,114 @@ function FeeScheduleDialog({
                                     className="text-xs text-destructive"
                                 >
                                     {formErrors.exemption_notes}
+                                </p>
+                            ) : null}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <div className="space-y-2">
+                            <Label htmlFor={`${idPrefix}_effective_from`}>
+                                Effective from (optional)
+                            </Label>
+                            <Input
+                                id={`${idPrefix}_effective_from`}
+                                name="effective_from"
+                                type="date"
+                                value={form.data.effective_from}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'effective_from',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(
+                                    formErrors.effective_from,
+                                )}
+                                aria-describedby={
+                                    formErrors.effective_from
+                                        ? `${idPrefix}_effective_from-error`
+                                        : undefined
+                                }
+                            />
+                            {formErrors.effective_from ? (
+                                <p
+                                    id={`${idPrefix}_effective_from-error`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {formErrors.effective_from}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor={`${idPrefix}_effective_until`}>
+                                Effective until (optional)
+                            </Label>
+                            <Input
+                                id={`${idPrefix}_effective_until`}
+                                name="effective_until"
+                                type="date"
+                                value={form.data.effective_until}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'effective_until',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(
+                                    formErrors.effective_until,
+                                )}
+                                aria-describedby={
+                                    formErrors.effective_until
+                                        ? `${idPrefix}_effective_until-error`
+                                        : undefined
+                                }
+                            />
+                            {formErrors.effective_until ? (
+                                <p
+                                    id={`${idPrefix}_effective_until-error`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {formErrors.effective_until}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor={`${idPrefix}_evidence_reference`}>
+                                Evidence reference (optional)
+                            </Label>
+                            <Input
+                                id={`${idPrefix}_evidence_reference`}
+                                name="evidence_reference"
+                                type="text"
+                                placeholder="e.g. SYN-BOARD-2025-01…"
+                                value={form.data.evidence_reference}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'evidence_reference',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={Boolean(
+                                    formErrors.evidence_reference,
+                                )}
+                                aria-describedby={
+                                    formErrors.evidence_reference
+                                        ? `${idPrefix}_evidence_reference-error`
+                                        : undefined
+                                }
+                            />
+                            {formErrors.evidence_reference ? (
+                                <p
+                                    id={`${idPrefix}_evidence_reference-error`}
+                                    aria-live="polite"
+                                    className="text-xs text-destructive"
+                                >
+                                    {formErrors.evidence_reference}
                                 </p>
                             ) : null}
                         </div>
@@ -1237,10 +1409,35 @@ export default function StaffFeeSchedulesPage({
                                                             : ''}
                                                     </Badge>
                                                 ) : null}
+                                                {schedule.targetDesignation ? (
+                                                    <Badge variant="secondary">
+                                                        {
+                                                            schedule.targetDesignation
+                                                        }
+                                                    </Badge>
+                                                ) : null}
                                             </div>
                                             {schedule.description ? (
                                                 <p className="mt-1 text-xs text-muted-foreground">
                                                     {schedule.description}
+                                                </p>
+                                            ) : null}
+                                            {schedule.effectiveFrom ||
+                                            schedule.effectiveUntil ||
+                                            schedule.evidenceReference ? (
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    {schedule.effectiveFrom ||
+                                                    schedule.effectiveUntil
+                                                        ? `Effective: ${schedule.effectiveFrom ?? 'Open'} to ${schedule.effectiveUntil ?? 'Open'}`
+                                                        : ''}
+                                                    {(schedule.effectiveFrom ||
+                                                        schedule.effectiveUntil) &&
+                                                    schedule.evidenceReference
+                                                        ? ' · '
+                                                        : ''}
+                                                    {schedule.evidenceReference
+                                                        ? `Ref: ${schedule.evidenceReference}`
+                                                        : ''}
                                                 </p>
                                             ) : null}
                                             {schedule.exemptionMetadata
@@ -1333,6 +1530,13 @@ export default function StaffFeeSchedulesPage({
                                                     <Badge variant="outline">
                                                         {
                                                             schedule.membershipClassificationName
+                                                        }
+                                                    </Badge>
+                                                ) : null}
+                                                {schedule.targetDesignation ? (
+                                                    <Badge variant="secondary">
+                                                        {
+                                                            schedule.targetDesignation
                                                         }
                                                     </Badge>
                                                 ) : null}

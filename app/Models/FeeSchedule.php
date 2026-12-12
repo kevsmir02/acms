@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Casts\MoneyCast;
 use App\Enums\FeeScheduleComponentType;
 use App\Enums\FeeScheduleKind;
+use App\Enums\SocietyDesignation;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Database\Factories\FeeScheduleFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property Money $nominal_total
  * @property array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null $exemption_metadata
+ * @property CarbonImmutable|null $effective_from
+ * @property CarbonImmutable|null $effective_until
  */
 class FeeSchedule extends Model
 {
@@ -29,8 +33,12 @@ class FeeSchedule extends Model
         'kind',
         'fiscal_year_id',
         'membership_classification_id',
+        'target_designation',
         'nominal_total',
         'exemption_metadata',
+        'effective_from',
+        'effective_until',
+        'evidence_reference',
         'is_active',
         'deactivated_at',
     ];
@@ -39,6 +47,8 @@ class FeeSchedule extends Model
         'kind' => FeeScheduleKind::class,
         'nominal_total' => MoneyCast::class,
         'exemption_metadata' => 'array',
+        'effective_from' => 'immutable_date',
+        'effective_until' => 'immutable_date',
         'is_active' => 'boolean',
         'deactivated_at' => 'datetime',
     ];
@@ -90,6 +100,57 @@ class FeeSchedule extends Model
     public function requiresDesignationSensitiveCohortSafeguard(): bool
     {
         return $this->requiresFiscalYear();
+    }
+
+    public function targetDesignationEnum(): ?SocietyDesignation
+    {
+        if (! is_string($this->target_designation) || trim($this->target_designation) === '') {
+            return null;
+        }
+
+        return SocietyDesignation::tryFrom($this->target_designation);
+    }
+
+    public function effectiveWindowViolationMessage(string $manilaDate): ?string
+    {
+        if ($this->effective_from !== null && $manilaDate < $this->effective_from->toDateString()) {
+            return sprintf(
+                'Fee schedule "%s" is not effective until %s (current Asia/Manila date: %s).',
+                $this->name,
+                $this->effective_from->toDateString(),
+                $manilaDate,
+            );
+        }
+
+        if ($this->effective_until !== null && $manilaDate > $this->effective_until->toDateString()) {
+            return sprintf(
+                'Fee schedule "%s" expired on %s and cannot be assigned on %s (Asia/Manila).',
+                $this->name,
+                $this->effective_until->toDateString(),
+                $manilaDate,
+            );
+        }
+
+        return null;
+    }
+
+    public function hasDocumentedExemptionBasis(): bool
+    {
+        $metadata = $this->exemption_metadata;
+
+        if (! is_array($metadata)) {
+            return false;
+        }
+
+        $ruleLabel = $metadata['ruleLabel'] ?? null;
+
+        if (is_string($ruleLabel) && trim($ruleLabel) !== '') {
+            return true;
+        }
+
+        $notes = $metadata['notes'] ?? null;
+
+        return is_string($notes) && trim($notes) !== '';
     }
 
     /** @param Builder<self> $query */

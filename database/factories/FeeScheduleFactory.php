@@ -19,8 +19,12 @@ class FeeScheduleFactory extends Factory
             'kind' => FeeScheduleKind::AnnualDues,
             'fiscal_year_id' => null,
             'membership_classification_id' => null,
+            'target_designation' => null,
             'nominal_total' => '2900.00',
             'exemption_metadata' => null,
+            'effective_from' => null,
+            'effective_until' => null,
+            'evidence_reference' => null,
             'is_active' => true,
             'deactivated_at' => null,
         ];
