@@ -108,6 +108,34 @@ export interface LegacyOperationalObligationProvenanceRow {
     hasNegativeAmount: boolean;
 }
 
+export interface LegacyOperationalPaymentCollectionRow {
+    collection: string;
+    label: string;
+    isArchiveCollection: boolean;
+    sourceRowCount: number;
+    sourceSignedTotalAmount: string;
+    sourceHasNegativeAmount: boolean;
+    confirmedPaymentsCount: number;
+    confirmedPaymentsTotalAmount: string;
+    datedConfirmedPaymentsCount: number;
+    datedConfirmedPaymentsTotalAmount: string;
+    undatedConfirmedPaymentsCount: number;
+    undatedConfirmedPaymentsTotalAmount: string;
+    allocatedObligationsCount: number;
+    allocatedAmountTotal: string;
+    awaitingReviewSubmissionsCount: number;
+    awaitingReviewAmountTotal: string;
+    declinedSubmissionsCount: number;
+    reviewAttemptsCount: number;
+    undatedReviewAttemptsCount: number;
+    undatedReviewAttemptsAmountTotal: string;
+    heldOrUnconvertedPaymentRowsCount: number;
+    heldOrUnconvertedSignedResidualAmount: string;
+    explicitlyExcludedRowsCount: number;
+    explicitlyExcludedSignedAmount: string;
+    hasNegativeResidual: boolean;
+}
+
 export interface LegacyConversionCompletenessReport {
     isStageOnly: boolean;
     hasProvenanceMismatch: boolean;
@@ -127,11 +155,15 @@ export interface LegacyConversionCompletenessReport {
         membersCount: number;
         obligationsCount: number;
         paymentSubmissionsCount: number;
+        paymentReviewAttemptsCount: number;
         confirmedPaymentsCount: number;
+        paymentAllocationsCount: number;
         totalMatchedOperationalRows: number;
         obligationsTotalAmount: string;
         confirmedPaymentsTotalAmount: string;
+        paymentAllocationsTotalAmount: string;
         obligationsByProvenanceSource: LegacyOperationalObligationProvenanceRow[];
+        paymentsBySourceCollection: LegacyOperationalPaymentCollectionRow[];
     };
 }
 

@@ -39,6 +39,15 @@ class LegacyConversionSchemaConstraintsTest extends TestCase
 
         $this->assertSame(LegacyConversionScope::Obligations, $activeObligationsRun->conversion_scope);
 
+        $activePaymentsRun = LegacyConversionRun::factory()->create([
+            'batch_id' => $batch->id,
+            'conversion_scope' => LegacyConversionScope::Payments,
+            'mapping_version' => 'payments-v1',
+            'status' => LegacyConversionRunStatus::Running,
+        ]);
+
+        $this->assertSame(LegacyConversionScope::Payments, $activePaymentsRun->conversion_scope);
+
         $this->expectException(QueryException::class);
         LegacyConversionRun::factory()->create([
             'batch_id' => $batch->id,
