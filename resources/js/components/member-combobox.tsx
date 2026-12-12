@@ -182,7 +182,7 @@ export function MemberCombobox({
                             aria-labelledby={ariaLabelledBy}
                             disabled={disabled}
                             className={cn(
-                                'h-auto min-h-11 w-full justify-between px-3 py-2 text-left font-normal sm:min-h-9',
+                                'h-auto min-h-11 min-w-0 flex-1 shrink justify-between px-3 py-2 text-left font-normal sm:min-h-9',
                                 !selectedOption && 'text-muted-foreground',
                                 ariaInvalid &&
                                     'border-destructive focus-visible:outline-destructive',
