@@ -58,6 +58,7 @@ const MEMBER_STANDING_CONFIG: Record<
     active: { role: 'success', label: 'Active' },
     inactive: { role: 'neutral', label: 'Inactive' },
     resigned: { role: 'neutral', label: 'Resigned' },
+    deceased: { role: 'danger', label: 'Deceased' },
 };
 
 const PAYMENT_SUBMISSION_STATUS_CONFIG: Record<

@@ -69,6 +69,12 @@ class AuthorizeMemberAccountActivation
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($lockedMember->standing->isClosed()) {
+                throw ValidationException::withMessages([
+                    'activation' => 'Account activation cannot be authorized for a closed (deceased) membership record.',
+                ]);
+            }
+
             $existingAccount = User::query()
                 ->where('member_id', $lockedMember->id)
                 ->lockForUpdate()

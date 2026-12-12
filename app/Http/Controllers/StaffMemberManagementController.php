@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Members\CreateMemberByStaff;
 use App\Actions\Members\MemberAdministrationFailedException;
 use App\Actions\Members\UpdateMemberByStaff;
+use App\Enums\MemberAdminEventType;
 use App\Enums\MemberStanding;
 use App\Enums\Permission;
 use App\Enums\SocietyDesignation;
@@ -129,6 +130,8 @@ class StaffMemberManagementController
                 $record,
                 $request->memberAttributes(),
                 $request->externalApprovalReference(),
+                $request->changeReason(),
+                $request->isDisputed(),
             );
         } catch (MemberAdministrationFailedException) {
             return redirect()
@@ -140,14 +143,15 @@ class StaffMemberManagementController
             ? 'staff.members.show'
             : 'staff.members.edit';
 
+        $statusMessage = match (true) {
+            $event === null => 'No member changes were recorded.',
+            $event->event_type === MemberAdminEventType::MembershipClosed => 'Member record has been closed (deceased).',
+            default => 'Member record has been updated.',
+        };
+
         return redirect()
             ->route($targetRoute, ['member' => $record->id])
-            ->with(
-                'status',
-                $event === null
-                    ? 'No member changes were recorded.'
-                    : 'Member record has been updated.',
-            );
+            ->with('status', $statusMessage);
     }
 
     private function findMemberOrFail(string $member): Member
@@ -159,7 +163,7 @@ class StaffMemberManagementController
         }
 
         return Member::query()
-            ->with('classification:id,name,is_active,is_default')
+            ->with(['classification:id,name,is_active,is_default', 'closedBy:id,email'])
             ->select([
                 'id',
                 'first_name',
@@ -178,6 +182,10 @@ class StaffMemberManagementController
                 'historical_classification',
                 'designations',
                 'standing',
+                'closed_at',
+                'closed_by_user_id',
+                'closure_reason',
+                'closure_approval_reference',
             ])
             ->findOrFail($memberId);
     }

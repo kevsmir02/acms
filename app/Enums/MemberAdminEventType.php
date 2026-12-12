@@ -9,4 +9,17 @@ enum MemberAdminEventType: string
     case SignInAccountLinked = 'sign_in_account_linked';
     case AccountActivationAuthorized = 'account_activation_authorized';
     case AccountActivationRevoked = 'account_activation_revoked';
+    case MembershipClosed = 'membership_closed';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Created => 'Member enrolled',
+            self::Updated => 'Record updated',
+            self::SignInAccountLinked => 'Sign-in account linked',
+            self::AccountActivationAuthorized => 'Activation authorized',
+            self::AccountActivationRevoked => 'Activation revoked',
+            self::MembershipClosed => 'Membership closed (deceased)',
+        };
+    }
 }
