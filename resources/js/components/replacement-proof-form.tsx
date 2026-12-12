@@ -24,7 +24,7 @@ interface ReplacementProofFormProps {
     onCancel: () => void;
     onSuccess: () => void;
     onDirtyChange?: (dirty: boolean) => void;
-    preserveStateOnSuccess?: boolean;
+    expectedMemberId?: string;
     headingLevel?: 'h3' | 'h4';
     autoFocus?: boolean;
 }
@@ -45,7 +45,7 @@ export function ReplacementProofForm({
     onCancel,
     onSuccess,
     onDirtyChange,
-    preserveStateOnSuccess = false,
+    expectedMemberId,
     headingLevel = 'h3',
     autoFocus = false,
 }: ReplacementProofFormProps) {
@@ -71,6 +71,28 @@ export function ReplacementProofForm({
         transfer_date: initialTransferDate,
         proof_file: null,
     });
+    const { setData: setReplacementFormData } = form;
+
+    useEffect(() => {
+        const selectableIds = new Set(
+            selectableObligations.map((item) => item.id),
+        );
+
+        setReplacementFormData((current) => {
+            const filtered = current.obligation_ids.filter((id) =>
+                selectableIds.has(id),
+            );
+
+            if (filtered.length === current.obligation_ids.length) {
+                return current;
+            }
+
+            return {
+                ...current,
+                obligation_ids: filtered,
+            };
+        });
+    }, [selectableObligations, setReplacementFormData]);
 
     const isModified =
         form.data.proof_file !== null ||
@@ -142,7 +164,7 @@ export function ReplacementProofForm({
         event.preventDefault();
 
         const resetReplacementForm = () => {
-            form.reset();
+            form.resetAndClearErrors();
             if (fileInputRef.current !== null) {
                 fileInputRef.current.value = '';
             }
@@ -152,7 +174,9 @@ export function ReplacementProofForm({
         form.post(actionUrl, {
             forceFormData: true,
             preserveScroll: true,
-            preserveState: preserveStateOnSuccess ? true : 'errors',
+            preserveState: (page) =>
+                expectedMemberId === undefined ||
+                page.props.selectedMemberId === expectedMemberId,
             onBeforeUpdate: (page) => {
                 if (Object.keys(page.props.errors ?? {}).length === 0) {
                     resetReplacementForm();

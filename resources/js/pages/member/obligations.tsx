@@ -168,6 +168,28 @@ export default function MemberObligationsPage({
         transfer_date: '',
         proof_file: null,
     });
+    const { setData: setSubmitFormData } = form;
+
+    useEffect(() => {
+        const selectableIds = new Set(
+            selectableObligations.map((item) => item.id),
+        );
+
+        setSubmitFormData((current) => {
+            const filtered = current.obligation_ids.filter((id) =>
+                selectableIds.has(id),
+            );
+
+            if (filtered.length === current.obligation_ids.length) {
+                return current;
+            }
+
+            return {
+                ...current,
+                obligation_ids: filtered,
+            };
+        });
+    }, [selectableObligations, setSubmitFormData]);
 
     const isSubmitFormDirty =
         selectableObligations.length > 0 &&
@@ -327,7 +349,7 @@ export default function MemberObligationsPage({
         event.preventDefault();
 
         const resetSubmitForm = () => {
-            form.reset();
+            form.resetAndClearErrors();
             if (fileInputRef.current !== null) {
                 fileInputRef.current.value = '';
             }
@@ -336,7 +358,7 @@ export default function MemberObligationsPage({
         form.post(storePaymentSubmission.url(), {
             forceFormData: true,
             preserveScroll: true,
-            preserveState: isReplacementDirty ? true : 'errors',
+            preserveState: true,
             onBeforeUpdate: (page) => {
                 if (Object.keys(page.props.errors ?? {}).length === 0) {
                     resetSubmitForm();
@@ -579,9 +601,6 @@ export default function MemberObligationsPage({
                                                     }
                                                     onDirtyChange={
                                                         handleDirtyChange
-                                                    }
-                                                    preserveStateOnSuccess={
-                                                        isSubmitFormDirty
                                                     }
                                                     onCancel={() =>
                                                         closeReplacementForm(
@@ -1120,6 +1139,7 @@ export default function MemberObligationsPage({
                         <CardContent className="space-y-3 pt-6">
                             {submissions.map((submission) => {
                                 const isReplacingHistory =
+                                    submission.canReplace &&
                                     replacingSubmissionId ===
                                         submission.submissionId &&
                                     replaceOrigin === 'history';
@@ -1257,9 +1277,6 @@ export default function MemberObligationsPage({
                                                 autoFocus={autoFocusReplacement}
                                                 onDirtyChange={
                                                     handleDirtyChange
-                                                }
-                                                preserveStateOnSuccess={
-                                                    isSubmitFormDirty
                                                 }
                                                 onCancel={() =>
                                                     closeReplacementForm(

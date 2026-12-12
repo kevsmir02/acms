@@ -1,6 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { AlertTriangle, Loader2, UserSearch } from 'lucide-react';
-import { type FormEvent, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
     MemberCombobox,
     type MemberComboboxOption,
@@ -73,6 +73,7 @@ export default function StaffPaymentSubmissionsPage({
 }: StaffPaymentSubmissionsPageProps) {
     const formRef = useRef<HTMLFormElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const previousMemberIdRef = useRef<string | null>(selectedMemberId);
     const [replacingSubmissionId, setReplacingSubmissionId] = useState<
         string | null
     >(null);
@@ -113,6 +114,60 @@ export default function StaffPaymentSubmissionsPage({
         transfer_date: '',
         proof_file: null,
     });
+    const {
+        resetAndClearErrors: resetSubmitFormState,
+        setData: setSubmitFormData,
+    } = form;
+
+    useEffect(() => {
+        if (previousMemberIdRef.current === selectedMemberId) {
+            return;
+        }
+
+        previousMemberIdRef.current = selectedMemberId;
+        setReplacingSubmissionId(null);
+        setIsReplacementDirty(false);
+        resetSubmitFormState();
+        if (fileInputRef.current !== null) {
+            fileInputRef.current.value = '';
+        }
+    }, [selectedMemberId, resetSubmitFormState]);
+
+    useEffect(() => {
+        if (replacingSubmissionId === null) {
+            return;
+        }
+
+        const stillReplaceable = replaceableDeclinedSubmissions.some(
+            (submission) => submission.submissionId === replacingSubmissionId,
+        );
+
+        if (!stillReplaceable) {
+            setReplacingSubmissionId(null);
+            setIsReplacementDirty(false);
+        }
+    }, [replacingSubmissionId, replaceableDeclinedSubmissions]);
+
+    useEffect(() => {
+        const selectableIds = new Set(
+            selectableObligations.map((item) => item.id),
+        );
+
+        setSubmitFormData((current) => {
+            const filtered = current.obligation_ids.filter((id) =>
+                selectableIds.has(id),
+            );
+
+            if (filtered.length === current.obligation_ids.length) {
+                return current;
+            }
+
+            return {
+                ...current,
+                obligation_ids: filtered,
+            };
+        });
+    }, [selectableObligations, setSubmitFormData]);
 
     const isSubmitFormDirty =
         selectableObligations.length > 0 &&
@@ -150,8 +205,10 @@ export default function StaffPaymentSubmissionsPage({
 
         setReplacingSubmissionId(null);
         setIsReplacementDirty(false);
-        form.reset();
-        form.clearErrors();
+        form.resetAndClearErrors();
+        if (fileInputRef.current !== null) {
+            fileInputRef.current.value = '';
+        }
         bypassNextNavigation({
             method: 'get',
             url: staffPaymentSubmissionsIndex.url(),
@@ -221,18 +278,20 @@ export default function StaffPaymentSubmissionsPage({
             return;
         }
 
+        const submittedMemberId = selectedMember.member.id;
+
         const resetSubmitForm = () => {
-            form.reset();
-            form.clearErrors();
+            form.resetAndClearErrors();
             if (fileInputRef.current !== null) {
                 fileInputRef.current.value = '';
             }
         };
 
-        form.post(storeStaffPaymentSubmission.url(selectedMember.member.id), {
+        form.post(storeStaffPaymentSubmission.url(submittedMemberId), {
             forceFormData: true,
             preserveScroll: true,
-            preserveState: isReplacementDirty ? true : 'errors',
+            preserveState: (page) =>
+                page.props.selectedMemberId === submittedMemberId,
             onBeforeUpdate: (page) => {
                 if (Object.keys(page.props.errors ?? {}).length === 0) {
                     resetSubmitForm();
@@ -525,6 +584,7 @@ export default function StaffPaymentSubmissionsPage({
 
                                                     {isReplacingTop ? (
                                                         <ReplacementProofForm
+                                                            key={`${selectedMember.member.id}-${submission.submissionId}`}
                                                             submission={
                                                                 submission
                                                             }
@@ -542,8 +602,9 @@ export default function StaffPaymentSubmissionsPage({
                                                             onDirtyChange={
                                                                 setIsReplacementDirty
                                                             }
-                                                            preserveStateOnSuccess={
-                                                                isSubmitFormDirty
+                                                            expectedMemberId={
+                                                                selectedMember
+                                                                    .member.id
                                                             }
                                                             onCancel={() =>
                                                                 closeReplacementForm(
@@ -954,6 +1015,7 @@ export default function StaffPaymentSubmissionsPage({
                                     {selectedMember.submissions.map(
                                         (submission) => {
                                             const isReplacingHistory =
+                                                submission.canReplace &&
                                                 replacingSubmissionId ===
                                                     submission.submissionId &&
                                                 replaceOrigin === 'history';
@@ -1085,6 +1147,7 @@ export default function StaffPaymentSubmissionsPage({
 
                                                     {isReplacingHistory ? (
                                                         <ReplacementProofForm
+                                                            key={`${selectedMember.member.id}-${submission.submissionId}`}
                                                             submission={
                                                                 submission
                                                             }
@@ -1102,8 +1165,9 @@ export default function StaffPaymentSubmissionsPage({
                                                             onDirtyChange={
                                                                 setIsReplacementDirty
                                                             }
-                                                            preserveStateOnSuccess={
-                                                                isSubmitFormDirty
+                                                            expectedMemberId={
+                                                                selectedMember
+                                                                    .member.id
                                                             }
                                                             onCancel={() =>
                                                                 closeReplacementForm(
