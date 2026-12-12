@@ -92,7 +92,7 @@ export default function FinancialReportShell({
     const combinedErrors = [monthError, errors?.status].filter(Boolean);
 
     return (
-        <div className="space-y-6 print:space-y-4">
+        <div data-acms-report-print="" className="space-y-6 print:space-y-3">
             <FinancialReportsNav selectedMonth={period.month} />
 
             <Card className="print:hidden">

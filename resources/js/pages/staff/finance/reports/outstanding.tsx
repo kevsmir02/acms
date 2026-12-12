@@ -316,7 +316,7 @@ export default function StaffOutstandingObligationsReport({
                                                     </div>
                                                     <div
                                                         translate="no"
-                                                        className="text-xs text-muted-foreground tabular-nums print:text-black"
+                                                        className="text-xs text-muted-foreground tabular-nums print:whitespace-nowrap print:text-black"
                                                     >
                                                         Obligation #
                                                         {row.obligationId}
@@ -337,7 +337,7 @@ export default function StaffOutstandingObligationsReport({
                                                     </div>
                                                     <div
                                                         translate="no"
-                                                        className="text-xs text-muted-foreground tabular-nums print:text-black"
+                                                        className="text-xs text-muted-foreground tabular-nums print:whitespace-nowrap print:text-black"
                                                     >
                                                         PMA:{' '}
                                                         {row.member.pmaNumber ??
@@ -482,7 +482,12 @@ export default function StaffOutstandingObligationsReport({
                                                     {filters.statusLabel})
                                                 </div>
                                                 <div className="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums print:text-black">
-                                                    Unpaid / Declined:{' '}
+                                                    Report-wide grand totals (
+                                                    {
+                                                        summary.totalUnsettledCount
+                                                    }{' '}
+                                                    unsettled) · Unpaid /
+                                                    Declined:{' '}
                                                     {formatCurrencyNbsp(
                                                         summary.unpaidWithoutPendingProofAmountTotal,
                                                     )}{' '}

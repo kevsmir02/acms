@@ -451,7 +451,7 @@ export default function StaffWorkspaceLayout({
                 />
             </aside>
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col print:block">
                 <header
                     data-acms-shell-chrome="topbar"
                     className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/85 sm:px-6 print:hidden"

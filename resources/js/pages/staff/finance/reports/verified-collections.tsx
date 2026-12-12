@@ -86,7 +86,7 @@ function renderMemberMetaCell(row: VerifiedCollectionRow, rowSpan?: number) {
             <div className="font-medium text-foreground">
                 {row.member.fullName}
             </div>
-            <div className="text-xs text-muted-foreground tabular-nums print:text-black">
+            <div className="text-xs text-muted-foreground tabular-nums print:whitespace-nowrap print:text-black">
                 PMA: {row.member.pmaNumber ?? '—'} · PRC:{' '}
                 {row.member.prcNumber ?? '—'}
             </div>
@@ -375,10 +375,24 @@ export default function StaffVerifiedCollectionsReport({
                                         <TableRow>
                                             <TableCell
                                                 colSpan={3}
-                                                className="font-semibold"
+                                                className="font-semibold print:text-black"
                                             >
-                                                Monthly Verified Collections
-                                                Totals ({period.label})
+                                                <div>
+                                                    Monthly Verified Collections
+                                                    Totals ({period.label})
+                                                </div>
+                                                <div className="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums print:text-black">
+                                                    Report-wide grand totals
+                                                    across all{' '}
+                                                    {
+                                                        summary.confirmedPaymentsCount
+                                                    }{' '}
+                                                    confirmed{' '}
+                                                    {summary.confirmedPaymentsCount ===
+                                                    1
+                                                        ? 'payment'
+                                                        : 'payments'}
+                                                </div>
                                             </TableCell>
                                             <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
                                                 {formatCurrencyNbsp(
