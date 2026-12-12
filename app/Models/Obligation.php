@@ -32,6 +32,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  *     fiscalYearLabel: string|null,
  *     membershipClassificationId: string|null,
  *     membershipClassificationName: string|null,
+ *     targetDesignation?: string|null,
+ *     effectiveFrom?: string|null,
+ *     effectiveUntil?: string|null,
+ *     evidenceReference?: string|null,
  *     nominalTotal: string,
  * }|null $original_schedule_snapshot
  * @property array{
