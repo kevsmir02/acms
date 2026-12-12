@@ -222,6 +222,12 @@ class StaffElectionController
                     'frozen_at',
                 ])->orderByDesc('version_number');
             },
+            'currentCertifiedResult:id,election_id,version_number,is_current,certified_at,certification_date_local,snapshot_sha256,authority_reference',
+        ]);
+
+        $electionModel->loadCount([
+            'certifiedResults',
+            'openCertificationHolds',
         ]);
 
         $canManageSetup = Gate::forUser($user)->allows('manageSetup', $electionModel);
@@ -283,6 +289,16 @@ class StaffElectionController
             'canOpenCountsFiling' => $canOpenCountsFiling,
             'canCertifyResults' => $canCertifyResults,
             'hasCertificationPermission' => $hasCertificationPermission,
+            'certificationSummary' => [
+                'currentResultId' => $electionModel->currentCertifiedResult !== null
+                    ? (string) $electionModel->currentCertifiedResult->id
+                    : null,
+                'currentVersionNumber' => $electionModel->currentCertifiedResult?->version_number,
+                'certificationDateLocal' => $electionModel->currentCertifiedResult?->certification_date_local->toDateString(),
+                'authorityReference' => $electionModel->currentCertifiedResult?->authority_reference,
+                'totalVersionsCount' => (int) ($electionModel->getAttribute('certified_results_count') ?? 0),
+                'openHoldsCount' => (int) ($electionModel->getAttribute('open_certification_holds_count') ?? 0),
+            ],
             'voterRollSummary' => ElectionVoterRollPresenter::electionRollSummary($electionModel->voterRollVersions),
             'memberOptions' => $memberOptions,
             'liveVotingClearance' => $liveVotingGuard->statusSummary(),

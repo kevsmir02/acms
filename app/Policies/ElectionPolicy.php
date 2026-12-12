@@ -65,7 +65,7 @@ class ElectionPolicy
 
     public function certifyResults(User $user, Election $election): bool
     {
-        return false;
+        return $user->hasPermission(Permission::CertifyElectionResults);
     }
 
     public function openVoting(User $user, Election $election): bool

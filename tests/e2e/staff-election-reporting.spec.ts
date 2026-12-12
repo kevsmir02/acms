@@ -542,7 +542,7 @@ test.describe('Staff election participation and aggregate counts reporting (E4)'
         await page.goto(`/staff/elections/${closedAbstentionElectionId}`);
         await expect(
             page.getByText(
-                'Privilege held · Certification action unavailable pending E5',
+                'Permitted · Uncertified (open certification workspace)',
             ),
         ).toBeVisible();
 
