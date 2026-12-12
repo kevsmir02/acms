@@ -43,6 +43,10 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_RECONCILIATION_REVIEWER_EMAIL = 'staff.reconciliation@synthetic.acms.test';
 
+    public const string STAFF_PMA_FILING_RECORDER_EMAIL = 'staff.pma.filings@synthetic.acms.test';
+
+    public const string STAFF_PMA_FILING_REVIEWER_EMAIL = 'staff.pma.reviewer@synthetic.acms.test';
+
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
     public const string LEGACY_DATASET = 'synthetic-legacy-2026-12';
@@ -272,6 +276,32 @@ class SyntheticFixtureSeeder
             $reconciliationReviewer->setConnection($connectionName);
             $reconciliationReviewer->grantPermission(Permission::ViewMigrationReconciliation);
             $reconciliationReviewer->grantPermission(Permission::RecordMigrationDispositions);
+
+            $pmaFilingRecorder = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_PMA_FILING_RECORDER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $pmaFilingRecorder->setConnection($connectionName);
+            $pmaFilingRecorder->grantPermission(Permission::ViewPmaRemittanceFilings);
+            $pmaFilingRecorder->grantPermission(Permission::RecordPmaRemittanceFilings);
+            $pmaFilingRecorder->grantPermission(Permission::LinkCogsControlNumberRequests);
+
+            $pmaFilingReviewer = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_PMA_FILING_REVIEWER_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $pmaFilingReviewer->setConnection($connectionName);
+            $pmaFilingReviewer->grantPermission(Permission::ViewPmaRemittanceFilings);
 
             $fiscalYear = FiscalYear::on($connectionName)->firstOrCreate(
                 ['starts_on' => '2025-06-01'],

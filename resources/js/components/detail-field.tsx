@@ -23,13 +23,13 @@ export function DetailField({
         value === false;
 
     return (
-        <div className={cn('space-y-1', className)}>
+        <div className={cn('min-w-0 space-y-1', className)}>
             <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {label}
             </dt>
             <dd
                 className={cn(
-                    'text-sm font-medium break-words text-foreground',
+                    'min-w-0 text-sm font-medium [overflow-wrap:anywhere] break-words text-foreground',
                     valueClassName,
                 )}
             >

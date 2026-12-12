@@ -121,6 +121,8 @@ class User extends Authenticatable
             [Permission::SubmitPaymentsOnBehalf->value, 'staff.finance.payment-submissions.index', 'Payment Entry'],
             [Permission::ViewFinancialReports->value, 'staff.finance.reports.verified-collections', 'Financial Reports'],
             [Permission::ViewMigrationReconciliation->value, 'staff.migration.reconciliation.index', 'Migration Reconciliation'],
+            [Permission::ViewPmaRemittanceFilings->value, 'staff.pma.remittance-filings.index', 'PMA Filings'],
+            [Permission::RecordPmaRemittanceFilings->value, 'staff.pma.remittance-filings.create', 'Record PMA Filing'],
         ];
 
         foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {

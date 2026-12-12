@@ -4,6 +4,8 @@ import {
     ChevronRight,
     Database,
     FileBarChart2,
+    FileCheck2,
+    FilePlus2,
     FileText,
     Loader2,
     Menu,
@@ -47,6 +49,10 @@ import {
     index as staffRosterIndex,
 } from '@/routes/staff/members';
 import { index as staffMigrationReconciliationIndex } from '@/routes/staff/migration/reconciliation';
+import {
+    create as createStaffPmaFiling,
+    index as staffPmaFilingsIndex,
+} from '@/routes/staff/pma/remittance-filings';
 
 export type StaffWorkspaceWidth = 'focused' | 'standard' | 'wide';
 
@@ -58,6 +64,7 @@ export interface StaffWorkspaceBreadcrumb {
 export interface StaffWorkspaceLayoutProps {
     children: ReactNode;
     title: string;
+    titleTranslate?: 'yes' | 'no';
     description?: string;
     actions?: ReactNode;
     breadcrumbs?: StaffWorkspaceBreadcrumb[];
@@ -248,6 +255,7 @@ function SidebarNavContent({
 export default function StaffWorkspaceLayout({
     children,
     title,
+    titleTranslate,
     description,
     actions,
     breadcrumbs,
@@ -346,6 +354,23 @@ export default function StaffWorkspaceLayout({
         });
     }
 
+    const certificatesItems: SidebarNavItem[] = [];
+    if (account?.canViewPmaRemittanceFilings) {
+        certificatesItems.push({
+            label: 'PMA Filings',
+            href: staffPmaFilingsIndex.url(),
+            active: currentPath.startsWith(staffPmaFilingsIndex.url()),
+            icon: FileCheck2,
+        });
+    } else if (account?.canRecordPmaRemittanceFilings) {
+        certificatesItems.push({
+            label: 'Record PMA Filing',
+            href: createStaffPmaFiling.url(),
+            active: currentPath === createStaffPmaFiling.url(),
+            icon: FilePlus2,
+        });
+    }
+
     const administrationItems: SidebarNavItem[] = [];
     if (account?.canManageFinanceSchedules) {
         administrationItems.push({
@@ -372,6 +397,7 @@ export default function StaffWorkspaceLayout({
     const navGroups: SidebarNavGroup[] = [
         { label: 'Membership', items: membershipItems },
         { label: 'Finance', items: financeItems },
+        { label: 'Certificates', items: certificatesItems },
         { label: 'Administration', items: administrationItems },
     ].filter((group) => group.items.length > 0);
 
@@ -512,7 +538,10 @@ export default function StaffWorkspaceLayout({
 
                     {account ? (
                         <div className="flex min-w-0 items-center gap-3">
-                            <span className="hidden max-w-[240px] truncate text-xs text-muted-foreground sm:inline sm:text-sm">
+                            <span
+                                translate="no"
+                                className="hidden max-w-[240px] truncate text-xs text-muted-foreground sm:inline sm:text-sm"
+                            >
                                 {account.email}
                             </span>
                             <Form {...logout.form()}>
@@ -550,23 +579,23 @@ export default function StaffWorkspaceLayout({
                                 {breadcrumbs.map((crumb, index) => (
                                     <span
                                         key={`${crumb.label}-${index}`}
-                                        className="inline-flex items-center gap-1"
+                                        className="inline-flex max-w-full min-w-0 items-center gap-1"
                                     >
                                         {index > 0 ? (
                                             <ChevronRight
-                                                className="size-3.5"
+                                                className="size-3.5 shrink-0"
                                                 aria-hidden="true"
                                             />
                                         ) : null}
                                         {crumb.href ? (
                                             <Link
                                                 href={crumb.href}
-                                                className="rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                className="min-w-0 rounded-sm [overflow-wrap:anywhere] hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 {crumb.label}
                                             </Link>
                                         ) : (
-                                            <span className="font-medium text-foreground">
+                                            <span className="min-w-0 font-medium [overflow-wrap:anywhere] text-foreground">
                                                 {crumb.label}
                                             </span>
                                         )}
@@ -576,8 +605,11 @@ export default function StaffWorkspaceLayout({
                         ) : null}
 
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-1">
-                                <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                            <div className="max-w-full min-w-0 space-y-1">
+                                <h1
+                                    translate={titleTranslate}
+                                    className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] break-words text-foreground"
+                                >
                                     {title}
                                 </h1>
                                 {description ? (
