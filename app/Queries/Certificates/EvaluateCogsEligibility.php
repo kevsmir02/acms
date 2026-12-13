@@ -6,16 +6,26 @@ use App\Enums\CogsEligibilityCheckCode;
 use App\Enums\CogsEligibilityFindingState;
 use App\Enums\CogsEligibilityOverallStatus;
 use App\Enums\LegacyDiscrepancyDispositionStatus;
+use App\Enums\LegacyMediaCategory;
+use App\Enums\LegacyMediaDisposition;
+use App\Enums\LegacySourceCollection;
+use App\Enums\MemberIdentityDecisionOutcome;
+use App\Enums\MemberIdentityDecisionReviewStatus;
+use App\Enums\MemberIdentityResolutionStatus;
 use App\Enums\MemberStanding;
 use App\Enums\ObligationKind;
+use App\Enums\ObligationProvenanceSource;
 use App\Enums\ObligationStatus;
 use App\Enums\PaymentReviewDecision;
 use App\Enums\PaymentSubmissionStatus;
 use App\Enums\PrcLicenceVerificationStatus;
 use App\Models\ConfirmedPayment;
 use App\Models\FiscalYear;
+use App\Models\LegacyIdentityCandidate;
+use App\Models\LegacyMediaArtifact;
 use App\Models\LegacyReconciliationDiscrepancy;
 use App\Models\Member;
+use App\Models\MemberIdentityDecision;
 use App\Models\Obligation;
 use App\Models\PaymentAllocation;
 use App\Models\PaymentReviewAttempt;
@@ -124,6 +134,8 @@ class EvaluateCogsEligibility
             ->groupBy('member_id');
 
         $openDiscrepanciesByTriple = $this->loadOpenLegacyDiscrepancies($members, $activeObligations);
+        $recoveredProofsByMember = $this->loadRecoveredLegacyProofs($memberIds);
+        $disputedIdentitiesByMember = $this->loadDisputedMemberIdentities($memberIds);
 
         $evaluations = [];
 
@@ -144,6 +156,8 @@ class EvaluateCogsEligibility
                 $memberSubmissions,
                 $memberVerifications,
                 $openDiscrepanciesByTriple,
+                $recoveredProofsByMember[$member->id] ?? ['byAttempt' => [], 'bySubmission' => []],
+                $disputedIdentitiesByMember[$member->id] ?? [],
             );
         }
 
@@ -155,6 +169,8 @@ class EvaluateCogsEligibility
      * @param  Collection<int, PaymentSubmission>  $submissions
      * @param  Collection<int, PrcLicenceVerification>  $verifications
      * @param  array<string, list<LegacyReconciliationDiscrepancy>>  $openDiscrepanciesByTriple
+     * @param  array{byAttempt: array<int, LegacyMediaArtifact>, bySubmission: array<int, LegacyMediaArtifact>}  $recoveredProofs
+     * @param  list<array{recordType: string, recordId: string|null, label: string, detail: string, recordedByEmail: string|null, recordedAt: string|null}>  $disputedIdentities
      */
     private function buildEvaluation(
         Member $member,
@@ -165,6 +181,8 @@ class EvaluateCogsEligibility
         Collection $submissions,
         Collection $verifications,
         array $openDiscrepanciesByTriple,
+        array $recoveredProofs,
+        array $disputedIdentities,
     ): CogsEligibilityEvaluation {
         /** @var array<int, list<PaymentSubmission>> $submissionsByObligation */
         $submissionsByObligation = [];
@@ -183,9 +201,15 @@ class EvaluateCogsEligibility
         $olderObligations = [];
 
         foreach ($activeObligations as $obligation) {
+            $isConvertedTargetPeriodDues = $obligation->fiscal_year_id === $fiscalYear->id
+                && $obligation->obligation_kind === ObligationKind::HistoricalBalance
+                && $obligation->legacy_source_dataset !== null
+                && $obligation->legacy_source_collection === LegacySourceCollection::UserPayments->value
+                && $obligation->provenance_source === ObligationProvenanceSource::LegacyCurrent;
+
             if (
                 $obligation->fiscal_year_id === $fiscalYear->id
-                && $obligation->obligation_kind !== ObligationKind::HistoricalBalance
+                && ($obligation->obligation_kind !== ObligationKind::HistoricalBalance || $isConvertedTargetPeriodDues)
             ) {
                 $targetObligations[] = $obligation;
 
@@ -219,7 +243,7 @@ class EvaluateCogsEligibility
             }
         }
 
-        $standingFinding = $this->evaluateStanding($member);
+        $standingFinding = $this->evaluateStanding($member, $disputedIdentities);
         $periodDuesFinding = $this->evaluatePeriodDues(
             $fiscalYear,
             $targetObligations,
@@ -238,6 +262,7 @@ class EvaluateCogsEligibility
             $targetObligations,
             $olderObligations,
             $submissionsByObligation,
+            $recoveredProofs,
         );
         $latestVerification = $verifications->first();
         $prcFinding = $this->evaluateVerifiedPrcLicence(
@@ -268,7 +293,10 @@ class EvaluateCogsEligibility
         );
     }
 
-    private function evaluateStanding(Member $member): CogsEligibilityFinding
+    /**
+     * @param  list<array{recordType: string, recordId: string|null, label: string, detail: string, recordedByEmail: string|null, recordedAt: string|null}>  $disputedIdentities
+     */
+    private function evaluateStanding(Member $member, array $disputedIdentities): CogsEligibilityFinding
     {
         $attribution = [[
             'recordType' => 'member',
@@ -284,6 +312,22 @@ class EvaluateCogsEligibility
         ]];
 
         if ($member->standing === MemberStanding::Active) {
+            if ($disputedIdentities !== []) {
+                return new CogsEligibilityFinding(
+                    code: CogsEligibilityCheckCode::MemberStanding,
+                    state: CogsEligibilityFindingState::Review,
+                    reasonCode: 'disputed_member_identity',
+                    staffSummary: sprintf(
+                        'Member standing is Active, but %d disputed or pending identity resolution record(s) require review before COGS clearance.',
+                        count($disputedIdentities),
+                    ),
+                    memberSummary: 'Your membership identity record is currently under Secretariat review before a Certificate of Good Standing can be issued.',
+                    memberNextStep: 'Contact ACMS Secretariat to complete identity verification review.',
+                    memberActionRoute: null,
+                    attribution: array_merge($attribution, $disputedIdentities),
+                );
+            }
+
             return new CogsEligibilityFinding(
                 code: CogsEligibilityCheckCode::MemberStanding,
                 state: CogsEligibilityFindingState::Satisfied,
@@ -706,12 +750,14 @@ class EvaluateCogsEligibility
      * @param  list<Obligation>  $targetObligations
      * @param  list<Obligation>  $olderObligations
      * @param  array<int, list<PaymentSubmission>>  $submissionsByObligation
+     * @param  array{byAttempt: array<int, LegacyMediaArtifact>, bySubmission: array<int, LegacyMediaArtifact>}  $recoveredProofs
      */
     private function evaluateApprovedPaymentProofs(
         FiscalYear $fiscalYear,
         array $targetObligations,
         array $olderObligations,
         array $submissionsByObligation,
+        array $recoveredProofs,
     ): CogsEligibilityFinding {
         $relevantObligations = array_merge($targetObligations, $olderObligations);
         $attribution = [];
@@ -755,12 +801,30 @@ class EvaluateCogsEligibility
                 && $allocation->allocated_amount->minorUnits() >= $obligation->amount_owed->minorUnits()
             ) {
                 $attempt = $confirmedPayment->paymentReviewAttempt;
+                $recoveredArtifact = null;
+
+                if ($confirmedPayment->legacy_source_dataset !== null) {
+                    if ($attempt instanceof PaymentReviewAttempt && isset($recoveredProofs['byAttempt'][$attempt->id])) {
+                        $recoveredArtifact = $recoveredProofs['byAttempt'][$attempt->id];
+                    } elseif (
+                        $confirmedPayment->payment_submission_id !== null
+                        && isset($recoveredProofs['bySubmission'][$confirmedPayment->payment_submission_id])
+                    ) {
+                        $recoveredArtifact = $recoveredProofs['bySubmission'][$confirmedPayment->payment_submission_id];
+                    }
+                }
+
+                $attemptProofMissingWithoutRecovery = $attempt instanceof PaymentReviewAttempt
+                    && $attempt->proof_file_missing
+                    && ! $recoveredArtifact instanceof LegacyMediaArtifact;
+
                 $hasMissingProofEvidence = (
                     $attempt instanceof PaymentReviewAttempt
-                    && ($attempt->decision !== PaymentReviewDecision::Approved || $attempt->proof_file_missing)
+                    && ($attempt->decision !== PaymentReviewDecision::Approved || $attemptProofMissingWithoutRecovery)
                 ) || (
                     $attempt === null
                     && $confirmedPayment->legacy_source_dataset !== null
+                    && ! $recoveredArtifact instanceof LegacyMediaArtifact
                 ) || (
                     $confirmedPayment->approved_by_user_id === null
                     && $confirmedPayment->legacy_source_dataset === null
@@ -782,9 +846,11 @@ class EvaluateCogsEligibility
                     ];
                 } else {
                     $approvedPaymentCount++;
-                    $proofDetail = $attempt instanceof PaymentReviewAttempt
-                        ? sprintf('Approved Review Attempt #%d', $attempt->attempt_number)
-                        : sprintf('Converted Legacy Source: %s', $confirmedPayment->legacy_source_dataset ?? 'Operational record');
+                    $proofDetail = $recoveredArtifact instanceof LegacyMediaArtifact
+                        ? sprintf('Recovered Legacy Proof Artifact #%d (SHA-256 verified)', $recoveredArtifact->id)
+                        : ($attempt instanceof PaymentReviewAttempt
+                            ? sprintf('Approved Review Attempt #%d', $attempt->attempt_number)
+                            : sprintf('Converted Legacy Source: %s', $confirmedPayment->legacy_source_dataset ?? 'Operational record'));
 
                     $attribution[] = [
                         'recordType' => 'confirmed_payment',
@@ -1455,6 +1521,167 @@ class EvaluateCogsEligibility
             if ($key !== null) {
                 $grouped[$key][] = $discrepancy;
             }
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * @param  list<int>  $memberIds
+     * @return array<int, array{byAttempt: array<int, LegacyMediaArtifact>, bySubmission: array<int, LegacyMediaArtifact>}>
+     */
+    private function loadRecoveredLegacyProofs(array $memberIds): array
+    {
+        if ($memberIds === []) {
+            return [];
+        }
+
+        $artifacts = LegacyMediaArtifact::query()
+            ->whereIn('owner_member_id', $memberIds)
+            ->where('media_category', LegacyMediaCategory::Proof->value)
+            ->where('disposition', LegacyMediaDisposition::Recovered->value)
+            ->where('is_restricted', false)
+            ->whereNotNull('storage_disk')
+            ->whereNotNull('storage_key')
+            ->whereNotNull('actual_sha256')
+            ->where(static function ($query): void {
+                $query->whereNotNull('linked_payment_review_attempt_id')
+                    ->orWhereNotNull('linked_payment_submission_id');
+            })
+            ->orderBy('id')
+            ->get();
+
+        $indexed = [];
+
+        foreach ($artifacts as $artifact) {
+            $ownerId = $artifact->owner_member_id;
+
+            if ($ownerId === null) {
+                continue;
+            }
+
+            $indexed[$ownerId] ??= ['byAttempt' => [], 'bySubmission' => []];
+
+            if ($artifact->linked_payment_review_attempt_id !== null && ! isset($indexed[$ownerId]['byAttempt'][$artifact->linked_payment_review_attempt_id])) {
+                $indexed[$ownerId]['byAttempt'][$artifact->linked_payment_review_attempt_id] = $artifact;
+            }
+
+            if ($artifact->linked_payment_submission_id !== null && ! isset($indexed[$ownerId]['bySubmission'][$artifact->linked_payment_submission_id])) {
+                $indexed[$ownerId]['bySubmission'][$artifact->linked_payment_submission_id] = $artifact;
+            }
+        }
+
+        return $indexed;
+    }
+
+    /**
+     * @param  list<int>  $memberIds
+     * @return array<int, list<array{recordType: string, recordId: string|null, label: string, detail: string, recordedByEmail: string|null, recordedAt: string|null}>>
+     */
+    private function loadDisputedMemberIdentities(array $memberIds): array
+    {
+        if ($memberIds === []) {
+            return [];
+        }
+
+        $grouped = [];
+        $seenKeys = [];
+
+        $disputedCandidates = LegacyIdentityCandidate::query()
+            ->with('activeDecision:id,target_member_id')
+            ->where(static function ($query) use ($memberIds): void {
+                $query->whereIn('resolved_member_id', $memberIds)
+                    ->orWhereHas('activeDecision', static function ($decisionQuery) use ($memberIds): void {
+                        $decisionQuery->whereIn('target_member_id', $memberIds);
+                    });
+            })
+            ->where(static function ($query): void {
+                $query->whereNotNull('pending_review_decision_id')
+                    ->orWhereIn('resolution_status', [
+                        MemberIdentityResolutionStatus::HeldForReview->value,
+                        MemberIdentityResolutionStatus::MergeHeldGate05->value,
+                        MemberIdentityResolutionStatus::PendingDecisionReview->value,
+                    ]);
+            })
+            ->orderBy('id')
+            ->get();
+
+        foreach ($disputedCandidates as $candidate) {
+            $memberId = $candidate->resolved_member_id ?? $candidate->activeDecision?->target_member_id;
+
+            if ($memberId === null || ! in_array($memberId, $memberIds, true)) {
+                continue;
+            }
+
+            $key = 'candidate:'.$candidate->id;
+
+            if (isset($seenKeys[$memberId][$key])) {
+                continue;
+            }
+
+            $seenKeys[$memberId][$key] = true;
+            $grouped[$memberId][] = [
+                'recordType' => 'legacy_identity_candidate',
+                'recordId' => (string) $candidate->id,
+                'label' => sprintf('Identity Resolution Candidate #%d', $candidate->id),
+                'detail' => sprintf(
+                    '%s · Source: %s::%s',
+                    $candidate->resolution_status->label(),
+                    $candidate->legacy_source_collection,
+                    $candidate->legacy_source_record_ref,
+                ),
+                'recordedByEmail' => null,
+                'recordedAt' => $candidate->updated_at?->utc()->toIso8601String(),
+            ];
+        }
+
+        $disputedDecisions = MemberIdentityDecision::query()
+            ->with(['actor:id,email', 'candidate:id,active_decision_id,resolution_status,legacy_source_collection,legacy_source_record_ref'])
+            ->whereIn('target_member_id', $memberIds)
+            ->where(static function ($query): void {
+                $query->where('review_status', MemberIdentityDecisionReviewStatus::PendingReview->value)
+                    ->orWhere('decision_outcome', MemberIdentityDecisionOutcome::HoldExistingAccountMergeGate05->value);
+            })
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($disputedDecisions as $decision) {
+            $memberId = $decision->target_member_id;
+            $candidate = $decision->candidate;
+
+            if ($memberId === null || ! $candidate instanceof LegacyIdentityCandidate) {
+                continue;
+            }
+
+            $isPendingReview = $decision->review_status === MemberIdentityDecisionReviewStatus::PendingReview;
+            $isActiveGate05Hold = $decision->decision_outcome === MemberIdentityDecisionOutcome::HoldExistingAccountMergeGate05
+                && $candidate->active_decision_id === $decision->id;
+
+            if (! $isPendingReview && ! $isActiveGate05Hold) {
+                continue;
+            }
+
+            $key = 'candidate:'.$candidate->id;
+
+            if (isset($seenKeys[$memberId][$key])) {
+                continue;
+            }
+
+            $seenKeys[$memberId][$key] = true;
+            $grouped[$memberId][] = [
+                'recordType' => 'member_identity_decision',
+                'recordId' => (string) $decision->id,
+                'label' => sprintf('Identity Decision #%d (%s)', $decision->id, $decision->decision_outcome->label()),
+                'detail' => sprintf(
+                    'Review: %s · Candidate #%d (%s::%s)',
+                    $decision->review_status->label(),
+                    $candidate->id,
+                    $candidate->legacy_source_collection,
+                    $candidate->legacy_source_record_ref,
+                ),
+                'recordedByEmail' => $decision->actor?->email,
+                'recordedAt' => $decision->decided_at->utc()->toIso8601String(),
+            ];
         }
 
         return $grouped;

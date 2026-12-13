@@ -148,10 +148,20 @@ class AddElectionVoterRollEntry
                     ]);
                 }
 
-                if ($memberId !== null && ! Member::query()->whereKey($memberId)->exists()) {
-                    throw ValidationException::withMessages([
-                        'member_id' => 'The selected Member record could not be found.',
-                    ]);
+                if ($memberId !== null) {
+                    $member = Member::query()->find($memberId);
+
+                    if (! $member instanceof Member) {
+                        throw ValidationException::withMessages([
+                            'member_id' => 'The selected Member record could not be found.',
+                        ]);
+                    }
+
+                    if ($entryStatus === ElectionVoterRollEntryStatus::Admitted && $member->standing->isClosed()) {
+                        throw ValidationException::withMessages([
+                            'member_id' => 'Cannot admit a closed (deceased) Member record to the Eligible voter roll.',
+                        ]);
+                    }
                 }
 
                 if ($legacyIdentityCandidateId !== null && ! LegacyIdentityCandidate::query()->whereKey($legacyIdentityCandidateId)->exists()) {
