@@ -282,12 +282,13 @@ test.describe('Member private ballot review and one-time confirmation (E3)', () 
         );
         await expect(page.getByText('Private Ballot Confirmed')).toBeVisible();
         await expect(page.getByText(/SYN-RCPT-/)).toBeVisible();
+        await expect(page.getByText('Your Accepted Selections')).toBeVisible();
         await expect(page.getByText('Ballot Privacy Preserved')).toBeVisible();
 
         const receiptBodyText = await page.locator('main').innerText();
-        expect(receiptBodyText).not.toContain('Dr. Alpha Sentinel');
-        expect(receiptBodyText).not.toContain('Dr. Gamma Board');
-        expect(receiptBodyText).not.toContain('Dr. Delta Board');
+        expect(receiptBodyText).toContain('Dr. Alpha Sentinel');
+        expect(receiptBodyText).toContain('Dr. Gamma Board');
+        expect(receiptBodyText).toContain('Dr. Delta Board');
 
         const receiptMatch = receiptBodyText.match(/SYN-RCPT-[A-F0-9-]+/);
         expect(receiptMatch).not.toBeNull();
@@ -296,6 +297,26 @@ test.describe('Member private ballot review and one-time confirmation (E3)', () 
         await page.reload();
         await expect(page.getByText('Private Ballot Confirmed')).toBeVisible();
         await expect(page.getByText(receiptReference)).toBeVisible();
+        await expect(page.getByText('Your Accepted Selections')).toBeVisible();
+        await expect(page.getByText('Dr. Alpha Sentinel')).toBeVisible();
+
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        await expect(page).toHaveURL(/\/login$/);
+
+        await page
+            .getByLabel('Sign-in email')
+            .fill('member.santos@synthetic.acms.test');
+        await page.getByLabel('Password').fill('AcmsSynthetic!2026');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page).toHaveURL(/\/profile$/);
+
+        await page.goto(`/elections/${rehearsalElectionId}/ballot`);
+        await expect(page.getByText('Private Ballot Confirmed')).toBeVisible();
+        await expect(page.getByText(receiptReference)).toBeVisible();
+        const newSessionBodyText = await page.locator('main').innerText();
+        expect(newSessionBodyText).not.toContain('Dr. Alpha Sentinel');
+        expect(newSessionBodyText).not.toContain('Dr. Gamma Board');
+        expect(newSessionBodyText).not.toContain('Dr. Delta Board');
 
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect(page).toHaveURL(/\/login$/);

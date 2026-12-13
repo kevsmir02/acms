@@ -181,11 +181,27 @@ class MemberPrivateBallotConfirmationTest extends TestCase
         $this->assertSame($participation->receipt_reference, $props['participation']['receiptReference']);
         $this->assertSame([], $props['positions']);
         $this->assertStringNotContainsString($ballot->ballot_uuid, json_encode($props, JSON_THROW_ON_ERROR));
+        $this->assertIsArray($props['acceptedSelectionSummary']);
+        $this->assertSame(15, $props['acceptedSelectionSummary']['totalSelections']);
+        $this->assertSame(
+            $candidates->take(15)->pluck('display_name')->all(),
+            array_column($props['acceptedSelectionSummary']['positions'][0]['candidates'], 'displayName'),
+        );
+
+        $this->flushSession();
+
+        $freshSessionProps = $this->actingAs($voterUser)
+            ->get(route('member.elections.ballot.show', ['election' => $election->id]))
+            ->assertOk()
+            ->viewData('page')['props'];
+
+        $this->assertSame($participation->receipt_reference, $freshSessionProps['participation']['receiptReference']);
+        $this->assertNull($freshSessionProps['acceptedSelectionSummary']);
 
         foreach ($candidates->take(15) as $chosenCandidate) {
             $this->assertStringNotContainsString(
                 $chosenCandidate->display_name,
-                json_encode($props, JSON_THROW_ON_ERROR),
+                json_encode($freshSessionProps, JSON_THROW_ON_ERROR),
             );
         }
     }

@@ -39,6 +39,7 @@ export default function MemberElectionBallotPage({
     window: electionWindow,
     eligibility,
     participation,
+    acceptedSelectionSummary,
     canSubmitBallot,
     denialReason,
     positions,
@@ -355,6 +356,96 @@ export default function MemberElectionBallotPage({
                             </div>
                         </dl>
 
+                        {acceptedSelectionSummary !== null ? (
+                            <div className="space-y-3 rounded-md border bg-background p-4">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h2 className="text-sm font-semibold text-foreground">
+                                            Your Accepted Selections
+                                        </h2>
+                                        <p className="text-xs text-muted-foreground">
+                                            Confirmed choices shown only in this
+                                            authenticated session.
+                                        </p>
+                                    </div>
+                                    <Badge
+                                        variant="secondary"
+                                        className="tabular-nums"
+                                    >
+                                        {
+                                            acceptedSelectionSummary.totalSelections
+                                        }{' '}
+                                        {acceptedSelectionSummary.totalSelections ===
+                                        1
+                                            ? 'selection'
+                                            : 'selections'}
+                                    </Badge>
+                                </div>
+                                {acceptedSelectionSummary.totalSelections ===
+                                0 ? (
+                                    <p className="text-sm text-muted-foreground">
+                                        No candidates selected (explicit
+                                        abstention recorded).
+                                    </p>
+                                ) : (
+                                    <div className="space-y-3">
+                                        {acceptedSelectionSummary.positions.map(
+                                            (position) => (
+                                                <div
+                                                    key={position.positionId}
+                                                    className="space-y-1.5 rounded-md border bg-muted/20 p-3"
+                                                >
+                                                    <h3 className="text-sm font-semibold text-foreground">
+                                                        {position.positionTitle}
+                                                    </h3>
+                                                    {position.candidates
+                                                        .length === 0 ? (
+                                                        <p className="text-sm text-muted-foreground">
+                                                            No candidate
+                                                            selected
+                                                        </p>
+                                                    ) : (
+                                                        <ul className="list-disc space-y-1 pl-5 text-sm">
+                                                            {position.candidates.map(
+                                                                (
+                                                                    candidate,
+                                                                    idx,
+                                                                ) => (
+                                                                    <li
+                                                                        key={`${position.positionId}-${idx}`}
+                                                                        className="font-medium text-foreground"
+                                                                    >
+                                                                        <span>
+                                                                            {
+                                                                                candidate.displayName
+                                                                            }
+                                                                        </span>
+                                                                        {candidate.candidateCode ? (
+                                                                            <span
+                                                                                translate="no"
+                                                                                className="ml-2 font-mono text-xs text-muted-foreground"
+                                                                            >
+                                                                                {
+                                                                                    candidate.candidateCode
+                                                                                }
+                                                                            </span>
+                                                                        ) : null}
+                                                                    </li>
+                                                                ),
+                                                            )}
+                                                        </ul>
+                                                    )}
+                                                </div>
+                                            ),
+                                        )}
+                                    </div>
+                                )}
+                                <p className="text-xs text-muted-foreground">
+                                    {acceptedSelectionSummary.retentionNotice}
+                                </p>
+                            </div>
+                        ) : null}
+
                         <Alert>
                             <ShieldCheck
                                 className="size-4"
@@ -362,10 +453,9 @@ export default function MemberElectionBallotPage({
                             />
                             <AlertTitle>Ballot Privacy Preserved</AlertTitle>
                             <AlertDescription>
-                                Under ADR 0002, individual candidate selections
-                                are stored separately from voter participation
-                                and cannot be viewed, changed, or retrieved by
-                                voters or staff after confirmation.
+                                {acceptedSelectionSummary !== null
+                                    ? 'Under ADR 0002, individual candidate selections are stored separately from voter participation with no database identity-to-ballot link. Ordinary staff cannot view or retrieve your selections.'
+                                    : 'Under ADR 0002, individual candidate selections are stored separately from voter participation with no database identity-to-ballot link. Accepted selections are displayed in the confirming session only; longer revisit retention remains authority-gated under GATE-01 (CONF-10).'}
                             </AlertDescription>
                         </Alert>
 

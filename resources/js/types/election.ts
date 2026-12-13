@@ -364,6 +364,27 @@ export interface MemberElectionParticipationReceipt {
     voterRollVersionNumber: number | null;
 }
 
+export interface MemberAcceptedSelectionCandidate {
+    displayName: string;
+    candidateCode: string | null;
+}
+
+export interface MemberAcceptedSelectionPosition {
+    positionId: string;
+    positionTitle: string;
+    sortOrder: number;
+    candidates: MemberAcceptedSelectionCandidate[];
+}
+
+export interface MemberAcceptedSelectionSummary {
+    scope: 'confirming_session_only';
+    receiptReference: string;
+    confirmedAt: string;
+    totalSelections: number;
+    positions: MemberAcceptedSelectionPosition[];
+    retentionNotice: string;
+}
+
 export interface MemberElectionSummaryItem {
     id: string;
     electionCode: string;
@@ -429,6 +450,7 @@ export interface MemberElectionBallotProps {
     window: MemberElectionWindowSummary;
     eligibility: MemberElectionEligibilitySummary;
     participation: MemberElectionParticipationReceipt | null;
+    acceptedSelectionSummary: MemberAcceptedSelectionSummary | null;
     canSubmitBallot: boolean;
     denialReason: string | null;
     positions: MemberBallotPositionGroup[];

@@ -14,6 +14,7 @@ use App\Models\Member;
 use App\Support\Elections\ElectionLiveVotingGuard;
 use App\Support\Elections\ElectionSyntheticBallotRehearsalGuard;
 use App\Support\Elections\ElectionVoterRollEligibilityLookup;
+use App\Support\Elections\SessionBallotConfirmationStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,6 +97,7 @@ class MemberElectionBallotController
         ElectionLiveVotingGuard $liveVotingGuard,
         ElectionSyntheticBallotRehearsalGuard $rehearsalGuard,
         ElectionVoterRollEligibilityLookup $eligibilityLookup,
+        SessionBallotConfirmationStore $sessionConfirmationStore,
     ): Response {
         $user = $request->user();
         $member = $user?->member;
@@ -181,6 +183,13 @@ class MemberElectionBallotController
                 'reason' => $eligibility['reason'],
             ],
             'participation' => MemberElectionBallotPresenter::participationReceipt($participation),
+            'acceptedSelectionSummary' => $sessionConfirmationStore->retrieveForParticipation(
+                request: $request,
+                user: $user,
+                member: $member,
+                election: $electionModel,
+                participation: $participation,
+            ),
             'canSubmitBallot' => $canSubmitBallot,
             'denialReason' => $denialReason,
             'positions' => $positions,
@@ -192,6 +201,7 @@ class MemberElectionBallotController
         ConfirmPrivateBallotRequest $request,
         string $election,
         ConfirmPrivateBallot $confirmPrivateBallot,
+        SessionBallotConfirmationStore $sessionConfirmationStore,
     ): RedirectResponse {
         $user = $request->user();
 
@@ -208,6 +218,13 @@ class MemberElectionBallotController
             idempotencyKey: $request->idempotencyKey(),
             expectedWindowOpensAt: $request->expectedWindowOpensAt(),
             expectedWindowClosesAt: $request->expectedWindowClosesAt(),
+        );
+
+        $sessionConfirmationStore->store(
+            request: $request,
+            user: $user,
+            election: $electionModel,
+            result: $result,
         );
 
         $statusMessage = $result->wasReplay

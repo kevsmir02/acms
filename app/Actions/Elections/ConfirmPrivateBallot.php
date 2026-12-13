@@ -240,9 +240,39 @@ class ConfirmPrivateBallot
                 submittedAt: $confirmedAt->utc()->startOfHour(),
             );
 
+            $acceptedSelections = $activePositions
+                ->sortBy([
+                    ['sort_order', 'asc'],
+                    ['id', 'asc'],
+                ])
+                ->map(static function (ElectionPosition $position) use ($resolvedCandidates): array {
+                    $chosenForPosition = $resolvedCandidates
+                        ->filter(static fn (ElectionCandidate $candidate): bool => $candidate->election_position_id === $position->id)
+                        ->sortBy([
+                            ['sort_order', 'asc'],
+                            ['id', 'asc'],
+                        ])
+                        ->map(static fn (ElectionCandidate $candidate): array => [
+                            'displayName' => $candidate->display_name,
+                            'candidateCode' => $candidate->candidate_code,
+                        ])
+                        ->values()
+                        ->all();
+
+                    return [
+                        'positionId' => (string) $position->id,
+                        'positionTitle' => $position->title,
+                        'sortOrder' => $position->sort_order,
+                        'candidates' => $chosenForPosition,
+                    ];
+                })
+                ->values()
+                ->all();
+
             return new BallotConfirmationResult(
                 participation: $participation,
                 wasReplay: false,
+                acceptedSelections: $acceptedSelections,
             );
         });
     }
