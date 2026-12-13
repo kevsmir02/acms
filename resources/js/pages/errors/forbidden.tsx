@@ -1,5 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { Loader2, ShieldAlert } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,31 +30,31 @@ export default function Forbidden({
     return (
         <AuthLayout>
             <Head title="Access denied" />
-            <Card className="border-border shadow-sm">
+            <Card>
                 <CardHeader className="space-y-3">
                     <div className="flex items-center gap-2">
-                        <StatusBadge role="danger">
-                            <ShieldAlert
-                                className="size-3.5"
-                                aria-hidden="true"
-                            />
+                        <StatusBadge role="authority" icon={Lock}>
                             <span translate="no">HTTP 403</span> · Access
                             Restricted
                         </StatusBadge>
                     </div>
                     <div className="space-y-1">
-                        <CardTitle as="h1" className="text-xl tracking-tight">
+                        <CardTitle
+                            as="h1"
+                            className="font-serif text-2xl font-semibold tracking-tight"
+                        >
                             Access denied
                         </CardTitle>
                         <CardDescription>
                             Your current Sign-in account does not have
-                            permission to view or perform this action.
+                            permission to view or perform this action. Nothing
+                            was changed.
                         </CardDescription>
                     </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {activeEmail ? (
-                        <div className="rounded-md border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
+                        <div className="rounded-md border border-border bg-sunken px-3 py-2.5 text-sm text-muted-foreground">
                             Signed in as{' '}
                             <span
                                 translate="no"
@@ -91,14 +91,8 @@ export default function Forbidden({
                                             homeUrl ? 'outline' : 'default'
                                         }
                                         className="min-h-11 sm:min-h-9"
-                                        disabled={processing}
+                                        loading={processing}
                                     >
-                                        {processing ? (
-                                            <Loader2
-                                                className="mr-1.5 size-4 animate-spin"
-                                                aria-hidden="true"
-                                            />
-                                        ) : null}
                                         Sign out
                                     </Button>
                                 )}

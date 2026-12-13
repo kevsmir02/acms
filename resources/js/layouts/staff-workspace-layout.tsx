@@ -25,6 +25,7 @@ import {
     Vote,
 } from 'lucide-react';
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
+import { NetworkErrorBanner } from '@/components/network-error-banner';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -856,6 +857,8 @@ export default function StaffWorkspaceLayout({
                             actions={actions}
                             variant="staff"
                         />
+
+                        <NetworkErrorBanner />
 
                         {showFlash && flash.status ? (
                             <Alert

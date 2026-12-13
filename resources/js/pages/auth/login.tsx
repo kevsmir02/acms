@@ -109,7 +109,6 @@ export default function Login({ status }: LoginProps) {
                                             autoCorrect="off"
                                             autoCapitalize="none"
                                             spellCheck={false}
-                                            aria-invalid={Boolean(errors.email)}
                                             aria-describedby={emailDescribedBy}
                                             placeholder="member@example.test…"
                                             className="h-11 text-base"

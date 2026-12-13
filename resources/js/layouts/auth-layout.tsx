@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NetworkErrorBanner } from '@/components/network-error-banner';
 
 interface AuthLayoutProps {
     children: ReactNode;
@@ -57,7 +58,10 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
                         Angeles City Medical Society
                     </p>
                 </header>
-                <main className="w-full max-w-[420px]">{children}</main>
+                <main className="w-full max-w-[420px] space-y-4">
+                    <NetworkErrorBanner />
+                    {children}
+                </main>
             </div>
         </div>
     );

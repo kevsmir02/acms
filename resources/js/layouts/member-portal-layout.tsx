@@ -1,6 +1,7 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import { ArrowLeftRight, ChevronRight, Menu } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { NetworkErrorBanner } from '@/components/network-error-banner';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -485,6 +486,8 @@ export default function MemberPortalLayout({
                     actions={actions}
                     variant="member"
                 />
+
+                <NetworkErrorBanner />
 
                 {showFlash && flash.status ? (
                     <Alert
