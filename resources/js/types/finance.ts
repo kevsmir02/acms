@@ -135,6 +135,29 @@ export interface ObligationEventItem {
     externalApprovalReference: string | null;
 }
 
+export interface ObligationConfirmedAllocationSummary {
+    confirmedPaymentId: string;
+    allocatedAmount: string;
+    approvedAt: string | null;
+    approvalDateUnknown: boolean;
+}
+
+export interface ObligationLatestSubmissionSummary {
+    submissionId: string;
+    status: PaymentSubmissionStatusValue;
+    statusLabel: string;
+    submittedAmount: string;
+    attemptNumber: number;
+    transferDate: string | null;
+    proofUrl: string | null;
+    proofDownloadUrl?: string | null;
+    proofMimeType: string | null;
+    proofFileMissing: boolean;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    verificationUrl: string | null;
+}
+
 export interface ObligationItem {
     id: string;
     memberId: string;
@@ -169,6 +192,17 @@ export interface ObligationItem {
     provenanceSource: ObligationProvenanceSourceValue | null;
     provenanceSourceLabel: string | null;
     provenanceNotes: string | null;
+    settlementStatus?:
+        | 'voided'
+        | 'paid'
+        | 'awaiting_review'
+        | 'declined'
+        | 'no_payment_due'
+        | 'unpaid';
+    settlementStatusLabel?: string;
+    confirmedAllocation?: ObligationConfirmedAllocationSummary | null;
+    latestSubmission?: ObligationLatestSubmissionSummary | null;
+    canReviseOrVoid?: boolean;
     events: ObligationEventItem[];
 }
 
@@ -296,7 +330,12 @@ export interface MemberObligationSubmissionSummary {
     declineReasonLabel: string | null;
     decisionNotes: string | null;
     proofUrl: string | null;
+    proofDownloadUrl?: string | null;
     proofMimeType: string | null;
+    proofFileMissing?: boolean;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    recoveredLegacyMediaFilename?: string | null;
     coveredObligationIds: string[];
 }
 
@@ -393,7 +432,12 @@ export interface MemberPaymentSubmissionItem {
     declineReasonLabel: string | null;
     decisionNotes: string | null;
     proofUrl: string | null;
+    proofDownloadUrl?: string | null;
     proofMimeType: string | null;
+    proofFileMissing?: boolean;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    recoveredLegacyMediaFilename?: string | null;
     coveredObligationIds: string[];
     claimedObligations: ClaimedObligationSnapshotItem[];
     effectiveAllocations?: Array<{
@@ -558,6 +602,10 @@ export interface PaymentVerificationAttemptDetail {
     proofSizeBytes: number | null;
     proofSha256: string | null;
     proofFileMissing: boolean;
+    proofDownloadUrl?: string | null;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    recoveredLegacyMediaFilename?: string | null;
     claimedObligationsSnapshot: ClaimedObligationSnapshotItem[];
 }
 

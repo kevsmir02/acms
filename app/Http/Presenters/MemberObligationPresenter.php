@@ -13,7 +13,9 @@ use App\Models\Obligation;
 use App\Models\PaymentAllocation;
 use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
+use App\Models\User;
 use App\Support\Finance\MultiYearReviewAid;
+use App\Support\Finance\PaymentProofResolver;
 use App\Support\Finance\RelatedTransferSummary;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyTotal;
@@ -193,12 +195,18 @@ class MemberObligationPresenter
      *     },
      * }
      */
+    /**
+     * @param  Collection<int, Obligation>  $activeObligations
+     * @param  Collection<int, PaymentSubmission>  $submissions
+     * @return array<string, mixed>
+     */
     public static function page(
         Member $member,
         Collection $activeObligations,
         Collection $submissions,
         ObligationSettlementGuard $settlementGuard,
         bool $includeAttemptHistory = false,
+        ?User $viewer = null,
     ): array {
         /** @var array<int, list<PaymentSubmission>> $submissionsByObligation */
         $submissionsByObligation = [];
@@ -371,7 +379,7 @@ class MemberObligationPresenter
                 'canSelectForSubmission' => $canSelect,
                 'confirmedAllocation' => $confirmedAllocationSummary,
                 'latestSubmission' => $primarySubmission !== null
-                    ? self::obligationSubmissionSummary($primarySubmission)
+                    ? self::obligationSubmissionSummary($primarySubmission, $viewer)
                     : null,
             ];
         }
@@ -411,6 +419,7 @@ class MemberObligationPresenter
                 $activeObligationsById,
                 $submissions,
                 $includeAttemptHistory,
+                $viewer,
             );
 
             if ($row !== null) {
@@ -548,7 +557,10 @@ class MemberObligationPresenter
      *     coveredObligationIds: list<string>,
      * }|null
      */
-    private static function obligationSubmissionSummary(PaymentSubmission $submission): ?array
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function obligationSubmissionSummary(PaymentSubmission $submission, ?User $viewer = null): ?array
     {
         $attempt = $submission->currentAttempt;
 
@@ -561,6 +573,8 @@ class MemberObligationPresenter
         foreach ($submission->obligationLinks as $link) {
             $coveredObligationIds[] = (string) $link->obligation_id;
         }
+
+        $proof = PaymentProofResolver::resolve($attempt, $viewer, allowNonCurrent: false);
 
         return [
             'submissionId' => (string) $submission->id,
@@ -576,8 +590,13 @@ class MemberObligationPresenter
             'declineReason' => $attempt->decline_reason?->value,
             'declineReasonLabel' => $attempt->decline_reason?->label(),
             'decisionNotes' => $attempt->decision_notes,
-            'proofUrl' => self::proofUrl($attempt),
-            'proofMimeType' => $attempt->proof_mime_type,
+            'proofUrl' => $proof['proofUrl'],
+            'proofDownloadUrl' => $proof['proofDownloadUrl'],
+            'proofMimeType' => $proof['proofMimeType'],
+            'proofFileMissing' => $proof['proofFileMissing'],
+            'isRecoveredLegacyMedia' => $proof['isRecoveredLegacyMedia'],
+            'recoveredLegacyMediaVersion' => $proof['recoveredLegacyMediaVersion'],
+            'recoveredLegacyMediaFilename' => $proof['recoveredLegacyMediaFilename'],
             'coveredObligationIds' => $coveredObligationIds,
         ];
     }
@@ -683,12 +702,19 @@ class MemberObligationPresenter
      *     }>,
      * }|null
      */
+    /**
+     * @param  array<int, true>  $selectableObligationIds
+     * @param  Collection<int, Obligation>  $activeObligationsById
+     * @param  Collection<int, PaymentSubmission>  $allMemberSubmissions
+     * @return array<string, mixed>|null
+     */
     private static function submissionRow(
         PaymentSubmission $submission,
         array $selectableObligationIds,
         Collection $activeObligationsById,
         Collection $allMemberSubmissions,
         bool $includeAttemptHistory = false,
+        ?User $viewer = null,
     ): ?array {
         $attempt = $submission->currentAttempt;
 
@@ -717,6 +743,8 @@ class MemberObligationPresenter
 
         if ($includeAttemptHistory && $submission->relationLoaded('attempts')) {
             foreach ($submission->attempts as $historyAttempt) {
+                $historyProof = PaymentProofResolver::resolve($historyAttempt, $viewer, allowNonCurrent: true);
+
                 $attempts[] = [
                     'attemptId' => (string) $historyAttempt->id,
                     'attemptNumber' => $historyAttempt->attempt_number,
@@ -738,8 +766,13 @@ class MemberObligationPresenter
                     'declineReason' => $historyAttempt->decline_reason?->value,
                     'declineReasonLabel' => $historyAttempt->decline_reason?->label(),
                     'decisionNotes' => $historyAttempt->decision_notes,
-                    'proofUrl' => self::proofUrl($historyAttempt, allowNonCurrent: true),
-                    'proofMimeType' => $historyAttempt->proof_mime_type,
+                    'proofUrl' => $historyProof['proofUrl'],
+                    'proofDownloadUrl' => $historyProof['proofDownloadUrl'],
+                    'proofMimeType' => $historyProof['proofMimeType'],
+                    'proofFileMissing' => $historyProof['proofFileMissing'],
+                    'isRecoveredLegacyMedia' => $historyProof['isRecoveredLegacyMedia'],
+                    'recoveredLegacyMediaVersion' => $historyProof['recoveredLegacyMediaVersion'],
+                    'recoveredLegacyMediaFilename' => $historyProof['recoveredLegacyMediaFilename'],
                 ];
             }
         }
@@ -790,6 +823,8 @@ class MemberObligationPresenter
             }
         }
 
+        $currentProof = PaymentProofResolver::resolve($attempt, $viewer, allowNonCurrent: $includeAttemptHistory);
+
         return [
             'submissionId' => (string) $submission->id,
             'status' => $submission->status->value,
@@ -813,26 +848,18 @@ class MemberObligationPresenter
             'declineReason' => $attempt->decline_reason?->value,
             'declineReasonLabel' => $attempt->decline_reason?->label(),
             'decisionNotes' => $attempt->decision_notes,
-            'proofUrl' => self::proofUrl($attempt, allowNonCurrent: $includeAttemptHistory),
-            'proofMimeType' => $attempt->proof_mime_type,
+            'proofUrl' => $currentProof['proofUrl'],
+            'proofDownloadUrl' => $currentProof['proofDownloadUrl'],
+            'proofMimeType' => $currentProof['proofMimeType'],
+            'proofFileMissing' => $currentProof['proofFileMissing'],
+            'isRecoveredLegacyMedia' => $currentProof['isRecoveredLegacyMedia'],
+            'recoveredLegacyMediaVersion' => $currentProof['recoveredLegacyMediaVersion'],
+            'recoveredLegacyMediaFilename' => $currentProof['recoveredLegacyMediaFilename'],
             'coveredObligationIds' => $coveredObligationIds,
             'claimedObligations' => $attempt->claimed_obligations_snapshot,
             'effectiveAllocations' => $effectiveAllocations,
             'allocationCorrections' => $allocationCorrections,
             'attempts' => $attempts,
         ];
-    }
-
-    private static function proofUrl(PaymentReviewAttempt $attempt, bool $allowNonCurrent = false): ?string
-    {
-        if (
-            $attempt->proof_file_missing
-            || (! $allowNonCurrent && ! $attempt->is_current)
-            || $attempt->proof_storage_key === null
-        ) {
-            return null;
-        }
-
-        return route('payment-proofs.show', ['attempt' => $attempt->id]);
     }
 }

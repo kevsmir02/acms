@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Casts\MoneyCast;
+use App\Enums\LegacyMediaCategory;
+use App\Enums\LegacyMediaDisposition;
 use App\Enums\PaymentDeclineReason;
 use App\Enums\PaymentReviewDecision;
 use App\Enums\PaymentSubmitterRole;
@@ -12,6 +14,7 @@ use Database\Factories\PaymentReviewAttemptFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -108,5 +111,18 @@ class PaymentReviewAttempt extends Model
     public function confirmedPaymentTransfer(): HasOne
     {
         return $this->hasOne(ConfirmedPaymentTransfer::class, 'payment_review_attempt_id');
+    }
+
+    /** @return HasMany<LegacyMediaArtifact, $this> */
+    public function recoveredLegacyMediaArtifacts(): HasMany
+    {
+        return $this->hasMany(LegacyMediaArtifact::class, 'linked_payment_review_attempt_id')
+            ->where('disposition', LegacyMediaDisposition::Recovered->value)
+            ->where('media_category', LegacyMediaCategory::Proof->value)
+            ->where('is_restricted', false)
+            ->whereNotNull('storage_disk')
+            ->whereNotNull('storage_key')
+            ->orderByDesc('content_version')
+            ->orderByDesc('id');
     }
 }

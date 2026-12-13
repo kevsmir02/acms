@@ -12,8 +12,10 @@ use App\Models\ConfirmedPayment;
 use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
+use App\Models\User;
 use App\Support\Finance\ManilaReportMonth;
 use App\Support\Finance\MultiYearReviewAid;
+use App\Support\Finance\PaymentProofResolver;
 use App\Support\Finance\RelatedTransferSummary;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyTotal;
@@ -181,6 +183,7 @@ class PaymentVerificationPresenter
         array $queueContext,
         bool $canVerify = true,
         bool $canCorrectPaidAllocations = false,
+        ?User $viewer = null,
     ): array {
         $member = $submission->member;
         $currentAttempt = $submission->currentAttempt;
@@ -264,7 +267,7 @@ class PaymentVerificationPresenter
         $attempts = [];
 
         foreach ($submission->attempts as $attempt) {
-            $attempts[] = self::attemptRow($attempt, $attemptNumbersById);
+            $attempts[] = self::attemptRow($attempt, $attemptNumbersById, $viewer);
         }
 
         $confirmedPayment = $submission->resolveConfirmedPayment();
@@ -301,12 +304,8 @@ class PaymentVerificationPresenter
 
             foreach ($confirmedPayment->transfers as $transfer) {
                 $transferAttempt = $transfer->paymentReviewAttempt;
-                $proofUrl = (
-                    $transferAttempt instanceof PaymentReviewAttempt
-                    && ! $transferAttempt->proof_file_missing
-                    && $transferAttempt->proof_storage_key !== null
-                )
-                    ? route('payment-proofs.show', ['attempt' => $transferAttempt->id])
+                $transferProof = $transferAttempt instanceof PaymentReviewAttempt
+                    ? PaymentProofResolver::resolve($transferAttempt, $viewer, allowNonCurrent: true)
                     : null;
 
                 $transferAllocations = [];
@@ -343,8 +342,12 @@ class PaymentVerificationPresenter
                     'submittedDateUnknown' => $transferAttempt instanceof PaymentReviewAttempt
                         ? $transferAttempt->submitted_date_unknown
                         : true,
-                    'proofUrl' => $proofUrl,
-                    'proofMimeType' => $transferAttempt?->proof_mime_type,
+                    'proofUrl' => $transferProof['proofUrl'] ?? null,
+                    'proofDownloadUrl' => $transferProof['proofDownloadUrl'] ?? null,
+                    'proofMimeType' => $transferProof['proofMimeType'] ?? $transferAttempt?->proof_mime_type,
+                    'proofFileMissing' => $transferProof['proofFileMissing'] ?? true,
+                    'isRecoveredLegacyMedia' => $transferProof['isRecoveredLegacyMedia'] ?? false,
+                    'recoveredLegacyMediaVersion' => $transferProof['recoveredLegacyMediaVersion'] ?? null,
                     'allocations' => $transferAllocations,
                 ];
             }
@@ -479,7 +482,7 @@ class PaymentVerificationPresenter
                     'standingLabel' => $member->standing->label(),
                 ] : null,
                 'currentAttempt' => $currentAttempt instanceof PaymentReviewAttempt
-                    ? self::attemptRow($currentAttempt, $attemptNumbersById)
+                    ? self::attemptRow($currentAttempt, $attemptNumbersById, $viewer)
                     : null,
                 'referencedObligations' => $presentedReferencedObligations,
                 'variance' => $variance,
@@ -545,11 +548,16 @@ class PaymentVerificationPresenter
      *     }>,
      * }
      */
-    private static function attemptRow(PaymentReviewAttempt $attempt, array $attemptNumbersById = []): array
-    {
-        $proofUrl = (! $attempt->proof_file_missing && $attempt->proof_storage_key !== null)
-            ? route('payment-proofs.show', ['attempt' => $attempt->id])
-            : null;
+    /**
+     * @param  array<int, int>  $attemptNumbersById
+     * @return array<string, mixed>
+     */
+    private static function attemptRow(
+        PaymentReviewAttempt $attempt,
+        array $attemptNumbersById = [],
+        ?User $viewer = null,
+    ): array {
+        $proof = PaymentProofResolver::resolve($attempt, $viewer, allowNonCurrent: true);
 
         $previousAttemptId = $attempt->previous_attempt_id;
 
@@ -575,11 +583,15 @@ class PaymentVerificationPresenter
             'declineReason' => $attempt->decline_reason?->value,
             'declineReasonLabel' => $attempt->decline_reason?->label(),
             'decisionNotes' => $attempt->decision_notes,
-            'proofUrl' => $proofUrl,
-            'proofMimeType' => $attempt->proof_mime_type,
-            'proofSizeBytes' => $attempt->proof_size_bytes,
-            'proofSha256' => $attempt->proof_sha256,
-            'proofFileMissing' => $attempt->proof_file_missing,
+            'proofUrl' => $proof['proofUrl'],
+            'proofDownloadUrl' => $proof['proofDownloadUrl'],
+            'proofMimeType' => $proof['proofMimeType'],
+            'proofSizeBytes' => $proof['proofSizeBytes'],
+            'proofSha256' => $proof['proofSha256'],
+            'proofFileMissing' => $proof['proofFileMissing'],
+            'isRecoveredLegacyMedia' => $proof['isRecoveredLegacyMedia'],
+            'recoveredLegacyMediaVersion' => $proof['recoveredLegacyMediaVersion'],
+            'recoveredLegacyMediaFilename' => $proof['recoveredLegacyMediaFilename'],
             'claimedObligationsSnapshot' => $attempt->claimed_obligations_snapshot,
         ];
     }

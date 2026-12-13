@@ -211,11 +211,22 @@ export default function StaffMemberDetailPage({
     const activeObligations = obligations.filter(
         (item) => item.status === 'active',
     );
+    const unpaidObligations = activeObligations.filter(
+        (item) =>
+            item.settlementStatus !== 'paid' &&
+            item.settlementStatus !== 'no_payment_due',
+    );
+    const paidObligationsCount = activeObligations.filter(
+        (item) => item.settlementStatus === 'paid',
+    ).length;
+    const awaitingReviewCount = activeObligations.filter(
+        (item) => item.settlementStatus === 'awaiting_review',
+    ).length;
     const needsReviewCount = obligations.filter(
         (item) => item.needsReview,
     ).length;
-    const activeTotalAmount =
-        sumMoneyStrings(activeObligations.map((item) => item.amountOwed)) ??
+    const unpaidTotalAmount =
+        sumMoneyStrings(unpaidObligations.map((item) => item.amountOwed)) ??
         '0.00';
 
     const assessmentsShortcutUrl = assessmentsIndex.url({
@@ -338,13 +349,18 @@ export default function StaffMemberDetailPage({
                         <p className="text-xl font-semibold text-foreground tabular-nums">
                             {activeObligations.length}
                         </p>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                            {paidObligationsCount} paid · {awaitingReviewCount}{' '}
+                            awaiting review · {unpaidObligations.length}{' '}
+                            unsettled
+                        </p>
                     </CardHeader>
                 </Card>
                 <Card>
                     <CardHeader className="pb-2">
-                        <CardDescription>Active amount owed</CardDescription>
+                        <CardDescription>Unsettled amount owed</CardDescription>
                         <p className="text-xl font-semibold text-foreground tabular-nums">
-                            {formatCurrencyNbsp(activeTotalAmount)}
+                            {formatCurrencyNbsp(unpaidTotalAmount)}
                         </p>
                     </CardHeader>
                 </Card>

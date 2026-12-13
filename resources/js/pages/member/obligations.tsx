@@ -1460,10 +1460,18 @@ export default function MemberObligationsPage({
                                                         }
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                                                        className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
                                                     >
-                                                        View proof
+                                                        <span>
+                                                            {submission.isRecoveredLegacyMedia
+                                                                ? `View recovered proof${submission.recoveredLegacyMediaVersion ? ` (v${submission.recoveredLegacyMediaVersion})` : ''}`
+                                                                : 'View proof'}
+                                                        </span>
                                                     </a>
+                                                ) : submission.proofFileMissing ? (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Proof file unavailable
+                                                    </span>
                                                 ) : null}
                                                 {submission.canReplace &&
                                                 !isReplacingHistory ? (

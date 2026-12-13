@@ -367,6 +367,27 @@ function ObligationCard({
                         >
                             {obligation.statusLabel}
                         </StatusBadge>
+                        {obligation.settlementStatus &&
+                        obligation.settlementStatus !== 'voided' ? (
+                            <StatusBadge
+                                role={
+                                    obligation.settlementStatus === 'paid' ||
+                                    obligation.settlementStatus ===
+                                        'no_payment_due'
+                                        ? 'success'
+                                        : obligation.settlementStatus ===
+                                            'awaiting_review'
+                                          ? 'warning'
+                                          : obligation.settlementStatus ===
+                                              'declined'
+                                            ? 'danger'
+                                            : 'neutral'
+                                }
+                            >
+                                {obligation.settlementStatusLabel ??
+                                    obligation.settlementStatus}
+                            </StatusBadge>
+                        ) : null}
                         {obligation.needsReview ? (
                             <StatusBadge role="warning">
                                 Needs Review
@@ -553,6 +574,85 @@ function ObligationCard({
                 </div>
             ) : null}
 
+            {obligation.confirmedAllocation || obligation.latestSubmission ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+                    <div className="space-y-0.5 text-muted-foreground">
+                        {obligation.confirmedAllocation ? (
+                            <p className="text-foreground">
+                                Confirmed Payment #
+                                {
+                                    obligation.confirmedAllocation
+                                        .confirmedPaymentId
+                                }{' '}
+                                · Allocated{' '}
+                                <span className="font-medium tabular-nums">
+                                    {formatCurrencyNbsp(
+                                        obligation.confirmedAllocation
+                                            .allocatedAmount,
+                                    )}
+                                </span>
+                                {obligation.confirmedAllocation.approvedAt &&
+                                !obligation.confirmedAllocation
+                                    .approvalDateUnknown
+                                    ? ` · Approved ${formatManilaDateTime(obligation.confirmedAllocation.approvedAt)}`
+                                    : ' · Approval date unknown'}
+                            </p>
+                        ) : null}
+                        {obligation.latestSubmission ? (
+                            <p>
+                                Submission #
+                                {obligation.latestSubmission.submissionId}{' '}
+                                (Attempt #
+                                {obligation.latestSubmission.attemptNumber}) ·{' '}
+                                {obligation.latestSubmission.statusLabel} ·
+                                Submitted{' '}
+                                <span className="font-medium tabular-nums">
+                                    {formatCurrencyNbsp(
+                                        obligation.latestSubmission
+                                            .submittedAmount,
+                                    )}
+                                </span>
+                                {obligation.latestSubmission.transferDate
+                                    ? ` · Transfer ${obligation.latestSubmission.transferDate}`
+                                    : ''}
+                                {!obligation.latestSubmission.proofUrl &&
+                                obligation.latestSubmission.proofFileMissing
+                                    ? ' · Proof file unavailable'
+                                    : ''}
+                            </p>
+                        ) : null}
+                    </div>
+                    {obligation.latestSubmission ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {obligation.latestSubmission.verificationUrl ? (
+                                <Link
+                                    href={
+                                        obligation.latestSubmission
+                                            .verificationUrl
+                                    }
+                                    className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                >
+                                    Review verification
+                                </Link>
+                            ) : null}
+                            {obligation.latestSubmission.proofUrl ? (
+                                <a
+                                    href={obligation.latestSubmission.proofUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                >
+                                    {obligation.latestSubmission
+                                        .isRecoveredLegacyMedia
+                                        ? `View recovered proof${obligation.latestSubmission.recoveredLegacyMediaVersion ? ` (v${obligation.latestSubmission.recoveredLegacyMediaVersion})` : ''}`
+                                        : 'View proof'}
+                                </a>
+                            ) : null}
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
+
             {canManage && obligation.status === 'active' ? (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                     {obligation.needsReview ? (
@@ -565,23 +665,27 @@ function ObligationCard({
                             Dismiss review
                         </Button>
                     ) : null}
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openModal('revise')}
-                    >
-                        Revise unpaid
-                    </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => openModal('void')}
-                    >
-                        Void unpaid
-                    </Button>
+                    {obligation.canReviseOrVoid !== false ? (
+                        <>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openModal('revise')}
+                            >
+                                Revise unpaid
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => openModal('void')}
+                            >
+                                Void unpaid
+                            </Button>
+                        </>
+                    ) : null}
                 </div>
             ) : null}
 

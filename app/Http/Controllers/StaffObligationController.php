@@ -174,6 +174,9 @@ class StaffObligationController
                 'balanceDefinition:id,title',
                 'assignedBy:id,email',
                 'events.actor:id,email',
+                'paymentAllocation.confirmedPayment',
+                'paymentSubmissions.currentAttempt.paymentSubmission:id,member_id',
+                'paymentSubmissions.currentAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
             ])
             ->orderByDesc('needs_review')
             ->orderByRaw('assigned_at DESC NULLS LAST')
@@ -182,7 +185,7 @@ class StaffObligationController
             ->withQueryString();
 
         $obligations = $paginator->getCollection()
-            ->map(static fn (Obligation $obligation): array => ObligationPresenter::row($obligation))
+            ->map(static fn (Obligation $obligation): array => ObligationPresenter::row($obligation, $user))
             ->values()
             ->all();
 

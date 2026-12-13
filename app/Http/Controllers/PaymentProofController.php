@@ -18,11 +18,12 @@ class PaymentProofController
     ): StreamedResponse {
         $user = $request->user();
 
-        if ($user === null) {
+        if ($user === null || ! $user->isActivated()) {
             abort(403);
         }
 
         $isAuthorizedStaff = $user->hasPermission(Permission::VerifyPayments)
+            || $user->hasPermission(Permission::CorrectPaidAllocations)
             || $user->hasPermission(Permission::SubmitPaymentsOnBehalf);
 
         if (! $isAuthorizedStaff && $user->member_id === null) {

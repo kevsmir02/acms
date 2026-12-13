@@ -455,6 +455,15 @@ function VerificationDetailWorkbench({
                             currentAttempt === null ||
                             currentAttempt.proofFileMissing
                         }
+                        isRecoveredLegacyMedia={
+                            currentAttempt?.isRecoveredLegacyMedia ?? false
+                        }
+                        recoveredLegacyMediaVersion={
+                            currentAttempt?.recoveredLegacyMediaVersion ?? null
+                        }
+                        recoveredLegacyMediaFilename={
+                            currentAttempt?.recoveredLegacyMediaFilename ?? null
+                        }
                     />
                 </div>
 

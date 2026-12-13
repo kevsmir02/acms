@@ -83,8 +83,12 @@ class StaffPaymentSubmissionController
                 ->with([
                     'currentAttempt.submittedBy:id,email',
                     'currentAttempt.decidedBy:id,email',
+                    'currentAttempt.paymentSubmission:id,member_id',
+                    'currentAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
                     'attempts.submittedBy:id,email',
                     'attempts.decidedBy:id,email',
+                    'attempts.paymentSubmission:id,member_id',
+                    'attempts.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
                     'obligationLinks:id,payment_submission_id,obligation_id',
                     'confirmedPayment.allocations.obligation.fiscalYear:id,label',
                     'confirmedPayment.allocations.obligation.balanceDefinition:id,title',
@@ -103,6 +107,7 @@ class StaffPaymentSubmissionController
                 $submissions,
                 $settlementGuard,
                 includeAttemptHistory: true,
+                viewer: $user,
             );
         }
 

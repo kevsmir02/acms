@@ -44,7 +44,8 @@ class MemberObligationController
 
         $submissions = PaymentSubmission::query()
             ->with([
-                'currentAttempt',
+                'currentAttempt.paymentSubmission:id,member_id',
+                'currentAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
                 'obligationLinks:id,payment_submission_id,obligation_id',
                 'confirmedPayment.allocations.obligation.fiscalYear:id,label',
                 'confirmedPayment.allocations.obligation.balanceDefinition:id,title',
@@ -64,6 +65,7 @@ class MemberObligationController
                 $activeObligations,
                 $submissions,
                 $settlementGuard,
+                viewer: $user,
             ),
         );
     }
