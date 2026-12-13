@@ -1,5 +1,4 @@
 import { useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -101,7 +100,7 @@ export function OpenCertificationHoldDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.hold ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>{errors.hold}</AlertDescription>
                         </Alert>
                     ) : null}
@@ -264,14 +263,8 @@ export function OpenCertificationHoldDialog({
                         <Button
                             type="submit"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Record hold
                         </Button>
                     </DialogFooter>
@@ -346,7 +339,7 @@ export function ResolveCertificationHoldDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.hold ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>{errors.hold}</AlertDescription>
                         </Alert>
                     ) : null}
@@ -424,14 +417,8 @@ export function ResolveCertificationHoldDialog({
                         <Button
                             type="submit"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Resolve hold
                         </Button>
                     </DialogFooter>
@@ -507,7 +494,7 @@ export function SupersedeCertifiedResultDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.supersession || errors.idempotency_key ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 {errors.supersession ?? errors.idempotency_key}
                             </AlertDescription>
@@ -642,14 +629,8 @@ export function SupersedeCertifiedResultDialog({
                         <Button
                             type="submit"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Confirm superseding result v
                             {targetResult.versionNumber + 1}
                         </Button>

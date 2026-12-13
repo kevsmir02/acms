@@ -1,5 +1,4 @@
 import { router, useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -97,7 +96,7 @@ export function RemoveVoterRollEntryDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.roll || errors.entry ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 {errors.roll ?? errors.entry}
                             </AlertDescription>
@@ -174,14 +173,8 @@ export function RemoveVoterRollEntryDialog({
                             type="submit"
                             variant="destructive"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Record removal
                         </Button>
                     </DialogFooter>
@@ -270,7 +263,7 @@ export function DiscardDraftEntryDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.roll || errors.entry ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 {errors.roll ?? errors.entry}
                             </AlertDescription>
@@ -347,14 +340,8 @@ export function DiscardDraftEntryDialog({
                             type="submit"
                             variant="destructive"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Discard draft entry
                         </Button>
                     </DialogFooter>
@@ -409,7 +396,7 @@ export function FreezeVoterRollDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                <dl className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3 text-sm tabular-nums">
+                <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-sunken p-3 text-sm tabular-nums">
                     <div>
                         <dt className="text-xs text-muted-foreground">
                             Admitted voters
@@ -456,15 +443,9 @@ export function FreezeVoterRollDialog({
                     <Button
                         type="button"
                         className="min-h-11 lg:min-h-9"
-                        disabled={freezing}
+                        loading={freezing}
                         onClick={handleFreeze}
                     >
-                        {freezing ? (
-                            <Loader2
-                                className="size-4 animate-spin"
-                                aria-hidden="true"
-                            />
-                        ) : null}
                         Confirm freeze v{version.versionNumber}
                     </Button>
                 </DialogFooter>

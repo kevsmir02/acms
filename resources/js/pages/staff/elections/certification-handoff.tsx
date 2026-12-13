@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ShieldCheck } from 'lucide-react';
 import ElectionReportShell from '@/components/elections/election-report-shell';
+import { MetricStrip } from '@/components/metric-strip';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -63,14 +64,9 @@ export default function StaffElectionCertificationHandoffPage({
                 { label: `Handoff v${certifiedResult.versionNumber}` },
             ]}
             actions={
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-8"
-                >
+                <Button asChild variant="ghost" size="sm">
                     <Link href={showCertification.url(election.id)}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
+                        <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to Certification Workspace
                     </Link>
                 </Button>
@@ -160,7 +156,7 @@ export default function StaffElectionCertificationHandoffPage({
                 }
                 printFooterTotals={printFooterTotals}
             >
-                <Alert data-print-avoid-break="">
+                <Alert variant="authority" showIcon data-print-avoid-break="">
                     <AlertTitle>
                         External Publication Handoff Only (
                         <span translate="no">{governance.holdReference}</span>)
@@ -177,7 +173,7 @@ export default function StaffElectionCertificationHandoffPage({
                     <CardHeader className="print:px-3">
                         <div className="flex items-center gap-2">
                             <ShieldCheck
-                                className="size-5 text-emerald-700 print:text-black"
+                                className="size-5 text-status-success-text print:text-black"
                                 aria-hidden="true"
                             />
                             <CardTitle as="h3" className="text-base">
@@ -244,7 +240,7 @@ export default function StaffElectionCertificationHandoffPage({
                             </div>
                         </dl>
 
-                        <div className="rounded-md border bg-muted/40 p-3 text-xs print:border-black/40 print:bg-white">
+                        <div className="rounded-md border border-border bg-sunken p-3 text-xs print:border-black/40 print:bg-white">
                             <p className="font-medium text-muted-foreground print:text-black">
                                 Canonical Snapshot SHA-256 Digest
                             </p>
@@ -292,12 +288,16 @@ export default function StaffElectionCertificationHandoffPage({
 
                         {!certifiedResult.isCurrent &&
                         certifiedResult.supersededByVersionNumber !== null ? (
-                            <div className="rounded-md border border-amber-500/50 bg-amber-50/60 p-3 text-xs dark:bg-amber-950/20 print:border-black print:bg-white">
-                                <p className="font-medium text-foreground print:text-black">
+                            <Alert
+                                variant="warning"
+                                showIcon
+                                className="print:border-black print:bg-white"
+                            >
+                                <AlertTitle>
                                     Superseded Official Record — Preserved
                                     Verbatim
-                                </p>
-                                <p className="mt-1 text-foreground print:text-black">
+                                </AlertTitle>
+                                <AlertDescription className="print:text-black">
                                     This certified result v
                                     {certifiedResult.versionNumber} was
                                     superseded by v
@@ -305,92 +305,52 @@ export default function StaffElectionCertificationHandoffPage({
                                     on {certifiedResult.supersededAtManila}. Its
                                     original frozen totals, roll basis, and
                                     SHA-256 hash remain completely unaltered.
-                                </p>
-                            </div>
+                                </AlertDescription>
+                            </Alert>
                         ) : null}
                     </CardContent>
                 </Card>
 
-                <div
-                    data-print-avoid-break=""
-                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
-                >
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>Accepted Ballots</CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {turnoutBasis.acceptedBallotsCount}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
-                            {turnoutBasis.ballotsWithSelectionsCount} with
-                            selections · {turnoutBasis.totalSelectionsCastCount}{' '}
-                            total selections
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Admitted Roll Denominator
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {turnoutBasis.admittedDenominatorCount}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
-                            Frozen Roll v
-                            {certifiedResult.authoritativeRollVersionNumber} (
-                            {turnoutBasis.heldUnresolvedExcludedCount} held ·{' '}
-                            {turnoutBasis.removedExcludedCount} removed
-                            excluded)
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Frozen Turnout Basis
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {turnoutBasis.turnoutPercentDisplay}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            Official formula governed by{' '}
-                            <span translate="no">
-                                {governance.holdReference}
-                            </span>
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Ballot Abstention Basis
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {turnoutBasis.abstentionAllowed &&
-                                turnoutBasis.abstentionBallotsCount !== null
-                                    ? `${turnoutBasis.abstentionBallotsCount} abstention`
-                                    : 'Not permitted'}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            {turnoutBasis.abstentionAllowed
-                                ? 'Explicit blank-ballot abstention allowed.'
-                                : `Minimum selections required: ${election.ballotMinSelections}.`}
-                        </CardContent>
-                    </Card>
+                <div data-print-avoid-break="">
+                    <MetricStrip
+                        items={[
+                            {
+                                label: 'Accepted Ballots',
+                                value: turnoutBasis.acceptedBallotsCount,
+                                subline: `${turnoutBasis.ballotsWithSelectionsCount} with selections · ${turnoutBasis.totalSelectionsCastCount} total selections`,
+                            },
+                            {
+                                label: 'Admitted Roll Denominator',
+                                value: turnoutBasis.admittedDenominatorCount,
+                                subline: `Frozen Roll v${certifiedResult.authoritativeRollVersionNumber} (${turnoutBasis.heldUnresolvedExcludedCount} held · ${turnoutBasis.removedExcludedCount} removed excluded)`,
+                            },
+                            {
+                                label: 'Frozen Turnout Basis',
+                                value: turnoutBasis.turnoutPercentDisplay,
+                                subline: `Official formula governed by ${governance.holdReference}`,
+                            },
+                            {
+                                label: 'Ballot Abstention Basis',
+                                value:
+                                    turnoutBasis.abstentionAllowed &&
+                                    turnoutBasis.abstentionBallotsCount !== null
+                                        ? `${turnoutBasis.abstentionBallotsCount} abstention`
+                                        : 'Not permitted',
+                                subline: turnoutBasis.abstentionAllowed
+                                    ? 'Explicit blank-ballot abstention allowed.'
+                                    : `Minimum selections required: ${election.ballotMinSelections}.`,
+                            },
+                        ]}
+                    />
                 </div>
 
                 {certifiedResult.positions.map((position) => (
                     <Card
                         key={position.positionId}
                         data-print-avoid-break=""
-                        className="print:border-0 print:shadow-none"
+                        className="overflow-hidden print:border-0 print:shadow-none"
                     >
-                        <CardHeader className="print:px-0">
+                        <CardHeader className="border-b border-border print:px-0">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <CardTitle as="h3" className="text-base">
                                     {position.title}
@@ -409,9 +369,9 @@ export default function StaffElectionCertificationHandoffPage({
                                 </span>
                             </div>
                         </CardHeader>
-                        <CardContent className="print:px-0">
+                        <CardContent className="p-0 print:px-0">
                             <div className="overflow-x-auto print:overflow-visible">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">

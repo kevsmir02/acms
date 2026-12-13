@@ -1,10 +1,9 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
-    ArrowLeft,
     CheckCircle2,
+    ChevronLeft,
     CircleAlert,
     FileCheck2,
-    Loader2,
     Lock,
     Printer,
     Scale,
@@ -16,6 +15,7 @@ import {
     ResolveCertificationHoldDialog,
     SupersedeCertifiedResultDialog,
 } from '@/components/elections/certification-action-dialogs';
+import { MetricStrip } from '@/components/metric-strip';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -174,14 +174,12 @@ export default function StaffElectionCertificationPage({
                             </Link>
                         </Button>
                     ) : null}
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={showElection.url(election.id)}>
-                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            <ChevronLeft
+                                aria-hidden="true"
+                                className="size-4"
+                            />
                             Back to Election
                         </Link>
                     </Button>
@@ -209,7 +207,7 @@ export default function StaffElectionCertificationPage({
                 >
                     {electionWindow.stateLabel}
                 </StatusBadge>
-                <StatusBadge role="neutral">
+                <StatusBadge role="authority">
                     {liveVotingClearance.statusLabel} (
                     <span translate="no">
                         {liveVotingClearance.holdReference}
@@ -217,11 +215,11 @@ export default function StaffElectionCertificationPage({
                     )
                 </StatusBadge>
                 {election.isSyntheticRehearsal ? (
-                    <Badge variant="secondary">Synthetic Rehearsal Only</Badge>
+                    <Badge variant="provenance">Synthetic Rehearsal Only</Badge>
                 ) : null}
             </div>
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     External Publication &amp; Governance Hold (
                     <span translate="no">{governance.holdReference}</span> ·{' '}
@@ -236,7 +234,7 @@ export default function StaffElectionCertificationPage({
             {pageErrors.certification ||
             pageErrors.supersession ||
             pageErrors.hold ? (
-                <Alert variant="destructive" role="alert">
+                <Alert variant="danger" showIcon role="alert">
                     <AlertDescription>
                         {pageErrors.certification ??
                             pageErrors.supersession ??
@@ -276,16 +274,16 @@ export default function StaffElectionCertificationPage({
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                        <div className="rounded-lg border p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 {readiness.isPrepared ? (
                                     <CheckCircle2
-                                        className="size-4 text-emerald-600"
+                                        className="size-4 text-status-success-text"
                                         aria-hidden="true"
                                     />
                                 ) : (
                                     <CircleAlert
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                 )}
@@ -296,16 +294,16 @@ export default function StaffElectionCertificationPage({
                             </p>
                         </div>
 
-                        <div className="rounded-lg border p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 {readiness.isWindowClosed ? (
                                     <CheckCircle2
-                                        className="size-4 text-emerald-600"
+                                        className="size-4 text-status-success-text"
                                         aria-hidden="true"
                                     />
                                 ) : (
                                     <CircleAlert
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                 )}
@@ -316,16 +314,16 @@ export default function StaffElectionCertificationPage({
                             </p>
                         </div>
 
-                        <div className="rounded-lg border p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 {readiness.hasAuthoritativeRoll ? (
                                     <CheckCircle2
-                                        className="size-4 text-emerald-600"
+                                        className="size-4 text-status-success-text"
                                         aria-hidden="true"
                                     />
                                 ) : (
                                     <CircleAlert
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                 )}
@@ -339,16 +337,16 @@ export default function StaffElectionCertificationPage({
                             </p>
                         </div>
 
-                        <div className="rounded-lg border p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 {readiness.openHoldsCount === 0 ? (
                                     <CheckCircle2
-                                        className="size-4 text-emerald-600"
+                                        className="size-4 text-status-success-text"
                                         aria-hidden="true"
                                     />
                                 ) : (
                                     <CircleAlert
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                 )}
@@ -359,16 +357,16 @@ export default function StaffElectionCertificationPage({
                             </p>
                         </div>
 
-                        <div className="rounded-lg border p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 {readiness.unresolvedTiesCount === 0 ? (
                                     <CheckCircle2
-                                        className="size-4 text-emerald-600"
+                                        className="size-4 text-status-success-text"
                                         aria-hidden="true"
                                     />
                                 ) : (
                                     <CircleAlert
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                 )}
@@ -381,7 +379,7 @@ export default function StaffElectionCertificationPage({
                     </div>
 
                     {readiness.blockingReasons.length > 0 ? (
-                        <Alert>
+                        <Alert variant="authority" showIcon>
                             <AlertTitle>
                                 Certification Currently Held
                             </AlertTitle>
@@ -402,7 +400,7 @@ export default function StaffElectionCertificationPage({
                     <CardHeader>
                         <div className="flex items-center gap-2">
                             <Lock
-                                className="size-5 text-amber-700"
+                                className="size-5 text-status-authority-text"
                                 aria-hidden="true"
                             />
                             <CardTitle as="h3" className="text-lg">
@@ -434,48 +432,36 @@ export default function StaffElectionCertificationPage({
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <div className="rounded-lg border p-3">
-                                <dt className="text-xs text-muted-foreground">
-                                    Accepted Ballots
-                                </dt>
-                                <dd className="mt-1 text-lg font-semibold tabular-nums">
-                                    {preview.turnoutBasis.acceptedBallotsCount}
-                                </dd>
-                            </div>
-                            <div className="rounded-lg border p-3">
-                                <dt className="text-xs text-muted-foreground">
-                                    Admitted Roll Denominator
-                                </dt>
-                                <dd className="mt-1 text-lg font-semibold tabular-nums">
-                                    {
+                        <MetricStrip
+                            items={[
+                                {
+                                    label: 'Accepted Ballots',
+                                    value: preview.turnoutBasis
+                                        .acceptedBallotsCount,
+                                },
+                                {
+                                    label: 'Admitted Roll Denominator',
+                                    value: preview.turnoutBasis
+                                        .admittedDenominatorCount,
+                                },
+                                {
+                                    label: 'Provisional Turnout Ratio',
+                                    value: preview.turnoutBasis
+                                        .turnoutPercentDisplay,
+                                },
+                                {
+                                    label: 'Abstention Ballots',
+                                    value:
                                         preview.turnoutBasis
-                                            .admittedDenominatorCount
-                                    }
-                                </dd>
-                            </div>
-                            <div className="rounded-lg border p-3">
-                                <dt className="text-xs text-muted-foreground">
-                                    Provisional Turnout Ratio
-                                </dt>
-                                <dd className="mt-1 text-lg font-semibold tabular-nums">
-                                    {preview.turnoutBasis.turnoutPercentDisplay}
-                                </dd>
-                            </div>
-                            <div className="rounded-lg border p-3">
-                                <dt className="text-xs text-muted-foreground">
-                                    Abstention Ballots
-                                </dt>
-                                <dd className="mt-1 text-lg font-semibold tabular-nums">
-                                    {preview.turnoutBasis.abstentionAllowed &&
-                                    preview.turnoutBasis
-                                        .abstentionBallotsCount !== null
-                                        ? preview.turnoutBasis
-                                              .abstentionBallotsCount
-                                        : 'Not permitted'}
-                                </dd>
-                            </div>
-                        </dl>
+                                            .abstentionAllowed &&
+                                        preview.turnoutBasis
+                                            .abstentionBallotsCount !== null
+                                            ? preview.turnoutBasis
+                                                  .abstentionBallotsCount
+                                            : 'Not permitted',
+                                },
+                            ]}
+                        />
 
                         {preview.detectedTies.length > 0 ? (
                             <div className="space-y-2">
@@ -484,9 +470,10 @@ export default function StaffElectionCertificationPage({
                                         key={tie.positionId}
                                         variant={
                                             tie.isAdjudicated
-                                                ? 'default'
-                                                : 'destructive'
+                                                ? 'success'
+                                                : 'danger'
                                         }
+                                        showIcon
                                     >
                                         <AlertTitle>
                                             {tie.isAdjudicated
@@ -555,7 +542,7 @@ export default function StaffElectionCertificationPage({
                                     </span>
                                 </div>
                                 <div className="overflow-x-auto">
-                                    <Table>
+                                    <Table compact>
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead scope="col">
@@ -620,11 +607,11 @@ export default function StaffElectionCertificationPage({
             ) : null}
 
             {currentCertifiedResult === null ? (
-                <Card>
+                <Card className="border-status-authority-border">
                     <CardHeader>
                         <div className="flex items-center gap-2">
                             <FileCheck2
-                                className="size-5 text-emerald-700"
+                                className="size-5 text-status-success-text"
                                 aria-hidden="true"
                             />
                             <CardTitle as="h3" className="text-lg">
@@ -646,7 +633,7 @@ export default function StaffElectionCertificationPage({
                         >
                             {formErrors.certification ||
                             formErrors.idempotency_key ? (
-                                <Alert variant="destructive" role="alert">
+                                <Alert variant="danger" showIcon role="alert">
                                     <AlertDescription>
                                         {formErrors.certification ??
                                             formErrors.idempotency_key}
@@ -730,22 +717,13 @@ export default function StaffElectionCertificationPage({
                                 <Button
                                     type="submit"
                                     className="min-h-11 lg:min-h-9"
-                                    disabled={
-                                        certifyForm.processing ||
-                                        !readiness.canCertifyInitial
-                                    }
+                                    loading={certifyForm.processing}
+                                    disabled={!readiness.canCertifyInitial}
                                 >
-                                    {certifyForm.processing ? (
-                                        <Loader2
-                                            className="size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : (
-                                        <ShieldCheck
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                    )}
+                                    <ShieldCheck
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
                                     Certify Official Results (v1)
                                 </Button>
                             </div>
@@ -854,7 +832,7 @@ export default function StaffElectionCertificationPage({
                                         {hold.summary}
                                     </p>
                                     {hold.status === 'resolved' ? (
-                                        <div className="rounded-md bg-muted/50 p-3 text-xs">
+                                        <div className="rounded-md border border-border bg-sunken p-3 text-xs">
                                             <p className="font-medium text-foreground">
                                                 COMELEC Adjudication (
                                                 <span
@@ -879,8 +857,8 @@ export default function StaffElectionCertificationPage({
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
                     <CardTitle as="h3" className="text-lg">
                         Immutable Certified Result History &amp; External
                         Handoff
@@ -891,15 +869,15 @@ export default function StaffElectionCertificationPage({
                         and printable external publication handoff packet.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {certifiedResults.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="px-6 py-8 text-center text-sm text-muted-foreground">
                             No certified results have been issued for this
                             election yet.
                         </p>
                     ) : (
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead scope="col">

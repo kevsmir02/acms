@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, CircleAlert, Loader2 } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, CircleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import {
@@ -333,7 +333,7 @@ export default function StaffElectionShowPage({
                     {canViewVoterRoll ? (
                         <Button
                             asChild
-                            variant={canManageVoterRoll ? 'default' : 'outline'}
+                            variant="outline"
                             size="sm"
                             className="min-h-11 lg:min-h-8"
                         >
@@ -347,7 +347,7 @@ export default function StaffElectionShowPage({
                     {canViewParticipation ? (
                         <Button
                             asChild
-                            variant="default"
+                            variant="outline"
                             size="sm"
                             className="min-h-11 lg:min-h-8"
                         >
@@ -359,7 +359,7 @@ export default function StaffElectionShowPage({
                     {canViewCounts ? (
                         <Button
                             asChild
-                            variant="default"
+                            variant="outline"
                             size="sm"
                             className="min-h-11 lg:min-h-8"
                         >
@@ -380,14 +380,12 @@ export default function StaffElectionShowPage({
                             </Link>
                         </Button>
                     ) : null}
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={electionsIndex.url()}>
-                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            <ChevronLeft
+                                aria-hidden="true"
+                                className="size-4"
+                            />
                             Back to Elections
                         </Link>
                     </Button>
@@ -400,7 +398,7 @@ export default function StaffElectionShowPage({
                 <StatusBadge role={isDraft ? 'warning' : 'success'}>
                     Preparation: {election.preparationStatusLabel}
                 </StatusBadge>
-                <StatusBadge role="neutral">
+                <StatusBadge role="authority">
                     {election.votingStatusLabel} (
                     <span translate="no">
                         {liveVotingClearance.holdReference}
@@ -414,13 +412,14 @@ export default function StaffElectionShowPage({
                 ) : null}
                 <span
                     translate="no"
-                    className="rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground"
+                    data-identifier=""
+                    className="rounded-md border border-border bg-sunken px-2 py-0.5 text-xs text-muted-foreground"
                 >
                     {election.electionCode}
                 </span>
             </div>
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     {liveVotingClearance.statusLabel} (
                     <span translate="no">
@@ -434,7 +433,7 @@ export default function StaffElectionShowPage({
             </Alert>
 
             {pageErrors.preparation || pageErrors.election ? (
-                <Alert variant="destructive" role="alert">
+                <Alert variant="danger" showIcon role="alert">
                     <AlertDescription>
                         {pageErrors.preparation ?? pageErrors.election}
                     </AlertDescription>
@@ -460,15 +459,9 @@ export default function StaffElectionShowPage({
                                     type="button"
                                     size="sm"
                                     className="min-h-11 lg:min-h-9"
-                                    disabled={preparing}
+                                    loading={preparing}
                                     onClick={handleMarkPrepared}
                                 >
-                                    {preparing ? (
-                                        <Loader2
-                                            className="size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     Mark preparation complete
                                 </Button>
                             ) : (
@@ -487,16 +480,16 @@ export default function StaffElectionShowPage({
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div className="rounded-lg border p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 {election.readiness.windowValid ? (
                                     <CheckCircle2
-                                        className="size-4 text-emerald-600"
+                                        className="size-4 text-status-success-text"
                                         aria-hidden="true"
                                     />
                                 ) : (
                                     <CircleAlert
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                 )}
@@ -507,16 +500,16 @@ export default function StaffElectionShowPage({
                             </p>
                         </div>
 
-                        <div className="rounded-lg border p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 {election.readiness.hasActivePositions ? (
                                     <CheckCircle2
-                                        className="size-4 text-emerald-600"
+                                        className="size-4 text-status-success-text"
                                         aria-hidden="true"
                                     />
                                 ) : (
                                     <CircleAlert
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                 )}
@@ -529,17 +522,17 @@ export default function StaffElectionShowPage({
                             </p>
                         </div>
 
-                        <div className="rounded-lg border p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 {election.readiness
                                     .everyPositionHasCandidates ? (
                                     <CheckCircle2
-                                        className="size-4 text-emerald-600"
+                                        className="size-4 text-status-success-text"
                                         aria-hidden="true"
                                     />
                                 ) : (
                                     <CircleAlert
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                 )}
@@ -901,16 +894,10 @@ export default function StaffElectionShowPage({
                                     size="sm"
                                     variant="outline"
                                     className="min-h-11 lg:min-h-9"
-                                    disabled={
+                                    loading={
                                         interimAuthorizationForm.processing
                                     }
                                 >
-                                    {interimAuthorizationForm.processing ? (
-                                        <Loader2
-                                            className="size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     Save interim counts authorization
                                 </Button>
                             </form>
@@ -1060,7 +1047,7 @@ export default function StaffElectionShowPage({
                     </dl>
 
                     {election.setupNotes ? (
-                        <div className="rounded-lg border bg-muted/30 p-3">
+                        <div className="rounded-lg border border-border bg-sunken p-3">
                             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                                 Setup Notes
                             </p>
@@ -1321,14 +1308,8 @@ export default function StaffElectionShowPage({
                                         type="submit"
                                         size="sm"
                                         className="min-h-11 lg:min-h-9"
-                                        disabled={editElectionForm.processing}
+                                        loading={editElectionForm.processing}
                                     >
-                                        {editElectionForm.processing ? (
-                                            <Loader2
-                                                className="size-4 animate-spin"
-                                                aria-hidden="true"
-                                            />
-                                        ) : null}
                                         Save election changes
                                     </Button>
                                     <Button
@@ -1585,14 +1566,8 @@ export default function StaffElectionShowPage({
                                     type="submit"
                                     size="sm"
                                     className="min-h-11 lg:min-h-9"
-                                    disabled={addPositionForm.processing}
+                                    loading={addPositionForm.processing}
                                 >
-                                    {addPositionForm.processing ? (
-                                        <Loader2
-                                            className="size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     Add position
                                 </Button>
                             </form>
@@ -1791,7 +1766,7 @@ export default function StaffElectionShowPage({
 
                                                         {candidate.status !==
                                                         'active' ? (
-                                                            <div className="rounded-md bg-muted/40 p-2.5 text-xs text-muted-foreground">
+                                                            <div className="rounded-md border border-border bg-sunken p-2.5 text-xs text-muted-foreground">
                                                                 {candidate.replacedByDisplayName ? (
                                                                     <p className="font-medium text-foreground">
                                                                         Replaced
@@ -2151,14 +2126,8 @@ export default function StaffElectionShowPage({
                                     type="submit"
                                     size="sm"
                                     className="min-h-11 lg:min-h-9"
-                                    disabled={addCandidateForm.processing}
+                                    loading={addCandidateForm.processing}
                                 >
-                                    {addCandidateForm.processing ? (
-                                        <Loader2
-                                            className="size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     Add approved candidate
                                 </Button>
                             </form>

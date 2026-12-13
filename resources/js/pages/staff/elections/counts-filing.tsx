@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import AggregateCountsBody from '@/components/elections/aggregate-counts-body';
 import ElectionReportShell from '@/components/elections/election-report-shell';
 import { StatusBadge } from '@/components/status-badge';
@@ -63,14 +63,9 @@ export default function StaffElectionCountsFilingPage({
                 { label: 'Authorized Filing View' },
             ]}
             actions={
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-8"
-                >
+                <Button asChild variant="ghost" size="sm">
                     <Link href={showCounts.url(election.id)}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
+                        <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to Aggregate Counts
                     </Link>
                 </Button>
@@ -127,7 +122,7 @@ export default function StaffElectionCountsFilingPage({
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-3 print:grid-cols-3 print:px-3">
-                        <div className="space-y-1 rounded-md border p-3 print:border-black/40">
+                        <div className="space-y-1 rounded-md border border-border bg-sunken p-3 print:border-black/40 print:bg-white">
                             <p className="font-medium text-muted-foreground print:text-black">
                                 Authoritative Roll Source
                             </p>
@@ -138,7 +133,7 @@ export default function StaffElectionCountsFilingPage({
                                     : 'No frozen roll version'}
                             </p>
                         </div>
-                        <div className="space-y-1 rounded-md border p-3 print:border-black/40">
+                        <div className="space-y-1 rounded-md border border-border bg-sunken p-3 print:border-black/40 print:bg-white">
                             <p className="font-medium text-muted-foreground print:text-black">
                                 Voter-Choice Separation
                             </p>
@@ -148,7 +143,7 @@ export default function StaffElectionCountsFilingPage({
                                 {governance.adrReference}).
                             </p>
                         </div>
-                        <div className="space-y-1 rounded-md border p-3 print:border-black/40">
+                        <div className="space-y-1 rounded-md border border-border bg-sunken p-3 print:border-black/40 print:bg-white">
                             <p className="font-medium text-muted-foreground print:text-black">
                                 Certification Status
                             </p>

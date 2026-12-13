@@ -1,6 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronLeft, Users } from 'lucide-react';
 import ElectionReportShell from '@/components/elections/election-report-shell';
+import { EmptyState } from '@/components/empty-state';
+import { MetricStrip } from '@/components/metric-strip';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -53,14 +55,9 @@ export default function StaffElectionParticipationReportPage({
                 { label: 'Participation Report' },
             ]}
             actions={
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-8"
-                >
+                <Button asChild variant="ghost" size="sm">
                     <Link href={showElection.url(election.id)}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
+                        <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to Election
                     </Link>
                 </Button>
@@ -83,7 +80,7 @@ export default function StaffElectionParticipationReportPage({
                 printFooterTotals={printFooterTotals}
             >
                 {denominator.isEmpty ? (
-                    <Alert data-print-avoid-break="">
+                    <Alert variant="warning" showIcon data-print-avoid-break="">
                         <AlertTitle>Empty Turnout Denominator</AlertTitle>
                         <AlertDescription>
                             {denominator.hasAuthoritativeRoll
@@ -93,80 +90,44 @@ export default function StaffElectionParticipationReportPage({
                     </Alert>
                 ) : null}
 
-                <div
-                    data-print-avoid-break=""
-                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
-                >
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Confirmed Participations
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {summary.confirmedParticipationsCount}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
-                            {summary.participationsOnCurrentRollCount} on
-                            current roll
-                            {summary.participationsPriorRollOnlyCount > 0
-                                ? ` · ${summary.participationsPriorRollOnlyCount} prior roll only`
-                                : ''}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Admitted Roll Denominator
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {summary.admittedDenominatorCount}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            {denominator.hasAuthoritativeRoll &&
-                            denominator.versionNumber !== null
-                                ? `Frozen roll v${denominator.versionNumber} (${denominator.listSource ?? 'Unattributed'})`
-                                : 'No frozen roll version'}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Provisional Turnout Ratio
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {summary.turnoutPercentDisplay}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            Official formula governed by{' '}
-                            <span translate="no">
-                                {governance.holdReference}
-                            </span>
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Ballot Selection Disclosure
-                            </CardDescription>
-                            <p className="text-sm font-semibold tracking-tight text-foreground">
-                                Separated (ADR 0002)
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            No candidate vote counts, ballot IDs, or receipts
-                            are accessible from participation reports.
-                        </CardContent>
-                    </Card>
+                <div data-print-avoid-break="">
+                    <MetricStrip
+                        items={[
+                            {
+                                label: 'Confirmed Participations',
+                                value: summary.confirmedParticipationsCount,
+                                subline: `${summary.participationsOnCurrentRollCount} on current roll${
+                                    summary.participationsPriorRollOnlyCount > 0
+                                        ? ` · ${summary.participationsPriorRollOnlyCount} prior roll only`
+                                        : ''
+                                }`,
+                            },
+                            {
+                                label: 'Admitted Roll Denominator',
+                                value: summary.admittedDenominatorCount,
+                                subline:
+                                    denominator.hasAuthoritativeRoll &&
+                                    denominator.versionNumber !== null
+                                        ? `Frozen roll v${denominator.versionNumber} (${denominator.listSource ?? 'Unattributed'})`
+                                        : 'No frozen roll version',
+                            },
+                            {
+                                label: 'Provisional Turnout Ratio',
+                                value: summary.turnoutPercentDisplay,
+                                subline: `Official formula governed by ${governance.holdReference}`,
+                            },
+                            {
+                                label: 'Ballot Selection Disclosure',
+                                value: 'Separated (ADR 0002)',
+                                subline:
+                                    'No candidate vote counts, ballot IDs, or receipts are accessible from participation reports.',
+                            },
+                        ]}
+                    />
                 </div>
 
-                <Card className="print:border-0 print:shadow-none">
-                    <CardHeader className="print:px-0">
+                <Card className="overflow-hidden print:border-0 print:shadow-none">
+                    <CardHeader className="border-b border-border print:px-0">
                         <CardTitle as="h3" className="text-base">
                             Confirmed Voter Participation Register (
                             {participants.length})
@@ -175,15 +136,16 @@ export default function StaffElectionParticipationReportPage({
                             {summary.turnoutFormulaBasis}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="print:px-0">
+                    <CardContent className="p-0 print:px-0">
                         {participants.length === 0 ? (
-                            <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground print:border-black print:text-black">
-                                No confirmed voter participations have been
-                                recorded for this election.
-                            </div>
+                            <EmptyState
+                                icon={Users}
+                                title="No confirmed voter participations"
+                                description="No confirmed voter participations have been recorded for this election."
+                            />
                         ) : (
                             <div className="overflow-x-auto print:overflow-visible">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
