@@ -244,6 +244,26 @@ class StaffObligationController
             ])
             ->all();
 
+        $rawPrefillScheduleId = $request->query('fee_schedule_id');
+        $prefillScheduleInt = is_string($rawPrefillScheduleId)
+            ? filter_var($rawPrefillScheduleId, FILTER_VALIDATE_INT)
+            : false;
+        $validScheduleIds = array_column($feeScheduleOptions, 'id');
+        $prefillFeeScheduleId = $prefillScheduleInt !== false
+            && in_array((string) $prefillScheduleInt, $validScheduleIds, true)
+            ? (string) $prefillScheduleInt
+            : null;
+
+        $rawPrefillMode = $request->query('target_mode');
+        $prefillTargetMode = is_string($rawPrefillMode)
+            && in_array($rawPrefillMode, ['individual', 'batch', 'cohort'], true)
+            ? $rawPrefillMode
+            : null;
+
+        $rawOpenAssign = $request->query('open_assign');
+        $prefillOpenAssign = $prefillFeeScheduleId !== null
+            && in_array($rawOpenAssign, ['1', 'true', 'yes'], true);
+
         return Inertia::render('staff/finance/assessments/index', [
             'obligations' => $obligations,
             'pagination' => [
@@ -274,6 +294,11 @@ class StaffObligationController
                 'status' => $statusFilter,
                 'kind' => $kindFilter,
                 'needsReview' => $needsReviewOnly,
+            ],
+            'assignPrefill' => [
+                'feeScheduleId' => $prefillFeeScheduleId,
+                'targetMode' => $prefillTargetMode,
+                'openAssign' => $prefillOpenAssign,
             ],
         ]);
     }

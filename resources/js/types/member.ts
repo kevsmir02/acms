@@ -177,6 +177,13 @@ export interface RosterMember {
     membershipClassification: string;
     standing: string;
     designations: string[];
+    prcNumber?: string | null;
+    contactEmail?: string | null;
+    phone?: string | null;
+    mailingAddress?: string | null;
+    birthDate?: string | null;
+    fieldOfPractice?: string | null;
+    licenceExpiryDate?: string | null;
 }
 
 export interface PaginationLink {
@@ -202,6 +209,7 @@ export interface RosterFilters {
     classification: string | null;
     designation: string | null;
     standing: string | null;
+    view?: 'summary' | 'comparison';
 }
 
 export interface RosterFilterOptions {

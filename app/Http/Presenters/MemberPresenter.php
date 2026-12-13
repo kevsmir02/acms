@@ -166,9 +166,12 @@ class MemberPresenter
      *     designations: list<string>,
      * }
      */
-    public static function rosterRow(Member $member): array
+    /**
+     * @return array<string, mixed>
+     */
+    public static function rosterRow(Member $member, bool $includeComparisonFields = false): array
     {
-        return [
+        $row = [
             'id' => (string) $member->id,
             'firstName' => $member->first_name,
             'middleName' => $member->middle_name,
@@ -178,6 +181,18 @@ class MemberPresenter
             'standing' => self::standing($member),
             'designations' => self::designations($member),
         ];
+
+        if ($includeComparisonFields) {
+            $row['prcNumber'] = $member->prc_number;
+            $row['contactEmail'] = $member->contact_email;
+            $row['phone'] = $member->phone;
+            $row['mailingAddress'] = $member->mailing_address;
+            $row['birthDate'] = $member->birth_date?->toDateString();
+            $row['fieldOfPractice'] = $member->field_of_practice;
+            $row['licenceExpiryDate'] = $member->licence_expiry_date?->toDateString();
+        }
+
+        return $row;
     }
 
     /**

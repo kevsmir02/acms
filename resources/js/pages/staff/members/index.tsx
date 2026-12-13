@@ -86,6 +86,8 @@ export default function StaffMemberRosterPage({
     );
     const [designation, setDesignation] = useState(filters.designation ?? '');
     const [standing, setStanding] = useState(filters.standing ?? '');
+    const viewMode = filters.view === 'comparison' ? 'comparison' : 'summary';
+    const isComparisonView = viewMode === 'comparison';
 
     useEffect(() => {
         setSearch(filters.search);
@@ -110,6 +112,7 @@ export default function StaffMemberRosterPage({
         classification: string | null;
         designation: string | null;
         standing: string | null;
+        view?: 'summary' | 'comparison';
     }): Record<string, string> {
         const query: Record<string, string> = {};
         const trimmedSearch = next.search.trim();
@@ -130,6 +133,12 @@ export default function StaffMemberRosterPage({
             query.standing = next.standing;
         }
 
+        const effectiveView = next.view ?? viewMode;
+
+        if (effectiveView === 'comparison') {
+            query.view = 'comparison';
+        }
+
         return query;
     }
 
@@ -138,12 +147,23 @@ export default function StaffMemberRosterPage({
         classification: string;
         designation: string;
         standing: string;
+        view?: 'summary' | 'comparison';
     }) {
         const query = buildFilterQuery(next);
 
         router.get(staffRosterIndex.url(), query, {
             preserveState: true,
             replace: true,
+        });
+    }
+
+    function handleToggleViewMode(nextView: 'summary' | 'comparison') {
+        visitWithFilters({
+            search,
+            classification,
+            designation,
+            standing,
+            view: nextView,
         });
     }
 
@@ -288,22 +308,70 @@ export default function StaffMemberRosterPage({
                             </NativeSelect>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
-                            <Button type="submit" size="sm">
-                                Apply filters
-                            </Button>
-                            {hasActiveFilters ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-12">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button type="submit" size="sm">
+                                    Apply filters
+                                </Button>
+                                {hasActiveFilters ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={handleClearFilters}
+                                    >
+                                        Clear filters
+                                    </Button>
+                                ) : null}
+                            </div>
+                            <div
+                                role="group"
+                                aria-label="Directory column view"
+                                className="flex flex-wrap items-center gap-1.5"
+                            >
                                 <Button
                                     type="button"
-                                    variant="outline"
                                     size="sm"
-                                    onClick={handleClearFilters}
+                                    variant={
+                                        !isComparisonView
+                                            ? 'default'
+                                            : 'outline'
+                                    }
+                                    aria-pressed={!isComparisonView}
+                                    onClick={() =>
+                                        handleToggleViewMode('summary')
+                                    }
                                 >
-                                    Clear filters
+                                    Summary view
                                 </Button>
-                            ) : null}
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={
+                                        isComparisonView ? 'default' : 'outline'
+                                    }
+                                    aria-pressed={isComparisonView}
+                                    onClick={() =>
+                                        handleToggleViewMode('comparison')
+                                    }
+                                >
+                                    Comparison columns
+                                </Button>
+                            </div>
                         </div>
                     </form>
+
+                    {isComparisonView ? (
+                        <p
+                            role="status"
+                            className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+                        >
+                            Comparison view active: authorized directory contact
+                            and licence columns are displayed on request. Switch
+                            back to Summary view to minimize personal fields on
+                            screen.
+                        </p>
+                    ) : null}
 
                     {pagination.total > 0 ? (
                         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -380,82 +448,152 @@ export default function StaffMemberRosterPage({
                             </div>
                         )
                     ) : isDesktopOrPrint ? (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead scope="col">Name</TableHead>
-                                    <TableHead scope="col">
-                                        PMA Number
-                                    </TableHead>
-                                    <TableHead scope="col">
-                                        Classification
-                                    </TableHead>
-                                    <TableHead scope="col">Standing</TableHead>
-                                    <TableHead scope="col">
-                                        Designations
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {members.map((member) => (
-                                    <TableRow key={member.id}>
-                                        <TableCell className="font-medium">
-                                            <Link
-                                                href={showStaffMember.url(
-                                                    member.id,
-                                                    memberDetailQuery,
-                                                )}
-                                                className="inline-flex min-h-9 items-center rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                            >
-                                                {formatRosterName(member)}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell
-                                            data-numeric="true"
-                                            className="tabular-nums"
-                                        >
-                                            {member.pmaNumber ?? (
-                                                <span className="text-muted-foreground">
-                                                    Not assigned
-                                                </span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant="secondary">
-                                                {
-                                                    member.membershipClassification
-                                                }
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            <MemberStandingBadge
-                                                standing={member.standing}
-                                            />
-                                        </TableCell>
-                                        <TableCell>
-                                            {member.designations.length > 0 ? (
-                                                <div className="flex flex-wrap gap-1.5">
-                                                    {member.designations.map(
-                                                        (item) => (
-                                                            <Badge
-                                                                key={item}
-                                                                variant="outline"
-                                                            >
-                                                                {item}
-                                                            </Badge>
-                                                        ),
-                                                    )}
-                                                </div>
-                                            ) : (
-                                                <span className="text-muted-foreground">
-                                                    None
-                                                </span>
-                                            )}
-                                        </TableCell>
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">Name</TableHead>
+                                        <TableHead scope="col">
+                                            PMA Number
+                                        </TableHead>
+                                        {isComparisonView ? (
+                                            <>
+                                                <TableHead scope="col">
+                                                    PRC Number
+                                                </TableHead>
+                                                <TableHead scope="col">
+                                                    Licence Expiry
+                                                </TableHead>
+                                                <TableHead scope="col">
+                                                    Field of Practice
+                                                </TableHead>
+                                                <TableHead scope="col">
+                                                    Birthday
+                                                </TableHead>
+                                                <TableHead scope="col">
+                                                    Contact Email
+                                                </TableHead>
+                                                <TableHead scope="col">
+                                                    Phone
+                                                </TableHead>
+                                                <TableHead scope="col">
+                                                    Mailing Address
+                                                </TableHead>
+                                            </>
+                                        ) : null}
+                                        <TableHead scope="col">
+                                            Classification
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Standing
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Designations
+                                        </TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                                </TableHeader>
+                                <TableBody>
+                                    {members.map((member) => (
+                                        <TableRow key={member.id}>
+                                            <TableCell className="font-medium">
+                                                <Link
+                                                    href={showStaffMember.url(
+                                                        member.id,
+                                                        memberDetailQuery,
+                                                    )}
+                                                    className="inline-flex min-h-9 items-center rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                >
+                                                    {formatRosterName(member)}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell
+                                                data-numeric="true"
+                                                className="tabular-nums"
+                                            >
+                                                {member.pmaNumber ?? (
+                                                    <span className="text-muted-foreground">
+                                                        Not assigned
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            {isComparisonView ? (
+                                                <>
+                                                    <TableCell
+                                                        translate="no"
+                                                        className="font-mono text-xs tabular-nums"
+                                                    >
+                                                        {member.prcNumber ??
+                                                            '—'}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs whitespace-nowrap tabular-nums">
+                                                        {member.licenceExpiryDate ??
+                                                            '—'}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs">
+                                                        {member.fieldOfPractice ??
+                                                            '—'}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs whitespace-nowrap tabular-nums">
+                                                        {member.birthDate ??
+                                                            '—'}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        translate="no"
+                                                        className="text-xs"
+                                                    >
+                                                        {member.contactEmail ??
+                                                            '—'}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        translate="no"
+                                                        className="text-xs whitespace-nowrap tabular-nums"
+                                                    >
+                                                        {member.phone ?? '—'}
+                                                    </TableCell>
+                                                    <TableCell className="max-w-56 text-xs whitespace-normal">
+                                                        {member.mailingAddress ??
+                                                            '—'}
+                                                    </TableCell>
+                                                </>
+                                            ) : null}
+                                            <TableCell>
+                                                <Badge variant="secondary">
+                                                    {
+                                                        member.membershipClassification
+                                                    }
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                <MemberStandingBadge
+                                                    standing={member.standing}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                {member.designations.length >
+                                                0 ? (
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {member.designations.map(
+                                                            (item) => (
+                                                                <Badge
+                                                                    key={item}
+                                                                    variant="outline"
+                                                                >
+                                                                    {item}
+                                                                </Badge>
+                                                            ),
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-muted-foreground">
+                                                        None
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
                     ) : (
                         <ul
                             aria-label="Member directory list"

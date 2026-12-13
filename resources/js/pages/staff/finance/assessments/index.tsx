@@ -62,6 +62,11 @@ interface StaffFinanceAssessmentsPageProps {
         kind: string | null;
         needsReview: boolean;
     };
+    assignPrefill?: {
+        feeScheduleId: string | null;
+        targetMode: 'individual' | 'batch' | 'cohort' | null;
+        openAssign: boolean;
+    };
 }
 
 interface DuesAssessmentFormData {
@@ -97,9 +102,20 @@ export default function StaffFinanceAssessmentsPage({
     memberOptions,
     provenanceSources,
     filters,
+    assignPrefill,
 }: StaffFinanceAssessmentsPageProps) {
-    const [activeDialog, setActiveDialog] =
-        useState<ActiveCreationDialog>(null);
+    const prefilledSchedule =
+        assignPrefill?.feeScheduleId !== null &&
+        assignPrefill?.feeScheduleId !== undefined
+            ? (feeScheduleOptions.find(
+                  (item) => item.id === assignPrefill.feeScheduleId,
+              ) ?? null)
+            : null;
+    const [activeDialog, setActiveDialog] = useState<ActiveCreationDialog>(
+        assignPrefill?.openAssign && prefilledSchedule !== null
+            ? 'assign'
+            : null,
+    );
     const [preview, setPreview] = useState<DuesAssessmentPreview | null>(null);
     const [batchSearch, setBatchSearch] = useState('');
 
@@ -135,11 +151,13 @@ export default function StaffFinanceAssessmentsPage({
     });
 
     const initialAssessmentData = (): DuesAssessmentFormData => ({
-        fee_schedule_id: feeScheduleOptions[0]?.id ?? '',
-        target_mode: 'individual',
+        fee_schedule_id:
+            prefilledSchedule?.id ?? feeScheduleOptions[0]?.id ?? '',
+        target_mode: assignPrefill?.targetMode ?? 'individual',
         member_id: memberOptions[0]?.id ?? '',
         member_ids: [],
         membership_classification_id:
+            prefilledSchedule?.membershipClassificationId ??
             feeScheduleOptions[0]?.membershipClassificationId ??
             classificationOptions[0]?.id ??
             '',

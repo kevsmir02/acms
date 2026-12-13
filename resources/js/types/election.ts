@@ -527,6 +527,7 @@ export interface ElectionParticipationRow {
     memberId: string;
     memberFullName: string;
     pmaNumber: string | null;
+    prcNumber: string | null;
     membershipClassification: string;
     confirmedAt: string;
     confirmedAtManila: string;

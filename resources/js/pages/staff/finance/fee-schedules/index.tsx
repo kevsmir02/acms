@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Loader2, Plus } from 'lucide-react';
 import { type FormEvent, useMemo, useRef, useState } from 'react';
 import FinanceSetupNav from '@/components/finance-setup-nav';
@@ -47,6 +47,7 @@ import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { focusFirstError } from '@/lib/form-errors';
 import { formatCurrencyNbsp } from '@/lib/format';
 import { sumMoneyStrings } from '@/lib/money';
+import { index as assessmentsIndex } from '@/routes/staff/finance/assessments';
 import {
     deactivate,
     store,
@@ -1097,6 +1098,9 @@ export default function StaffFeeSchedulesPage({
     fiscalYearOptions,
     classificationOptions,
 }: StaffFeeSchedulesPageProps) {
+    const { auth } = usePage().props;
+    const canManageFinanceAssessments =
+        auth.account?.canManageFinanceAssessments ?? false;
     const isDesktopOrPrint = useIsDesktopOrPrint(768);
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -1174,6 +1178,22 @@ export default function StaffFeeSchedulesPage({
     function renderScheduleActions(schedule: FeeScheduleItem) {
         return (
             <div className="flex flex-wrap items-center gap-2">
+                {schedule.isActive && canManageFinanceAssessments ? (
+                    <Button asChild variant="outline" size="sm">
+                        <Link
+                            href={assessmentsIndex.url({
+                                query: {
+                                    fee_schedule_id: schedule.id,
+                                    target_mode: 'cohort',
+                                    open_assign: '1',
+                                },
+                            })}
+                        >
+                            Assign cohort
+                        </Link>
+                    </Button>
+                ) : null}
+
                 <Button
                     type="button"
                     variant="outline"

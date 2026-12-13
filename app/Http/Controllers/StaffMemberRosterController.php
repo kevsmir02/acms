@@ -61,19 +61,39 @@ class StaffMemberRosterController
             ? MemberStanding::tryFrom(trim($rawStanding))?->value
             : null;
 
+        $rawView = $request->query('view');
+        $viewMode = is_string($rawView) && strtolower(trim($rawView)) === 'comparison'
+            ? 'comparison'
+            : 'summary';
+        $includeComparisonFields = $viewMode === 'comparison';
+
+        $selectColumns = [
+            'id',
+            'first_name',
+            'middle_name',
+            'last_name',
+            'pma_number',
+            'membership_classification_id',
+            'membership_classification',
+            'standing',
+            'designations',
+        ];
+
+        if ($includeComparisonFields) {
+            $selectColumns = array_merge($selectColumns, [
+                'prc_number',
+                'contact_email',
+                'phone',
+                'mailing_address',
+                'birth_date',
+                'field_of_practice',
+                'licence_expiry_date',
+            ]);
+        }
+
         $query = Member::query()
             ->with('classification:id,name')
-            ->select([
-                'id',
-                'first_name',
-                'middle_name',
-                'last_name',
-                'pma_number',
-                'membership_classification_id',
-                'membership_classification',
-                'standing',
-                'designations',
-            ]);
+            ->select($selectColumns);
 
         if ($search !== '') {
             $pattern = '%'.$this->escapeLikePattern($search).'%';
@@ -115,7 +135,7 @@ class StaffMemberRosterController
             ->withQueryString();
 
         $members = $paginator->getCollection()
-            ->map(static fn (Member $member): array => MemberPresenter::rosterRow($member))
+            ->map(static fn (Member $member): array => MemberPresenter::rosterRow($member, $includeComparisonFields))
             ->values()
             ->all();
 
@@ -150,6 +170,7 @@ class StaffMemberRosterController
                 'classification' => $selectedClassificationId !== null ? (string) $selectedClassificationId : null,
                 'designation' => $designation,
                 'standing' => $selectedStanding,
+                'view' => $viewMode,
             ],
             'filterOptions' => [
                 'classifications' => $classificationOptions,
@@ -330,6 +351,12 @@ class StaffMemberRosterController
 
         if ($page !== false && $page > 1) {
             $query['page'] = (string) $page;
+        }
+
+        $rawView = $request->query('view');
+
+        if (is_string($rawView) && strtolower(trim($rawView)) === 'comparison') {
+            $query['view'] = 'comparison';
         }
 
         return $query;

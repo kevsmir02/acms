@@ -193,6 +193,9 @@ export default function StaffElectionParticipationReportPage({
                                                 PMA Number
                                             </TableHead>
                                             <TableHead scope="col">
+                                                PRC Number
+                                            </TableHead>
+                                            <TableHead scope="col">
                                                 Classification
                                             </TableHead>
                                             <TableHead scope="col">
@@ -216,6 +219,11 @@ export default function StaffElectionParticipationReportPage({
                                                 <TableCell className="font-mono text-xs tabular-nums">
                                                     <span translate="no">
                                                         {row.pmaNumber ?? '—'}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="font-mono text-xs tabular-nums">
+                                                    <span translate="no">
+                                                        {row.prcNumber ?? '—'}
                                                     </span>
                                                 </TableCell>
                                                 <TableCell className="text-xs">

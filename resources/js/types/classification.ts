@@ -5,6 +5,11 @@ export interface MembershipClassificationItem {
     isActive: boolean;
     isDefault: boolean;
     memberCount: number;
+    createdAt: string | null;
+    updatedAt: string | null;
+    legacySourceRecordRef: string | null;
+    legacySourceCreatedAt: string | null;
+    legacySourceUpdatedAt: string | null;
 }
 
 export interface MembershipClassificationOption {

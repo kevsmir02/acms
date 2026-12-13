@@ -786,6 +786,13 @@ export default function MemberObligationsPage({
                                                         <h4 className="text-sm font-semibold text-foreground">
                                                             {obligation.title}
                                                         </h4>
+                                                        <span
+                                                            translate="no"
+                                                            className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs font-medium text-foreground tabular-nums"
+                                                        >
+                                                            Obligation #
+                                                            {obligation.id}
+                                                        </span>
                                                         <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                                                             {
                                                                 obligation.obligationKindLabel
@@ -1056,7 +1063,18 @@ export default function MemberObligationsPage({
                                                                 <span className="block font-medium text-foreground">
                                                                     {
                                                                         obligation.title
-                                                                    }
+                                                                    }{' '}
+                                                                    <span
+                                                                        translate="no"
+                                                                        className="font-mono text-xs text-muted-foreground tabular-nums"
+                                                                    >
+                                                                        (Obligation
+                                                                        #
+                                                                        {
+                                                                            obligation.id
+                                                                        }
+                                                                        )
+                                                                    </span>
                                                                 </span>
                                                                 <span className="block text-xs text-muted-foreground">
                                                                     Covers{' '}

@@ -57,6 +57,7 @@ class ElectionParticipationReportQuery
                         'middle_name',
                         'last_name',
                         'pma_number',
+                        'prc_number',
                         'membership_classification_id',
                         'membership_classification',
                     ]);
@@ -96,6 +97,7 @@ class ElectionParticipationReportQuery
                 'memberId' => (string) $participation->member_id,
                 'memberFullName' => $member !== null ? $member->fullName() : 'Unknown member',
                 'pmaNumber' => $member?->pma_number,
+                'prcNumber' => $member?->prc_number,
                 'membershipClassification' => $member !== null
                     ? ($member->classification->name ?? $member->membership_classification)
                     : 'Unknown classification',
