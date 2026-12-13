@@ -61,6 +61,13 @@ return [
             'throw' => true,
             'report' => false,
         ],
+        'rehearsal_recovery_bundles' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/rehearsal-recovery-bundles'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
     ],
 
     'links' => [

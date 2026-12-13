@@ -37,6 +37,7 @@ use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
 use App\Http\Controllers\StaffMemberSignInAccountController;
+use App\Http\Controllers\StaffMigrationRehearsalController;
 use App\Http\Controllers\StaffObligationController;
 use App\Http\Controllers\StaffPaymentSubmissionController;
 use App\Http\Controllers\StaffPaymentVerificationController;
@@ -303,6 +304,13 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/staff/migration/reconciliation/media/{artifact}', [StaffLegacyMediaController::class, 'show'])
         ->whereNumber('artifact')
         ->name('staff.migration.reconciliation.media.show');
+
+    Route::get('/staff/migration/reconciliation/rehearsals', [StaffMigrationRehearsalController::class, 'index'])
+        ->name('staff.migration.reconciliation.rehearsals.index');
+
+    Route::get('/staff/migration/reconciliation/rehearsals/{rehearsal}', [StaffMigrationRehearsalController::class, 'show'])
+        ->whereNumber('rehearsal')
+        ->name('staff.migration.reconciliation.rehearsals.show');
 
     Route::get('/staff/migration/reconciliation/{batch}', [StaffLegacyReconciliationController::class, 'show'])
         ->whereNumber('batch')
