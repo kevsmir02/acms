@@ -2,6 +2,11 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Vote } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { PaginationBar } from '@/components/pagination-bar';
 import {
     ElectionPreparationBadge,
@@ -16,7 +21,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -59,8 +63,23 @@ export default function StaffElectionsIndexPage({
         setPreparationStatus(filters.preparationStatus);
     }, [filters.search, filters.preparationStatus]);
 
-    const hasActiveFilters =
-        filters.search !== '' || filters.preparationStatus !== 'all';
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.preparationStatus !== 'all') {
+        const matched = preparationStatusOptions.find(
+            (option) => option.value === filters.preparationStatus,
+        );
+        activeFilterLabels.push(
+            `Status: ${matched?.label ?? filters.preparationStatus}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveFilters = activeFilterCount > 0;
 
     function buildFilterQuery(next: {
         search: string;
@@ -128,18 +147,7 @@ export default function StaffElectionsIndexPage({
 
             <Card className="overflow-hidden">
                 <CardHeader className="border-b border-border px-4 py-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle as="h2">Configured Elections</CardTitle>
-                        {pagination.total > 0 ? (
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                Showing {pagination.from ?? 0}–
-                                {pagination.to ?? 0} of {pagination.total}{' '}
-                                {pagination.total === 1
-                                    ? 'election'
-                                    : 'elections'}
-                            </p>
-                        ) : null}
-                    </div>
+                    <CardTitle as="h2">Configured Elections</CardTitle>
                     <CardDescription>
                         Each election is identified independently of calendar or
                         fiscal year so multiple elections can share the same
@@ -147,65 +155,105 @@ export default function StaffElectionsIndexPage({
                     </CardDescription>
                 </CardHeader>
 
-                <form
+                <FilterToolbar
                     onSubmit={handleSubmit}
-                    role="search"
-                    aria-label="Search and filter elections"
-                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 sm:grid-cols-12"
-                >
-                    <div className="space-y-1.5 sm:col-span-7">
-                        <Label htmlFor="election-search">
-                            Search elections
-                        </Label>
-                        <Input
-                            id="election-search"
-                            name="search"
-                            type="search"
-                            placeholder="Election code, title, scope label, or authority reference…"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </div>
-
-                    <div className="space-y-1.5 sm:col-span-5">
-                        <Label htmlFor="election-preparation-status">
-                            Preparation status
-                        </Label>
-                        <NativeSelect
-                            id="election-preparation-status"
-                            name="preparation_status"
-                            value={preparationStatus}
-                            onChange={(event) =>
-                                setPreparationStatus(event.target.value)
-                            }
-                        >
-                            <option value="all">
-                                All preparation statuses
-                            </option>
-                            {preparationStatusOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
-                        <Button type="submit" size="sm">
-                            Apply filters
-                        </Button>
-                        {hasActiveFilters ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={handleClearFilters}
+                    ariaLabel="Search and filter elections"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={electionsIndex.url()}
+                    applyScreenReaderSuffix=" filters"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'election' : 'elections'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label
+                                htmlFor="election-search"
+                                className="sr-only"
                             >
-                                Clear filters
-                            </Button>
-                        ) : null}
-                    </div>
-                </form>
+                                Search elections
+                            </Label>
+                            <SearchFilterInput
+                                id="election-search"
+                                name="search"
+                                type="search"
+                                placeholder="Election code, title, scope label, or authority reference…"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                    filters={
+                        <div>
+                            <Label
+                                htmlFor="election-preparation-status"
+                                className="sr-only"
+                            >
+                                Preparation status
+                            </Label>
+                            <NativeSelect
+                                id="election-preparation-status"
+                                name="preparation_status"
+                                value={preparationStatus}
+                                onChange={(event) =>
+                                    setPreparationStatus(event.target.value)
+                                }
+                                wrapperClassName="w-[215px]"
+                                className={filterControlClass(
+                                    filters.preparationStatus !== 'all',
+                                )}
+                            >
+                                <option value="all">
+                                    All preparation statuses
+                                </option>
+                                {preparationStatusOptions.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </div>
+                    }
+                    mobileFilters={
+                        <div className="space-y-1.5">
+                            <Label htmlFor="election-preparation-status">
+                                Preparation status
+                            </Label>
+                            <NativeSelect
+                                id="election-preparation-status"
+                                name="preparation_status"
+                                value={preparationStatus}
+                                onChange={(event) =>
+                                    setPreparationStatus(event.target.value)
+                                }
+                                className={filterControlClass(
+                                    filters.preparationStatus !== 'all',
+                                    'h-11',
+                                )}
+                            >
+                                <option value="all">
+                                    All preparation statuses
+                                </option>
+                                {preparationStatusOptions.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </div>
+                    }
+                />
 
                 <CardContent className="p-0">
                     {elections.length === 0 ? (

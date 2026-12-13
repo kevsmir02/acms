@@ -7,6 +7,7 @@ import {
     ShieldCheck,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -623,82 +624,77 @@ export default function MemberElectionBallotPage({
                                                             overallLimitReached);
 
                                                     return (
-                                                        <label
+                                                        <ChoiceCard
                                                             key={candidate.id}
-                                                            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 transition-[background-color,border-color] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
-                                                                checked
-                                                                    ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                                    : disabled
-                                                                      ? 'cursor-not-allowed border-border bg-muted text-subtle-foreground opacity-60'
-                                                                      : 'border-border-strong bg-card hover:bg-sunken'
-                                                            }`}
-                                                        >
-                                                            <input
-                                                                type="checkbox"
-                                                                name={`position_${position.id}[]`}
-                                                                value={
-                                                                    candidate.id
-                                                                }
-                                                                checked={
-                                                                    checked
-                                                                }
-                                                                disabled={
-                                                                    disabled
-                                                                }
-                                                                onChange={() =>
-                                                                    handleToggleCandidate(
-                                                                        position.id,
-                                                                        candidate.id,
-                                                                    )
-                                                                }
-                                                                className="mt-1 size-4 shrink-0 accent-primary"
-                                                            />
-                                                            {candidate.photoUrl ? (
-                                                                <img
-                                                                    src={
-                                                                        candidate.photoUrl
-                                                                    }
-                                                                    alt={`${candidate.displayName} portrait`}
-                                                                    width={44}
-                                                                    height={44}
-                                                                    className="size-11 shrink-0 rounded-full border border-border object-cover"
-                                                                />
-                                                            ) : (
-                                                                <span
-                                                                    aria-hidden="true"
-                                                                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-xs font-semibold text-accent-foreground"
-                                                                >
-                                                                    {getCandidateInitials(
-                                                                        candidate.displayName,
-                                                                    )}
-                                                                </span>
-                                                            )}
-                                                            <span className="min-w-0 flex-1 space-y-0.5">
-                                                                <span className="block text-sm font-medium text-foreground">
-                                                                    {
-                                                                        candidate.displayName
-                                                                    }
-                                                                </span>
-                                                                {candidate.candidateCode ? (
+                                                            type="checkbox"
+                                                            name={`position_${position.id}[]`}
+                                                            value={candidate.id}
+                                                            checked={checked}
+                                                            disabled={disabled}
+                                                            dimWhenDisabled
+                                                            align="start"
+                                                            controlSize="lg"
+                                                            onChange={() =>
+                                                                handleToggleCandidate(
+                                                                    position.id,
+                                                                    candidate.id,
+                                                                )
+                                                            }
+                                                            avatar={
+                                                                candidate.photoUrl ? (
+                                                                    <img
+                                                                        src={
+                                                                            candidate.photoUrl
+                                                                        }
+                                                                        alt={`${candidate.displayName} portrait`}
+                                                                        width={
+                                                                            44
+                                                                        }
+                                                                        height={
+                                                                            44
+                                                                        }
+                                                                        className="size-11 shrink-0 rounded-full border border-border object-cover"
+                                                                    />
+                                                                ) : (
                                                                     <span
-                                                                        translate="no"
-                                                                        data-identifier=""
-                                                                        className="block text-xs text-muted-foreground"
+                                                                        aria-hidden="true"
+                                                                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-sm font-semibold text-accent-foreground"
                                                                     >
-                                                                        {
-                                                                            candidate.candidateCode
-                                                                        }
+                                                                        {getCandidateInitials(
+                                                                            candidate.displayName,
+                                                                        )}
                                                                     </span>
-                                                                ) : null}
-                                                                {candidate.biography ? (
-                                                                    <span className="block pt-1 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
-                                                                        {
-                                                                            candidate.biography
-                                                                        }
-                                                                    </span>
-                                                                ) : null}
-                                                            </span>
-                                                        </label>
+                                                                )
+                                                            }
+                                                            title={
+                                                                candidate.displayName
+                                                            }
+                                                            meta={
+                                                                candidate.candidateCode ||
+                                                                candidate.biography ? (
+                                                                    <>
+                                                                        {candidate.candidateCode ? (
+                                                                            <span
+                                                                                translate="no"
+                                                                                data-identifier=""
+                                                                                className="block text-xs text-muted-foreground"
+                                                                            >
+                                                                                {
+                                                                                    candidate.candidateCode
+                                                                                }
+                                                                            </span>
+                                                                        ) : null}
+                                                                        {candidate.biography ? (
+                                                                            <span className="block pt-1 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+                                                                                {
+                                                                                    candidate.biography
+                                                                                }
+                                                                            </span>
+                                                                        ) : null}
+                                                                    </>
+                                                                ) : undefined
+                                                            }
+                                                        />
                                                     );
                                                 },
                                             )}

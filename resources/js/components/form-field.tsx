@@ -3,12 +3,15 @@ import type { ReactNode } from 'react';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
-interface FormFieldProps {
+export interface FormFieldProps {
     id: string;
     label: string;
     optional?: boolean;
     help?: ReactNode;
+    helpId?: string;
     error?: string;
+    errorId?: string;
+    errorRole?: 'alert' | 'polite';
     className?: string;
     children: ReactNode;
 }
@@ -18,7 +21,10 @@ export function FormField({
     label,
     optional = false,
     help,
+    helpId,
     error,
+    errorId,
+    errorRole = 'alert',
     className,
     children,
 }: FormFieldProps) {
@@ -30,7 +36,7 @@ export function FormField({
             {children}
             {help ? (
                 <p
-                    id={`${id}-help`}
+                    id={helpId ?? `${id}-help`}
                     className="text-xs/[18px] text-muted-foreground"
                 >
                     {help}
@@ -38,8 +44,9 @@ export function FormField({
             ) : null}
             {error ? (
                 <p
-                    id={`${id}-error`}
-                    role="alert"
+                    id={errorId ?? `${id}-error`}
+                    role={errorRole === 'alert' ? 'alert' : undefined}
+                    aria-live={errorRole === 'polite' ? 'polite' : undefined}
                     className="flex items-start gap-1.5 text-xs/[18px] text-status-danger-text"
                 >
                     <CircleAlert

@@ -2,6 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { Lock } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
+import { FormField } from '@/components/form-field';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +15,6 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
@@ -232,10 +232,14 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                             ) : null}
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="contact_email">
-                                        Contact email
-                                    </Label>
+                                <FormField
+                                    id="contact_email"
+                                    label="Contact email"
+                                    help="Independent of your Sign-in account email."
+                                    helpId="contact_email-hint"
+                                    error={errors.contact_email}
+                                    errorRole="polite"
+                                >
                                     <Input
                                         id="contact_email"
                                         name="contact_email"
@@ -257,26 +261,14 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                                 'contact_email-error',
                                         )}
                                     />
-                                    <p
-                                        id="contact_email-hint"
-                                        className="text-xs text-muted-foreground"
-                                    >
-                                        Independent of your Sign-in account
-                                        email.
-                                    </p>
-                                    {errors.contact_email ? (
-                                        <p
-                                            id="contact_email-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.contact_email}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                </FormField>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="phone">Phone</Label>
+                                <FormField
+                                    id="phone"
+                                    label="Phone"
+                                    error={errors.phone}
+                                    errorRole="polite"
+                                >
                                     <Input
                                         id="phone"
                                         name="phone"
@@ -294,21 +286,15 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                             errors.phone && 'phone-error',
                                         )}
                                     />
-                                    {errors.phone ? (
-                                        <p
-                                            id="phone-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.phone}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                </FormField>
 
-                                <div className="space-y-1.5 sm:col-span-2">
-                                    <Label htmlFor="mailing_address">
-                                        Mailing address
-                                    </Label>
+                                <FormField
+                                    id="mailing_address"
+                                    label="Mailing address"
+                                    error={errors.mailing_address}
+                                    errorRole="polite"
+                                    className="sm:col-span-2"
+                                >
                                     <Textarea
                                         id="mailing_address"
                                         name="mailing_address"
@@ -329,22 +315,15 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                                 'mailing_address-error',
                                         )}
                                     />
-                                    {errors.mailing_address ? (
-                                        <p
-                                            id="mailing_address-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.mailing_address}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                </FormField>
 
                                 <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-3">
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="birth_date">
-                                            Birth date
-                                        </Label>
+                                    <FormField
+                                        id="birth_date"
+                                        label="Birth date"
+                                        error={errors.birth_date}
+                                        errorRole="polite"
+                                    >
                                         <Input
                                             id="birth_date"
                                             name="birth_date"
@@ -365,21 +344,14 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                                     'birth_date-error',
                                             )}
                                         />
-                                        {errors.birth_date ? (
-                                            <p
-                                                id="birth_date-error"
-                                                aria-live="polite"
-                                                className="text-xs text-destructive"
-                                            >
-                                                {errors.birth_date}
-                                            </p>
-                                        ) : null}
-                                    </div>
+                                    </FormField>
 
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="field_of_practice">
-                                            Field of practice
-                                        </Label>
+                                    <FormField
+                                        id="field_of_practice"
+                                        label="Field of practice"
+                                        error={errors.field_of_practice}
+                                        errorRole="polite"
+                                    >
                                         <Input
                                             id="field_of_practice"
                                             name="field_of_practice"
@@ -399,21 +371,14 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                                     'field_of_practice-error',
                                             )}
                                         />
-                                        {errors.field_of_practice ? (
-                                            <p
-                                                id="field_of_practice-error"
-                                                aria-live="polite"
-                                                className="text-xs text-destructive"
-                                            >
-                                                {errors.field_of_practice}
-                                            </p>
-                                        ) : null}
-                                    </div>
+                                    </FormField>
 
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="licence_expiry_date">
-                                            Licence expiry date
-                                        </Label>
+                                    <FormField
+                                        id="licence_expiry_date"
+                                        label="Licence expiry date"
+                                        error={errors.licence_expiry_date}
+                                        errorRole="polite"
+                                    >
                                         <Input
                                             id="licence_expiry_date"
                                             name="licence_expiry_date"
@@ -435,16 +400,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                                     'licence_expiry_date-error',
                                             )}
                                         />
-                                        {errors.licence_expiry_date ? (
-                                            <p
-                                                id="licence_expiry_date-error"
-                                                aria-live="polite"
-                                                className="text-xs text-destructive"
-                                            >
-                                                {errors.licence_expiry_date}
-                                            </p>
-                                        ) : null}
-                                    </div>
+                                    </FormField>
                                 </div>
                             </div>
 

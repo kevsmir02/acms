@@ -2,6 +2,11 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CircleCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { PaginationBar } from '@/components/pagination-bar';
 import { SectionTabs } from '@/components/section-tabs';
 import {
@@ -11,7 +16,6 @@ import {
 } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -75,8 +79,28 @@ export default function StaffPaymentVerificationsIndex({
         setReviewFlag(filters.reviewFlag ?? '');
     }, [filters.search, filters.reviewFlag]);
 
-    const hasActiveSearchOrFlag =
-        filters.search !== '' || filters.reviewFlag !== null;
+    const reviewFlagLabels: Record<string, string> = {
+        variance: 'Any variance',
+        shortfall: 'Shortfall only',
+        excess: 'Excess only',
+        exact_match: 'Exact match only',
+        multi_year_arrears: 'Multi-year arrears notice',
+    };
+
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.reviewFlag !== null) {
+        activeFilterLabels.push(
+            `Flag: ${reviewFlagLabels[filters.reviewFlag] ?? filters.reviewFlag}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveSearchOrFlag = activeFilterCount > 0;
 
     function buildQueueQuery(next: {
         status: PaymentSubmissionStatusValue | 'all';
@@ -190,6 +214,16 @@ export default function StaffPaymentVerificationsIndex({
 
     const detailQuery = detailQueryForCurrentView();
 
+    const clearQueueQuery = buildQueueQuery({
+        status: filters.status,
+        search: '',
+        reviewFlag: null,
+    });
+    const clearQueueHref =
+        Object.keys(clearQueueQuery).length > 0
+            ? verificationsIndex.url({ query: clearQueueQuery })
+            : verificationsIndex.url();
+
     return (
         <StaffWorkspaceLayout
             title="Payment Verification"
@@ -205,89 +239,111 @@ export default function StaffPaymentVerificationsIndex({
                     insideCard
                 />
 
-                <form
+                <FilterToolbar
                     onSubmit={handleFilterSubmit}
-                    role="search"
-                    aria-label="Search and filter verification queue"
-                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 sm:grid-cols-12 sm:items-end"
-                >
-                    <div className="space-y-1 sm:col-span-5">
-                        <Label htmlFor="verification-queue-search">
-                            Search submissions
-                        </Label>
-                        <Input
-                            id="verification-queue-search"
-                            name="search"
-                            type="search"
-                            placeholder="Member name, PMA number, or submission #…"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            className={
-                                filters.search !== ''
-                                    ? 'border-primary shadow-[inset_0_0_0_1px_var(--primary)]'
-                                    : undefined
-                            }
-                        />
-                    </div>
-
-                    <div className="space-y-1 sm:col-span-4">
-                        <Label htmlFor="verification-queue-review-flag">
-                            Variance or arrears filter
-                        </Label>
-                        <NativeSelect
-                            id="verification-queue-review-flag"
-                            name="review_flag"
-                            value={reviewFlag}
-                            onChange={(event) =>
-                                setReviewFlag(event.target.value)
-                            }
-                            className={
-                                filters.reviewFlag !== null
-                                    ? 'border-primary shadow-[inset_0_0_0_1px_var(--primary)]'
-                                    : undefined
-                            }
-                        >
-                            <option value="">All review flags</option>
-                            <option value="variance">
-                                Any variance (shortfall or excess)
-                            </option>
-                            <option value="shortfall">Shortfall only</option>
-                            <option value="excess">Excess only</option>
-                            <option value="exact_match">
-                                Exact match only
-                            </option>
-                            <option value="multi_year_arrears">
-                                Multi-year arrears notice
-                            </option>
-                        </NativeSelect>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
-                        <Button type="submit" variant="outline" size="sm">
-                            Apply filters
-                        </Button>
-                        {hasActiveSearchOrFlag ? (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={handleClearFilters}
+                    ariaLabel="Search and filter verification queue"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={clearQueueHref}
+                    applyScreenReaderSuffix=" filters"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'submission' : 'submissions'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label
+                                htmlFor="verification-queue-search"
+                                className="sr-only"
                             >
-                                Clear filters
-                            </Button>
-                        ) : null}
-                    </div>
-
-                    {pagination.total > 0 ? (
-                        <p className="text-[13px] text-muted-foreground tabular-nums sm:col-span-12">
-                            Showing {pagination.from ?? 0}–{pagination.to ?? 0}{' '}
-                            of {pagination.total}{' '}
-                            {pagination.total === 1
-                                ? 'submission'
-                                : 'submissions'}
-                        </p>
-                    ) : null}
-                </form>
+                                Search submissions
+                            </Label>
+                            <SearchFilterInput
+                                id="verification-queue-search"
+                                name="search"
+                                type="search"
+                                placeholder="Member name, PMA number, or submission #…"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                    filters={
+                        <div>
+                            <Label
+                                htmlFor="verification-queue-review-flag"
+                                className="sr-only"
+                            >
+                                Variance or arrears filter
+                            </Label>
+                            <NativeSelect
+                                id="verification-queue-review-flag"
+                                name="review_flag"
+                                value={reviewFlag}
+                                onChange={(event) =>
+                                    setReviewFlag(event.target.value)
+                                }
+                                wrapperClassName="w-[225px]"
+                                className={filterControlClass(
+                                    filters.reviewFlag !== null,
+                                )}
+                            >
+                                <option value="">All review flags</option>
+                                <option value="variance">
+                                    Any variance (shortfall or excess)
+                                </option>
+                                <option value="shortfall">
+                                    Shortfall only
+                                </option>
+                                <option value="excess">Excess only</option>
+                                <option value="exact_match">
+                                    Exact match only
+                                </option>
+                                <option value="multi_year_arrears">
+                                    Multi-year arrears notice
+                                </option>
+                            </NativeSelect>
+                        </div>
+                    }
+                    mobileFilters={
+                        <div className="space-y-1.5">
+                            <Label htmlFor="verification-queue-review-flag">
+                                Variance or arrears filter
+                            </Label>
+                            <NativeSelect
+                                id="verification-queue-review-flag"
+                                name="review_flag"
+                                value={reviewFlag}
+                                onChange={(event) =>
+                                    setReviewFlag(event.target.value)
+                                }
+                                className={filterControlClass(
+                                    filters.reviewFlag !== null,
+                                    'h-11',
+                                )}
+                            >
+                                <option value="">All review flags</option>
+                                <option value="variance">
+                                    Any variance (shortfall or excess)
+                                </option>
+                                <option value="shortfall">
+                                    Shortfall only
+                                </option>
+                                <option value="excess">Excess only</option>
+                                <option value="exact_match">
+                                    Exact match only
+                                </option>
+                                <option value="multi_year_arrears">
+                                    Multi-year arrears notice
+                                </option>
+                            </NativeSelect>
+                        </div>
+                    }
+                />
 
                 {submissions.length === 0 ? (
                     pagination.total > 0 ? (

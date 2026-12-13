@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-interface ChoiceCardProps {
+export interface ChoiceCardProps {
     type: 'checkbox' | 'radio';
     id?: string;
     name?: string;
@@ -10,6 +10,12 @@ interface ChoiceCardProps {
     checked: boolean;
     disabled?: boolean;
     strikethrough?: boolean;
+    dimWhenDisabled?: boolean;
+    align?: 'center' | 'start';
+    compact?: boolean;
+    controlSize?: 'default' | 'lg';
+    ariaInvalid?: boolean;
+    ariaDescribedBy?: string;
     onChange: () => void;
     title: ReactNode;
     meta?: ReactNode;
@@ -27,6 +33,12 @@ export function ChoiceCard({
     checked,
     disabled = false,
     strikethrough = false,
+    dimWhenDisabled = false,
+    align = 'center',
+    compact = false,
+    controlSize = 'default',
+    ariaInvalid,
+    ariaDescribedBy,
     onChange,
     title,
     meta,
@@ -39,16 +51,27 @@ export function ChoiceCard({
         <label
             htmlFor={id}
             className={cn(
-                'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border-strong bg-card p-3 text-left transition-[color,background-color,border-color,box-shadow] duration-[120ms] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                'flex cursor-pointer gap-3 rounded-lg border border-border-strong bg-card text-left transition-[color,background-color,border-color,box-shadow] duration-[120ms] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                align === 'start' ? 'items-start' : 'items-center',
+                compact
+                    ? 'inline-flex min-h-11 gap-2.5 px-3 py-2 sm:min-h-9'
+                    : 'min-h-14 w-full p-3',
                 !disabled && !checked && 'hover:bg-sunken',
                 checked &&
                     'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]',
                 disabled &&
-                    'cursor-not-allowed border-dashed border-border bg-card text-subtle-foreground',
+                    (dimWhenDisabled
+                        ? 'cursor-not-allowed border-border bg-muted text-subtle-foreground opacity-60'
+                        : 'cursor-not-allowed border-dashed border-border bg-card text-subtle-foreground'),
                 className,
             )}
         >
-            <span className="relative inline-flex shrink-0 items-center justify-center">
+            <span
+                className={cn(
+                    'relative inline-flex shrink-0 items-center justify-center',
+                    align === 'start' && 'mt-0.5',
+                )}
+            >
                 <input
                     id={id}
                     type={type}
@@ -57,51 +80,68 @@ export function ChoiceCard({
                     checked={checked}
                     disabled={disabled}
                     aria-label={inputAriaLabel}
+                    aria-invalid={ariaInvalid}
+                    aria-describedby={ariaDescribedBy}
                     onChange={onChange}
                     className={cn(
                         'peer appearance-none border border-input bg-card transition-[color,background-color,border-color] duration-[120ms] focus-visible:outline-none disabled:cursor-not-allowed disabled:border-border disabled:bg-muted',
                         type === 'checkbox'
-                            ? 'size-[18px] rounded-sm checked:border-primary checked:bg-primary max-sm:size-[22px]'
-                            : 'size-[18px] rounded-full checked:border-primary max-sm:size-5',
+                            ? controlSize === 'lg'
+                                ? 'size-[22px] rounded-sm checked:border-primary checked:bg-primary'
+                                : 'size-[18px] rounded-sm checked:border-primary checked:bg-primary max-sm:size-[22px]'
+                            : controlSize === 'lg'
+                              ? 'size-[22px] rounded-full checked:border-primary'
+                              : 'size-[18px] rounded-full checked:border-primary max-sm:size-5',
                     )}
                 />
                 {type === 'checkbox' ? (
                     <Check
-                        className="pointer-events-none absolute size-3 text-white opacity-0 transition-opacity duration-[120ms] peer-checked:opacity-100"
+                        className={cn(
+                            'pointer-events-none absolute text-white opacity-0 transition-opacity duration-[120ms] peer-checked:opacity-100',
+                            controlSize === 'lg' ? 'size-3.5' : 'size-3',
+                        )}
                         strokeWidth={3}
                         aria-hidden="true"
                     />
                 ) : (
                     <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute size-2 rounded-full bg-primary opacity-0 transition-opacity duration-[120ms] peer-checked:opacity-100 max-sm:size-2.5"
+                        className={cn(
+                            'pointer-events-none absolute rounded-full bg-primary opacity-0 transition-opacity duration-[120ms] peer-checked:opacity-100',
+                            controlSize === 'lg'
+                                ? 'size-2.5'
+                                : 'size-2 max-sm:size-2.5',
+                        )}
                     />
                 )}
             </span>
 
-            {avatar ? <div className="shrink-0">{avatar}</div> : null}
+            {avatar ? <span className="shrink-0">{avatar}</span> : null}
 
-            <div className="min-w-0 flex-1">
-                <div
+            <span
+                className={cn('block', compact ? 'min-w-0' : 'min-w-0 flex-1')}
+            >
+                <span
                     className={cn(
-                        'text-sm font-semibold text-foreground',
+                        'block text-sm font-medium text-foreground',
+                        !compact && 'font-semibold',
                         disabled && 'text-subtle-foreground',
                         strikethrough && 'line-through',
                     )}
                 >
                     {title}
-                </div>
+                </span>
                 {meta ? (
-                    <div className="text-xs/[18px] text-muted-foreground">
+                    <span className="block text-xs/[18px] text-muted-foreground">
                         {meta}
-                    </div>
+                    </span>
                 ) : null}
-            </div>
+            </span>
 
             {trailing ? (
-                <div className="shrink-0 text-right tabular-nums">
+                <span className="shrink-0 text-right text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
                     {trailing}
-                </div>
+                </span>
             ) : null}
         </label>
     );

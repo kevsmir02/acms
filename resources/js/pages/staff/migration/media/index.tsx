@@ -1,8 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { FileImage, Lock } from 'lucide-react';
-import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { MetricStrip } from '@/components/metric-strip';
 import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { PaginationBar } from '@/components/pagination-bar';
@@ -17,7 +21,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -124,13 +127,47 @@ export default function StaffLegacyMediaIndexPage({
         router.get(mediaIndex.url({ query }), {}, { preserveState: true });
     };
 
-    const handleResetFilters = () => {
-        setSearch('');
-        setCategory('all');
-        setDisposition('all');
-        setBatch('all');
-        router.get(mediaIndex.url());
-    };
+    useEffect(() => {
+        setSearch(filters.search);
+        setCategory(filters.category);
+        setDisposition(filters.disposition);
+        setBatch(filters.batch);
+    }, [filters.search, filters.category, filters.disposition, filters.batch]);
+
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.category !== 'all') {
+        const matched = filterOptions.categories.find(
+            (option) => option.value === filters.category,
+        );
+        activeFilterLabels.push(
+            `Category: ${matched?.label ?? filters.category}`,
+        );
+    }
+
+    if (filters.disposition !== 'all') {
+        const matched = filterOptions.dispositions.find(
+            (option) => option.value === filters.disposition,
+        );
+        activeFilterLabels.push(
+            `Disposition: ${matched?.label ?? filters.disposition}`,
+        );
+    }
+
+    if (filters.batch !== 'all') {
+        const matched = filterOptions.batches.find(
+            (batchOption) => String(batchOption.id) === String(filters.batch),
+        );
+        activeFilterLabels.push(
+            `Batch: ${matched ? `#${matched.id}` : filters.batch}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
 
     return (
         <StaffWorkspaceLayout
@@ -220,122 +257,6 @@ export default function StaffLegacyMediaIndexPage({
                 />
             </section>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle as="h2" className="text-base">
-                        Filter Media Inventory
-                    </CardTitle>
-                    <CardDescription>
-                        Filter recovered and restricted media records by
-                        category, disposition, batch, or provenance reference.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <form
-                        onSubmit={handleFilterSubmit}
-                        className="grid gap-3 md:grid-cols-5"
-                    >
-                        <div className="space-y-1.5 md:col-span-2">
-                            <Label htmlFor="media-search">
-                                Search entry, filename, or owner ref
-                            </Label>
-                            <Input
-                                id="media-search"
-                                name="search"
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(event.target.value)
-                                }
-                                placeholder="e.g. receipt.png, 5001, gif…"
-                            />
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="media-category">Category</Label>
-                            <NativeSelect
-                                id="media-category"
-                                name="category"
-                                value={category}
-                                onChange={(event) =>
-                                    setCategory(event.target.value)
-                                }
-                            >
-                                <option value="all">All categories</option>
-                                {filterOptions.categories.map((option) => (
-                                    <option
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="media-disposition">
-                                Disposition
-                            </Label>
-                            <NativeSelect
-                                id="media-disposition"
-                                name="disposition"
-                                value={disposition}
-                                onChange={(event) =>
-                                    setDisposition(event.target.value)
-                                }
-                            >
-                                <option value="all">All dispositions</option>
-                                {filterOptions.dispositions.map((option) => (
-                                    <option
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="media-batch">Staged Batch</Label>
-                            <NativeSelect
-                                id="media-batch"
-                                name="batch"
-                                value={batch}
-                                onChange={(event) =>
-                                    setBatch(event.target.value)
-                                }
-                            >
-                                <option value="all">All batches</option>
-                                {filterOptions.batches.map((batchOption) => (
-                                    <option
-                                        key={batchOption.id}
-                                        value={batchOption.id}
-                                    >
-                                        #{batchOption.id} ·{' '}
-                                        {batchOption.datasetId}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 md:col-span-5">
-                            <Button type="submit" size="sm">
-                                Apply filters
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={handleResetFilters}
-                            >
-                                Reset
-                            </Button>
-                        </div>
-                    </form>
-                </CardContent>
-            </Card>
-
             <Card className="overflow-hidden">
                 <CardHeader className="border-b border-border">
                     <CardTitle as="h2" className="text-base">
@@ -347,6 +268,232 @@ export default function StaffLegacyMediaIndexPage({
                         private retrieval eligibility.
                     </CardDescription>
                 </CardHeader>
+
+                <FilterToolbar
+                    onSubmit={handleFilterSubmit}
+                    ariaLabel="Search and filter media provenance inventory"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={mediaIndex.url()}
+                    applyScreenReaderSuffix=" filters"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'record' : 'records'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label htmlFor="media-search" className="sr-only">
+                                Search entry, filename, or owner ref
+                            </Label>
+                            <SearchFilterInput
+                                id="media-search"
+                                name="search"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="e.g. receipt.png, 5001, gif…"
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="media-category"
+                                    className="sr-only"
+                                >
+                                    Category
+                                </Label>
+                                <NativeSelect
+                                    id="media-category"
+                                    name="category"
+                                    value={category}
+                                    onChange={(event) =>
+                                        setCategory(event.target.value)
+                                    }
+                                    wrapperClassName="w-[170px]"
+                                    className={filterControlClass(
+                                        filters.category !== 'all',
+                                    )}
+                                >
+                                    <option value="all">All categories</option>
+                                    {filterOptions.categories.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+
+                            <div>
+                                <Label
+                                    htmlFor="media-disposition"
+                                    className="sr-only"
+                                >
+                                    Disposition
+                                </Label>
+                                <NativeSelect
+                                    id="media-disposition"
+                                    name="disposition"
+                                    value={disposition}
+                                    onChange={(event) =>
+                                        setDisposition(event.target.value)
+                                    }
+                                    wrapperClassName="w-[185px]"
+                                    className={filterControlClass(
+                                        filters.disposition !== 'all',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All dispositions
+                                    </option>
+                                    {filterOptions.dispositions.map(
+                                        (option) => (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
+
+                            <div>
+                                <Label
+                                    htmlFor="media-batch"
+                                    className="sr-only"
+                                >
+                                    Staged Batch
+                                </Label>
+                                <NativeSelect
+                                    id="media-batch"
+                                    name="batch"
+                                    value={batch}
+                                    onChange={(event) =>
+                                        setBatch(event.target.value)
+                                    }
+                                    wrapperClassName="w-[175px]"
+                                    className={filterControlClass(
+                                        filters.batch !== 'all',
+                                    )}
+                                >
+                                    <option value="all">All batches</option>
+                                    {filterOptions.batches.map(
+                                        (batchOption) => (
+                                            <option
+                                                key={batchOption.id}
+                                                value={batchOption.id}
+                                            >
+                                                #{batchOption.id} ·{' '}
+                                                {batchOption.datasetId}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="media-category">Category</Label>
+                                <NativeSelect
+                                    id="media-category"
+                                    name="category"
+                                    value={category}
+                                    onChange={(event) =>
+                                        setCategory(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.category !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">All categories</option>
+                                    {filterOptions.categories.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="media-disposition">
+                                    Disposition
+                                </Label>
+                                <NativeSelect
+                                    id="media-disposition"
+                                    name="disposition"
+                                    value={disposition}
+                                    onChange={(event) =>
+                                        setDisposition(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.disposition !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All dispositions
+                                    </option>
+                                    {filterOptions.dispositions.map(
+                                        (option) => (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="media-batch">
+                                    Staged Batch
+                                </Label>
+                                <NativeSelect
+                                    id="media-batch"
+                                    name="batch"
+                                    value={batch}
+                                    onChange={(event) =>
+                                        setBatch(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.batch !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">All batches</option>
+                                    {filterOptions.batches.map(
+                                        (batchOption) => (
+                                            <option
+                                                key={batchOption.id}
+                                                value={batchOption.id}
+                                            >
+                                                #{batchOption.id} ·{' '}
+                                                {batchOption.datasetId}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                />
                 <CardContent className="p-0">
                     {artifacts.length === 0 ? (
                         <EmptyState

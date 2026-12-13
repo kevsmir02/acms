@@ -2,6 +2,11 @@ import { Head, Link, router, useForm, useHttp } from '@inertiajs/react';
 import { ClipboardList, Loader2, Plus, Search } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { MemberCombobox } from '@/components/member-combobox';
 import { MetricStrip } from '@/components/metric-strip';
 import { ObligationList } from '@/components/obligation-list';
@@ -576,18 +581,7 @@ export default function StaffFinanceAssessmentsPage({
 
             <Card className="overflow-hidden">
                 <CardHeader className="border-b border-border px-4 py-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle as="h2">Obligations Register</CardTitle>
-                        {pagination.total > 0 ? (
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                Showing {pagination.from ?? 0}–
-                                {pagination.to ?? 0} of {pagination.total}{' '}
-                                {pagination.total === 1
-                                    ? 'obligation'
-                                    : 'obligations'}
-                            </p>
-                        ) : null}
-                    </div>
+                    <CardTitle as="h2">Obligations Register</CardTitle>
                     <CardDescription>
                         Authoritative obligation records with immutable original
                         snapshots, classification-change review flags, and
@@ -595,92 +589,221 @@ export default function StaffFinanceAssessmentsPage({
                     </CardDescription>
                 </CardHeader>
 
-                <form
+                <FilterToolbar
                     onSubmit={handleFilterSubmit}
-                    role="search"
-                    aria-label="Search and filter obligations register"
-                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-12 md:items-end"
-                >
-                    <div className="space-y-1.5 md:col-span-4">
-                        <Label htmlFor="assessments-search">
-                            Search obligations
-                        </Label>
-                        <Input
-                            id="assessments-search"
-                            name="search"
-                            type="search"
-                            placeholder="Member, PMA number, schedule, or period…"
-                            value={filterSearch}
-                            onChange={(event) =>
-                                setFilterSearch(event.target.value)
-                            }
-                        />
-                    </div>
+                    ariaLabel="Search and filter obligations register"
+                    activeFilterCount={
+                        (filters.search !== '' ? 1 : 0) +
+                        (filters.status !== null ? 1 : 0) +
+                        (filters.kind !== null ? 1 : 0) +
+                        (filters.needsReview ? 1 : 0)
+                    }
+                    activeFilterLabels={[
+                        ...(filters.search !== ''
+                            ? [`Search: “${filters.search}”`]
+                            : []),
+                        ...(filters.status !== null
+                            ? [
+                                  `Status: ${filters.status === 'active' ? 'Active' : 'Voided'}`,
+                              ]
+                            : []),
+                        ...(filters.kind !== null
+                            ? [
+                                  `Kind: ${
+                                      filters.kind === 'annual_dues'
+                                          ? 'Annual Dues'
+                                          : filters.kind === 'new_member'
+                                            ? 'New Member'
+                                            : filters.kind ===
+                                                'special_assessment'
+                                              ? 'Special Assessment'
+                                              : 'Historical Balance'
+                                  }`,
+                              ]
+                            : []),
+                        ...(filters.needsReview ? ['Needs Review'] : []),
+                    ]}
+                    onClear={handleClearFilters}
+                    clearAsButton
+                    clearScreenReaderSuffix=" filters"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'obligation' : 'obligations'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label
+                                htmlFor="assessments-search"
+                                className="sr-only"
+                            >
+                                Search obligations
+                            </Label>
+                            <SearchFilterInput
+                                id="assessments-search"
+                                name="search"
+                                type="search"
+                                placeholder="Member, PMA number, schedule, or period…"
+                                value={filterSearch}
+                                onChange={(event) =>
+                                    setFilterSearch(event.target.value)
+                                }
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="assessments-status-filter"
+                                    className="sr-only"
+                                >
+                                    Status
+                                </Label>
+                                <NativeSelect
+                                    id="assessments-status-filter"
+                                    name="status"
+                                    aria-label="Filter by status"
+                                    value={filterStatus}
+                                    onChange={(event) => {
+                                        setFilterStatus(event.target.value);
+                                        applyFilter({
+                                            search: filterSearch,
+                                            status: event.target.value || null,
+                                            kind: filterKind || null,
+                                        });
+                                    }}
+                                    wrapperClassName="w-[155px]"
+                                    className={filterControlClass(
+                                        filters.status !== null,
+                                    )}
+                                >
+                                    <option value="">All statuses</option>
+                                    <option value="active">Active</option>
+                                    <option value="voided">Voided</option>
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1.5 md:col-span-2">
-                        <Label htmlFor="assessments-status-filter">
-                            Status
-                        </Label>
-                        <NativeSelect
-                            id="assessments-status-filter"
-                            name="status"
-                            aria-label="Filter by status"
-                            value={filterStatus}
-                            onChange={(event) => {
-                                setFilterStatus(event.target.value);
-                                applyFilter({
-                                    search: filterSearch,
-                                    status: event.target.value || null,
-                                    kind: filterKind || null,
-                                });
-                            }}
-                        >
-                            <option value="">All statuses</option>
-                            <option value="active">Active</option>
-                            <option value="voided">Voided</option>
-                        </NativeSelect>
-                    </div>
+                            <div>
+                                <Label
+                                    htmlFor="assessments-kind-filter"
+                                    className="sr-only"
+                                >
+                                    Obligation kind
+                                </Label>
+                                <NativeSelect
+                                    id="assessments-kind-filter"
+                                    name="kind"
+                                    aria-label="Filter by obligation kind"
+                                    value={filterKind}
+                                    onChange={(event) => {
+                                        setFilterKind(event.target.value);
+                                        applyFilter({
+                                            search: filterSearch,
+                                            status: filterStatus || null,
+                                            kind: event.target.value || null,
+                                        });
+                                    }}
+                                    wrapperClassName="w-[190px]"
+                                    className={filterControlClass(
+                                        filters.kind !== null,
+                                    )}
+                                >
+                                    <option value="">All kinds</option>
+                                    <option value="annual_dues">
+                                        Annual Dues
+                                    </option>
+                                    <option value="new_member">
+                                        New Member
+                                    </option>
+                                    <option value="special_assessment">
+                                        Special Assessment
+                                    </option>
+                                    <option value="historical_balance">
+                                        Historical Balance
+                                    </option>
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="assessments-status-filter">
+                                    Status
+                                </Label>
+                                <NativeSelect
+                                    id="assessments-status-filter"
+                                    name="status"
+                                    aria-label="Filter by status"
+                                    value={filterStatus}
+                                    onChange={(event) => {
+                                        setFilterStatus(event.target.value);
+                                        applyFilter({
+                                            search: filterSearch,
+                                            status: event.target.value || null,
+                                            kind: filterKind || null,
+                                        });
+                                    }}
+                                    className={filterControlClass(
+                                        filters.status !== null,
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="">All statuses</option>
+                                    <option value="active">Active</option>
+                                    <option value="voided">Voided</option>
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1.5 md:col-span-3">
-                        <Label htmlFor="assessments-kind-filter">
-                            Obligation kind
-                        </Label>
-                        <NativeSelect
-                            id="assessments-kind-filter"
-                            name="kind"
-                            aria-label="Filter by obligation kind"
-                            value={filterKind}
-                            onChange={(event) => {
-                                setFilterKind(event.target.value);
-                                applyFilter({
-                                    search: filterSearch,
-                                    status: filterStatus || null,
-                                    kind: event.target.value || null,
-                                });
-                            }}
-                        >
-                            <option value="">All kinds</option>
-                            <option value="annual_dues">Annual Dues</option>
-                            <option value="new_member">New Member</option>
-                            <option value="special_assessment">
-                                Special Assessment
-                            </option>
-                            <option value="historical_balance">
-                                Historical Balance
-                            </option>
-                        </NativeSelect>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 md:col-span-3">
-                        <Button type="submit" size="sm">
-                            Apply
-                        </Button>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="assessments-kind-filter">
+                                    Obligation kind
+                                </Label>
+                                <NativeSelect
+                                    id="assessments-kind-filter"
+                                    name="kind"
+                                    aria-label="Filter by obligation kind"
+                                    value={filterKind}
+                                    onChange={(event) => {
+                                        setFilterKind(event.target.value);
+                                        applyFilter({
+                                            search: filterSearch,
+                                            status: filterStatus || null,
+                                            kind: event.target.value || null,
+                                        });
+                                    }}
+                                    className={filterControlClass(
+                                        filters.kind !== null,
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="">All kinds</option>
+                                    <option value="annual_dues">
+                                        Annual Dues
+                                    </option>
+                                    <option value="new_member">
+                                        New Member
+                                    </option>
+                                    <option value="special_assessment">
+                                        Special Assessment
+                                    </option>
+                                    <option value="historical_balance">
+                                        Historical Balance
+                                    </option>
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    extraActions={
                         <Button
                             type="button"
                             size="sm"
                             variant={
-                                filters.needsReview ? 'default' : 'outline'
+                                filters.needsReview ? 'secondary' : 'outline'
                             }
+                            className={filterControlClass(filters.needsReview)}
                             onClick={() =>
                                 applyFilter({
                                     search: filterSearch,
@@ -694,18 +817,8 @@ export default function StaffFinanceAssessmentsPage({
                                 ? 'Needs Review Only'
                                 : 'Needs Review'}
                         </Button>
-                        {hasActiveFilters ? (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={handleClearFilters}
-                            >
-                                Clear filters
-                            </Button>
-                        ) : null}
-                    </div>
-                </form>
+                    }
+                />
 
                 <CardContent className="space-y-4 p-4">
                     {obligations.length === 0 && pagination.total > 0 ? (

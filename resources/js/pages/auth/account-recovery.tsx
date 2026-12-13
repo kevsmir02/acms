@@ -1,6 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CircleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useRef } from 'react';
+import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +11,6 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 import { focusFirstError } from '@/lib/form-errors';
 import { login } from '@/routes';
@@ -89,10 +88,12 @@ export default function AccountRecovery({ status }: AccountRecoveryProps) {
                         noValidate
                         className="space-y-4"
                     >
-                        <div className="space-y-1.5">
-                            <Label htmlFor="recovery_email">
-                                Sign-in email
-                            </Label>
+                        <FormField
+                            id="recovery_email"
+                            label="Sign-in email"
+                            error={errors.email}
+                            errorRole="polite"
+                        >
                             <Input
                                 ref={emailInputRef}
                                 id="recovery_email"
@@ -116,20 +117,7 @@ export default function AccountRecovery({ status }: AccountRecoveryProps) {
                                 placeholder="member@example.test…"
                                 className="h-11 text-base"
                             />
-                            {errors.email ? (
-                                <p
-                                    id="recovery_email-error"
-                                    aria-live="polite"
-                                    className="flex items-start gap-1.5 text-xs/[18px] text-status-danger-text"
-                                >
-                                    <CircleAlert
-                                        className="mt-0.5 size-3.5 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    <span>{errors.email}</span>
-                                </p>
-                            ) : null}
-                        </div>
+                        </FormField>
 
                         <Button
                             type="submit"

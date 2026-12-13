@@ -1,8 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { UserCheck, Users } from 'lucide-react';
-import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { MetricStrip } from '@/components/metric-strip';
 import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
@@ -16,7 +20,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -142,13 +145,45 @@ export default function StaffMemberIdentityResolutionIndexPage({
         router.get(identitiesIndex.url({ query }), {}, { preserveState: true });
     };
 
-    const handleResetFilters = () => {
-        setSearch('');
-        setClassification('all');
-        setStatus('all');
-        setDataset('all');
-        router.get(identitiesIndex.url());
-    };
+    useEffect(() => {
+        setSearch(filters.search);
+        setClassification(filters.classification);
+        setStatus(filters.status);
+        setDataset(filters.dataset);
+    }, [
+        filters.search,
+        filters.classification,
+        filters.status,
+        filters.dataset,
+    ]);
+
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.classification !== 'all') {
+        const matched = filterOptions.classifications.find(
+            (option) => option.value === filters.classification,
+        );
+        activeFilterLabels.push(
+            `Classification: ${matched?.label ?? filters.classification}`,
+        );
+    }
+
+    if (filters.status !== 'all') {
+        const matched = filterOptions.statuses.find(
+            (option) => option.value === filters.status,
+        );
+        activeFilterLabels.push(`Status: ${matched?.label ?? filters.status}`);
+    }
+
+    if (filters.dataset !== 'all') {
+        activeFilterLabels.push(`Dataset: ${filters.dataset}`);
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
 
     return (
         <StaffWorkspaceLayout
@@ -246,115 +281,247 @@ export default function StaffMemberIdentityResolutionIndexPage({
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
-                    <form
+                    <FilterToolbar
                         onSubmit={handleFilterSubmit}
-                        className="grid gap-3 border-b border-border bg-sunken p-4 sm:grid-cols-2 lg:grid-cols-5"
-                    >
-                        <div className="space-y-1">
-                            <Label htmlFor="identity-search">Search</Label>
-                            <Input
-                                id="identity-search"
-                                name="search"
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(event.target.value)
-                                }
-                                placeholder="Name, PMA, PRC, or ref…"
-                                spellCheck={false}
-                            />
-                        </div>
-
-                        <div className="space-y-1">
-                            <Label htmlFor="identity-classification-filter">
-                                Classification
-                            </Label>
-                            <NativeSelect
-                                id="identity-classification-filter"
-                                name="classification"
-                                value={classification}
-                                onChange={(event) =>
-                                    setClassification(event.target.value)
-                                }
-                            >
-                                <option value="all">All classifications</option>
-                                {filterOptions.classifications.map((option) => (
-                                    <option
-                                        key={option.value}
-                                        value={option.value}
+                        ariaLabel="Search and filter identity candidates"
+                        activeFilterCount={activeFilterCount}
+                        activeFilterLabels={activeFilterLabels}
+                        clearHref={identitiesIndex.url()}
+                        applyScreenReaderSuffix=" filters"
+                        summary={`Showing ${candidates.length} ${candidates.length === 1 ? 'candidate' : 'candidates'}`}
+                        search={
+                            <div>
+                                <Label
+                                    htmlFor="identity-search"
+                                    className="sr-only"
+                                >
+                                    Search
+                                </Label>
+                                <SearchFilterInput
+                                    id="identity-search"
+                                    name="search"
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                    placeholder="Name, PMA, PRC, or ref…"
+                                    spellCheck={false}
+                                    active={filters.search !== ''}
+                                />
+                            </div>
+                        }
+                        filters={
+                            <>
+                                <div>
+                                    <Label
+                                        htmlFor="identity-classification-filter"
+                                        className="sr-only"
                                     >
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-
-                        <div className="space-y-1">
-                            <Label htmlFor="identity-status-filter">
-                                Resolution status
-                            </Label>
-                            <NativeSelect
-                                id="identity-status-filter"
-                                name="status"
-                                value={status}
-                                onChange={(event) =>
-                                    setStatus(event.target.value)
-                                }
-                            >
-                                <option value="all">All statuses</option>
-                                {filterOptions.statuses.map((option) => (
-                                    <option
-                                        key={option.value}
-                                        value={option.value}
+                                        Classification
+                                    </Label>
+                                    <NativeSelect
+                                        id="identity-classification-filter"
+                                        name="classification"
+                                        value={classification}
+                                        onChange={(event) =>
+                                            setClassification(
+                                                event.target.value,
+                                            )
+                                        }
+                                        wrapperClassName="w-[185px]"
+                                        className={filterControlClass(
+                                            filters.classification !== 'all',
+                                        )}
                                     >
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
+                                        <option value="all">
+                                            All classifications
+                                        </option>
+                                        {filterOptions.classifications.map(
+                                            (option) => (
+                                                <option
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
 
-                        <div className="space-y-1">
-                            <Label htmlFor="identity-dataset-filter">
-                                Source dataset
-                            </Label>
-                            <NativeSelect
-                                id="identity-dataset-filter"
-                                name="dataset"
-                                value={dataset}
-                                onChange={(event) =>
-                                    setDataset(event.target.value)
-                                }
-                            >
-                                <option value="all">All datasets</option>
-                                {filterOptions.datasets.map((datasetOption) => (
-                                    <option
-                                        key={datasetOption}
-                                        value={datasetOption}
+                                <div>
+                                    <Label
+                                        htmlFor="identity-status-filter"
+                                        className="sr-only"
                                     >
-                                        {datasetOption}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
+                                        Resolution status
+                                    </Label>
+                                    <NativeSelect
+                                        id="identity-status-filter"
+                                        name="status"
+                                        value={status}
+                                        onChange={(event) =>
+                                            setStatus(event.target.value)
+                                        }
+                                        wrapperClassName="w-[185px]"
+                                        className={filterControlClass(
+                                            filters.status !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All statuses
+                                        </option>
+                                        {filterOptions.statuses.map(
+                                            (option) => (
+                                                <option
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
 
-                        <div className="flex items-end gap-2">
-                            <Button
-                                type="submit"
-                                size="sm"
-                                className="min-h-9 flex-1"
-                            >
-                                Apply filters
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="min-h-9"
-                                onClick={handleResetFilters}
-                            >
-                                Reset
-                            </Button>
-                        </div>
-                    </form>
+                                <div>
+                                    <Label
+                                        htmlFor="identity-dataset-filter"
+                                        className="sr-only"
+                                    >
+                                        Source dataset
+                                    </Label>
+                                    <NativeSelect
+                                        id="identity-dataset-filter"
+                                        name="dataset"
+                                        value={dataset}
+                                        onChange={(event) =>
+                                            setDataset(event.target.value)
+                                        }
+                                        wrapperClassName="w-[175px]"
+                                        className={filterControlClass(
+                                            filters.dataset !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All datasets
+                                        </option>
+                                        {filterOptions.datasets.map(
+                                            (datasetOption) => (
+                                                <option
+                                                    key={datasetOption}
+                                                    value={datasetOption}
+                                                >
+                                                    {datasetOption}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+                            </>
+                        }
+                        mobileFilters={
+                            <>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="identity-classification-filter">
+                                        Classification
+                                    </Label>
+                                    <NativeSelect
+                                        id="identity-classification-filter"
+                                        name="classification"
+                                        value={classification}
+                                        onChange={(event) =>
+                                            setClassification(
+                                                event.target.value,
+                                            )
+                                        }
+                                        className={filterControlClass(
+                                            filters.classification !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All classifications
+                                        </option>
+                                        {filterOptions.classifications.map(
+                                            (option) => (
+                                                <option
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="identity-status-filter">
+                                        Resolution status
+                                    </Label>
+                                    <NativeSelect
+                                        id="identity-status-filter"
+                                        name="status"
+                                        value={status}
+                                        onChange={(event) =>
+                                            setStatus(event.target.value)
+                                        }
+                                        className={filterControlClass(
+                                            filters.status !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All statuses
+                                        </option>
+                                        {filterOptions.statuses.map(
+                                            (option) => (
+                                                <option
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="identity-dataset-filter">
+                                        Source dataset
+                                    </Label>
+                                    <NativeSelect
+                                        id="identity-dataset-filter"
+                                        name="dataset"
+                                        value={dataset}
+                                        onChange={(event) =>
+                                            setDataset(event.target.value)
+                                        }
+                                        className={filterControlClass(
+                                            filters.dataset !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All datasets
+                                        </option>
+                                        {filterOptions.datasets.map(
+                                            (datasetOption) => (
+                                                <option
+                                                    key={datasetOption}
+                                                    value={datasetOption}
+                                                >
+                                                    {datasetOption}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+                            </>
+                        }
+                    />
 
                     {candidates.length === 0 ? (
                         <EmptyState

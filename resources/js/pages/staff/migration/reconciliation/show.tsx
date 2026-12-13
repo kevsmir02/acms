@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { FilterToolbar, filterControlClass } from '@/components/filter-toolbar';
 import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -825,11 +826,27 @@ export default function StaffLegacyReconciliationShowPage({
         filters.status,
     ]);
 
-    const hasActiveFilters =
-        filters.collection !== 'all' ||
-        filters.code !== 'all' ||
-        filters.classification !== 'all' ||
-        filters.status !== 'all';
+    const activeFilterLabels: string[] = [];
+
+    if (filters.collection !== 'all') {
+        activeFilterLabels.push(`Collection: ${filters.collection}`);
+    }
+
+    if (filters.code !== 'all') {
+        activeFilterLabels.push(`Anomaly: ${filters.code}`);
+    }
+
+    if (filters.classification !== 'all') {
+        activeFilterLabels.push(
+            `Classification: ${formatClassificationLabel(filters.classification)}`,
+        );
+    }
+
+    if (filters.status !== 'all') {
+        activeFilterLabels.push(`Status: ${formatStatusLabel(filters.status)}`);
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
 
     function handleFilterSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -850,14 +867,6 @@ export default function StaffLegacyReconciliationShowPage({
         }
 
         router.get(show.url(batch.id, { query }), {}, { preserveScroll: true });
-    }
-
-    function handleFilterReset() {
-        setCollectionFilter('all');
-        setCodeFilter('all');
-        setClassificationFilter('all');
-        setStatusFilter('all');
-        router.get(show.url(batch.id), {}, { preserveScroll: true });
     }
 
     const discrepancySummary = productionMigrationReadiness.discrepancySummary;
@@ -2967,124 +2976,275 @@ export default function StaffLegacyReconciliationShowPage({
                     </div>
                 </div>
 
-                <Card>
-                    <CardContent className="pt-6">
-                        <form
-                            onSubmit={handleFilterSubmit}
-                            data-testid="discrepancy-filter-form"
-                            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-                        >
-                            <div className="space-y-1.5">
-                                <Label htmlFor="filter-collection">
-                                    Collection
-                                </Label>
-                                <NativeSelect
-                                    id="filter-collection"
-                                    name="collection"
-                                    value={collectionFilter}
-                                    onChange={(event) =>
-                                        setCollectionFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">All collections</option>
-                                    {filterOptions.collections.map((item) => (
-                                        <option key={item} value={item}>
-                                            {item}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="filter-code">
-                                    Anomaly code
-                                </Label>
-                                <NativeSelect
-                                    id="filter-code"
-                                    name="code"
-                                    value={codeFilter}
-                                    onChange={(event) =>
-                                        setCodeFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">
-                                        All anomaly codes
-                                    </option>
-                                    {filterOptions.codes.map((item) => (
-                                        <option key={item} value={item}>
-                                            {item}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="filter-classification">
-                                    Classification
-                                </Label>
-                                <NativeSelect
-                                    id="filter-classification"
-                                    name="classification"
-                                    value={classificationFilter}
-                                    onChange={(event) =>
-                                        setClassificationFilter(
-                                            event.target.value,
-                                        )
-                                    }
-                                >
-                                    <option value="all">
-                                        All classifications
-                                    </option>
-                                    {filterOptions.classifications.map(
-                                        (item) => (
-                                            <option key={item} value={item}>
-                                                {formatClassificationLabel(
-                                                    item,
-                                                )}
-                                            </option>
-                                        ),
-                                    )}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="filter-status">
-                                    Disposition status
-                                </Label>
-                                <NativeSelect
-                                    id="filter-status"
-                                    name="status"
-                                    value={statusFilter}
-                                    onChange={(event) =>
-                                        setStatusFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">All statuses</option>
-                                    {filterOptions.statuses.map((item) => (
-                                        <option key={item} value={item}>
-                                            {formatStatusLabel(item)}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
-                                <Button type="submit" size="sm">
-                                    Apply filters
-                                </Button>
-                                {hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={handleFilterReset}
+                <Card className="overflow-hidden">
+                    <FilterToolbar
+                        onSubmit={handleFilterSubmit}
+                        ariaLabel="Filter migration discrepancies"
+                        formTestId="discrepancy-filter-form"
+                        activeFilterCount={activeFilterCount}
+                        activeFilterLabels={activeFilterLabels}
+                        clearHref={show.url(batch.id)}
+                        applyScreenReaderSuffix=" filters"
+                        summary={
+                            pagination.total > 0
+                                ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total}`
+                                : `0 of ${discrepancySummary.total}`
+                        }
+                        filters={
+                            <>
+                                <div>
+                                    <Label
+                                        htmlFor="filter-collection"
+                                        className="sr-only"
                                     >
-                                        Reset filters
-                                    </Button>
-                                ) : null}
-                            </div>
-                        </form>
-                    </CardContent>
+                                        Collection
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-collection"
+                                        name="collection"
+                                        value={collectionFilter}
+                                        onChange={(event) =>
+                                            setCollectionFilter(
+                                                event.target.value,
+                                            )
+                                        }
+                                        wrapperClassName="w-[180px]"
+                                        className={filterControlClass(
+                                            filters.collection !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All collections
+                                        </option>
+                                        {filterOptions.collections.map(
+                                            (item) => (
+                                                <option key={item} value={item}>
+                                                    {item}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div>
+                                    <Label
+                                        htmlFor="filter-code"
+                                        className="sr-only"
+                                    >
+                                        Anomaly code
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-code"
+                                        name="code"
+                                        value={codeFilter}
+                                        onChange={(event) =>
+                                            setCodeFilter(event.target.value)
+                                        }
+                                        wrapperClassName="w-[205px]"
+                                        className={filterControlClass(
+                                            filters.code !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All anomaly codes
+                                        </option>
+                                        {filterOptions.codes.map((item) => (
+                                            <option key={item} value={item}>
+                                                {item}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+
+                                <div>
+                                    <Label
+                                        htmlFor="filter-classification"
+                                        className="sr-only"
+                                    >
+                                        Classification
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-classification"
+                                        name="classification"
+                                        value={classificationFilter}
+                                        onChange={(event) =>
+                                            setClassificationFilter(
+                                                event.target.value,
+                                            )
+                                        }
+                                        wrapperClassName="w-[185px]"
+                                        className={filterControlClass(
+                                            filters.classification !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All classifications
+                                        </option>
+                                        {filterOptions.classifications.map(
+                                            (item) => (
+                                                <option key={item} value={item}>
+                                                    {formatClassificationLabel(
+                                                        item,
+                                                    )}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div>
+                                    <Label
+                                        htmlFor="filter-status"
+                                        className="sr-only"
+                                    >
+                                        Disposition status
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-status"
+                                        name="status"
+                                        value={statusFilter}
+                                        onChange={(event) =>
+                                            setStatusFilter(event.target.value)
+                                        }
+                                        wrapperClassName="w-[195px]"
+                                        className={filterControlClass(
+                                            filters.status !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All statuses
+                                        </option>
+                                        {filterOptions.statuses.map((item) => (
+                                            <option key={item} value={item}>
+                                                {formatStatusLabel(item)}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+                            </>
+                        }
+                        mobileFilters={
+                            <>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="filter-collection">
+                                        Collection
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-collection"
+                                        name="collection"
+                                        value={collectionFilter}
+                                        onChange={(event) =>
+                                            setCollectionFilter(
+                                                event.target.value,
+                                            )
+                                        }
+                                        className={filterControlClass(
+                                            filters.collection !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All collections
+                                        </option>
+                                        {filterOptions.collections.map(
+                                            (item) => (
+                                                <option key={item} value={item}>
+                                                    {item}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="filter-code">
+                                        Anomaly code
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-code"
+                                        name="code"
+                                        value={codeFilter}
+                                        onChange={(event) =>
+                                            setCodeFilter(event.target.value)
+                                        }
+                                        className={filterControlClass(
+                                            filters.code !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All anomaly codes
+                                        </option>
+                                        {filterOptions.codes.map((item) => (
+                                            <option key={item} value={item}>
+                                                {item}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="filter-classification">
+                                        Classification
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-classification"
+                                        name="classification"
+                                        value={classificationFilter}
+                                        onChange={(event) =>
+                                            setClassificationFilter(
+                                                event.target.value,
+                                            )
+                                        }
+                                        className={filterControlClass(
+                                            filters.classification !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All classifications
+                                        </option>
+                                        {filterOptions.classifications.map(
+                                            (item) => (
+                                                <option key={item} value={item}>
+                                                    {formatClassificationLabel(
+                                                        item,
+                                                    )}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="filter-status">
+                                        Disposition status
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-status"
+                                        name="status"
+                                        value={statusFilter}
+                                        onChange={(event) =>
+                                            setStatusFilter(event.target.value)
+                                        }
+                                        className={filterControlClass(
+                                            filters.status !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All statuses
+                                        </option>
+                                        {filterOptions.statuses.map((item) => (
+                                            <option key={item} value={item}>
+                                                {formatStatusLabel(item)}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+                            </>
+                        }
+                    />
                 </Card>
 
                 {discrepancies.length === 0 ? (

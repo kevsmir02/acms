@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { CircleAlert, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +12,6 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 import { request as requestAccountRecovery } from '@/routes/account/recovery';
 import { store } from '@/routes/login';
@@ -95,10 +95,7 @@ export default function Login({ status }: LoginProps) {
                                         </Alert>
                                     ) : null}
 
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="email">
-                                            Sign-in email
-                                        </Label>
+                                    <FormField id="email" label="Sign-in email">
                                         <Input
                                             ref={emailInputRef}
                                             id="email"
@@ -113,12 +110,14 @@ export default function Login({ status }: LoginProps) {
                                             placeholder="member@example.test…"
                                             className="h-11 text-base"
                                         />
-                                    </div>
+                                    </FormField>
 
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="password">
-                                            Password
-                                        </Label>
+                                    <FormField
+                                        id="password"
+                                        label="Password"
+                                        error={errors.password}
+                                        errorRole="polite"
+                                    >
                                         <div className="relative flex items-center">
                                             <Input
                                                 id="password"
@@ -166,20 +165,7 @@ export default function Login({ status }: LoginProps) {
                                                 )}
                                             </button>
                                         </div>
-                                        {errors.password ? (
-                                            <p
-                                                id="password-error"
-                                                aria-live="polite"
-                                                className="flex items-start gap-1.5 text-xs/[18px] text-status-danger-text"
-                                            >
-                                                <CircleAlert
-                                                    className="mt-0.5 size-3.5 shrink-0"
-                                                    aria-hidden="true"
-                                                />
-                                                <span>{errors.password}</span>
-                                            </p>
-                                        ) : null}
-                                    </div>
+                                    </FormField>
 
                                     <Button
                                         type="submit"

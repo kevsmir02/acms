@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -334,42 +335,26 @@ export default function StaffReturnedControlBatchCreatePage({
                                     Input method
                                 </legend>
                                 <div className="flex flex-wrap gap-2.5 pt-1">
-                                    <label
-                                        className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors lg:min-h-9 ${
-                                            inputMode === 'file'
-                                                ? 'border-primary bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                : 'border-border-strong bg-card text-foreground hover:bg-sunken'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="input_mode"
-                                            className="size-4 accent-primary"
-                                            checked={inputMode === 'file'}
-                                            onChange={() =>
-                                                handleInputModeChange('file')
-                                            }
-                                        />
-                                        Upload export file
-                                    </label>
-                                    <label
-                                        className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors lg:min-h-9 ${
-                                            inputMode === 'paste'
-                                                ? 'border-primary bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                : 'border-border-strong bg-card text-foreground hover:bg-sunken'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="input_mode"
-                                            className="size-4 accent-primary"
-                                            checked={inputMode === 'paste'}
-                                            onChange={() =>
-                                                handleInputModeChange('paste')
-                                            }
-                                        />
-                                        Paste export text
-                                    </label>
+                                    <ChoiceCard
+                                        type="radio"
+                                        name="input_mode"
+                                        compact
+                                        checked={inputMode === 'file'}
+                                        onChange={() =>
+                                            handleInputModeChange('file')
+                                        }
+                                        title="Upload export file"
+                                    />
+                                    <ChoiceCard
+                                        type="radio"
+                                        name="input_mode"
+                                        compact
+                                        checked={inputMode === 'paste'}
+                                        onChange={() =>
+                                            handleInputModeChange('paste')
+                                        }
+                                        title="Paste export text"
+                                    />
                                 </div>
                             </fieldset>
                         </div>

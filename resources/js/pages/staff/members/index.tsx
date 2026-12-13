@@ -2,6 +2,11 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ChevronRight, Plus, Users } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { PaginationBar } from '@/components/pagination-bar';
 import { SegmentedControl } from '@/components/segmented-control';
 import { MemberStandingBadge } from '@/components/status-badge';
@@ -9,7 +14,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -79,11 +83,36 @@ export default function StaffMemberRosterPage({
         filters.standing,
     ]);
 
-    const hasActiveFilters =
-        filters.search !== '' ||
-        filters.classification !== null ||
-        filters.designation !== null ||
-        filters.standing !== null;
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.classification !== null) {
+        const matchedClassification = filterOptions.classifications.find(
+            (option) => String(option.id) === String(filters.classification),
+        );
+        activeFilterLabels.push(
+            `Classification: ${matchedClassification?.name ?? filters.classification}`,
+        );
+    }
+
+    if (filters.designation !== null) {
+        activeFilterLabels.push(`Designation: ${filters.designation}`);
+    }
+
+    if (filters.standing !== null) {
+        const matchedStanding = filterOptions.standings.find(
+            (option) => option.value === filters.standing,
+        );
+        activeFilterLabels.push(
+            `Standing: ${matchedStanding?.label ?? filters.standing}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveFilters = activeFilterCount > 0;
 
     function buildFilterQuery(next: {
         search: string;
@@ -211,128 +240,229 @@ export default function StaffMemberRosterPage({
             ) : null}
 
             <Card className="overflow-hidden">
-                <form
+                <FilterToolbar
                     onSubmit={handleSubmit}
-                    role="search"
-                    aria-label="Search and filter member roster"
-                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 sm:grid-cols-12 sm:items-end"
-                >
-                    <div className="space-y-1 sm:col-span-4">
-                        <Label htmlFor="roster-search">Search members</Label>
-                        <Input
-                            id="roster-search"
-                            name="search"
-                            type="search"
-                            placeholder="Name, PMA number, or PRC number…"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            className={
-                                filters.search !== ''
-                                    ? 'border-primary shadow-[inset_0_0_0_1px_var(--primary)]'
-                                    : undefined
-                            }
-                        />
-                    </div>
+                    ariaLabel="Search and filter member roster"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={staffRosterIndex.url()}
+                    onClear={handleClearFilters}
+                    clearAsButton
+                    clearScreenReaderSuffix=" filters"
+                    applyScreenReaderSuffix=" filters"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'member' : 'members'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label htmlFor="roster-search" className="sr-only">
+                                Search members
+                            </Label>
+                            <SearchFilterInput
+                                id="roster-search"
+                                name="search"
+                                type="search"
+                                placeholder="Name, PMA number, or PRC number…"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="roster-classification"
+                                    className="sr-only"
+                                >
+                                    Classification
+                                </Label>
+                                <NativeSelect
+                                    id="roster-classification"
+                                    name="classification"
+                                    value={classification}
+                                    onChange={(event) =>
+                                        setClassification(event.target.value)
+                                    }
+                                    wrapperClassName="w-[185px]"
+                                    className={filterControlClass(
+                                        filters.classification !== null,
+                                    )}
+                                >
+                                    <option value="">
+                                        All classifications
+                                    </option>
+                                    {filterOptions.classifications.map(
+                                        (option) => (
+                                            <option
+                                                key={option.id}
+                                                value={option.id}
+                                            >
+                                                {option.isActive
+                                                    ? option.name
+                                                    : `${option.name} (Inactive)`}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1 sm:col-span-3">
-                        <Label htmlFor="roster-classification">
-                            Classification
-                        </Label>
-                        <NativeSelect
-                            id="roster-classification"
-                            name="classification"
-                            value={classification}
-                            onChange={(event) =>
-                                setClassification(event.target.value)
-                            }
-                            className={
-                                filters.classification !== null
-                                    ? 'border-primary shadow-[inset_0_0_0_1px_var(--primary)]'
-                                    : undefined
-                            }
-                        >
-                            <option value="">All classifications</option>
-                            {filterOptions.classifications.map((option) => (
-                                <option key={option.id} value={option.id}>
-                                    {option.isActive
-                                        ? option.name
-                                        : `${option.name} (Inactive)`}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
+                            <div>
+                                <Label
+                                    htmlFor="roster-designation"
+                                    className="sr-only"
+                                >
+                                    Designation
+                                </Label>
+                                <NativeSelect
+                                    id="roster-designation"
+                                    name="designation"
+                                    value={designation}
+                                    onChange={(event) =>
+                                        setDesignation(event.target.value)
+                                    }
+                                    wrapperClassName="w-[175px]"
+                                    className={filterControlClass(
+                                        filters.designation !== null,
+                                    )}
+                                >
+                                    <option value="">All designations</option>
+                                    {filterOptions.designations.map((item) => (
+                                        <option key={item} value={item}>
+                                            {item}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1 sm:col-span-3">
-                        <Label htmlFor="roster-designation">Designation</Label>
-                        <NativeSelect
-                            id="roster-designation"
-                            name="designation"
-                            value={designation}
-                            onChange={(event) =>
-                                setDesignation(event.target.value)
-                            }
-                            className={
-                                filters.designation !== null
-                                    ? 'border-primary shadow-[inset_0_0_0_1px_var(--primary)]'
-                                    : undefined
-                            }
-                        >
-                            <option value="">All designations</option>
-                            {filterOptions.designations.map((item) => (
-                                <option key={item} value={item}>
-                                    {item}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
+                            <div>
+                                <Label
+                                    htmlFor="roster-standing"
+                                    className="sr-only"
+                                >
+                                    Standing
+                                </Label>
+                                <NativeSelect
+                                    id="roster-standing"
+                                    name="standing"
+                                    value={standing}
+                                    onChange={(event) =>
+                                        setStanding(event.target.value)
+                                    }
+                                    wrapperClassName="w-[155px]"
+                                    className={filterControlClass(
+                                        filters.standing !== null,
+                                    )}
+                                >
+                                    <option value="">All standings</option>
+                                    {filterOptions.standings.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="roster-classification">
+                                    Classification
+                                </Label>
+                                <NativeSelect
+                                    id="roster-classification"
+                                    name="classification"
+                                    value={classification}
+                                    onChange={(event) =>
+                                        setClassification(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.classification !== null,
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="">
+                                        All classifications
+                                    </option>
+                                    {filterOptions.classifications.map(
+                                        (option) => (
+                                            <option
+                                                key={option.id}
+                                                value={option.id}
+                                            >
+                                                {option.isActive
+                                                    ? option.name
+                                                    : `${option.name} (Inactive)`}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1 sm:col-span-2">
-                        <Label htmlFor="roster-standing">Standing</Label>
-                        <NativeSelect
-                            id="roster-standing"
-                            name="standing"
-                            value={standing}
-                            onChange={(event) =>
-                                setStanding(event.target.value)
-                            }
-                            className={
-                                filters.standing !== null
-                                    ? 'border-primary shadow-[inset_0_0_0_1px_var(--primary)]'
-                                    : undefined
-                            }
-                        >
-                            <option value="">All standings</option>
-                            {filterOptions.standings.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="roster-designation">
+                                    Designation
+                                </Label>
+                                <NativeSelect
+                                    id="roster-designation"
+                                    name="designation"
+                                    value={designation}
+                                    onChange={(event) =>
+                                        setDesignation(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.designation !== null,
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="">All designations</option>
+                                    {filterOptions.designations.map((item) => (
+                                        <option key={item} value={item}>
+                                            {item}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
-                        <Button type="submit" variant="outline" size="sm">
-                            Apply filters
-                        </Button>
-                        {hasActiveFilters ? (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={handleClearFilters}
-                            >
-                                Clear filters
-                            </Button>
-                        ) : null}
-                        {pagination.total > 0 ? (
-                            <p className="ml-auto text-[13px] text-muted-foreground tabular-nums">
-                                Showing {pagination.from ?? 0}–
-                                {pagination.to ?? 0} of {pagination.total}{' '}
-                                {pagination.total === 1 ? 'member' : 'members'}
-                            </p>
-                        ) : null}
-                    </div>
-                </form>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="roster-standing">
+                                    Standing
+                                </Label>
+                                <NativeSelect
+                                    id="roster-standing"
+                                    name="standing"
+                                    value={standing}
+                                    onChange={(event) =>
+                                        setStanding(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.standing !== null,
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="">All standings</option>
+                                    {filterOptions.standings.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                />
 
                 {members.length === 0 ? (
                     pagination.total > 0 ? (

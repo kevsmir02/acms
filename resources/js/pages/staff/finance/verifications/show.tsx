@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowRight, ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { DetailField } from '@/components/detail-field';
 import { PaidAllocationCorrectionPanel } from '@/components/finance/paid-allocation-correction-panel';
 import { ProofViewer } from '@/components/finance/proof-viewer';
@@ -1379,72 +1380,42 @@ function VerificationDetailWorkbench({
                                                         const checkboxId = `confirm-obligation-${obligation.id}`;
 
                                                         return (
-                                                            <label
+                                                            <ChoiceCard
                                                                 key={
                                                                     obligation.id
                                                                 }
-                                                                htmlFor={
-                                                                    checkboxId
-                                                                }
-                                                                className={`flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
+                                                                id={checkboxId}
+                                                                name="allocations[]"
+                                                                type="checkbox"
+                                                                checked={
                                                                     checked
-                                                                        ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                                        : 'border-border bg-card hover:bg-sunken'
-                                                                }`}
-                                                            >
-                                                                <span className="flex min-w-0 flex-1 items-start gap-3">
-                                                                    <input
-                                                                        id={
-                                                                            checkboxId
-                                                                        }
-                                                                        name="allocations[]"
-                                                                        type="checkbox"
-                                                                        checked={
-                                                                            checked
-                                                                        }
-                                                                        aria-invalid={Boolean(
-                                                                            confirmForm
-                                                                                .errors
-                                                                                .allocations,
-                                                                        )}
-                                                                        aria-describedby={
-                                                                            confirmForm
-                                                                                .errors
-                                                                                .allocations
-                                                                                ? 'confirm-allocations-error'
-                                                                                : undefined
-                                                                        }
-                                                                        onChange={() =>
-                                                                            toggleReferencedObligation(
-                                                                                obligation.id,
-                                                                            )
-                                                                        }
-                                                                        className="mt-0.5 size-5 shrink-0 rounded border-input accent-primary sm:mt-1 sm:size-4"
-                                                                    />
-                                                                    <span className="min-w-0 flex-1 space-y-0.5">
-                                                                        <span className="block text-sm font-medium text-foreground">
-                                                                            {
-                                                                                obligation.title
-                                                                            }
-                                                                        </span>
-                                                                        <span className="block text-xs text-muted-foreground">
-                                                                            {formatObligationPeriod(
-                                                                                obligation.fiscalYearLabel,
-                                                                                obligation.coveredPeriodLabel,
-                                                                            )}{' '}
-                                                                            ·{' '}
-                                                                            {
-                                                                                obligation.obligationKindLabel
-                                                                            }
-                                                                        </span>
-                                                                    </span>
-                                                                </span>
-                                                                <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
-                                                                    {formatCurrencyNbsp(
-                                                                        obligation.amountOwed,
-                                                                    )}
-                                                                </span>
-                                                            </label>
+                                                                }
+                                                                align="start"
+                                                                ariaInvalid={Boolean(
+                                                                    confirmForm
+                                                                        .errors
+                                                                        .allocations,
+                                                                )}
+                                                                ariaDescribedBy={
+                                                                    confirmForm
+                                                                        .errors
+                                                                        .allocations
+                                                                        ? 'confirm-allocations-error'
+                                                                        : undefined
+                                                                }
+                                                                onChange={() =>
+                                                                    toggleReferencedObligation(
+                                                                        obligation.id,
+                                                                    )
+                                                                }
+                                                                title={
+                                                                    obligation.title
+                                                                }
+                                                                meta={`${formatObligationPeriod(obligation.fiscalYearLabel, obligation.coveredPeriodLabel)} · ${obligation.obligationKindLabel}`}
+                                                                trailing={formatCurrencyNbsp(
+                                                                    obligation.amountOwed,
+                                                                )}
+                                                            />
                                                         );
                                                     },
                                                 )}
@@ -1485,71 +1456,45 @@ function VerificationDetailWorkbench({
                                                             const checkboxId = `confirm-companion-transfer-${transfer.submissionId}`;
 
                                                             return (
-                                                                <label
+                                                                <ChoiceCard
                                                                     key={
                                                                         transfer.submissionId
                                                                     }
-                                                                    htmlFor={
+                                                                    id={
                                                                         checkboxId
                                                                     }
-                                                                    className={`flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
+                                                                    name="additional_transfers[]"
+                                                                    type="checkbox"
+                                                                    checked={
                                                                         checked
-                                                                            ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                                            : 'border-border bg-card hover:bg-sunken'
-                                                                    }`}
-                                                                >
-                                                                    <span className="flex min-w-0 flex-1 items-start gap-3">
-                                                                        <input
-                                                                            id={
-                                                                                checkboxId
+                                                                    }
+                                                                    align="start"
+                                                                    onChange={() =>
+                                                                        toggleCompanionTransfer(
+                                                                            transfer.submissionId,
+                                                                        )
+                                                                    }
+                                                                    title={
+                                                                        <span className="tabular-nums">
+                                                                            Include
+                                                                            Submission
+                                                                            #
+                                                                            {
+                                                                                transfer.submissionId
+                                                                            }{' '}
+                                                                            (Attempt
+                                                                            #
+                                                                            {
+                                                                                transfer.attemptNumber
                                                                             }
-                                                                            name="additional_transfers[]"
-                                                                            type="checkbox"
-                                                                            checked={
-                                                                                checked
-                                                                            }
-                                                                            onChange={() =>
-                                                                                toggleCompanionTransfer(
-                                                                                    transfer.submissionId,
-                                                                                )
-                                                                            }
-                                                                            className="mt-0.5 size-5 shrink-0 rounded border-input accent-primary sm:mt-1 sm:size-4"
-                                                                        />
-                                                                        <span className="min-w-0 flex-1 space-y-0.5">
-                                                                            <span className="block text-sm font-medium text-foreground tabular-nums">
-                                                                                Include
-                                                                                Submission
-                                                                                #
-                                                                                {
-                                                                                    transfer.submissionId
-                                                                                }{' '}
-                                                                                (Attempt
-                                                                                #
-                                                                                {
-                                                                                    transfer.attemptNumber
-                                                                                }
-                                                                                )
-                                                                            </span>
-                                                                            <span className="block text-xs text-muted-foreground">
-                                                                                Transfer
-                                                                                date:{' '}
-                                                                                {formatDateOnly(
-                                                                                    transfer.transferDate,
-                                                                                    'Not provided',
-                                                                                )}{' '}
-                                                                                ·{' '}
-                                                                                {
-                                                                                    transfer.submittedByRoleLabel
-                                                                                }
-                                                                            </span>
+                                                                            )
                                                                         </span>
-                                                                    </span>
-                                                                    <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
-                                                                        {formatCurrencyNbsp(
-                                                                            transfer.submittedAmount,
-                                                                        )}
-                                                                    </span>
-                                                                </label>
+                                                                    }
+                                                                    meta={`Transfer date: ${formatDateOnly(transfer.transferDate, 'Not provided')} · ${transfer.submittedByRoleLabel}`}
+                                                                    trailing={formatCurrencyNbsp(
+                                                                        transfer.submittedAmount,
+                                                                    )}
+                                                                />
                                                             );
                                                         },
                                                     )}

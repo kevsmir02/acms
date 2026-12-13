@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { AlertTriangle, UserSearch } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { AdditionalTransferForm } from '@/components/additional-transfer-form';
+import { ChoiceCard } from '@/components/choice-card';
 import { EmptyState } from '@/components/empty-state';
 import {
     MemberCombobox,
@@ -747,62 +748,29 @@ export default function StaffPaymentSubmissionsPage({
                                                         obligation.obligationKindLabel;
 
                                                     return (
-                                                        <label
+                                                        <ChoiceCard
                                                             key={obligation.id}
-                                                            htmlFor={checkboxId}
-                                                            className={`flex cursor-pointer items-start justify-between gap-3 rounded-md border p-3 text-sm transition-colors ${
-                                                                checked
-                                                                    ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                                    : 'border-border-strong bg-card hover:bg-sunken'
-                                                            }`}
-                                                        >
-                                                            <span className="flex min-w-0 items-start gap-3">
-                                                                <input
-                                                                    id={
-                                                                        checkboxId
-                                                                    }
-                                                                    type="checkbox"
-                                                                    name="obligation_ids[]"
-                                                                    value={
-                                                                        obligation.id
-                                                                    }
-                                                                    checked={
-                                                                        checked
-                                                                    }
-                                                                    onChange={() =>
-                                                                        toggleObligation(
-                                                                            obligation.id,
-                                                                        )
-                                                                    }
-                                                                    className="mt-1 size-4 shrink-0 rounded border-input accent-primary"
-                                                                />
-                                                                <span className="min-w-0 space-y-0.5">
-                                                                    <span className="block font-medium text-foreground">
-                                                                        {
-                                                                            obligation.title
-                                                                        }
-                                                                    </span>
-                                                                    <span className="block text-xs text-muted-foreground">
-                                                                        {
-                                                                            periodText
-                                                                        }{' '}
-                                                                        ·{' '}
-                                                                        {
-                                                                            obligation.obligationKindLabel
-                                                                        }{' '}
-                                                                        ·{' '}
-                                                                        {
-                                                                            obligation.displayStatusLabel
-                                                                        }
-                                                                    </span>
-                                                                </span>
-                                                            </span>
-                                                            <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                                                                {formatCurrencyNbsp(
-                                                                    obligation.amountOwed,
-                                                                )}
-                                                            </span>
-                                                        </label>
+                                                            id={checkboxId}
+                                                            type="checkbox"
+                                                            name="obligation_ids[]"
+                                                            value={
+                                                                obligation.id
+                                                            }
+                                                            checked={checked}
+                                                            align="start"
+                                                            onChange={() =>
+                                                                toggleObligation(
+                                                                    obligation.id,
+                                                                )
+                                                            }
+                                                            title={
+                                                                obligation.title
+                                                            }
+                                                            meta={`${periodText} · ${obligation.obligationKindLabel} · ${obligation.displayStatusLabel}`}
+                                                            trailing={formatCurrencyNbsp(
+                                                                obligation.amountOwed,
+                                                            )}
+                                                        />
                                                     );
                                                 },
                                             )}

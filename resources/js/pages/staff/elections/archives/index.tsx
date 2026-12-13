@@ -3,6 +3,11 @@ import { Archive } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { MetricStrip } from '@/components/metric-strip';
 import {
     LegacyElectionCustodyBadge,
@@ -18,7 +23,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -109,10 +113,27 @@ export default function StaffElectionArchivesIndexPage({
         );
     };
 
-    const hasActiveFilters =
-        filters.search !== '' ||
-        filters.year !== 'all' ||
-        filters.roster_disposition !== 'all';
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.year !== 'all') {
+        activeFilterLabels.push(`Year: ${filters.year}`);
+    }
+
+    if (filters.roster_disposition !== 'all') {
+        const matched = filterOptions.rosterDispositions.find(
+            (option) => option.value === filters.roster_disposition,
+        );
+        activeFilterLabels.push(
+            `Roster: ${matched?.label ?? filters.roster_disposition}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveFilters = activeFilterCount > 0;
 
     return (
         <StaffWorkspaceLayout
@@ -204,75 +225,166 @@ export default function StaffElectionArchivesIndexPage({
                     </CardDescription>
                 </CardHeader>
 
-                <form
+                <FilterToolbar
                     onSubmit={handleFilterSubmit}
-                    className="grid gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-12 md:items-end"
-                >
-                    <div className="space-y-1.5 md:col-span-5">
-                        <Label htmlFor="archive-search">Search</Label>
-                        <Input
-                            id="archive-search"
-                            name="search"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="acms-election-2022…"
-                        />
-                    </div>
+                    ariaLabel="Search and filter historical election archives"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    onClear={handleResetFilters}
+                    clearAsButton
+                    clearLabel="Reset filters"
+                    applyScreenReaderSuffix=" filters"
+                    summary={`Showing ${archives.length} ${archives.length === 1 ? 'archive' : 'archives'}`}
+                    search={
+                        <div>
+                            <Label htmlFor="archive-search" className="sr-only">
+                                Search
+                            </Label>
+                            <SearchFilterInput
+                                id="archive-search"
+                                name="search"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="acms-election-2022…"
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="archive-year"
+                                    className="sr-only"
+                                >
+                                    Election Year
+                                </Label>
+                                <NativeSelect
+                                    id="archive-year"
+                                    name="year"
+                                    value={year}
+                                    onChange={(event) =>
+                                        setYear(event.target.value)
+                                    }
+                                    wrapperClassName="w-[140px]"
+                                    className={filterControlClass(
+                                        filters.year !== 'all',
+                                    )}
+                                >
+                                    <option value="all">All years</option>
+                                    {filterOptions.years.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1.5 md:col-span-2">
-                        <Label htmlFor="archive-year">Election Year</Label>
-                        <NativeSelect
-                            id="archive-year"
-                            name="year"
-                            value={year}
-                            onChange={(event) => setYear(event.target.value)}
-                        >
-                            <option value="all">All years</option>
-                            {filterOptions.years.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
+                            <div>
+                                <Label
+                                    htmlFor="archive-roster-disposition"
+                                    className="sr-only"
+                                >
+                                    Roster Disposition
+                                </Label>
+                                <NativeSelect
+                                    id="archive-roster-disposition"
+                                    name="roster_disposition"
+                                    value={rosterDisposition}
+                                    onChange={(event) =>
+                                        setRosterDisposition(event.target.value)
+                                    }
+                                    wrapperClassName="w-[215px]"
+                                    className={filterControlClass(
+                                        filters.roster_disposition !== 'all',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All dispositions
+                                    </option>
+                                    {filterOptions.rosterDispositions.map(
+                                        (option) => (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="archive-year">
+                                    Election Year
+                                </Label>
+                                <NativeSelect
+                                    id="archive-year"
+                                    name="year"
+                                    value={year}
+                                    onChange={(event) =>
+                                        setYear(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.year !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">All years</option>
+                                    {filterOptions.years.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1.5 md:col-span-3">
-                        <Label htmlFor="archive-roster-disposition">
-                            Roster Disposition
-                        </Label>
-                        <NativeSelect
-                            id="archive-roster-disposition"
-                            name="roster_disposition"
-                            value={rosterDisposition}
-                            onChange={(event) =>
-                                setRosterDisposition(event.target.value)
-                            }
-                        >
-                            <option value="all">All dispositions</option>
-                            {filterOptions.rosterDispositions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 md:col-span-2">
-                        <Button type="submit" size="sm">
-                            Apply filters
-                        </Button>
-                        {hasActiveFilters ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={handleResetFilters}
-                            >
-                                Reset filters
-                            </Button>
-                        ) : null}
-                    </div>
-                </form>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="archive-roster-disposition">
+                                    Roster Disposition
+                                </Label>
+                                <NativeSelect
+                                    id="archive-roster-disposition"
+                                    name="roster_disposition"
+                                    value={rosterDisposition}
+                                    onChange={(event) =>
+                                        setRosterDisposition(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.roster_disposition !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All dispositions
+                                    </option>
+                                    {filterOptions.rosterDispositions.map(
+                                        (option) => (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                />
 
                 <CardContent className="p-0">
                     {archives.length === 0 ? (

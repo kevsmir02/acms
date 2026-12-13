@@ -2,6 +2,11 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ClipboardCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { MetricStrip } from '@/components/metric-strip';
 import {
     CogsFindingStateBadge,
@@ -17,7 +22,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -63,7 +67,32 @@ export default function StaffCogsEligibilityIndexPage({
         setStatus(filters.status);
     }, [filters.fiscalYear, filters.search, filters.status]);
 
-    const hasActiveFilters = filters.search !== '' || filters.status !== 'all';
+    const statusLabels: Record<string, string> = {
+        cleared: 'Eligible',
+        requires_review: 'Requires review',
+        not_eligible: 'Not eligible',
+    };
+
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.status !== 'all') {
+        activeFilterLabels.push(
+            `Status: ${statusLabels[filters.status] ?? filters.status}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveFilters = activeFilterCount > 0;
+    const clearHref =
+        fiscalYear !== ''
+            ? staffCogsEligibilityIndex.url({
+                  query: { fiscal_year: fiscalYear },
+              })
+            : staffCogsEligibilityIndex.url();
 
     function buildQuery(next: {
         fiscalYear: string;
@@ -178,94 +207,162 @@ export default function StaffCogsEligibilityIndexPage({
                             </CardDescription>
                         </CardHeader>
 
-                        <form
+                        <FilterToolbar
                             onSubmit={handleSubmit}
-                            className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-12 md:items-end"
-                        >
-                            <div className="space-y-1.5 md:col-span-3">
-                                <Label htmlFor="cogs-filter-fiscal-year">
-                                    Fiscal year
-                                </Label>
-                                <NativeSelect
-                                    id="cogs-filter-fiscal-year"
-                                    name="fiscal_year"
-                                    value={fiscalYear}
-                                    onChange={(event) =>
-                                        setFiscalYear(event.target.value)
-                                    }
-                                >
-                                    {fiscalYearOptions.map((option) => (
-                                        <option
-                                            key={option.id}
-                                            value={option.id}
-                                        >
-                                            {option.label}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1.5 md:col-span-4">
-                                <Label htmlFor="cogs-filter-search">
-                                    Search member
-                                </Label>
-                                <Input
-                                    id="cogs-filter-search"
-                                    name="search"
-                                    type="search"
-                                    value={search}
-                                    onChange={(event) =>
-                                        setSearch(event.target.value)
-                                    }
-                                    placeholder="Name, PMA #, or PRC #…"
-                                />
-                            </div>
-
-                            <div className="space-y-1.5 md:col-span-3">
-                                <Label htmlFor="cogs-filter-status">
-                                    Eligibility status
-                                </Label>
-                                <NativeSelect
-                                    id="cogs-filter-status"
-                                    name="status"
-                                    value={status}
-                                    onChange={(event) =>
-                                        setStatus(event.target.value)
-                                    }
-                                >
-                                    <option value="all">All statuses</option>
-                                    <option value="cleared">
-                                        Eligible (All checks satisfied)
-                                    </option>
-                                    <option value="requires_review">
-                                        Requires staff review
-                                    </option>
-                                    <option value="not_eligible">
-                                        Not eligible
-                                    </option>
-                                </NativeSelect>
-                            </div>
-
-                            <div className="flex flex-wrap gap-2 md:col-span-2">
-                                <Button
-                                    type="submit"
-                                    size="sm"
-                                    className="flex-1"
-                                >
-                                    Apply filters
-                                </Button>
-                                {hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={handleResetFilters}
+                            ariaLabel="Search and filter COGS eligibility"
+                            activeFilterCount={activeFilterCount}
+                            activeFilterLabels={activeFilterLabels}
+                            clearHref={clearHref}
+                            applyScreenReaderSuffix=" filters"
+                            summary={`Showing ${rows.length} ${rows.length === 1 ? 'member' : 'members'}`}
+                            search={
+                                <div>
+                                    <Label
+                                        htmlFor="cogs-filter-search"
+                                        className="sr-only"
                                     >
-                                        Clear
-                                    </Button>
-                                ) : null}
-                            </div>
-                        </form>
+                                        Search member
+                                    </Label>
+                                    <SearchFilterInput
+                                        id="cogs-filter-search"
+                                        name="search"
+                                        type="search"
+                                        value={search}
+                                        onChange={(event) =>
+                                            setSearch(event.target.value)
+                                        }
+                                        placeholder="Name, PMA #, or PRC #…"
+                                        active={filters.search !== ''}
+                                    />
+                                </div>
+                            }
+                            filters={
+                                <>
+                                    <div>
+                                        <Label
+                                            htmlFor="cogs-filter-fiscal-year"
+                                            className="sr-only"
+                                        >
+                                            Fiscal year
+                                        </Label>
+                                        <NativeSelect
+                                            id="cogs-filter-fiscal-year"
+                                            name="fiscal_year"
+                                            value={fiscalYear}
+                                            onChange={(event) =>
+                                                setFiscalYear(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            wrapperClassName="w-[175px]"
+                                        >
+                                            {fiscalYearOptions.map((option) => (
+                                                <option
+                                                    key={option.id}
+                                                    value={option.id}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ))}
+                                        </NativeSelect>
+                                    </div>
+
+                                    <div>
+                                        <Label
+                                            htmlFor="cogs-filter-status"
+                                            className="sr-only"
+                                        >
+                                            Eligibility status
+                                        </Label>
+                                        <NativeSelect
+                                            id="cogs-filter-status"
+                                            name="status"
+                                            value={status}
+                                            onChange={(event) =>
+                                                setStatus(event.target.value)
+                                            }
+                                            wrapperClassName="w-[215px]"
+                                            className={filterControlClass(
+                                                filters.status !== 'all',
+                                            )}
+                                        >
+                                            <option value="all">
+                                                All statuses
+                                            </option>
+                                            <option value="cleared">
+                                                Eligible (All checks satisfied)
+                                            </option>
+                                            <option value="requires_review">
+                                                Requires staff review
+                                            </option>
+                                            <option value="not_eligible">
+                                                Not eligible
+                                            </option>
+                                        </NativeSelect>
+                                    </div>
+                                </>
+                            }
+                            mobileFilters={
+                                <>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="cogs-filter-fiscal-year">
+                                            Fiscal year
+                                        </Label>
+                                        <NativeSelect
+                                            id="cogs-filter-fiscal-year"
+                                            name="fiscal_year"
+                                            value={fiscalYear}
+                                            onChange={(event) =>
+                                                setFiscalYear(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            className="h-11"
+                                        >
+                                            {fiscalYearOptions.map((option) => (
+                                                <option
+                                                    key={option.id}
+                                                    value={option.id}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ))}
+                                        </NativeSelect>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="cogs-filter-status">
+                                            Eligibility status
+                                        </Label>
+                                        <NativeSelect
+                                            id="cogs-filter-status"
+                                            name="status"
+                                            value={status}
+                                            onChange={(event) =>
+                                                setStatus(event.target.value)
+                                            }
+                                            className={filterControlClass(
+                                                filters.status !== 'all',
+                                                'h-11',
+                                            )}
+                                        >
+                                            <option value="all">
+                                                All statuses
+                                            </option>
+                                            <option value="cleared">
+                                                Eligible (All checks satisfied)
+                                            </option>
+                                            <option value="requires_review">
+                                                Requires staff review
+                                            </option>
+                                            <option value="not_eligible">
+                                                Not eligible
+                                            </option>
+                                        </NativeSelect>
+                                    </div>
+                                </>
+                            }
+                        />
 
                         <CardContent className="p-0">
                             {rows.length === 0 ? (

@@ -2,6 +2,11 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Hash } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { MetricStrip } from '@/components/metric-strip';
 import { PaginationBar } from '@/components/pagination-bar';
 import { ReturnedControlStagingBadge } from '@/components/status-badge';
@@ -14,7 +19,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -67,11 +71,42 @@ export default function StaffReturnedControlNumbersIndexPage({
         filters.fiscalYearId,
     ]);
 
-    const hasActiveFilters =
-        filters.search !== '' ||
-        filters.stagingStatus !== 'all' ||
-        filters.linkageMode !== 'all' ||
-        filters.fiscalYearId !== 'all';
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.stagingStatus !== 'all') {
+        const matched = stagingStatusOptions.find(
+            (option) => option.value === filters.stagingStatus,
+        );
+        activeFilterLabels.push(
+            `Status: ${matched?.label ?? filters.stagingStatus}`,
+        );
+    }
+
+    if (filters.linkageMode !== 'all') {
+        const matched = linkageModeOptions.find(
+            (option) => option.value === filters.linkageMode,
+        );
+        activeFilterLabels.push(
+            `Linkage: ${matched?.label ?? filters.linkageMode}`,
+        );
+    }
+
+    if (filters.fiscalYearId !== 'all') {
+        const matchedFy =
+            filters.fiscalYearId === 'missing'
+                ? 'Missing fiscal year'
+                : (fiscalYearOptions.find(
+                      (fy) => String(fy.id) === String(filters.fiscalYearId),
+                  )?.label ?? filters.fiscalYearId);
+        activeFilterLabels.push(`Period: ${matchedFy}`);
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveFilters = activeFilterCount > 0;
 
     function buildFilterQuery(next: {
         search: string;
@@ -184,20 +219,9 @@ export default function StaffReturnedControlNumbersIndexPage({
 
             <Card className="overflow-hidden">
                 <CardHeader className="border-b border-border px-4 py-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle as="h2">
-                            Staged &amp; Held Returned Controls
-                        </CardTitle>
-                        {pagination.total > 0 ? (
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                Showing {pagination.from ?? 0}–
-                                {pagination.to ?? 0} of {pagination.total}{' '}
-                                {pagination.total === 1
-                                    ? 'returned control'
-                                    : 'returned controls'}
-                            </p>
-                        ) : null}
-                    </div>
+                    <CardTitle as="h2">
+                        Staged &amp; Held Returned Controls
+                    </CardTitle>
                     <CardDescription>
                         Search by literal control number, return source, member
                         name, or PMA number, or filter by staging status,
@@ -205,108 +229,231 @@ export default function StaffReturnedControlNumbersIndexPage({
                     </CardDescription>
                 </CardHeader>
 
-                <form
+                <FilterToolbar
                     onSubmit={handleSubmit}
-                    role="search"
-                    aria-label="Search and filter returned control numbers"
-                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 sm:grid-cols-12"
-                >
-                    <div className="space-y-1.5 sm:col-span-6">
-                        <Label htmlFor="returned-control-search">
-                            Search returned controls
-                        </Label>
-                        <Input
-                            id="returned-control-search"
-                            name="search"
-                            type="search"
-                            placeholder="Control number, return source, member name, or PMA number…"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </div>
-
-                    <div className="space-y-1.5 sm:col-span-6 lg:col-span-2">
-                        <Label htmlFor="returned-control-status">
-                            Staging status
-                        </Label>
-                        <NativeSelect
-                            id="returned-control-status"
-                            name="staging_status"
-                            value={stagingStatus}
-                            onChange={(event) =>
-                                setStagingStatus(event.target.value)
-                            }
-                        >
-                            <option value="all">All statuses</option>
-                            {stagingStatusOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-
-                    <div className="space-y-1.5 sm:col-span-6 lg:col-span-2">
-                        <Label htmlFor="returned-control-linkage">
-                            Remittance linkage
-                        </Label>
-                        <NativeSelect
-                            id="returned-control-linkage"
-                            name="linkage_mode"
-                            value={linkageMode}
-                            onChange={(event) =>
-                                setLinkageMode(event.target.value)
-                            }
-                        >
-                            <option value="all">All linkage modes</option>
-                            {linkageModeOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-
-                    <div className="space-y-1.5 sm:col-span-6 lg:col-span-2">
-                        <Label htmlFor="returned-control-fiscal-year">
-                            Fiscal period
-                        </Label>
-                        <NativeSelect
-                            id="returned-control-fiscal-year"
-                            name="fiscal_year_id"
-                            value={fiscalYearId}
-                            onChange={(event) =>
-                                setFiscalYearId(event.target.value)
-                            }
-                        >
-                            <option value="all">All fiscal periods</option>
-                            <option value="missing">
-                                Missing fiscal year (Held)
-                            </option>
-                            {fiscalYearOptions.map((fy) => (
-                                <option key={fy.id} value={fy.id}>
-                                    {fy.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
-                        <Button type="submit" size="sm">
-                            Apply filters
-                        </Button>
-                        {hasActiveFilters ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={handleClearFilters}
+                    ariaLabel="Search and filter returned control numbers"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={returnedControlsIndex.url()}
+                    applyScreenReaderSuffix=" filters"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'returned control' : 'returned controls'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label
+                                htmlFor="returned-control-search"
+                                className="sr-only"
                             >
-                                Clear filters
-                            </Button>
-                        ) : null}
-                    </div>
-                </form>
+                                Search returned controls
+                            </Label>
+                            <SearchFilterInput
+                                id="returned-control-search"
+                                name="search"
+                                type="search"
+                                placeholder="Control number, return source, member name, or PMA number…"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="returned-control-status"
+                                    className="sr-only"
+                                >
+                                    Staging status
+                                </Label>
+                                <NativeSelect
+                                    id="returned-control-status"
+                                    name="staging_status"
+                                    value={stagingStatus}
+                                    onChange={(event) =>
+                                        setStagingStatus(event.target.value)
+                                    }
+                                    wrapperClassName="w-[175px]"
+                                    className={filterControlClass(
+                                        filters.stagingStatus !== 'all',
+                                    )}
+                                >
+                                    <option value="all">All statuses</option>
+                                    {stagingStatusOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+
+                            <div>
+                                <Label
+                                    htmlFor="returned-control-linkage"
+                                    className="sr-only"
+                                >
+                                    Remittance linkage
+                                </Label>
+                                <NativeSelect
+                                    id="returned-control-linkage"
+                                    name="linkage_mode"
+                                    value={linkageMode}
+                                    onChange={(event) =>
+                                        setLinkageMode(event.target.value)
+                                    }
+                                    wrapperClassName="w-[195px]"
+                                    className={filterControlClass(
+                                        filters.linkageMode !== 'all',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All linkage modes
+                                    </option>
+                                    {linkageModeOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+
+                            <div>
+                                <Label
+                                    htmlFor="returned-control-fiscal-year"
+                                    className="sr-only"
+                                >
+                                    Fiscal period
+                                </Label>
+                                <NativeSelect
+                                    id="returned-control-fiscal-year"
+                                    name="fiscal_year_id"
+                                    value={fiscalYearId}
+                                    onChange={(event) =>
+                                        setFiscalYearId(event.target.value)
+                                    }
+                                    wrapperClassName="w-[175px]"
+                                    className={filterControlClass(
+                                        filters.fiscalYearId !== 'all',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All fiscal periods
+                                    </option>
+                                    <option value="missing">
+                                        Missing fiscal year (Held)
+                                    </option>
+                                    {fiscalYearOptions.map((fy) => (
+                                        <option key={fy.id} value={fy.id}>
+                                            {fy.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="returned-control-status">
+                                    Staging status
+                                </Label>
+                                <NativeSelect
+                                    id="returned-control-status"
+                                    name="staging_status"
+                                    value={stagingStatus}
+                                    onChange={(event) =>
+                                        setStagingStatus(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.stagingStatus !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">All statuses</option>
+                                    {stagingStatusOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="returned-control-linkage">
+                                    Remittance linkage
+                                </Label>
+                                <NativeSelect
+                                    id="returned-control-linkage"
+                                    name="linkage_mode"
+                                    value={linkageMode}
+                                    onChange={(event) =>
+                                        setLinkageMode(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.linkageMode !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All linkage modes
+                                    </option>
+                                    {linkageModeOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="returned-control-fiscal-year">
+                                    Fiscal period
+                                </Label>
+                                <NativeSelect
+                                    id="returned-control-fiscal-year"
+                                    name="fiscal_year_id"
+                                    value={fiscalYearId}
+                                    onChange={(event) =>
+                                        setFiscalYearId(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.fiscalYearId !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All fiscal periods
+                                    </option>
+                                    <option value="missing">
+                                        Missing fiscal year (Held)
+                                    </option>
+                                    {fiscalYearOptions.map((fy) => (
+                                        <option key={fy.id} value={fy.id}>
+                                            {fy.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                />
 
                 <CardContent className="p-0">
                     {returnedControls.length === 0 ? (

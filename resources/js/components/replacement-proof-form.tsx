@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { type FormEvent, useEffect, useMemo, useRef } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FileUploadField } from '@/components/ui/file-upload-field';
@@ -268,51 +269,31 @@ export function ReplacementProofForm({
                             );
 
                             return (
-                                <label
+                                <ChoiceCard
                                     key={obligation.id}
-                                    htmlFor={checkboxId}
-                                    className={`flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 text-xs transition-[color,background-color,border-color,box-shadow] duration-[120ms] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
-                                        checked
-                                            ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
-                                            : 'border-border-strong bg-card hover:bg-sunken'
-                                    }`}
-                                >
-                                    <span className="flex min-w-0 items-start gap-2.5">
-                                        <input
-                                            id={checkboxId}
-                                            type="checkbox"
-                                            name="obligation_ids[]"
-                                            value={obligation.id}
-                                            checked={checked}
-                                            aria-invalid={Boolean(
-                                                errorsRecord.obligation_ids,
-                                            )}
-                                            aria-describedby={
-                                                errorsRecord.obligation_ids
-                                                    ? `${prefix}-obligation_ids-error`
-                                                    : undefined
-                                            }
-                                            onChange={() =>
-                                                toggleObligation(obligation.id)
-                                            }
-                                            className="mt-0.5 size-4 shrink-0 rounded border-input accent-primary"
-                                        />
-                                        <span className="min-w-0 space-y-0.5">
-                                            <span className="block font-medium text-foreground">
-                                                {obligation.title}
-                                            </span>
-                                            <span className="block text-muted-foreground">
-                                                Covers {periodText} ·{' '}
-                                                {obligation.displayStatusLabel}
-                                            </span>
-                                        </span>
-                                    </span>
-                                    <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                                        {formatCurrencyNbsp(
-                                            obligation.amountOwed,
-                                        )}
-                                    </span>
-                                </label>
+                                    id={checkboxId}
+                                    type="checkbox"
+                                    name="obligation_ids[]"
+                                    value={obligation.id}
+                                    checked={checked}
+                                    align="start"
+                                    ariaInvalid={Boolean(
+                                        errorsRecord.obligation_ids,
+                                    )}
+                                    ariaDescribedBy={
+                                        errorsRecord.obligation_ids
+                                            ? `${prefix}-obligation_ids-error`
+                                            : undefined
+                                    }
+                                    onChange={() =>
+                                        toggleObligation(obligation.id)
+                                    }
+                                    title={obligation.title}
+                                    meta={`Covers ${periodText} · ${obligation.displayStatusLabel}`}
+                                    trailing={formatCurrencyNbsp(
+                                        obligation.amountOwed,
+                                    )}
+                                />
                             );
                         })}
                     </div>

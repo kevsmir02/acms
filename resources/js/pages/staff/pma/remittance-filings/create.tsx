@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -360,30 +361,20 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                             option.value;
 
                                         return (
-                                            <label
+                                            <ChoiceCard
                                                 key={option.value}
-                                                htmlFor={radioId}
-                                                className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${
-                                                    selected
-                                                        ? 'border-primary bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                        : 'border-border-strong bg-card text-foreground hover:bg-sunken'
-                                                }`}
-                                            >
-                                                <input
-                                                    id={radioId}
-                                                    type="radio"
-                                                    name="filing_kind"
-                                                    value={option.value}
-                                                    checked={selected}
-                                                    onChange={() =>
-                                                        handleFilingKindChange(
-                                                            option.value,
-                                                        )
-                                                    }
-                                                    className="size-4 accent-primary"
-                                                />
-                                                <span>{option.label}</span>
-                                            </label>
+                                                id={radioId}
+                                                type="radio"
+                                                name="filing_kind"
+                                                value={option.value}
+                                                checked={selected}
+                                                onChange={() =>
+                                                    handleFilingKindChange(
+                                                        option.value,
+                                                    )
+                                                }
+                                                title={option.label}
+                                            />
                                         );
                                     })}
                                 </div>
@@ -753,30 +744,20 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                             option.value;
 
                                         return (
-                                            <label
+                                            <ChoiceCard
                                                 key={option.value}
-                                                htmlFor={radioId}
-                                                className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${
-                                                    selected
-                                                        ? 'border-primary bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                        : 'border-border-strong bg-card text-foreground hover:bg-sunken'
-                                                }`}
-                                            >
-                                                <input
-                                                    id={radioId}
-                                                    type="radio"
-                                                    name="evidence_mode"
-                                                    value={option.value}
-                                                    checked={selected}
-                                                    onChange={() =>
-                                                        handleEvidenceModeChange(
-                                                            option.value,
-                                                        )
-                                                    }
-                                                    className="size-4 accent-primary"
-                                                />
-                                                <span>{option.label}</span>
-                                            </label>
+                                                id={radioId}
+                                                type="radio"
+                                                name="evidence_mode"
+                                                value={option.value}
+                                                checked={selected}
+                                                onChange={() =>
+                                                    handleEvidenceModeChange(
+                                                        option.value,
+                                                    )
+                                                }
+                                                title={option.label}
+                                            />
                                         );
                                     })}
                                 </div>

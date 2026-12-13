@@ -1,7 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Archive, Award, Download, Plus, Search } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { Archive, Award, Download, Plus } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { MetricStrip } from '@/components/metric-strip';
 import { PaginationBar } from '@/components/pagination-bar';
 import { CertificateLifecycleBadge } from '@/components/status-badge';
@@ -9,7 +14,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
@@ -38,6 +42,18 @@ export default function StaffCogsCertificatesIndexPage({
         filters.lifecycleStatus,
     );
     const [fiscalYearId, setFiscalYearId] = useState(filters.fiscalYearId);
+
+    useEffect(() => {
+        setSearch(filters.search);
+        setReleaseStatus(filters.releaseStatus);
+        setLifecycleStatus(filters.lifecycleStatus);
+        setFiscalYearId(filters.fiscalYearId);
+    }, [
+        filters.search,
+        filters.releaseStatus,
+        filters.lifecycleStatus,
+        filters.fiscalYearId,
+    ]);
 
     function applyFilters(next: {
         search: string;
@@ -78,6 +94,40 @@ export default function StaffCogsCertificatesIndexPage({
             fiscalYearId,
         });
     }
+
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.releaseStatus !== 'all') {
+        activeFilterLabels.push(
+            `Release: ${filters.releaseStatus === 'released' ? 'Released' : 'Awaiting release'}`,
+        );
+    }
+
+    if (filters.lifecycleStatus !== 'all') {
+        const lifecycleLabels: Record<string, string> = {
+            current: 'Current active',
+            replaced: 'Superseded (Replaced)',
+            withdrawn: 'Withdrawn',
+        };
+        activeFilterLabels.push(
+            `Lifecycle: ${lifecycleLabels[filters.lifecycleStatus] ?? filters.lifecycleStatus}`,
+        );
+    }
+
+    if (filters.fiscalYearId !== 'all') {
+        const matchedFy = fiscalYearOptions.find(
+            (fy) => String(fy.id) === String(filters.fiscalYearId),
+        );
+        activeFilterLabels.push(
+            `Fiscal year: ${matchedFy?.label ?? filters.fiscalYearId}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
 
     return (
         <StaffWorkspaceLayout
@@ -136,16 +186,26 @@ export default function StaffCogsCertificatesIndexPage({
             />
 
             <Card className="overflow-hidden">
-                <form
+                <FilterToolbar
                     onSubmit={handleSearchSubmit}
-                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-5 md:items-end"
-                >
-                    <div className="space-y-1 md:col-span-2">
-                        <Label htmlFor="cogs-certificates-search">
-                            Search control number, member, PMA, or PRC
-                        </Label>
-                        <div className="flex gap-2">
-                            <Input
+                    ariaLabel="Search and filter COGS certificates"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={cogsCertificatesIndex.url()}
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'certificate' : 'certificates'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label
+                                htmlFor="cogs-certificates-search"
+                                className="sr-only"
+                            >
+                                Search control number, member, PMA, or PRC
+                            </Label>
+                            <SearchFilterInput
                                 id="cogs-certificates-search"
                                 name="search"
                                 type="search"
@@ -154,100 +214,204 @@ export default function StaffCogsCertificatesIndexPage({
                                     setSearch(event.target.value)
                                 }
                                 placeholder="PMA-CN-2026-… or Santos…"
+                                active={filters.search !== ''}
                             />
-                            <Button
-                                type="submit"
-                                variant="outline"
-                                size="sm"
-                                className="shrink-0"
-                            >
-                                <Search className="size-4" aria-hidden="true" />
-                                Search
-                            </Button>
                         </div>
-                    </div>
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="cogs-certificates-release-status"
+                                    className="sr-only"
+                                >
+                                    Release status
+                                </Label>
+                                <NativeSelect
+                                    id="cogs-certificates-release-status"
+                                    name="release_status"
+                                    value={releaseStatus}
+                                    onChange={(event) => {
+                                        const nextStatus = event.target.value;
+                                        setReleaseStatus(nextStatus);
+                                        applyFilters({
+                                            search,
+                                            releaseStatus: nextStatus,
+                                            lifecycleStatus,
+                                            fiscalYearId,
+                                        });
+                                    }}
+                                    wrapperClassName="w-[170px]"
+                                    className={filterControlClass(
+                                        filters.releaseStatus !== 'all',
+                                    )}
+                                >
+                                    <option value="all">All statuses</option>
+                                    <option value="unreleased">
+                                        Awaiting release
+                                    </option>
+                                    <option value="released">Released</option>
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1">
-                        <Label htmlFor="cogs-certificates-release-status">
-                            Release status
-                        </Label>
-                        <NativeSelect
-                            id="cogs-certificates-release-status"
-                            name="release_status"
-                            value={releaseStatus}
-                            onChange={(event) => {
-                                const nextStatus = event.target.value;
-                                setReleaseStatus(nextStatus);
-                                applyFilters({
-                                    search,
-                                    releaseStatus: nextStatus,
-                                    lifecycleStatus,
-                                    fiscalYearId,
-                                });
-                            }}
-                        >
-                            <option value="all">All statuses</option>
-                            <option value="unreleased">Awaiting release</option>
-                            <option value="released">Released</option>
-                        </NativeSelect>
-                    </div>
+                            <div>
+                                <Label
+                                    htmlFor="cogs-certificates-lifecycle-status"
+                                    className="sr-only"
+                                >
+                                    Lifecycle status
+                                </Label>
+                                <NativeSelect
+                                    id="cogs-certificates-lifecycle-status"
+                                    name="lifecycle_status"
+                                    value={lifecycleStatus}
+                                    onChange={(event) => {
+                                        const nextLifecycle =
+                                            event.target.value;
+                                        setLifecycleStatus(nextLifecycle);
+                                        applyFilters({
+                                            search,
+                                            releaseStatus,
+                                            lifecycleStatus: nextLifecycle,
+                                            fiscalYearId,
+                                        });
+                                    }}
+                                    wrapperClassName="w-[185px]"
+                                    className={filterControlClass(
+                                        filters.lifecycleStatus !== 'all',
+                                    )}
+                                >
+                                    <option value="all">All versions</option>
+                                    <option value="current">
+                                        Current active
+                                    </option>
+                                    <option value="replaced">
+                                        Superseded (Replaced)
+                                    </option>
+                                    <option value="withdrawn">Withdrawn</option>
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1">
-                        <Label htmlFor="cogs-certificates-lifecycle-status">
-                            Lifecycle status
-                        </Label>
-                        <NativeSelect
-                            id="cogs-certificates-lifecycle-status"
-                            name="lifecycle_status"
-                            value={lifecycleStatus}
-                            onChange={(event) => {
-                                const nextLifecycle = event.target.value;
-                                setLifecycleStatus(nextLifecycle);
-                                applyFilters({
-                                    search,
-                                    releaseStatus,
-                                    lifecycleStatus: nextLifecycle,
-                                    fiscalYearId,
-                                });
-                            }}
-                        >
-                            <option value="all">All versions</option>
-                            <option value="current">Current active</option>
-                            <option value="replaced">
-                                Superseded (Replaced)
-                            </option>
-                            <option value="withdrawn">Withdrawn</option>
-                        </NativeSelect>
-                    </div>
+                            <div>
+                                <Label
+                                    htmlFor="cogs-certificates-fiscal-year"
+                                    className="sr-only"
+                                >
+                                    Fiscal year
+                                </Label>
+                                <NativeSelect
+                                    id="cogs-certificates-fiscal-year"
+                                    name="fiscal_year_id"
+                                    value={fiscalYearId}
+                                    onChange={(event) => {
+                                        const nextFy = event.target.value;
+                                        setFiscalYearId(nextFy);
+                                        applyFilters({
+                                            search,
+                                            releaseStatus,
+                                            lifecycleStatus,
+                                            fiscalYearId: nextFy,
+                                        });
+                                    }}
+                                    wrapperClassName="w-[175px]"
+                                    className={filterControlClass(
+                                        filters.fiscalYearId !== 'all',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All fiscal years
+                                    </option>
+                                    {fiscalYearOptions.map((fy) => (
+                                        <option key={fy.id} value={fy.id}>
+                                            {fy.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="cogs-certificates-release-status">
+                                    Release status
+                                </Label>
+                                <NativeSelect
+                                    id="cogs-certificates-release-status"
+                                    name="release_status"
+                                    value={releaseStatus}
+                                    onChange={(event) =>
+                                        setReleaseStatus(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.releaseStatus !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">All statuses</option>
+                                    <option value="unreleased">
+                                        Awaiting release
+                                    </option>
+                                    <option value="released">Released</option>
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1">
-                        <Label htmlFor="cogs-certificates-fiscal-year">
-                            Fiscal year
-                        </Label>
-                        <NativeSelect
-                            id="cogs-certificates-fiscal-year"
-                            name="fiscal_year_id"
-                            value={fiscalYearId}
-                            onChange={(event) => {
-                                const nextFy = event.target.value;
-                                setFiscalYearId(nextFy);
-                                applyFilters({
-                                    search,
-                                    releaseStatus,
-                                    lifecycleStatus,
-                                    fiscalYearId: nextFy,
-                                });
-                            }}
-                        >
-                            <option value="all">All fiscal years</option>
-                            {fiscalYearOptions.map((fy) => (
-                                <option key={fy.id} value={fy.id}>
-                                    {fy.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-                </form>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="cogs-certificates-lifecycle-status">
+                                    Lifecycle status
+                                </Label>
+                                <NativeSelect
+                                    id="cogs-certificates-lifecycle-status"
+                                    name="lifecycle_status"
+                                    value={lifecycleStatus}
+                                    onChange={(event) =>
+                                        setLifecycleStatus(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.lifecycleStatus !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">All versions</option>
+                                    <option value="current">
+                                        Current active
+                                    </option>
+                                    <option value="replaced">
+                                        Superseded (Replaced)
+                                    </option>
+                                    <option value="withdrawn">Withdrawn</option>
+                                </NativeSelect>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="cogs-certificates-fiscal-year">
+                                    Fiscal year
+                                </Label>
+                                <NativeSelect
+                                    id="cogs-certificates-fiscal-year"
+                                    name="fiscal_year_id"
+                                    value={fiscalYearId}
+                                    onChange={(event) =>
+                                        setFiscalYearId(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.fiscalYearId !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All fiscal years
+                                    </option>
+                                    {fiscalYearOptions.map((fy) => (
+                                        <option key={fy.id} value={fy.id}>
+                                            {fy.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                />
 
                 {certificates.length === 0 ? (
                     <EmptyState

@@ -1,7 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Archive, Download, Search } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { Archive, Download } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { MetricStrip } from '@/components/metric-strip';
 import { PaginationBar } from '@/components/pagination-bar';
 import {
@@ -18,7 +23,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
@@ -42,6 +46,12 @@ export default function StaffHistoricalCogsIndexPage({
         filters.classification,
     );
     const [period, setPeriod] = useState(filters.period);
+
+    useEffect(() => {
+        setSearch(filters.search);
+        setClassification(filters.classification);
+        setPeriod(filters.period);
+    }, [filters.search, filters.classification, filters.period]);
 
     function applyFilters(next: {
         search: string;
@@ -76,6 +86,27 @@ export default function StaffHistoricalCogsIndexPage({
             period,
         });
     }
+
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.classification !== 'all') {
+        const matched = classificationOptions.find(
+            (option) => option.value === filters.classification,
+        );
+        activeFilterLabels.push(
+            `Evidence: ${matched?.label ?? filters.classification}`,
+        );
+    }
+
+    if (filters.period !== 'all') {
+        activeFilterLabels.push(`Period: ${filters.period}`);
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
 
     return (
         <StaffWorkspaceLayout
@@ -144,16 +175,27 @@ export default function StaffHistoricalCogsIndexPage({
                     </CardDescription>
                 </CardHeader>
 
-                <form
+                <FilterToolbar
                     onSubmit={handleSearchSubmit}
-                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-4 md:items-end"
-                >
-                    <div className="space-y-1.5 md:col-span-2">
-                        <Label htmlFor="historical-cogs-search">
-                            Search control number, member, PMA/PRC, or reference
-                        </Label>
-                        <div className="flex gap-2">
-                            <Input
+                    ariaLabel="Search and filter historical COGS evidence"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={historicalCogsIndex.url()}
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'record' : 'records'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label
+                                htmlFor="historical-cogs-search"
+                                className="sr-only"
+                            >
+                                Search control number, member, PMA/PRC, or
+                                reference
+                            </Label>
+                            <SearchFilterInput
                                 id="historical-cogs-search"
                                 name="search"
                                 type="search"
@@ -162,73 +204,145 @@ export default function StaffHistoricalCogsIndexPage({
                                     setSearch(event.target.value)
                                 }
                                 placeholder="PMA-HIST-2024-… or Santos…"
+                                active={filters.search !== ''}
                             />
-                            <Button
-                                type="submit"
-                                variant="outline"
-                                size="sm"
-                                className="shrink-0"
-                            >
-                                <Search className="size-4" aria-hidden="true" />
-                                Search
-                            </Button>
                         </div>
-                    </div>
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="historical-cogs-classification"
+                                    className="sr-only"
+                                >
+                                    Evidence classification
+                                </Label>
+                                <NativeSelect
+                                    id="historical-cogs-classification"
+                                    name="classification"
+                                    value={classification}
+                                    onChange={(event) => {
+                                        const nextClass = event.target.value;
+                                        setClassification(nextClass);
+                                        applyFilters({
+                                            search,
+                                            classification: nextClass,
+                                            period,
+                                        });
+                                    }}
+                                    wrapperClassName="w-[215px]"
+                                    className={filterControlClass(
+                                        filters.classification !== 'all',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All classifications
+                                    </option>
+                                    {classificationOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="historical-cogs-classification">
-                            Evidence classification
-                        </Label>
-                        <NativeSelect
-                            id="historical-cogs-classification"
-                            name="classification"
-                            value={classification}
-                            onChange={(event) => {
-                                const nextClass = event.target.value;
-                                setClassification(nextClass);
-                                applyFilters({
-                                    search,
-                                    classification: nextClass,
-                                    period,
-                                });
-                            }}
-                        >
-                            <option value="all">All classifications</option>
-                            {classificationOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
+                            <div>
+                                <Label
+                                    htmlFor="historical-cogs-period"
+                                    className="sr-only"
+                                >
+                                    Covered period
+                                </Label>
+                                <NativeSelect
+                                    id="historical-cogs-period"
+                                    name="period"
+                                    value={period}
+                                    onChange={(event) => {
+                                        const nextPeriod = event.target.value;
+                                        setPeriod(nextPeriod);
+                                        applyFilters({
+                                            search,
+                                            classification,
+                                            period: nextPeriod,
+                                        });
+                                    }}
+                                    wrapperClassName="w-[175px]"
+                                    className={filterControlClass(
+                                        filters.period !== 'all',
+                                    )}
+                                >
+                                    <option value="all">All periods</option>
+                                    {periodOptions.map((item) => (
+                                        <option key={item} value={item}>
+                                            {item}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="historical-cogs-classification">
+                                    Evidence classification
+                                </Label>
+                                <NativeSelect
+                                    id="historical-cogs-classification"
+                                    name="classification"
+                                    value={classification}
+                                    onChange={(event) =>
+                                        setClassification(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.classification !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All classifications
+                                    </option>
+                                    {classificationOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="historical-cogs-period">
-                            Covered period
-                        </Label>
-                        <NativeSelect
-                            id="historical-cogs-period"
-                            name="period"
-                            value={period}
-                            onChange={(event) => {
-                                const nextPeriod = event.target.value;
-                                setPeriod(nextPeriod);
-                                applyFilters({
-                                    search,
-                                    classification,
-                                    period: nextPeriod,
-                                });
-                            }}
-                        >
-                            <option value="all">All periods</option>
-                            {periodOptions.map((item) => (
-                                <option key={item} value={item}>
-                                    {item}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-                </form>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="historical-cogs-period">
+                                    Covered period
+                                </Label>
+                                <NativeSelect
+                                    id="historical-cogs-period"
+                                    name="period"
+                                    value={period}
+                                    onChange={(event) =>
+                                        setPeriod(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.period !== 'all',
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="all">All periods</option>
+                                    {periodOptions.map((item) => (
+                                        <option key={item} value={item}>
+                                            {item}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                />
 
                 <CardContent className="p-0">
                     {records.length === 0 ? (

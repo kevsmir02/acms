@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -538,38 +539,21 @@ export default function StaffElectionCreatePage({
                         </div>
 
                         {canConfigureSyntheticRehearsal ? (
-                            <label
-                                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
-                                    form.data.is_synthetic_rehearsal
-                                        ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
-                                        : 'border-border bg-sunken hover:bg-muted/60'
-                                }`}
-                            >
-                                <input
-                                    type="checkbox"
-                                    id="is_synthetic_rehearsal"
-                                    name="is_synthetic_rehearsal"
-                                    checked={form.data.is_synthetic_rehearsal}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'is_synthetic_rehearsal',
-                                            event.target.checked,
-                                        )
-                                    }
-                                    className="mt-0.5 size-4 shrink-0 accent-primary"
-                                />
-                                <span className="space-y-0.5 text-sm">
-                                    <span className="block font-medium text-foreground">
-                                        Mark as isolated synthetic ballot
-                                        rehearsal
-                                    </span>
-                                    <span className="block text-xs text-muted-foreground">
-                                        Available only in non-production
-                                        rehearsal environments. Live production
-                                        voting remains disabled under GATE-01.
-                                    </span>
-                                </span>
-                            </label>
+                            <ChoiceCard
+                                id="is_synthetic_rehearsal"
+                                name="is_synthetic_rehearsal"
+                                type="checkbox"
+                                align="start"
+                                checked={form.data.is_synthetic_rehearsal}
+                                onChange={() =>
+                                    form.setData(
+                                        'is_synthetic_rehearsal',
+                                        !form.data.is_synthetic_rehearsal,
+                                    )
+                                }
+                                title="Mark as isolated synthetic ballot rehearsal"
+                                meta="Available only in non-production rehearsal environments. Live production voting remains disabled under GATE-01."
+                            />
                         ) : null}
 
                         <div className="space-y-2">

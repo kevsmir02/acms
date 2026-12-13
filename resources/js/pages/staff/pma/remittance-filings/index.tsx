@@ -2,6 +2,11 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { FileCheck2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
 import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -14,7 +19,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -64,11 +68,36 @@ export default function StaffPmaRemittanceFilingsIndexPage({
         filters.holdsOnly,
     ]);
 
-    const hasActiveFilters =
-        filters.search !== '' ||
-        filters.evidenceMode !== 'all' ||
-        filters.filingKind !== 'all' ||
-        filters.holdsOnly;
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.evidenceMode !== 'all') {
+        const matched = evidenceModeOptions.find(
+            (option) => option.value === filters.evidenceMode,
+        );
+        activeFilterLabels.push(
+            `Evidence: ${matched?.label ?? filters.evidenceMode}`,
+        );
+    }
+
+    if (filters.filingKind !== 'all') {
+        const matched = filingKindOptions.find(
+            (option) => option.value === filters.filingKind,
+        );
+        activeFilterLabels.push(
+            `Type: ${matched?.label ?? filters.filingKind}`,
+        );
+    }
+
+    if (filters.holdsOnly) {
+        activeFilterLabels.push('PMA/Finance holds only');
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveFilters = activeFilterCount > 0;
 
     function buildFilterQuery(next: {
         search: string;
@@ -149,16 +178,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
 
             <Card className="overflow-hidden">
                 <CardHeader className="border-b border-border px-4 py-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle as="h2">Recorded Filed Reports</CardTitle>
-                        {pagination.total > 0 ? (
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                Showing {pagination.from ?? 0}–
-                                {pagination.to ?? 0} of {pagination.total}{' '}
-                                {pagination.total === 1 ? 'filing' : 'filings'}
-                            </p>
-                        ) : null}
-                    </div>
+                    <CardTitle as="h2">Recorded Filed Reports</CardTitle>
                     <CardDescription>
                         Search by report reference, stored filename, custody
                         metadata, or adjustment authority reference, or filter
@@ -166,68 +186,110 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                     </CardDescription>
                 </CardHeader>
 
-                <form
+                <FilterToolbar
                     onSubmit={handleSubmit}
-                    role="search"
-                    aria-label="Search and filter PMA remittance filings"
-                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 sm:grid-cols-12"
-                >
-                    <div className="space-y-1.5 sm:col-span-5">
-                        <Label htmlFor="filing-search">Search filings</Label>
-                        <Input
-                            id="filing-search"
-                            name="search"
-                            type="search"
-                            placeholder="Report reference, filename, custody location, or authority…"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </div>
+                    ariaLabel="Search and filter PMA remittance filings"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={filingsIndex.url()}
+                    applyScreenReaderSuffix=" filters"
+                    mobileInline
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'filing' : 'filings'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label htmlFor="filing-search" className="sr-only">
+                                Search filings
+                            </Label>
+                            <SearchFilterInput
+                                id="filing-search"
+                                name="search"
+                                type="search"
+                                placeholder="Report reference, filename, custody location, or authority…"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="filing-evidence-mode"
+                                    className="sr-only"
+                                >
+                                    Evidence mode
+                                </Label>
+                                <NativeSelect
+                                    id="filing-evidence-mode"
+                                    name="evidence_mode"
+                                    value={evidenceMode}
+                                    onChange={(event) =>
+                                        setEvidenceMode(event.target.value)
+                                    }
+                                    wrapperClassName="w-full sm:w-[205px]"
+                                    className={filterControlClass(
+                                        filters.evidenceMode !== 'all',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All evidence modes
+                                    </option>
+                                    {evidenceModeOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
 
-                    <div className="space-y-1.5 sm:col-span-4">
-                        <Label htmlFor="filing-evidence-mode">
-                            Evidence mode
-                        </Label>
-                        <NativeSelect
-                            id="filing-evidence-mode"
-                            name="evidence_mode"
-                            value={evidenceMode}
-                            onChange={(event) =>
-                                setEvidenceMode(event.target.value)
-                            }
-                        >
-                            <option value="all">All evidence modes</option>
-                            {evidenceModeOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-
-                    <div className="space-y-1.5 sm:col-span-3">
-                        <Label htmlFor="filing-kind-filter">Filing type</Label>
-                        <NativeSelect
-                            id="filing-kind-filter"
-                            name="filing_kind"
-                            value={filingKind}
-                            onChange={(event) =>
-                                setFilingKind(event.target.value)
-                            }
-                        >
-                            <option value="all">All filing types</option>
-                            {filingKindOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-12">
+                            <div>
+                                <Label
+                                    htmlFor="filing-kind-filter"
+                                    className="sr-only"
+                                >
+                                    Filing type
+                                </Label>
+                                <NativeSelect
+                                    id="filing-kind-filter"
+                                    name="filing_kind"
+                                    value={filingKind}
+                                    onChange={(event) =>
+                                        setFilingKind(event.target.value)
+                                    }
+                                    wrapperClassName="w-full sm:w-[180px]"
+                                    className={filterControlClass(
+                                        filters.filingKind !== 'all',
+                                    )}
+                                >
+                                    <option value="all">
+                                        All filing types
+                                    </option>
+                                    {filingKindOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    extraActions={
                         <label
                             htmlFor="filing-holds-only"
-                            className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-foreground lg:min-h-8"
+                            className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground max-sm:min-h-11"
                         >
                             <input
                                 id="filing-holds-only"
@@ -243,24 +305,8 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                 Only show filings with PMA/Finance holds
                             </span>
                         </label>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button type="submit" size="sm">
-                                Apply filters
-                            </Button>
-                            {hasActiveFilters ? (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={handleClearFilters}
-                                >
-                                    Clear filters
-                                </Button>
-                            ) : null}
-                        </div>
-                    </div>
-                </form>
+                    }
+                />
 
                 <CardContent className="p-0">
                     {filings.length === 0 ? (

@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { DetailField } from '@/components/detail-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -606,28 +607,19 @@ export default function StaffMemberEditPage({
                                             const checkboxId = `designation-${designation.toLowerCase().replaceAll(' ', '-')}`;
 
                                             return (
-                                                <label
+                                                <ChoiceCard
                                                     key={designation}
-                                                    htmlFor={checkboxId}
-                                                    className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors sm:min-h-9 ${
-                                                        checked
-                                                            ? 'border-primary bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                            : 'border-border-strong bg-card text-foreground hover:bg-sunken'
-                                                    }`}
-                                                >
-                                                    <input
-                                                        id={checkboxId}
-                                                        type="checkbox"
-                                                        className="size-4 rounded border-input accent-primary"
-                                                        checked={checked}
-                                                        onChange={() =>
-                                                            toggleDesignation(
-                                                                designation,
-                                                            )
-                                                        }
-                                                    />
-                                                    <span>{designation}</span>
-                                                </label>
+                                                    id={checkboxId}
+                                                    type="checkbox"
+                                                    compact
+                                                    checked={checked}
+                                                    onChange={() =>
+                                                        toggleDesignation(
+                                                            designation,
+                                                        )
+                                                    }
+                                                    title={designation}
+                                                />
                                             );
                                         })}
                                     </div>

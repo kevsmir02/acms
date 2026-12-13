@@ -9,6 +9,7 @@ import {
     useState,
 } from 'react';
 import { AdditionalTransferForm } from '@/components/additional-transfer-form';
+import { ChoiceCard } from '@/components/choice-card';
 import { EmptyState } from '@/components/empty-state';
 import { MetricStrip } from '@/components/metric-strip';
 import { ReplacementProofForm } from '@/components/replacement-proof-form';
@@ -1042,76 +1043,52 @@ export default function MemberObligationsPage({
                                                     );
 
                                                 return (
-                                                    <label
+                                                    <ChoiceCard
                                                         key={obligation.id}
-                                                        htmlFor={checkboxId}
-                                                        className={`flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
-                                                            checked
-                                                                ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                                : 'border-border-strong bg-card hover:bg-sunken'
-                                                        }`}
-                                                    >
-                                                        <span className="flex min-w-0 items-start gap-3">
-                                                            <input
-                                                                id={checkboxId}
-                                                                type="checkbox"
-                                                                name="obligation_ids[]"
-                                                                value={
-                                                                    obligation.id
-                                                                }
-                                                                checked={
-                                                                    checked
-                                                                }
-                                                                aria-invalid={Boolean(
-                                                                    form.errors
-                                                                        .obligation_ids,
-                                                                )}
-                                                                aria-describedby={
-                                                                    form.errors
-                                                                        .obligation_ids
-                                                                        ? 'obligation_ids-error'
-                                                                        : undefined
-                                                                }
-                                                                onChange={() =>
-                                                                    toggleObligation(
-                                                                        obligation.id,
-                                                                    )
-                                                                }
-                                                                className="mt-1 size-4 shrink-0 rounded border-input accent-primary"
-                                                            />
-                                                            <span className="min-w-0 space-y-0.5">
-                                                                <span className="block font-medium text-foreground">
+                                                        id={checkboxId}
+                                                        type="checkbox"
+                                                        name="obligation_ids[]"
+                                                        value={obligation.id}
+                                                        checked={checked}
+                                                        align="start"
+                                                        ariaInvalid={Boolean(
+                                                            form.errors
+                                                                .obligation_ids,
+                                                        )}
+                                                        ariaDescribedBy={
+                                                            form.errors
+                                                                .obligation_ids
+                                                                ? 'obligation_ids-error'
+                                                                : undefined
+                                                        }
+                                                        onChange={() =>
+                                                            toggleObligation(
+                                                                obligation.id,
+                                                            )
+                                                        }
+                                                        title={
+                                                            <>
+                                                                {
+                                                                    obligation.title
+                                                                }{' '}
+                                                                <span
+                                                                    translate="no"
+                                                                    className="font-mono text-xs font-normal text-muted-foreground tabular-nums"
+                                                                >
+                                                                    (Obligation
+                                                                    #
                                                                     {
-                                                                        obligation.title
-                                                                    }{' '}
-                                                                    <span
-                                                                        translate="no"
-                                                                        className="font-mono text-xs text-muted-foreground tabular-nums"
-                                                                    >
-                                                                        (Obligation
-                                                                        #
-                                                                        {
-                                                                            obligation.id
-                                                                        }
-                                                                        )
-                                                                    </span>
-                                                                </span>
-                                                                <span className="block text-xs text-muted-foreground">
-                                                                    Covers{' '}
-                                                                    {periodText}{' '}
-                                                                    ·{' '}
-                                                                    {
-                                                                        obligation.displayStatusLabel
+                                                                        obligation.id
                                                                     }
+                                                                    )
                                                                 </span>
-                                                            </span>
-                                                        </span>
-                                                        <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                                                            {formatCurrencyNbsp(
-                                                                obligation.amountOwed,
-                                                            )}
-                                                        </span>
-                                                    </label>
+                                                            </>
+                                                        }
+                                                        meta={`Covers ${periodText} · ${obligation.displayStatusLabel}`}
+                                                        trailing={formatCurrencyNbsp(
+                                                            obligation.amountOwed,
+                                                        )}
+                                                    />
                                                 );
                                             },
                                         )}

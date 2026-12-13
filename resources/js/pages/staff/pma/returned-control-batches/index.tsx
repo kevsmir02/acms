@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Layers } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import { FilterToolbar, SearchFilterInput } from '@/components/filter-toolbar';
 import { MetricStrip } from '@/components/metric-strip';
 import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge } from '@/components/status-badge';
@@ -14,7 +15,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Table,
@@ -160,41 +160,43 @@ export default function StaffReturnedControlBatchesIndexPage({
                     </CardDescription>
                 </CardHeader>
 
-                <form
+                <FilterToolbar
                     onSubmit={handleSubmit}
-                    role="search"
-                    aria-label="Search staged returned control batches"
-                    className="flex flex-col gap-3 border-b border-border bg-sunken px-4 py-3 sm:flex-row sm:items-end"
-                >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                        <Label htmlFor="batch-search">
-                            Search staged batches
-                        </Label>
-                        <Input
-                            id="batch-search"
-                            name="search"
-                            type="search"
-                            placeholder="Batch label, return source, or filename…"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button type="submit" size="sm">
-                            Apply search
-                        </Button>
-                        {hasActiveFilters ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={handleClearFilters}
-                            >
-                                Clear
-                            </Button>
-                        ) : null}
-                    </div>
-                </form>
+                    ariaLabel="Search staged returned control batches"
+                    activeFilterCount={hasActiveFilters ? 1 : 0}
+                    activeFilterLabels={
+                        filters.search !== ''
+                            ? [`Search: “${filters.search}”`]
+                            : []
+                    }
+                    clearHref={batchesIndex.url()}
+                    onClear={handleClearFilters}
+                    clearAsButton
+                    applyScreenReaderSuffix=" search"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'batch' : 'batches'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label htmlFor="batch-search" className="sr-only">
+                                Search staged batches
+                            </Label>
+                            <SearchFilterInput
+                                id="batch-search"
+                                name="search"
+                                type="search"
+                                placeholder="Batch label, return source, or filename…"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                active={filters.search !== ''}
+                            />
+                        </div>
+                    }
+                />
 
                 <CardContent className="p-0">
                     {batches.length === 0 ? (
