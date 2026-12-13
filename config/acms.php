@@ -88,4 +88,24 @@ return [
         'synthetic_ballot_allowed_environments' => ['local', 'testing'],
         'default_max_ballot_selections' => 15,
     ],
+    'migration_rehearsal' => [
+        'bundles_disk' => env('ACMS_REHEARSAL_BUNDLES_DISK', 'rehearsal_recovery_bundles'),
+        'approved_synthetic_root' => database_path('fixtures/legacy'),
+        'default_final_delta_manifest' => database_path('fixtures/legacy/synthetic-legacy-final-delta-v1.json'),
+        'private_object_disks' => [
+            'legacy_media',
+            'historical_cogs_artifacts',
+            'legacy_election_archives',
+            'payment_proofs',
+            'cogs_certificates',
+            'pma_remittance_filings',
+        ],
+        'proposed_limits' => [
+            'max_recovery_duration_seconds' => max(1, (int) env('ACMS_PROPOSED_MAX_RTO_SECONDS', 300)),
+            'max_rpo_seconds' => max(0, (int) env('ACMS_PROPOSED_MAX_RPO_SECONDS', 0)),
+            'max_cutover_downtime_seconds' => max(1, (int) env('ACMS_PROPOSED_MAX_DOWNTIME_SECONDS', 900)),
+        ],
+        'live_cutover_authorized' => false,
+        'reverse_transfer_release_authority_approved' => false,
+    ],
 ];

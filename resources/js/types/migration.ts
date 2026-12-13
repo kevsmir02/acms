@@ -654,3 +654,190 @@ export interface LegacyMediaArtifactDetail extends LegacyMediaArtifactRow {
     } | null;
     recoveryHistory: LegacyMediaRecoveryHistoryItem[];
 }
+
+export interface MigrationRehearsalAuthorityHolds {
+    gates: string[];
+    liveCutoverAuthorized: boolean;
+    forwardRepairDefaultAfterWrites: boolean;
+    reverseTransferRequiresReconciliationAndAuthority: boolean;
+    reverseTransferReleaseAuthorityApproved: boolean;
+    notice: string;
+}
+
+export interface MigrationRehearsalProposedLimits {
+    maxRecoveryDurationSeconds: number;
+    maxRpoSeconds: number;
+    maxCutoverDowntimeSeconds: number;
+}
+
+export interface MigrationRehearsalSummaryRow {
+    id: string;
+    rehearsalKey: string;
+    datasetId: string;
+    batchId: string | null;
+    parentRehearsalRunId: string | null;
+    runMode: string;
+    runModeLabel: string;
+    status: string;
+    statusLabel: string;
+    isSynthetic: boolean;
+    liveCutoverAuthorized: boolean;
+    authorizationReference: string;
+    initiatedByEmail: string | null;
+    sourceManifestSha256: string;
+    finalDeltaApplied: boolean;
+    operationalWritesStarted: boolean;
+    repairPolicyMode: string;
+    repairPolicyLabel: string;
+    reverseTransferStatus: string;
+    reverseTransferLabel: string;
+    checkpointStage: string | null;
+    manifestSourceTotalCount: number;
+    manifestOperationalTargetsCount: number;
+    manifestRestrictedArchivesCount: number;
+    manifestApprovedExclusionsCount: number;
+    manifestUnresolvedItemsCount: number;
+    manifestUnaccountedCount: number;
+    authorityHolds: string[];
+    startedAt: string;
+    interruptedAt: string | null;
+    completedAt: string | null;
+    failedAt: string | null;
+}
+
+export interface MigrationSourceFreezeRow {
+    id: string;
+    datasetId: string;
+    rehearsalRunId: string | null;
+    frozenBatchId: string;
+    frozenSourceSha256: string;
+    freezeDigestSha256: string;
+    authorizationReference: string;
+    frozenByEmail: string | null;
+    frozenAt: string;
+    finalDeltaApplied: boolean;
+    finalDeltaBatchId: string | null;
+    finalDeltaManifestSha256: string | null;
+    finalDeltaAppliedByEmail: string | null;
+    finalDeltaAppliedAt: string | null;
+}
+
+export interface MigrationRecoveryRehearsalRow {
+    id: string;
+    recoveryKey: string;
+    rehearsalRunId: string | null;
+    datasetId: string;
+    status: string;
+    statusLabel: string;
+    authorizationReference: string;
+    initiatedByEmail: string | null;
+    bundleDisk: string;
+    bundleDirectory: string;
+    bundleManifestSha256: string;
+    databaseSnapshotSha256: string;
+    privateObjectsCount: number;
+    privateObjectsTotalBytes: number;
+    captureDurationMs: number;
+    restoreDurationMs: number | null;
+    proposedRtoLimitSeconds: number;
+    proposedRpoLimitSeconds: number;
+    withinProposedRto: boolean | null;
+    countsMatch100Percent: boolean | null;
+    signedTotalsMatch100Percent: boolean | null;
+    artifactHashesMatch100Percent: boolean | null;
+    ownershipAndDenialsVerified: boolean | null;
+    preBackupVerification: Record<string, unknown>;
+    postRestoreVerification: Record<string, unknown>;
+    failureSummary: string | null;
+    capturedAt: string;
+    restoredAt: string | null;
+    verifiedAt: string | null;
+}
+
+export interface MigrationRehearsalArtifactHashRow {
+    domain: string;
+    entryKey: string;
+    disk: string;
+    storageKey: string;
+    sha256: string;
+    sizeBytes: number;
+    ownerMemberId: string | null;
+    isRestricted: boolean;
+    verifiedOnDisk: boolean;
+}
+
+export interface MigrationRehearsalDeniedAccessCheck {
+    checkKey: string;
+    label: string;
+    expectedDenied: boolean;
+    actualAllowed: boolean;
+    passed: boolean;
+}
+
+export interface MigrationRehearsalMonetaryTotal {
+    count?: number;
+    rowCount?: number;
+    signedTotalDecimal: string;
+    signedTotalMinorUnits: string;
+}
+
+export interface MigrationRehearsalSnapshot {
+    reconciliationSummary?: {
+        sourceTotalCount: number;
+        operationalTargetsCount: number;
+        restrictedArchivesCount: number;
+        approvedExclusionsCount: number;
+        unresolvedItemsCount: number;
+        unaccountedCount: number;
+        isZeroUnaccounted: boolean;
+    };
+    bucketBreakdown?: Record<
+        string,
+        {
+            sourceCount: number;
+            operational: number;
+            restrictedArchive: number;
+            approvedExclusion: number;
+            unresolved: number;
+        }
+    >;
+    targetCounts?: Record<string, number>;
+    signedMonetaryTotals?: {
+        stagedByCollection?: Record<string, MigrationRehearsalMonetaryTotal>;
+        operationalObligations?: MigrationRehearsalMonetaryTotal;
+        signedHistoricalBalances?: MigrationRehearsalMonetaryTotal;
+        confirmedPayments?: MigrationRehearsalMonetaryTotal;
+        paymentAllocations?: MigrationRehearsalMonetaryTotal;
+        awaitingReviewSubmissions?: MigrationRehearsalMonetaryTotal;
+    };
+    artifactHashes?: MigrationRehearsalArtifactHashRow[];
+    ownershipLinks?: Record<string, number>;
+    approvedExclusions?: Array<{
+        sourceGroup: string;
+        recordRef: string;
+        reason: string;
+    }>;
+    unresolvedItems?: Array<{
+        sourceGroup: string;
+        recordRef: string;
+        reason: string;
+    }>;
+    deniedAccessChecks?: MigrationRehearsalDeniedAccessCheck[];
+}
+
+export interface MigrationRehearsalDetail extends MigrationRehearsalSummaryRow {
+    mediaManifestSha256: string | null;
+    historicalCogsManifestSha256: string | null;
+    electionArchiveManifestSha256: string | null;
+    sourceFrozenAt: string | null;
+    sourceFreezeDigestSha256: string | null;
+    finalDeltaManifestSha256: string | null;
+    finalDeltaAppliedAt: string | null;
+    operationalWritesStartedAt: string | null;
+    electionCustodianEmail: string | null;
+    checkpointState: Record<string, unknown>;
+    stageResults: Record<string, Record<string, unknown>>;
+    reconciliationSnapshot: MigrationRehearsalSnapshot;
+    failureSummary: string | null;
+    recoveryRehearsals: MigrationRecoveryRehearsalRow[];
+}
