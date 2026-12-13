@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountActivationController;
 use App\Http\Controllers\AccountRecoveryController;
 use App\Http\Controllers\CogsCertificateDownloadController;
+use App\Http\Controllers\HistoricalCogsDownloadController;
 use App\Http\Controllers\MemberCogsStatusController;
 use App\Http\Controllers\MemberElectionBallotController;
 use App\Http\Controllers\MemberObligationController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\StaffElectionVoterRollEntryController;
 use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
+use App\Http\Controllers\StaffHistoricalCogsController;
 use App\Http\Controllers\StaffLegacyReconciliationController;
 use App\Http\Controllers\StaffMemberAccountActivationController;
 use App\Http\Controllers\StaffMemberAccountRecoveryController;
@@ -114,6 +116,10 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/cogs-certificates/{certificate}/download', [CogsCertificateDownloadController::class, 'show'])
         ->whereNumber('certificate')
         ->name('cogs-certificates.download');
+
+    Route::get('/historical-cogs/{historicalRecord}/download', [HistoricalCogsDownloadController::class, 'show'])
+        ->whereNumber('historicalRecord')
+        ->name('historical-cogs.download');
 
     Route::get('/staff/members', [StaffMemberRosterController::class, 'index'])
         ->name('staff.members.index');
@@ -380,6 +386,13 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/staff/cogs/certificates/{certificate}/withdraw', [StaffCogsCertificateController::class, 'withdraw'])
         ->whereNumber('certificate')
         ->name('staff.cogs.certificates.withdraw');
+
+    Route::get('/staff/cogs/historical', [StaffHistoricalCogsController::class, 'index'])
+        ->name('staff.cogs.historical.index');
+
+    Route::get('/staff/cogs/historical/{historicalRecord}', [StaffHistoricalCogsController::class, 'show'])
+        ->whereNumber('historicalRecord')
+        ->name('staff.cogs.historical.show');
 
     Route::get('/staff/elections', [StaffElectionController::class, 'index'])
         ->name('staff.elections.index');

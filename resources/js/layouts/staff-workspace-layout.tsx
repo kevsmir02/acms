@@ -1,5 +1,6 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import {
+    Archive,
     Award,
     CheckCircle2,
     ChevronRight,
@@ -46,6 +47,7 @@ import {
     create as createStaffCogsCertificate,
     index as staffCogsCertificatesIndex,
 } from '@/routes/staff/cogs/certificates';
+import { index as staffHistoricalCogsIndex } from '@/routes/staff/cogs/historical';
 import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
 import { index as staffElectionsIndex } from '@/routes/staff/elections';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
@@ -441,6 +443,12 @@ export default function StaffWorkspaceLayout({
             href: staffCogsCertificatesIndex.url(),
             active: currentPath.startsWith(staffCogsCertificatesIndex.url()),
             icon: Award,
+        });
+        certificatesItems.push({
+            label: 'Historical COGS',
+            href: staffHistoricalCogsIndex.url(),
+            active: currentPath.startsWith(staffHistoricalCogsIndex.url()),
+            icon: Archive,
         });
     } else if (account?.canIssueCogsCertificates) {
         certificatesItems.push({

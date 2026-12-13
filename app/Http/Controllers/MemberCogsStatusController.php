@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Presenters\CogsEligibilityPresenter;
+use App\Http\Presenters\HistoricalCogsPresenter;
 use App\Models\CogsCertificate;
 use App\Models\FiscalYear;
 use App\Models\Member;
@@ -66,6 +67,7 @@ class MemberCogsStatusController
                 ? CogsEligibilityPresenter::fiscalYearOption($selectedFiscalYear)
                 : null,
             'evaluation' => $evaluation,
+            'historicalVisibilityHoldNotice' => HistoricalCogsPresenter::MEMBER_PORTAL_GATE_06_HOLD_NOTICE,
         ]);
     }
 
