@@ -238,7 +238,7 @@ export default function RecoverAccount({
                                                     ? 'recovery_password-hint recovery_password-error'
                                                     : 'recovery_password-hint'
                                             }
-                                            className="h-11 pr-12 text-base"
+                                            className="h-11 pr-12 text-base sm:text-base"
                                         />
                                         <button
                                             type="button"
@@ -322,7 +322,7 @@ export default function RecoverAccount({
                                                     ? 'recovery_password_confirmation-error'
                                                     : undefined
                                             }
-                                            className="h-11 pr-12 text-base"
+                                            className="h-11 pr-12 text-base sm:text-base"
                                         />
                                         <button
                                             type="button"

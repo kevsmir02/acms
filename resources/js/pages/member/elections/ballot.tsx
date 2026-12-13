@@ -277,10 +277,8 @@ export default function MemberElectionBallotPage({
                         <StatusBadge
                             role={
                                 electionWindow.state === 'open'
-                                    ? 'success'
-                                    : electionWindow.state === 'before_open'
-                                      ? 'warning'
-                                      : 'neutral'
+                                    ? 'information'
+                                    : 'neutral'
                             }
                         >
                             {electionWindow.stateLabel}
@@ -476,12 +474,7 @@ export default function MemberElectionBallotPage({
                         </Alert>
 
                         <div>
-                            <Button
-                                asChild
-                                variant="ghost"
-                                size="sm"
-                                className="min-h-11 md:min-h-9"
-                            >
+                            <Button asChild variant="ghost" size="lg">
                                 <Link href={memberElectionsIndex.url()}>
                                     <ChevronLeft
                                         className="size-4"
@@ -514,12 +507,7 @@ export default function MemberElectionBallotPage({
                         <p className="text-sm text-muted-foreground">
                             Voter roll status: {eligibility.reason}
                         </p>
-                        <Button
-                            asChild
-                            variant="ghost"
-                            size="sm"
-                            className="min-h-11 md:min-h-9"
-                        >
+                        <Button asChild variant="ghost" size="lg">
                             <Link href={memberElectionsIndex.url()}>
                                 <ChevronLeft
                                     className="size-4"
@@ -602,7 +590,7 @@ export default function MemberElectionBallotPage({
                                                 role={
                                                     positionFull
                                                         ? 'success'
-                                                        : 'neutral'
+                                                        : 'information'
                                                 }
                                                 aria-live="polite"
                                             >
@@ -704,11 +692,7 @@ export default function MemberElectionBallotPage({
                             })}
 
                             <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card/95 px-4 py-3 shadow-e2 backdrop-blur-xs">
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    className="min-h-11 md:min-h-9"
-                                >
+                                <Button asChild variant="outline" size="lg">
                                     <Link href={memberElectionsIndex.url()}>
                                         <ChevronLeft
                                             className="size-4"
@@ -720,8 +704,8 @@ export default function MemberElectionBallotPage({
 
                                 <Button
                                     type="button"
+                                    size="lg"
                                     onClick={handleProceedToReview}
-                                    className="min-h-11 md:min-h-9"
                                 >
                                     <span>Review ballot choices</span>
                                     <ArrowRight
@@ -821,9 +805,9 @@ export default function MemberElectionBallotPage({
                                     <Button
                                         type="button"
                                         variant="outline"
+                                        size="lg"
                                         disabled={submitting}
                                         onClick={handleReturnToSelection}
-                                        className="min-h-11 md:min-h-9"
                                     >
                                         <ChevronLeft
                                             className="size-4"
@@ -834,9 +818,9 @@ export default function MemberElectionBallotPage({
 
                                     <Button
                                         type="button"
+                                        size="lg"
                                         loading={submitting}
                                         onClick={handleConfirmBallot}
-                                        className="min-h-11 md:min-h-9"
                                     >
                                         <ShieldCheck
                                             className="size-4"

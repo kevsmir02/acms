@@ -576,7 +576,7 @@ export default function StaffMemberRosterPage({
                                                 member.id,
                                                 memberDetailQuery,
                                             )}
-                                            className="inline-flex min-h-9 items-center rounded-sm text-foreground underline-offset-[3px] hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            className="inline-flex min-h-9 items-center rounded-sm text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
                                             {formatRosterName(member)}
                                         </Link>

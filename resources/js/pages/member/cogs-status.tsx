@@ -119,7 +119,7 @@ export default function MemberCogsStatusPage({
                                 onChange={(event) =>
                                     handleFiscalYearChange(event.target.value)
                                 }
-                                className="min-h-11 md:min-h-9"
+                                className="h-11 text-base sm:text-base"
                             >
                                 {fiscalYearOptions.map((fy) => (
                                     <option key={fy.id} value={fy.id}>
@@ -265,8 +265,8 @@ export default function MemberCogsStatusPage({
 
                                         <Button
                                             asChild
-                                            size="sm"
-                                            className="min-h-11 shrink-0 sm:min-h-9"
+                                            size="lg"
+                                            className="shrink-0"
                                         >
                                             <a
                                                 href={
@@ -366,8 +366,8 @@ export default function MemberCogsStatusPage({
                                             <Button
                                                 asChild
                                                 variant="outline"
-                                                size="sm"
-                                                className="min-h-11 shrink-0 sm:min-h-9"
+                                                size="lg"
+                                                className="shrink-0"
                                             >
                                                 <Link
                                                     href={memberObligationsIndex.url()}
@@ -386,8 +386,8 @@ export default function MemberCogsStatusPage({
                                             <Button
                                                 asChild
                                                 variant="outline"
-                                                size="sm"
-                                                className="min-h-11 shrink-0 sm:min-h-9"
+                                                size="lg"
+                                                className="shrink-0"
                                             >
                                                 <Link href={showProfile.url()}>
                                                     Review My Profile
@@ -470,8 +470,7 @@ export default function MemberCogsStatusPage({
                                         <Button
                                             asChild
                                             variant="outline"
-                                            size="sm"
-                                            className="min-h-11 md:min-h-9"
+                                            size="lg"
                                         >
                                             <a href={item.downloadUrl}>
                                                 <Download

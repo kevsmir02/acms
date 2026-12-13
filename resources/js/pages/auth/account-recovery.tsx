@@ -115,7 +115,7 @@ export default function AccountRecovery({ status }: AccountRecoveryProps) {
                                         : undefined
                                 }
                                 placeholder="member@example.test…"
-                                className="h-11 text-base"
+                                className="h-11 text-base sm:text-base"
                             />
                         </FormField>
 

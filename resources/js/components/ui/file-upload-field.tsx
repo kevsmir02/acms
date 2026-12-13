@@ -26,6 +26,7 @@ export interface FileUploadFieldProps {
     uploadProgress?: number | null;
     inputRef?: RefObject<HTMLInputElement | null>;
     disabled?: boolean;
+    controlSize?: 'default' | 'lg';
     className?: string;
 }
 
@@ -43,8 +44,10 @@ export function FileUploadField({
     uploadProgress = null,
     inputRef,
     disabled = false,
+    controlSize = 'default',
     className,
 }: FileUploadFieldProps) {
+    const buttonSize = controlSize === 'lg' ? 'lg' : 'sm';
     const internalInputRef = useRef<HTMLInputElement | null>(null);
     const resolvedInputRef = inputRef ?? internalInputRef;
 
@@ -127,7 +130,7 @@ export function FileUploadField({
                         <Button
                             type="button"
                             variant="outline"
-                            size="sm"
+                            size={buttonSize}
                             tabIndex={-1}
                             disabled={disabled}
                             onClick={handleTriggerPicker}
@@ -197,7 +200,7 @@ export function FileUploadField({
                             <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
+                                size={buttonSize}
                                 tabIndex={-1}
                                 disabled={disabled}
                                 onClick={handleTriggerPicker}
@@ -211,7 +214,7 @@ export function FileUploadField({
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    size="sm"
+                                    size={buttonSize}
                                     disabled={disabled}
                                     onClick={handleClearFile}
                                     aria-label={`Remove file (${file.name})`}

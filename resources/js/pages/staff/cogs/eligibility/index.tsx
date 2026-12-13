@@ -181,7 +181,6 @@ export default function StaffCogsEligibilityIndexPage({
                             {
                                 label: 'Eligible (All satisfied)',
                                 value: summary.cleared,
-                                tone: 'success',
                             },
                             {
                                 label: 'Requires review',
@@ -419,7 +418,7 @@ export default function StaffCogsEligibilityIndexPage({
                                                                     row.member
                                                                         .id,
                                                                 )}
-                                                                className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                                className="font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                                             >
                                                                 {
                                                                     row.member
@@ -529,7 +528,7 @@ export default function StaffCogsEligibilityIndexPage({
                                                         href={detailUrl(
                                                             row.member.id,
                                                         )}
-                                                        className="inline-flex min-h-11 items-center font-medium text-foreground hover:text-primary hover:underline"
+                                                        className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover"
                                                     >
                                                         {row.member.fullName}
                                                     </Link>

@@ -248,7 +248,7 @@ export default function StaffReturnedControlBatchesIndexPage({
                                                     href={showBatch.url(
                                                         batch.id,
                                                     )}
-                                                    className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                                                    className="font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover"
                                                 >
                                                     {batch.batchLabel}
                                                 </Link>
@@ -344,7 +344,7 @@ export default function StaffReturnedControlBatchesIndexPage({
                                         <div className="min-w-0 space-y-1">
                                             <Link
                                                 href={showBatch.url(batch.id)}
-                                                className="font-medium text-foreground hover:text-primary hover:underline"
+                                                className="font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover"
                                             >
                                                 {batch.batchLabel}
                                             </Link>

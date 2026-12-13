@@ -154,7 +154,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                 Maintained by chapter staff
                             </StatusBadge>
                         </div>
-                        <dl className="grid grid-cols-1 gap-x-5 gap-y-2.5 rounded-lg border border-border bg-sunken p-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <dl className="grid grid-cols-1 gap-x-5 gap-y-2 rounded-lg border border-border bg-sunken p-3 sm:grid-cols-2 lg:grid-cols-4">
                             <DetailField
                                 label="First name"
                                 value={member.firstName}
@@ -245,6 +245,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                         name="contact_email"
                                         type="email"
                                         autoComplete="email"
+                                        className="h-11 text-base sm:text-base"
                                         value={form.data.contact_email}
                                         onChange={(event) =>
                                             form.setData(
@@ -274,6 +275,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                         name="phone"
                                         type="tel"
                                         autoComplete="tel"
+                                        className="h-11 text-base sm:text-base"
                                         value={form.data.phone}
                                         onChange={(event) =>
                                             form.setData(
@@ -300,6 +302,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                         name="mailing_address"
                                         autoComplete="street-address"
                                         rows={2}
+                                        className="min-h-[60px] text-base sm:text-base"
                                         value={form.data.mailing_address}
                                         onChange={(event) =>
                                             form.setData(
@@ -329,6 +332,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                             name="birth_date"
                                             type="date"
                                             autoComplete="bday"
+                                            className="h-11 text-base sm:text-base"
                                             value={form.data.birth_date}
                                             onChange={(event) =>
                                                 form.setData(
@@ -356,6 +360,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                             id="field_of_practice"
                                             name="field_of_practice"
                                             type="text"
+                                            className="h-11 text-base sm:text-base"
                                             value={form.data.field_of_practice}
                                             onChange={(event) =>
                                                 form.setData(
@@ -383,6 +388,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                             id="licence_expiry_date"
                                             name="licence_expiry_date"
                                             type="date"
+                                            className="h-11 text-base sm:text-base"
                                             value={
                                                 form.data.licence_expiry_date
                                             }
@@ -404,9 +410,10 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                 </div>
                             </div>
 
-                            <div className="border-t border-border pt-4">
+                            <div className="border-t border-border pt-3">
                                 <Button
                                     type="submit"
+                                    size="lg"
                                     className="w-full sm:w-auto"
                                     loading={form.processing}
                                 >

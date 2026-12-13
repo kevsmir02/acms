@@ -150,10 +150,6 @@ export default function StaffMigrationRehearsalsIndexPage({
                                 </span>
                             ),
                             subline: `Total recovery bundles: ${recoveryRehearsals.length}`,
-                            tone:
-                                verifiedRecoveriesCount > 0
-                                    ? 'success'
-                                    : 'default',
                         },
                         {
                             label: 'Proposed Recovery Limits (GATE-02)',

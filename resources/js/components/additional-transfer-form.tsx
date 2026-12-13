@@ -23,6 +23,7 @@ interface AdditionalTransferFormProps {
     expectedMemberId?: string;
     headingLevel?: 'h3' | 'h4';
     autoFocus?: boolean;
+    controlSize?: 'default' | 'lg';
 }
 
 interface AdditionalTransferFormData {
@@ -44,7 +45,12 @@ export function AdditionalTransferForm({
     expectedMemberId,
     headingLevel = 'h4',
     autoFocus = false,
+    controlSize = 'default',
 }: AdditionalTransferFormProps) {
+    const isLargeControl = controlSize === 'lg';
+    const inputSizeClass = isLargeControl
+        ? 'h-11 text-base sm:text-base'
+        : undefined;
     const formRef = useRef<HTMLFormElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -214,7 +220,11 @@ export function AdditionalTransferForm({
                         type="text"
                         inputMode="decimal"
                         placeholder="900.00…"
-                        className="tabular-nums"
+                        className={
+                            isLargeControl
+                                ? 'h-11 text-base tabular-nums sm:text-base'
+                                : 'tabular-nums'
+                        }
                         value={form.data.submitted_amount}
                         onChange={(event) =>
                             form.setData('submitted_amount', event.target.value)
@@ -245,6 +255,7 @@ export function AdditionalTransferForm({
                         id={dateFieldId}
                         name="transfer_date"
                         type="date"
+                        className={inputSizeClass}
                         value={form.data.transfer_date}
                         onChange={(event) =>
                             form.setData('transfer_date', event.target.value)
@@ -282,18 +293,23 @@ export function AdditionalTransferForm({
                         error={form.errors.proof_file}
                         uploadProgress={form.progress?.percentage ?? null}
                         disabled={form.processing}
+                        controlSize={controlSize}
                     />
                 </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button type="submit" size="sm" loading={form.processing}>
+                <Button
+                    type="submit"
+                    size={isLargeControl ? 'lg' : 'sm'}
+                    loading={form.processing}
+                >
                     {submitLabel}
                 </Button>
                 <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size={isLargeControl ? 'lg' : 'sm'}
                     disabled={form.processing}
                     onClick={onCancel}
                 >

@@ -154,12 +154,12 @@ export default function MemberElectionsIndexPage({
                                         <div className="shrink-0">
                                             <Button
                                                 asChild
+                                                size="lg"
                                                 variant={
                                                     canOpenBallot
                                                         ? 'default'
                                                         : 'outline'
                                                 }
-                                                className="min-h-11 md:min-h-9"
                                             >
                                                 <Link
                                                     href={showMemberBallot.url(

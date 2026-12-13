@@ -479,7 +479,6 @@ export default function MemberObligationsPage({
                     {
                         label: 'Paid',
                         value: summary.paidCount,
-                        tone: 'success',
                     },
                 ]}
             />
@@ -624,7 +623,7 @@ export default function MemberObligationsPage({
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        size="sm"
+                                                        size="lg"
                                                         data-replace-trigger={
                                                             submission.submissionId
                                                         }
@@ -636,7 +635,7 @@ export default function MemberObligationsPage({
                                                                 ? `replacement-form-${submission.submissionId}`
                                                                 : undefined
                                                         }
-                                                        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                                                        className="w-full sm:w-auto"
                                                         onClick={(event) =>
                                                             openReplacementForm(
                                                                 submission.submissionId,
@@ -664,6 +663,7 @@ export default function MemberObligationsPage({
                                                     )}
                                                     submitLabel="Submit replacement proof"
                                                     headingLevel="h3"
+                                                    controlSize="lg"
                                                     autoFocus={
                                                         autoFocusReplacement
                                                     }
@@ -1105,8 +1105,7 @@ export default function MemberObligationsPage({
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        size="sm"
-                                                        className="min-h-11 sm:min-h-8"
+                                                        size="lg"
                                                         onClick={() =>
                                                             form.setData(
                                                                 'submitted_amount',
@@ -1160,6 +1159,7 @@ export default function MemberObligationsPage({
                                                     type="text"
                                                     inputMode="decimal"
                                                     placeholder="Enter exact amount…"
+                                                    className="h-11 text-base sm:text-base"
                                                     value={
                                                         form.data
                                                             .submitted_amount
@@ -1214,6 +1214,7 @@ export default function MemberObligationsPage({
                                                     id="transfer_date"
                                                     name="transfer_date"
                                                     type="date"
+                                                    className="h-11 text-base sm:text-base"
                                                     value={
                                                         form.data.transfer_date
                                                     }
@@ -1293,6 +1294,7 @@ export default function MemberObligationsPage({
                                                     null
                                                 }
                                                 disabled={form.processing}
+                                                controlSize="lg"
                                             />
                                         </div>
                                     </div>
@@ -1535,12 +1537,11 @@ export default function MemberObligationsPage({
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        size="sm"
+                                                        size="lg"
                                                         data-replace-history-trigger={
                                                             submission.submissionId
                                                         }
                                                         aria-expanded={false}
-                                                        className="min-h-11 sm:min-h-8"
                                                         onClick={(event) =>
                                                             openReplacementForm(
                                                                 submission.submissionId,
@@ -1557,12 +1558,11 @@ export default function MemberObligationsPage({
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        size="sm"
+                                                        size="lg"
                                                         data-additional-transfer-trigger={
                                                             submission.submissionId
                                                         }
                                                         aria-expanded={false}
-                                                        className="min-h-11 sm:min-h-8"
                                                         onClick={() =>
                                                             openAdditionalTransferForm(
                                                                 submission.submissionId,
@@ -1706,6 +1706,7 @@ export default function MemberObligationsPage({
                                                 actionUrl={storePaymentSubmission.url()}
                                                 submitLabel="Submit additional transfer"
                                                 headingLevel="h4"
+                                                controlSize="lg"
                                                 autoFocus
                                                 onDirtyChange={
                                                     handleAdditionalTransferDirtyChange
@@ -1737,6 +1738,7 @@ export default function MemberObligationsPage({
                                                 )}
                                                 submitLabel="Submit replacement proof"
                                                 headingLevel="h4"
+                                                controlSize="lg"
                                                 autoFocus={autoFocusReplacement}
                                                 onDirtyChange={
                                                     handleDirtyChange

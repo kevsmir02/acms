@@ -432,7 +432,7 @@ export default function StaffCogsCertificatesIndexPage({
                                             href={certificate.detailUrl}
                                             data-identifier=""
                                             translate="no"
-                                            className="text-sm font-semibold text-foreground underline-offset-[3px] hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            className="text-sm font-semibold text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
                                             {certificate.controlNumberLiteral}
                                         </Link>

@@ -434,7 +434,7 @@ export default function StaffPaymentVerificationsIndex({
                                             <Link
                                                 href={showUrl}
                                                 translate="no"
-                                                className="inline-flex min-h-8 items-center rounded-sm text-sm font-medium text-foreground tabular-nums underline-offset-[3px] hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                className="inline-flex min-h-8 items-center rounded-sm text-sm font-medium text-primary tabular-nums underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 #{item.id} · Attempt #
                                                 {item.attemptNumber}
@@ -464,7 +464,7 @@ export default function StaffPaymentVerificationsIndex({
                                                     href={showStaffMember.url(
                                                         item.member.id,
                                                     )}
-                                                    className="inline-flex min-h-8 items-center rounded-sm font-medium text-foreground underline-offset-[3px] hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                    className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                                 >
                                                     {item.member.fullName}
                                                 </Link>
@@ -628,7 +628,7 @@ export default function StaffPaymentVerificationsIndex({
                                             <Link
                                                 href={showUrl}
                                                 translate="no"
-                                                className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-foreground tabular-nums underline-offset-[3px] hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-primary tabular-nums underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 #{item.id} · Attempt #
                                                 {item.attemptNumber}
@@ -653,7 +653,7 @@ export default function StaffPaymentVerificationsIndex({
                                                 href={showStaffMember.url(
                                                     item.member.id,
                                                 )}
-                                                className="inline-flex min-h-9 items-center font-medium text-foreground underline-offset-[3px] hover:text-primary hover:underline"
+                                                className="inline-flex min-h-9 items-center font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover"
                                             >
                                                 {item.member.fullName}
                                             </Link>

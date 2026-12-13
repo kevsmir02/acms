@@ -17,7 +17,6 @@ import {
     StatusBadge,
 } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -461,13 +460,24 @@ export default function StaffCogsCertificateShowPage({
             </Card>
 
             <Card
-                data-acms-specimen
-                className="overflow-hidden border-2 border-dashed border-seal-bronze-border bg-seal-bronze-surface"
+                data-acms-specimen={
+                    certificate.specimenMode === 'synthetic_specimen'
+                        ? ''
+                        : undefined
+                }
+                className={
+                    certificate.specimenMode === 'synthetic_specimen'
+                        ? 'relative border-[3px] border-dashed border-seal-bronze-frame bg-[repeating-linear-gradient(-30deg,oklch(0.53_0.095_68/.06)_0_22px,transparent_22px_44px)]'
+                        : undefined
+                }
             >
-                <div className="border-b border-seal-bronze-border bg-[repeating-linear-gradient(-30deg,transparent_0_10px,color-mix(in_oklch,var(--seal-bronze-border)_18%,transparent)_10px_20px)] px-4 py-1.5 text-[11px] font-semibold tracking-wider text-seal-bronze uppercase">
-                    Synthetic Specimen Document — Not an Official Certificate
-                    (ART-03 / GATE-03)
-                </div>
+                {certificate.specimenMode === 'synthetic_specimen' ? (
+                    <div className="px-5 pt-4">
+                        <div className="inline-block border border-seal-bronze-border bg-seal-bronze-surface px-3 py-2 text-xs font-bold tracking-[0.12em] text-seal-bronze">
+                            SYNTHETIC SPECIMEN · NOT AN OFFICIAL CERTIFICATE
+                        </div>
+                    </div>
+                ) : null}
                 <CardHeader>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <CardTitle className="flex items-center gap-2">
@@ -477,7 +487,11 @@ export default function StaffCogsCertificateShowPage({
                             />
                             Preserved Private PDF Artifact (ADR 0001 / ADR 0006)
                         </CardTitle>
-                        <Badge variant="provenance">Synthetic Specimen</Badge>
+                        {certificate.specimenMode === 'synthetic_specimen' ? (
+                            <StatusBadge role="authority">
+                                {certificate.specimenModeLabel}
+                            </StatusBadge>
+                        ) : null}
                     </div>
                     <CardDescription>
                         Re-deliveries stream this exact preserved file without

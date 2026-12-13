@@ -179,7 +179,6 @@ export default function StaffElectionArchivesIndexPage({
                         {
                             label: 'Preserved Rosters',
                             value: summary.preservedRosterCount,
-                            tone: 'success',
                         },
                         {
                             label: 'Absent Year Rosters',

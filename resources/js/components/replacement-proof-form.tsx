@@ -27,6 +27,7 @@ interface ReplacementProofFormProps {
     expectedMemberId?: string;
     headingLevel?: 'h3' | 'h4';
     autoFocus?: boolean;
+    controlSize?: 'default' | 'lg';
 }
 
 interface ReplacementFormData {
@@ -48,7 +49,12 @@ export function ReplacementProofForm({
     expectedMemberId,
     headingLevel = 'h3',
     autoFocus = false,
+    controlSize = 'default',
 }: ReplacementProofFormProps) {
+    const isLargeControl = controlSize === 'lg';
+    const inputSizeClass = isLargeControl
+        ? 'h-11 text-base sm:text-base'
+        : undefined;
     const formRef = useRef<HTMLFormElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -313,8 +319,12 @@ export function ReplacementProofForm({
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    size="sm"
-                                    className="min-h-11 sm:min-h-8"
+                                    size={isLargeControl ? 'lg' : 'sm'}
+                                    className={
+                                        isLargeControl
+                                            ? undefined
+                                            : 'min-h-11 sm:min-h-8'
+                                    }
                                     onClick={() =>
                                         form.setData(
                                             'submitted_amount',
@@ -356,6 +366,7 @@ export function ReplacementProofForm({
                         type="text"
                         inputMode="decimal"
                         placeholder="Enter exact amount…"
+                        className={inputSizeClass}
                         value={form.data.submitted_amount}
                         onChange={(event) =>
                             form.setData('submitted_amount', event.target.value)
@@ -393,6 +404,7 @@ export function ReplacementProofForm({
                         id={`${prefix}-transfer-date`}
                         name="transfer_date"
                         type="date"
+                        className={inputSizeClass}
                         value={form.data.transfer_date}
                         onChange={(event) =>
                             form.setData('transfer_date', event.target.value)
@@ -436,18 +448,23 @@ export function ReplacementProofForm({
                         error={errorsRecord.proof_file}
                         uploadProgress={form.progress?.percentage ?? null}
                         disabled={form.processing}
+                        controlSize={controlSize}
                     />
                 </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-                <Button type="submit" size="sm" loading={form.processing}>
+                <Button
+                    type="submit"
+                    size={isLargeControl ? 'lg' : 'sm'}
+                    loading={form.processing}
+                >
                     {submitLabel}
                 </Button>
                 <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size={isLargeControl ? 'lg' : 'sm'}
                     onClick={onCancel}
                     disabled={form.processing}
                 >

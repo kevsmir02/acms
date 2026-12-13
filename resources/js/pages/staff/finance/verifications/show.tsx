@@ -1709,7 +1709,6 @@ function VerificationDetailWorkbench({
                                     {
                                         label: 'Paid',
                                         value: reviewAid.summary.paidCount,
-                                        tone: 'success',
                                     },
                                     {
                                         label: 'Awaiting Review',

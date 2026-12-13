@@ -249,7 +249,7 @@ export default function StaffMigrationRehearsalShowPage({
                                     tone:
                                         rehearsal.manifestUnaccountedCount > 0
                                             ? 'danger'
-                                            : 'success',
+                                            : 'default',
                                 },
                             ]}
                         />

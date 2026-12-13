@@ -170,7 +170,6 @@ export default function StaffVerifiedCollectionsReport({
                                     ? 'payment'
                                     : 'payments'
                             } in ${period.label}`,
-                            tone: 'success',
                         },
                         {
                             label: 'Verified Allocations Total',

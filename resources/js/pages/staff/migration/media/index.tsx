@@ -209,7 +209,6 @@ export default function StaffLegacyMediaIndexPage({
                                 </span>
                             ),
                             subline: `Historical GIFs: ${summary.historicalGifs} · Versioned basenames (v2+): ${summary.versionedCollisions}`,
-                            tone: 'success',
                         },
                         {
                             label: 'Archived Unbound (Restricted)',
@@ -600,7 +599,7 @@ export default function StaffLegacyMediaIndexPage({
                                                                 href={memberShow.url(
                                                                     artifact.ownerMemberId,
                                                                 )}
-                                                                className="font-medium text-foreground underline-offset-2 hover:underline"
+                                                                className="font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover"
                                                             >
                                                                 {
                                                                     artifact.ownerMemberName

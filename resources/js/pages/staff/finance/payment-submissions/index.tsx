@@ -504,7 +504,6 @@ export default function StaffPaymentSubmissionsPage({
                                     {
                                         label: 'Paid',
                                         value: selectedMember.summary.paidCount,
-                                        tone: 'success',
                                     },
                                 ]}
                             />

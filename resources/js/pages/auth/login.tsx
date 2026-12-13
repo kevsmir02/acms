@@ -108,7 +108,7 @@ export default function Login({ status }: LoginProps) {
                                             spellCheck={false}
                                             aria-describedby={emailDescribedBy}
                                             placeholder="member@example.test…"
-                                            className="h-11 text-base"
+                                            className="h-11 text-base sm:text-base"
                                         />
                                     </FormField>
 
@@ -135,7 +135,7 @@ export default function Login({ status }: LoginProps) {
                                                 aria-describedby={
                                                     passwordDescribedBy
                                                 }
-                                                className="h-11 pr-12 text-base"
+                                                className="h-11 pr-12 text-base sm:text-base"
                                             />
                                             <button
                                                 type="button"

@@ -139,7 +139,6 @@ export default function StaffHistoricalCogsIndexPage({
                     {
                         label: 'Issued Originals',
                         value: summaryCounts.issuedOriginal,
-                        tone: 'success',
                     },
                     {
                         label: 'Missing Documents',
@@ -364,7 +363,7 @@ export default function StaffHistoricalCogsIndexPage({
                                                 href={record.detailUrl}
                                                 translate="no"
                                                 data-identifier
-                                                className="text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                className="text-sm font-semibold text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 {record.controlNumberLiteral ??
                                                     '(No control number)'}

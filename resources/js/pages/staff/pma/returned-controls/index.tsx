@@ -523,7 +523,7 @@ export default function StaffReturnedControlNumbersIndexPage({
                                                 )}
                                                 translate="no"
                                                 data-identifier
-                                                className="inline-flex min-h-8 items-center rounded-sm text-sm text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                className="inline-flex min-h-8 items-center rounded-sm text-sm text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 {item.controlNumberLiteral}
                                             </Link>
@@ -636,7 +636,7 @@ export default function StaffReturnedControlNumbersIndexPage({
                                             )}
                                             translate="no"
                                             data-identifier
-                                            className="inline-flex min-h-11 max-w-full min-w-0 items-center rounded-sm text-base font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            className="inline-flex min-h-11 max-w-full min-w-0 items-center rounded-sm text-base font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
                                             <span className="min-w-0 [overflow-wrap:anywhere]">
                                                 {item.controlNumberLiteral}

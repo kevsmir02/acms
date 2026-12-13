@@ -227,7 +227,7 @@ export default function ActivateAccount({
                                                     ? 'activation_password-hint activation_password-error'
                                                     : 'activation_password-hint'
                                             }
-                                            className="h-11 pr-12 text-base"
+                                            className="h-11 pr-12 text-base sm:text-base"
                                         />
                                         <button
                                             type="button"
@@ -311,7 +311,7 @@ export default function ActivateAccount({
                                                     ? 'activation_password_confirmation-error'
                                                     : undefined
                                             }
-                                            className="h-11 pr-12 text-base"
+                                            className="h-11 pr-12 text-base sm:text-base"
                                         />
                                         <button
                                             type="button"

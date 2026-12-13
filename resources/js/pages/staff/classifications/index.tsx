@@ -428,7 +428,7 @@ export default function StaffClassificationsPage({
                 href={staffRosterIndex.url({
                     query: { classification: classification.id },
                 })}
-                className="font-medium text-primary tabular-nums underline-offset-4 hover:underline"
+                className="font-medium text-primary tabular-nums underline underline-offset-[3px] hover:text-primary-hover"
                 aria-label={`View ${classification.memberCount} members in ${classification.name}`}
             >
                 {classification.memberCount}
