@@ -1,16 +1,21 @@
 import { Link, usePage } from '@inertiajs/react';
 import { index as reconciliationIndex } from '@/routes/staff/migration/reconciliation';
 import { index as identitiesIndex } from '@/routes/staff/migration/reconciliation/identities';
+import { index as mediaIndex } from '@/routes/staff/migration/reconciliation/media';
 
 export default function MigrationReconciliationNav() {
     const page = usePage();
     const currentPath = page.url.split('?')[0] ?? '';
     const identitiesUrl = identitiesIndex.url();
+    const mediaUrl = mediaIndex.url();
     const batchesUrl = reconciliationIndex.url();
 
     const isIdentitiesActive = currentPath.startsWith(identitiesUrl);
+    const isMediaActive = currentPath.startsWith(mediaUrl);
     const isBatchesActive =
-        !isIdentitiesActive && currentPath.startsWith(batchesUrl);
+        !isIdentitiesActive &&
+        !isMediaActive &&
+        currentPath.startsWith(batchesUrl);
 
     const items = [
         {
@@ -22,6 +27,11 @@ export default function MigrationReconciliationNav() {
             label: 'Competing Member Identities',
             href: identitiesUrl,
             isActive: isIdentitiesActive,
+        },
+        {
+            label: 'Legacy Media Provenance',
+            href: mediaUrl,
+            isActive: isMediaActive,
         },
     ];
 

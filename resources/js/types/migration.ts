@@ -554,3 +554,103 @@ export interface MemberIdentityGate05Notice {
     title: string;
     description: string;
 }
+
+export interface LegacyMediaSummaryCounts {
+    total: number;
+    recovered: number;
+    unbound: number;
+    absentOriginal: number;
+    wrongOwner: number;
+    conflictingOwner: number;
+    corruptPayload: number;
+    historicalGifs: number;
+    versionedCollisions: number;
+}
+
+export interface LegacyMediaArtifactRow {
+    id: string;
+    batchId: string;
+    datasetId: string;
+    manifestEntryKey: string;
+    mediaCategory: string;
+    mediaCategoryLabel: string;
+    sourceCollection: string | null;
+    sourceRecordRef: string | null;
+    originalBasename: string;
+    contentVersion: number;
+    disposition: string;
+    dispositionLabel: string;
+    isRestricted: boolean;
+    isHistoricalReadOnly: boolean;
+    isHistoricalGif: boolean;
+    detectedMimeType: string | null;
+    sizeBytes: number | null;
+    actualSha256Short: string | null;
+    ownerMemberId: string | null;
+    ownerMemberName: string | null;
+    claimedOwnerLegacyRef: string | null;
+    hasOperationalTarget: boolean;
+    dispositionReasonCode: string | null;
+    dispositionSummary: string;
+    updatedAt: string;
+}
+
+export interface LegacyMediaRecoveryHistoryItem {
+    id: string;
+    conversionRunId: string;
+    runAction: string;
+    runActionLabel: string;
+    disposition: string;
+    dispositionLabel: string;
+    reasonCode: string | null;
+    summary: string;
+    contentVersion: number;
+    processedAt: string;
+}
+
+export interface LegacyMediaArtifactDetail extends LegacyMediaArtifactRow {
+    sourceRelativePath: string;
+    sourceVersion: string;
+    expectedSha256: string | null;
+    actualSha256: string | null;
+    storageDisk: string | null;
+    hasStoredFile: boolean;
+    privateIntegrityVerified: boolean;
+    provenanceMetadata: Record<string, unknown>;
+    verifiedAt: string | null;
+    inlineUrl: string | null;
+    downloadUrl: string | null;
+    ownerMember: {
+        id: string;
+        fullName: string;
+        pmaNumber: string | null;
+        prcNumber: string | null;
+        standing: string;
+    } | null;
+    linkedPaymentSubmission: {
+        id: string;
+        status: string;
+        submittedAmount: string;
+    } | null;
+    linkedPaymentReviewAttemptId: string | null;
+    linkedElectionCandidate: {
+        id: string;
+        electionId: string;
+        displayName: string;
+        candidateCode: string;
+        status: string;
+    } | null;
+    batch: {
+        id: string;
+        datasetId: string;
+        sourceLabel: string;
+        isSynthetic: boolean;
+    } | null;
+    lastRun: {
+        id: string;
+        mappingVersion: string;
+        authorizationReference: string;
+        status: string;
+    } | null;
+    recoveryHistory: LegacyMediaRecoveryHistoryItem[];
+}

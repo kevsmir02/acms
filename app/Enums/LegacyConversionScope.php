@@ -7,6 +7,7 @@ enum LegacyConversionScope: string
     case Members = 'members';
     case Obligations = 'obligations';
     case Payments = 'payments';
+    case Media = 'media';
 
     public function label(): string
     {
@@ -14,6 +15,7 @@ enum LegacyConversionScope: string
             self::Members => 'Approved Member History',
             self::Obligations => 'Obligations and Historical Balances',
             self::Payments => 'Supported Payment History',
+            self::Media => 'Private Legacy Media Recovery',
         };
     }
 
