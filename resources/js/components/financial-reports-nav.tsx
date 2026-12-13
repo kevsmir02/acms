@@ -1,4 +1,5 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { SectionTabs } from '@/components/section-tabs';
 import {
     outstanding,
     recordedActivity,
@@ -40,24 +41,6 @@ export default function FinancialReportsNav({
     ];
 
     return (
-        <nav
-            aria-label="Operational financial reports"
-            className="flex flex-wrap items-center gap-2 border-b pb-3 print:hidden"
-        >
-            {items.map((item) => (
-                <Link
-                    key={item.label}
-                    href={item.href}
-                    aria-current={item.isActive ? 'page' : undefined}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                        item.isActive
-                            ? 'bg-accent text-accent-foreground'
-                            : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                >
-                    {item.label}
-                </Link>
-            ))}
-        </nav>
+        <SectionTabs ariaLabel="Operational financial reports" items={items} />
     );
 }

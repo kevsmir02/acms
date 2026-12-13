@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { Loader2, Plus } from 'lucide-react';
+import { Plus, Tag } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -125,7 +126,7 @@ function CreateClassificationDialog({
                     className="space-y-4"
                 >
                     {form.hasErrors ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon>
                             <AlertDescription>
                                 Please review and correct the highlighted fields
                                 before adding the classification.
@@ -205,13 +206,7 @@ function CreateClassificationDialog({
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
-                            {form.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
+                        <Button type="submit" loading={form.processing}>
                             Add classification
                         </Button>
                     </DialogFooter>
@@ -290,7 +285,7 @@ function EditClassificationDialog({
                     className="space-y-4"
                 >
                     {form.hasErrors ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon>
                             <AlertDescription>
                                 Please review and correct the highlighted
                                 classification fields.
@@ -368,13 +363,7 @@ function EditClassificationDialog({
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
-                            {form.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
+                        <Button type="submit" loading={form.processing}>
                             Save changes
                         </Button>
                     </DialogFooter>
@@ -439,7 +428,7 @@ export default function StaffClassificationsPage({
                 href={staffRosterIndex.url({
                     query: { classification: classification.id },
                 })}
-                className="font-medium text-primary tabular-nums underline-offset-4 hover:underline"
+                className="font-medium text-primary tabular-nums underline underline-offset-[3px] hover:text-primary-hover"
                 aria-label={`View ${classification.memberCount} members in ${classification.name}`}
             >
                 {classification.memberCount}
@@ -467,10 +456,9 @@ export default function StaffClassificationsPage({
                 ) : classification.isActive ? (
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="destructive-outline"
                         size="sm"
                         aria-label={`Deactivate ${classification.name}`}
-                        className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => setDeactivatingId(classification.id)}
                     >
                         Deactivate
@@ -503,16 +491,14 @@ export default function StaffClassificationsPage({
             <Head title="Membership Classifications" />
 
             {classificationError ? (
-                <Alert variant="destructive" role="alert">
+                <Alert variant="danger" showIcon>
                     <AlertDescription>{classificationError}</AlertDescription>
                 </Alert>
             ) : null}
 
-            <Card>
-                <CardHeader>
-                    <CardTitle as="h2" className="text-base">
-                        Classification Catalogue
-                    </CardTitle>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
+                    <CardTitle as="h2">Classification Catalogue</CardTitle>
                     <CardDescription>
                         Active classifications appear in new enrolment and fee
                         schedule selectors. Deactivated classifications remain
@@ -520,19 +506,15 @@ export default function StaffClassificationsPage({
                         active default classification cannot be deactivated.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {classifications.length === 0 ? (
-                        <div
-                            role="status"
-                            className="rounded-lg border border-dashed px-6 py-10 text-center"
-                        >
-                            <h3 className="text-base font-semibold text-foreground">
-                                No classifications recorded
-                            </h3>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Add a Membership classification to start the
-                                catalogue.
-                            </p>
+                        <div role="status" className="p-4">
+                            <EmptyState
+                                variant="dashed"
+                                icon={Tag}
+                                title="No classifications recorded"
+                                description="Add a Membership classification to start the catalogue."
+                            />
                         </div>
                     ) : isDesktopOrPrint ? (
                         <Table>
@@ -740,15 +722,9 @@ export default function StaffClassificationsPage({
                         <Button
                             type="button"
                             variant="destructive"
-                            disabled={deactivateForm.processing}
+                            loading={deactivateForm.processing}
                             onClick={handleConfirmDeactivate}
                         >
-                            {deactivateForm.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Confirm deactivate
                         </Button>
                     </AlertDialogFooter>

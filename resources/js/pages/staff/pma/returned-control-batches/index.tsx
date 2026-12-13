@@ -1,5 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Layers } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { FilterToolbar, SearchFilterInput } from '@/components/filter-toolbar';
+import { MetricStrip } from '@/components/metric-strip';
+import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -10,7 +15,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Table,
@@ -68,9 +72,6 @@ export default function StaffReturnedControlBatchesIndexPage({
         router.get(batchesIndex.url(), {}, { replace: true });
     }
 
-    const pageLinks =
-        pagination.links.length > 2 ? pagination.links.slice(1, -1) : [];
-
     return (
         <StaffWorkspaceLayout
             title="Returned Control Batches"
@@ -85,22 +86,13 @@ export default function StaffReturnedControlBatchesIndexPage({
             ]}
             actions={
                 <>
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
+                    <Button asChild variant="outline" size="sm">
                         <Link href={returnedControlsIndex.url()}>
                             Individual returned controls
                         </Link>
                     </Button>
                     {canRecordControls ? (
-                        <Button
-                            asChild
-                            size="sm"
-                            className="min-h-11 lg:min-h-8"
-                        >
+                        <Button asChild size="sm">
                             <Link href={createBatch.url()}>
                                 Stage control batch
                             </Link>
@@ -108,10 +100,25 @@ export default function StaffReturnedControlBatchesIndexPage({
                     ) : null}
                 </>
             }
+            mobilePrimaryAction={
+                canRecordControls ? (
+                    <Button asChild size="lg">
+                        <Link href={createBatch.url()}>
+                            Stage control batch
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                {
+                    label: 'Individual returned controls',
+                    href: returnedControlsIndex.url(),
+                },
+            ]}
         >
             <Head title="Returned Control Batches" />
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Preview Staging Only — GATE-04 Authority Hold
                 </AlertTitle>
@@ -125,52 +132,40 @@ export default function StaffReturnedControlBatchesIndexPage({
                 </AlertDescription>
             </Alert>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Staged Batches</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.totalBatches}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Total Staged Rows</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.totalRows}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Ready for Review</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.readyForReviewRows}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Held for Resolution</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.heldRows}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Unsupported Rows</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.unsupportedRows}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-            </div>
+            <MetricStrip
+                items={[
+                    {
+                        label: 'Staged Batches',
+                        value: summaryCounts.totalBatches,
+                    },
+                    {
+                        label: 'Total Staged Rows',
+                        value: summaryCounts.totalRows,
+                    },
+                    {
+                        label: 'Ready for Review',
+                        value: summaryCounts.readyForReviewRows,
+                    },
+                    {
+                        label: 'Held for Resolution',
+                        value: summaryCounts.heldRows,
+                        tone:
+                            summaryCounts.heldRows > 0 ? 'warning' : 'default',
+                    },
+                    {
+                        label: 'Unsupported Rows',
+                        value: summaryCounts.unsupportedRows,
+                        tone:
+                            summaryCounts.unsupportedRows > 0
+                                ? 'danger'
+                                : 'default',
+                    },
+                ]}
+            />
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg">
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border px-4 py-3.5">
+                    <CardTitle as="h2">
                         Staged Returned Control Batches
                     </CardTitle>
                     <CardDescription>
@@ -179,291 +174,246 @@ export default function StaffReturnedControlBatchesIndexPage({
                         fiscal periods, match evidence, and conflict reasons.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
-                    <form
-                        onSubmit={handleSubmit}
-                        role="search"
-                        aria-label="Search staged returned control batches"
-                        className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4 sm:flex-row sm:items-end"
-                    >
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                            <Label htmlFor="batch-search">
+
+                <FilterToolbar
+                    onSubmit={handleSubmit}
+                    ariaLabel="Search staged returned control batches"
+                    activeFilterCount={hasActiveFilters ? 1 : 0}
+                    activeFilterLabels={
+                        filters.search !== ''
+                            ? [`Search: “${filters.search}”`]
+                            : []
+                    }
+                    clearHref={batchesIndex.url()}
+                    onClear={handleClearFilters}
+                    clearAsButton
+                    applyScreenReaderSuffix=" search"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'batch' : 'batches'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label htmlFor="batch-search" className="sr-only">
                                 Search staged batches
                             </Label>
-                            <Input
+                            <SearchFilterInput
                                 id="batch-search"
                                 name="search"
                                 type="search"
-                                className="h-11 lg:h-9"
                                 placeholder="Batch label, return source, or filename…"
                                 value={search}
                                 onChange={(event) =>
                                     setSearch(event.target.value)
                                 }
+                                active={filters.search !== ''}
                             />
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                                type="submit"
-                                className="min-h-11 lg:min-h-9"
-                            >
-                                Apply search
-                            </Button>
-                            {hasActiveFilters ? (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="min-h-11 lg:min-h-9"
-                                    onClick={handleClearFilters}
-                                >
-                                    Clear
-                                </Button>
-                            ) : null}
-                        </div>
-                    </form>
+                    }
+                />
 
+                <CardContent className="p-0">
                     {batches.length === 0 ? (
-                        <div className="rounded-lg border border-dashed p-8 text-center">
-                            <p className="text-sm font-medium text-foreground">
-                                {hasActiveFilters
+                        <EmptyState
+                            icon={Layers}
+                            title={
+                                hasActiveFilters
                                     ? 'No staged returned control batches match your search.'
-                                    : 'No returned control batches have been staged yet.'}
-                            </p>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                {hasActiveFilters
+                                    : 'No returned control batches have been staged yet.'
+                            }
+                            description={
+                                hasActiveFilters
                                     ? 'Clear the search filter to view all staged batches.'
-                                    : 'Upload or paste an approved local JSON or CSV multi-tab export to preview row matches and conflicts safely.'}
-                            </p>
-                            {!hasActiveFilters && canRecordControls ? (
-                                <div className="mt-4">
+                                    : 'Upload or paste an approved local JSON or CSV multi-tab export to preview row matches and conflicts safely.'
+                            }
+                            actions={
+                                !hasActiveFilters && canRecordControls ? (
                                     <Button asChild size="sm">
                                         <Link href={createBatch.url()}>
                                             Stage first control batch
                                         </Link>
                                     </Button>
-                                </div>
-                            ) : null}
-                        </div>
+                                ) : undefined
+                            }
+                        />
                     ) : isDesktopOrPrint ? (
-                        <div className="overflow-x-auto rounded-lg border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>
-                                            Batch &amp; Source
-                                        </TableHead>
-                                        <TableHead>Format</TableHead>
-                                        <TableHead className="text-right">
-                                            Tabs / Rows
-                                        </TableHead>
-                                        <TableHead>
-                                            Eligibility Breakdown
-                                        </TableHead>
-                                        <TableHead>Flags</TableHead>
-                                        <TableHead>Staged</TableHead>
-                                        <TableHead className="text-right">
-                                            Action
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {batches.map((batch) => (
-                                        <TableRow key={batch.id}>
-                                            <TableCell className="max-w-xs align-top">
-                                                <div className="min-w-0 space-y-0.5">
-                                                    <Link
-                                                        href={showBatch.url(
-                                                            batch.id,
-                                                        )}
-                                                        className="font-medium text-foreground hover:underline"
-                                                    >
-                                                        {batch.batchLabel}
-                                                    </Link>
-                                                    <p className="text-xs break-words text-muted-foreground">
-                                                        {batch.returnSource}
-                                                    </p>
-                                                    {batch.sourceFilename ? (
-                                                        <p
-                                                            translate="no"
-                                                            className="font-mono text-xs text-muted-foreground"
-                                                        >
-                                                            {
-                                                                batch.sourceFilename
-                                                            }
-                                                        </p>
-                                                    ) : null}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="align-top text-xs text-muted-foreground">
-                                                {batch.sourceFormatLabel}
-                                            </TableCell>
-                                            <TableCell className="text-right align-top tabular-nums">
-                                                <div className="text-sm font-medium">
-                                                    {batch.totalRowCount} rows
-                                                </div>
-                                                <div className="text-xs text-muted-foreground">
-                                                    {batch.tabCount}{' '}
-                                                    {batch.tabCount === 1
-                                                        ? 'tab'
-                                                        : 'tabs'}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="align-top">
-                                                <div className="flex flex-wrap gap-1.5">
-                                                    <StatusBadge role="information">
-                                                        {
-                                                            batch.readyForReviewCount
-                                                        }{' '}
-                                                        ready
-                                                    </StatusBadge>
-                                                    <StatusBadge role="warning">
-                                                        {batch.heldCount} held
-                                                    </StatusBadge>
-                                                    <StatusBadge role="danger">
-                                                        {batch.unsupportedCount}{' '}
-                                                        unsupported
-                                                    </StatusBadge>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="align-top text-xs text-muted-foreground tabular-nums">
-                                                <div>
-                                                    Multi-report:{' '}
-                                                    {batch.multiReportRowCount}
-                                                </div>
-                                                <div>
-                                                    Repeated:{' '}
-                                                    {
-                                                        batch.repeatedControlRowCount
-                                                    }
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="align-top text-xs text-muted-foreground">
-                                                <div>
-                                                    {formatManilaDateTime(
-                                                        batch.stagedAt,
-                                                    )}
-                                                </div>
-                                                {batch.stagedByEmail ? (
-                                                    <div translate="no">
-                                                        {batch.stagedByEmail}
-                                                    </div>
-                                                ) : null}
-                                            </TableCell>
-                                            <TableCell className="text-right align-top">
-                                                <Button
-                                                    asChild
-                                                    variant="outline"
-                                                    size="sm"
-                                                >
-                                                    <Link
-                                                        href={showBatch.url(
-                                                            batch.id,
-                                                        )}
-                                                    >
-                                                        Inspect
-                                                    </Link>
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ) : (
-                        <div className="space-y-3">
-                            {batches.map((batch) => (
-                                <Card key={batch.id}>
-                                    <CardContent className="space-y-3 p-4">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="min-w-0 space-y-1">
+                        <Table compact>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Batch &amp; Source</TableHead>
+                                    <TableHead>Format</TableHead>
+                                    <TableHead className="text-right">
+                                        Tabs / Rows
+                                    </TableHead>
+                                    <TableHead>Eligibility Breakdown</TableHead>
+                                    <TableHead>Flags</TableHead>
+                                    <TableHead>Staged</TableHead>
+                                    <TableHead className="text-right">
+                                        Action
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {batches.map((batch) => (
+                                    <TableRow key={batch.id}>
+                                        <TableCell className="max-w-xs align-top">
+                                            <div className="min-w-0 space-y-0.5">
                                                 <Link
                                                     href={showBatch.url(
                                                         batch.id,
                                                     )}
-                                                    className="font-medium text-foreground hover:underline"
+                                                    className="font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover"
                                                 >
                                                     {batch.batchLabel}
                                                 </Link>
-                                                <p className="text-xs text-muted-foreground">
+                                                <p className="text-xs break-words text-muted-foreground">
                                                     {batch.returnSource}
                                                 </p>
+                                                {batch.sourceFilename ? (
+                                                    <p
+                                                        translate="no"
+                                                        data-identifier
+                                                        className="text-xs text-muted-foreground"
+                                                    >
+                                                        {batch.sourceFilename}
+                                                    </p>
+                                                ) : null}
                                             </div>
-                                            <StatusBadge role="information">
-                                                {batch.batchStatusLabel}
-                                            </StatusBadge>
-                                        </div>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            <StatusBadge role="information">
-                                                {batch.readyForReviewCount}{' '}
-                                                ready
-                                            </StatusBadge>
-                                            <StatusBadge role="warning">
-                                                {batch.heldCount} held
-                                            </StatusBadge>
-                                            <StatusBadge role="danger">
-                                                {batch.unsupportedCount}{' '}
-                                                unsupported
-                                            </StatusBadge>
-                                        </div>
-                                        <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                            <span className="tabular-nums">
-                                                {batch.tabCount} tabs ·{' '}
+                                        </TableCell>
+                                        <TableCell className="align-top text-xs text-muted-foreground">
+                                            {batch.sourceFormatLabel}
+                                        </TableCell>
+                                        <TableCell className="text-right align-top tabular-nums">
+                                            <div className="text-sm font-medium">
                                                 {batch.totalRowCount} rows
-                                            </span>
-                                            <span>
+                                            </div>
+                                            <div className="text-xs text-muted-foreground">
+                                                {batch.tabCount}{' '}
+                                                {batch.tabCount === 1
+                                                    ? 'tab'
+                                                    : 'tabs'}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="align-top">
+                                            <div className="flex flex-wrap gap-1.5">
+                                                <StatusBadge role="information">
+                                                    {batch.readyForReviewCount}{' '}
+                                                    ready
+                                                </StatusBadge>
+                                                <StatusBadge role="warning">
+                                                    {batch.heldCount} held
+                                                </StatusBadge>
+                                                <StatusBadge role="danger">
+                                                    {batch.unsupportedCount}{' '}
+                                                    unsupported
+                                                </StatusBadge>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="align-top text-xs text-muted-foreground tabular-nums">
+                                            <div>
+                                                Multi-report:{' '}
+                                                {batch.multiReportRowCount}
+                                            </div>
+                                            <div>
+                                                Repeated:{' '}
+                                                {batch.repeatedControlRowCount}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="align-top text-xs text-muted-foreground">
+                                            <div className="tabular-nums">
                                                 {formatManilaDateTime(
                                                     batch.stagedAt,
                                                 )}
-                                            </span>
-                                        </div>
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            className="min-h-11 w-full"
-                                        >
+                                            </div>
+                                            {batch.stagedByEmail ? (
+                                                <div translate="no">
+                                                    {batch.stagedByEmail}
+                                                </div>
+                                            ) : null}
+                                        </TableCell>
+                                        <TableCell className="text-right align-top">
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                size="sm"
+                                            >
+                                                <Link
+                                                    href={showBatch.url(
+                                                        batch.id,
+                                                    )}
+                                                >
+                                                    Inspect
+                                                </Link>
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <div className="divide-y divide-border">
+                            {batches.map((batch) => (
+                                <div key={batch.id} className="space-y-3 p-4">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 space-y-1">
                                             <Link
                                                 href={showBatch.url(batch.id)}
+                                                className="font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover"
                                             >
-                                                Inspect batch
+                                                {batch.batchLabel}
                                             </Link>
-                                        </Button>
-                                    </CardContent>
-                                </Card>
+                                            <p className="text-xs text-muted-foreground">
+                                                {batch.returnSource}
+                                            </p>
+                                        </div>
+                                        <StatusBadge role="information">
+                                            {batch.batchStatusLabel}
+                                        </StatusBadge>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        <StatusBadge role="information">
+                                            {batch.readyForReviewCount} ready
+                                        </StatusBadge>
+                                        <StatusBadge role="warning">
+                                            {batch.heldCount} held
+                                        </StatusBadge>
+                                        <StatusBadge role="danger">
+                                            {batch.unsupportedCount} unsupported
+                                        </StatusBadge>
+                                    </div>
+                                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                        <span className="tabular-nums">
+                                            {batch.tabCount} tabs ·{' '}
+                                            {batch.totalRowCount} rows
+                                        </span>
+                                        <span className="tabular-nums">
+                                            {formatManilaDateTime(
+                                                batch.stagedAt,
+                                            )}
+                                        </span>
+                                    </div>
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        className="w-full"
+                                    >
+                                        <Link href={showBatch.url(batch.id)}>
+                                            Inspect batch
+                                        </Link>
+                                    </Button>
+                                </div>
                             ))}
                         </div>
                     )}
 
                     {pagination.lastPage > 1 ? (
-                        <nav
-                            aria-label="Pagination"
-                            className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
-                        >
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                Showing {pagination.from ?? 0}–
-                                {pagination.to ?? 0} of {pagination.total}{' '}
-                                batches
-                            </p>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                {pageLinks.map((link, index) =>
-                                    link.url ? (
-                                        <Button
-                                            key={`${link.label}-${index}`}
-                                            asChild
-                                            size="sm"
-                                            variant={
-                                                link.active
-                                                    ? 'default'
-                                                    : 'outline'
-                                            }
-                                        >
-                                            <Link href={link.url}>
-                                                {link.label}
-                                            </Link>
-                                        </Button>
-                                    ) : null,
-                                )}
-                            </div>
-                        </nav>
+                        <div className="px-4 pb-3">
+                            <PaginationBar
+                                pagination={pagination}
+                                ariaLabel="Pagination"
+                            />
+                        </div>
                     ) : null}
                 </CardContent>
             </Card>

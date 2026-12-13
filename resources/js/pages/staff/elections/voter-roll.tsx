@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Loader2, Lock, ShieldAlert, UserCheck } from 'lucide-react';
+import { ChevronLeft, Lock, ShieldAlert, UserCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import {
@@ -326,14 +326,9 @@ export default function StaffElectionVoterRollPage({
                 { label: 'Eligible Voter Roll' },
             ]}
             actions={
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-8"
-                >
+                <Button asChild variant="ghost" size="sm">
                     <Link href={showElection.url(election.id)}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
+                        <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to Election Setup
                     </Link>
                 </Button>
@@ -342,7 +337,7 @@ export default function StaffElectionVoterRollPage({
             <Head title={`Eligible Voter Roll — ${election.electionCode}`} />
 
             <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge role="neutral">
+                <StatusBadge role="authority">
                     {election.votingStatusLabel} (
                     <span translate="no">
                         {liveVotingClearance.holdReference}
@@ -365,13 +360,14 @@ export default function StaffElectionVoterRollPage({
                 ) : null}
                 <span
                     translate="no"
-                    className="rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground"
+                    data-identifier=""
+                    className="rounded-md border border-border bg-sunken px-2 py-0.5 text-xs text-muted-foreground"
                 >
                     {election.electionCode}
                 </span>
             </div>
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     GATE-01 Roll Authority &amp; Non-Inference Boundary
                 </AlertTitle>
@@ -387,7 +383,7 @@ export default function StaffElectionVoterRollPage({
             </Alert>
 
             {pageErrors.roll || versionErrors.roll || admitErrors.roll ? (
-                <Alert variant="destructive" role="alert">
+                <Alert variant="danger" showIcon role="alert">
                     <AlertDescription>
                         {pageErrors.roll ??
                             versionErrors.roll ??
@@ -609,14 +605,8 @@ export default function StaffElectionVoterRollPage({
                                     type="submit"
                                     size="sm"
                                     className="min-h-11 lg:min-h-9"
-                                    disabled={createVersionForm.processing}
+                                    loading={createVersionForm.processing}
                                 >
-                                    {createVersionForm.processing ? (
-                                        <Loader2
-                                            className="size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     {currentFrozenVersionNumber !== null
                                         ? `Create draft roll v${currentFrozenVersionNumber + 1}`
                                         : 'Create draft roll v1'}
@@ -730,8 +720,8 @@ export default function StaffElectionVoterRollPage({
                             </dl>
 
                             {selectedVersion.changeSummary ? (
-                                <div className="rounded-lg border bg-muted/30 p-3">
-                                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                <div className="rounded-lg border border-border bg-sunken p-3">
+                                    <p className="text-xs font-medium text-muted-foreground">
                                         Effective Changes Summary
                                     </p>
                                     <p className="mt-1 text-sm break-words whitespace-pre-wrap">
@@ -1004,7 +994,7 @@ export default function StaffElectionVoterRollPage({
 
                                         {admitVoterForm.data.admission_basis ===
                                         'approved_exempt' ? (
-                                            <div className="space-y-4 rounded-lg border bg-muted/30 p-3">
+                                            <div className="space-y-4 rounded-lg border border-border bg-sunken p-3">
                                                 <div className="space-y-2">
                                                     <Label htmlFor="admit_exception_authority_reference">
                                                         Exception authority
@@ -1123,14 +1113,8 @@ export default function StaffElectionVoterRollPage({
                                             type="submit"
                                             size="sm"
                                             className="min-h-11 lg:min-h-9"
-                                            disabled={admitVoterForm.processing}
+                                            loading={admitVoterForm.processing}
                                         >
-                                            {admitVoterForm.processing ? (
-                                                <Loader2
-                                                    className="size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Admit voter to draft
                                         </Button>
                                     </form>
@@ -1474,14 +1458,8 @@ export default function StaffElectionVoterRollPage({
                                             variant="outline"
                                             size="sm"
                                             className="min-h-11 lg:min-h-9"
-                                            disabled={holdEntryForm.processing}
+                                            loading={holdEntryForm.processing}
                                         >
-                                            {holdEntryForm.processing ? (
-                                                <Loader2
-                                                    className="size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Preserve as held (no voting access)
                                         </Button>
                                     </form>
@@ -1509,7 +1487,7 @@ export default function StaffElectionVoterRollPage({
                                     {selectedVersion.versionNumber} yet.
                                 </p>
                             ) : isDesktopOrPrint ? (
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">

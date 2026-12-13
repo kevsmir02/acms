@@ -1,15 +1,14 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
-    AlertCircle,
-    ArrowLeft,
     ArrowRight,
     CheckCircle2,
-    Loader2,
+    ChevronLeft,
     Lock,
-    ShieldAlert,
     ShieldCheck,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,6 +32,24 @@ import {
 import type { MemberElectionBallotProps } from '@/types/election';
 
 type BallotStep = 'select' | 'review';
+
+function getCandidateInitials(name: string): string {
+    const tokens = name
+        .replace(/^Dr\.?\s+/i, '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+
+    if (tokens.length === 0) {
+        return '?';
+    }
+
+    if (tokens.length === 1) {
+        return tokens[0].slice(0, 2).toUpperCase();
+    }
+
+    return `${tokens[0][0] ?? ''}${tokens[tokens.length - 1][0] ?? ''}`.toUpperCase();
+}
 
 export default function MemberElectionBallotPage({
     election,
@@ -221,8 +238,7 @@ export default function MemberElectionBallotPage({
         >
             <Head title={`${election.title} · Private Ballot`} />
 
-            <Alert>
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     {election.isSyntheticRehearsal
                         ? 'Isolated Synthetic Ballot Rehearsal · Live Voting Disabled'
@@ -244,33 +260,29 @@ export default function MemberElectionBallotPage({
                     <div className="flex flex-wrap items-center gap-2">
                         <span
                             translate="no"
-                            className="font-mono text-xs text-muted-foreground"
+                            data-identifier=""
+                            className="text-xs text-muted-foreground"
                         >
                             {election.electionCode}
                         </span>
                         {election.isSyntheticRehearsal ? (
-                            <Badge variant="outline">Synthetic Rehearsal</Badge>
-                        ) : (
-                            <Badge variant="secondary">
-                                Live Voting Disabled
+                            <Badge variant="provenance">
+                                Synthetic Rehearsal
                             </Badge>
+                        ) : (
+                            <StatusBadge role="authority">
+                                Live Voting Disabled
+                            </StatusBadge>
                         )}
-                        <Badge
-                            variant={
-                                electionWindow.state === 'closed'
-                                    ? 'secondary'
-                                    : 'outline'
-                            }
-                            className={
+                        <StatusBadge
+                            role={
                                 electionWindow.state === 'open'
-                                    ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
-                                    : electionWindow.state === 'before_open'
-                                      ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
-                                      : undefined
+                                    ? 'information'
+                                    : 'neutral'
                             }
                         >
                             {electionWindow.stateLabel}
-                        </Badge>
+                        </StatusBadge>
                     </div>
                     <dl className="grid gap-3 pt-1 text-sm sm:grid-cols-3">
                         <div>
@@ -303,11 +315,16 @@ export default function MemberElectionBallotPage({
             </Card>
 
             {participation !== null ? (
-                <Card>
+                <Card role="status" className="border-status-success-border">
                     <CardHeader className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <StatusBadge role="success">
+                                Step 3 · Recorded
+                            </StatusBadge>
+                        </div>
                         <div className="flex items-center gap-2">
                             <CheckCircle2
-                                className="size-5 shrink-0 text-[var(--status-success-text)]"
+                                className="size-5 shrink-0 text-status-success-text"
                                 aria-hidden="true"
                             />
                             <CardTitle className="text-lg">
@@ -321,14 +338,15 @@ export default function MemberElectionBallotPage({
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <dl className="grid gap-4 rounded-md border bg-muted/30 p-4 text-sm sm:grid-cols-3">
+                        <dl className="grid gap-4 rounded-md border border-border bg-sunken p-4 text-sm sm:grid-cols-3">
                             <div>
                                 <dt className="text-xs font-medium text-muted-foreground">
                                     Confirmation receipt
                                 </dt>
                                 <dd
                                     translate="no"
-                                    className="mt-1 font-mono text-sm font-semibold"
+                                    data-identifier=""
+                                    className="mt-1 text-sm font-semibold"
                                 >
                                     {participation.receiptReference}
                                 </dd>
@@ -393,7 +411,7 @@ export default function MemberElectionBallotPage({
                                             (position) => (
                                                 <div
                                                     key={position.positionId}
-                                                    className="space-y-1.5 rounded-md border bg-muted/20 p-3"
+                                                    className="space-y-1.5 rounded-md border border-border bg-sunken p-3"
                                                 >
                                                     <h3 className="text-sm font-semibold text-foreground">
                                                         {position.positionTitle}
@@ -446,11 +464,7 @@ export default function MemberElectionBallotPage({
                             </div>
                         ) : null}
 
-                        <Alert>
-                            <ShieldCheck
-                                className="size-4"
-                                aria-hidden="true"
-                            />
+                        <Alert variant="authority" showIcon>
                             <AlertTitle>Ballot Privacy Preserved</AlertTitle>
                             <AlertDescription>
                                 {acceptedSelectionSummary !== null
@@ -460,13 +474,9 @@ export default function MemberElectionBallotPage({
                         </Alert>
 
                         <div>
-                            <Button
-                                asChild
-                                variant="outline"
-                                className="min-h-11 md:min-h-9"
-                            >
+                            <Button asChild variant="ghost" size="lg">
                                 <Link href={memberElectionsIndex.url()}>
-                                    <ArrowLeft
+                                    <ChevronLeft
                                         className="size-4"
                                         aria-hidden="true"
                                     />
@@ -497,13 +507,9 @@ export default function MemberElectionBallotPage({
                         <p className="text-sm text-muted-foreground">
                             Voter roll status: {eligibility.reason}
                         </p>
-                        <Button
-                            asChild
-                            variant="outline"
-                            className="min-h-11 md:min-h-9"
-                        >
+                        <Button asChild variant="ghost" size="lg">
                             <Link href={memberElectionsIndex.url()}>
-                                <ArrowLeft
+                                <ChevronLeft
                                     className="size-4"
                                     aria-hidden="true"
                                 />
@@ -519,7 +525,7 @@ export default function MemberElectionBallotPage({
                         aria-live="polite"
                         className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3"
                     >
-                        <div className="flex items-center gap-2 text-sm font-medium">
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                             <Badge
                                 variant={
                                     step === 'select' ? 'default' : 'secondary'
@@ -534,6 +540,7 @@ export default function MemberElectionBallotPage({
                             >
                                 Step 2 · Review & Confirm
                             </Badge>
+                            <Badge variant="outline">Step 3 · Recorded</Badge>
                         </div>
                         <div className="text-sm font-semibold tabular-nums">
                             {totalSelected} / {election.ballotMaxSelections}{' '}
@@ -542,22 +549,14 @@ export default function MemberElectionBallotPage({
                     </div>
 
                     {clientError ? (
-                        <Alert variant="destructive" role="alert">
-                            <AlertCircle
-                                className="size-4"
-                                aria-hidden="true"
-                            />
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertTitle>Check your ballot choices</AlertTitle>
                             <AlertDescription>{clientError}</AlertDescription>
                         </Alert>
                     ) : null}
 
                     {serverErrorMessages.length > 0 ? (
-                        <Alert variant="destructive" role="alert">
-                            <AlertCircle
-                                className="size-4"
-                                aria-hidden="true"
-                            />
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertTitle>
                                 Ballot could not be confirmed
                             </AlertTitle>
@@ -581,21 +580,26 @@ export default function MemberElectionBallotPage({
                                     positionSelectedCount >= position.seatCount;
 
                                 return (
-                                    <Card key={position.id}>
-                                        <CardHeader className="pb-3">
-                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <CardTitle className="text-base">
-                                                    {position.title}
-                                                </CardTitle>
-                                                <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                                                    {positionSelectedCount} /{' '}
-                                                    {position.seatCount}{' '}
-                                                    selected (up to{' '}
-                                                    {position.seatCount})
-                                                </span>
-                                            </div>
-                                        </CardHeader>
-                                        <CardContent className="space-y-2">
+                                    <fieldset
+                                        key={position.id}
+                                        className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-5 text-card-foreground shadow-e1"
+                                    >
+                                        <legend className="float-left flex w-full flex-wrap items-center justify-between gap-2 text-[17px]/6 font-semibold text-foreground">
+                                            <span>{position.title}</span>
+                                            <StatusBadge
+                                                role={
+                                                    positionFull
+                                                        ? 'success'
+                                                        : 'information'
+                                                }
+                                                aria-live="polite"
+                                            >
+                                                {positionSelectedCount} /{' '}
+                                                {position.seatCount} selected
+                                                (up to {position.seatCount})
+                                            </StatusBadge>
+                                        </legend>
+                                        <div className="space-y-2">
                                             {position.candidates.map(
                                                 (candidate) => {
                                                     const checked =
@@ -608,88 +612,89 @@ export default function MemberElectionBallotPage({
                                                             overallLimitReached);
 
                                                     return (
-                                                        <label
+                                                        <ChoiceCard
                                                             key={candidate.id}
-                                                            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-[background-color,border-color] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
-                                                                checked
-                                                                    ? 'border-primary bg-accent/60'
-                                                                    : disabled
-                                                                      ? 'cursor-not-allowed border-border/60 bg-muted/30 opacity-60'
-                                                                      : 'border-border bg-background hover:bg-muted/40'
-                                                            }`}
-                                                        >
-                                                            <input
-                                                                type="checkbox"
-                                                                name={`position_${position.id}[]`}
-                                                                value={
-                                                                    candidate.id
-                                                                }
-                                                                checked={
-                                                                    checked
-                                                                }
-                                                                disabled={
-                                                                    disabled
-                                                                }
-                                                                onChange={() =>
-                                                                    handleToggleCandidate(
-                                                                        position.id,
-                                                                        candidate.id,
-                                                                    )
-                                                                }
-                                                                className="mt-1 size-4 shrink-0 accent-primary"
-                                                            />
-                                                            {candidate.photoUrl ? (
-                                                                <img
-                                                                    src={
-                                                                        candidate.photoUrl
-                                                                    }
-                                                                    alt={`${candidate.displayName} portrait`}
-                                                                    width={48}
-                                                                    height={48}
-                                                                    className="size-12 shrink-0 rounded-full border object-cover"
-                                                                />
-                                                            ) : null}
-                                                            <div className="min-w-0 flex-1 space-y-0.5">
-                                                                <span className="block text-sm font-medium text-foreground">
-                                                                    {
-                                                                        candidate.displayName
-                                                                    }
-                                                                </span>
-                                                                {candidate.candidateCode ? (
+                                                            type="checkbox"
+                                                            name={`position_${position.id}[]`}
+                                                            value={candidate.id}
+                                                            checked={checked}
+                                                            disabled={disabled}
+                                                            dimWhenDisabled
+                                                            align="start"
+                                                            controlSize="lg"
+                                                            onChange={() =>
+                                                                handleToggleCandidate(
+                                                                    position.id,
+                                                                    candidate.id,
+                                                                )
+                                                            }
+                                                            avatar={
+                                                                candidate.photoUrl ? (
+                                                                    <img
+                                                                        src={
+                                                                            candidate.photoUrl
+                                                                        }
+                                                                        alt={`${candidate.displayName} portrait`}
+                                                                        width={
+                                                                            44
+                                                                        }
+                                                                        height={
+                                                                            44
+                                                                        }
+                                                                        className="size-11 shrink-0 rounded-full border border-border object-cover"
+                                                                    />
+                                                                ) : (
                                                                     <span
-                                                                        translate="no"
-                                                                        className="block font-mono text-xs text-muted-foreground"
+                                                                        aria-hidden="true"
+                                                                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-sm font-semibold text-accent-foreground"
                                                                     >
-                                                                        {
-                                                                            candidate.candidateCode
-                                                                        }
+                                                                        {getCandidateInitials(
+                                                                            candidate.displayName,
+                                                                        )}
                                                                     </span>
-                                                                ) : null}
-                                                                {candidate.biography ? (
-                                                                    <span className="block pt-1 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
-                                                                        {
-                                                                            candidate.biography
-                                                                        }
-                                                                    </span>
-                                                                ) : null}
-                                                            </div>
-                                                        </label>
+                                                                )
+                                                            }
+                                                            title={
+                                                                candidate.displayName
+                                                            }
+                                                            meta={
+                                                                candidate.candidateCode ||
+                                                                candidate.biography ? (
+                                                                    <>
+                                                                        {candidate.candidateCode ? (
+                                                                            <span
+                                                                                translate="no"
+                                                                                data-identifier=""
+                                                                                className="block text-xs text-muted-foreground"
+                                                                            >
+                                                                                {
+                                                                                    candidate.candidateCode
+                                                                                }
+                                                                            </span>
+                                                                        ) : null}
+                                                                        {candidate.biography ? (
+                                                                            <span className="block pt-1 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+                                                                                {
+                                                                                    candidate.biography
+                                                                                }
+                                                                            </span>
+                                                                        ) : null}
+                                                                    </>
+                                                                ) : undefined
+                                                            }
+                                                        />
                                                     );
                                                 },
                                             )}
-                                        </CardContent>
-                                    </Card>
+                                        </div>
+                                    </fieldset>
                                 );
                             })}
 
-                            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    className="min-h-11 md:min-h-9"
-                                >
+                            <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card/95 px-4 py-3 shadow-e2 backdrop-blur-xs">
+                                <Button asChild variant="outline" size="lg">
                                     <Link href={memberElectionsIndex.url()}>
-                                        <ArrowLeft
+                                        <ChevronLeft
                                             className="size-4"
                                             aria-hidden="true"
                                         />
@@ -699,8 +704,8 @@ export default function MemberElectionBallotPage({
 
                                 <Button
                                     type="button"
+                                    size="lg"
                                     onClick={handleProceedToReview}
-                                    className="min-h-11 md:min-h-9"
                                 >
                                     <span>Review ballot choices</span>
                                     <ArrowRight
@@ -725,7 +730,7 @@ export default function MemberElectionBallotPage({
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-5">
-                                <div className="space-y-4">
+                                <dl className="space-y-3">
                                     {positions.map((position) => {
                                         const chosen =
                                             position.candidates.filter((c) =>
@@ -735,47 +740,50 @@ export default function MemberElectionBallotPage({
                                         return (
                                             <div
                                                 key={position.id}
-                                                className="space-y-1.5 rounded-md border p-3"
+                                                className="space-y-1.5 rounded-md border border-border bg-sunken p-3.5"
                                             >
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <h2 className="text-sm font-semibold">
+                                                <dt className="flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
+                                                    <span>
                                                         {position.title}
-                                                    </h2>
-                                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                                    </span>
+                                                    <span className="text-xs font-medium text-muted-foreground tabular-nums">
                                                         {chosen.length} /{' '}
                                                         {position.seatCount}
                                                     </span>
-                                                </div>
-                                                {chosen.length === 0 ? (
-                                                    <p className="text-sm text-muted-foreground">
-                                                        No candidate selected
-                                                    </p>
-                                                ) : (
-                                                    <ul className="list-disc space-y-1 pl-5 text-sm">
-                                                        {chosen.map(
-                                                            (candidate) => (
-                                                                <li
-                                                                    key={
-                                                                        candidate.id
-                                                                    }
-                                                                    className="font-medium"
-                                                                >
-                                                                    {
-                                                                        candidate.displayName
-                                                                    }
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ul>
-                                                )}
+                                                </dt>
+                                                <dd>
+                                                    {chosen.length === 0 ? (
+                                                        <p className="text-sm text-muted-foreground">
+                                                            No candidate
+                                                            selected
+                                                        </p>
+                                                    ) : (
+                                                        <ul className="list-disc space-y-1 pl-5 text-sm">
+                                                            {chosen.map(
+                                                                (candidate) => (
+                                                                    <li
+                                                                        key={
+                                                                            candidate.id
+                                                                        }
+                                                                        className="font-medium text-foreground"
+                                                                    >
+                                                                        {
+                                                                            candidate.displayName
+                                                                        }
+                                                                    </li>
+                                                                ),
+                                                            )}
+                                                        </ul>
+                                                    )}
+                                                </dd>
                                             </div>
                                         );
                                     })}
-                                </div>
+                                </dl>
 
                                 <Separator />
 
-                                <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-muted/30 p-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+                                <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-status-authority-border bg-sunken p-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
                                     <input
                                         type="checkbox"
                                         checked={finalityAcknowledged}
@@ -797,11 +805,11 @@ export default function MemberElectionBallotPage({
                                     <Button
                                         type="button"
                                         variant="outline"
+                                        size="lg"
                                         disabled={submitting}
                                         onClick={handleReturnToSelection}
-                                        className="min-h-11 md:min-h-9"
                                     >
-                                        <ArrowLeft
+                                        <ChevronLeft
                                             className="size-4"
                                             aria-hidden="true"
                                         />
@@ -810,21 +818,14 @@ export default function MemberElectionBallotPage({
 
                                     <Button
                                         type="button"
-                                        disabled={submitting}
+                                        size="lg"
+                                        loading={submitting}
                                         onClick={handleConfirmBallot}
-                                        className="min-h-11 md:min-h-9"
                                     >
-                                        {submitting ? (
-                                            <Loader2
-                                                className="size-4 animate-spin"
-                                                aria-hidden="true"
-                                            />
-                                        ) : (
-                                            <ShieldCheck
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        )}
+                                        <ShieldCheck
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
                                         <span>Confirm private ballot</span>
                                     </Button>
                                 </div>

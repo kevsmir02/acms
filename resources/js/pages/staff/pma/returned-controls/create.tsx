@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import {
     MemberCombobox,
     type MemberComboboxOption,
@@ -315,26 +316,23 @@ export default function StaffReturnedControlNumberCreatePage({
                       ]
                     : undefined
             }
-        >
-            <Head title="Record Returned Control Number" />
-
-            {canViewControls ? (
-                <div>
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
+            actions={
+                canViewControls ? (
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={returnedControlsIndex.url()}>
-                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            <ChevronLeft
+                                aria-hidden="true"
+                                className="size-4"
+                            />
                             Back to Returned Controls
                         </Link>
                     </Button>
-                </div>
-            ) : null}
+                ) : null
+            }
+        >
+            <Head title="Record Returned Control Number" />
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Staging Only — Never Issues a Certificate
                 </AlertTitle>
@@ -367,7 +365,7 @@ export default function StaffReturnedControlNumberCreatePage({
                         className="space-y-6"
                     >
                         {hasErrors ? (
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="danger" showIcon role="alert">
                                 <AlertDescription>
                                     {errors.idempotency_key ??
                                         errors.remittance_linkage_mode ??
@@ -382,8 +380,14 @@ export default function StaffReturnedControlNumberCreatePage({
                         >
                             <h2
                                 id="returned-control-literal-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    1
+                                </span>
                                 Literal Return &amp; Return Source
                             </h2>
 
@@ -520,8 +524,14 @@ export default function StaffReturnedControlNumberCreatePage({
                         >
                             <h2
                                 id="returned-control-member-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    2
+                                </span>
                                 Member &amp; Fiscal Period
                             </h2>
 
@@ -719,8 +729,14 @@ export default function StaffReturnedControlNumberCreatePage({
                             <div>
                                 <h2
                                     id="returned-control-dates-heading"
-                                    className="text-sm font-semibold text-foreground"
+                                    className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                                 >
+                                    <span
+                                        aria-hidden="true"
+                                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                    >
+                                        3
+                                    </span>
                                     External PMA Dates (Separate from ACMS
                                     Encoding Time)
                                 </h2>
@@ -887,8 +903,14 @@ export default function StaffReturnedControlNumberCreatePage({
                         >
                             <h2
                                 id="returned-control-linkage-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    4
+                                </span>
                                 Remittance / Request Linkage or No-Remittance
                                 Exception
                             </h2>
@@ -906,30 +928,20 @@ export default function StaffReturnedControlNumberCreatePage({
                                             option.value;
 
                                         return (
-                                            <label
+                                            <ChoiceCard
                                                 key={option.value}
-                                                htmlFor={radioId}
-                                                className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${
-                                                    selected
-                                                        ? 'border-primary bg-accent/50 text-foreground'
-                                                        : 'border-input bg-background text-foreground hover:bg-muted/40'
-                                                }`}
-                                            >
-                                                <input
-                                                    id={radioId}
-                                                    type="radio"
-                                                    name="remittance_linkage_mode"
-                                                    value={option.value}
-                                                    checked={selected}
-                                                    onChange={() =>
-                                                        handleLinkageModeChange(
-                                                            option.value,
-                                                        )
-                                                    }
-                                                    className="size-4 accent-primary"
-                                                />
-                                                <span>{option.label}</span>
-                                            </label>
+                                                id={radioId}
+                                                type="radio"
+                                                name="remittance_linkage_mode"
+                                                value={option.value}
+                                                checked={selected}
+                                                onChange={() =>
+                                                    handleLinkageModeChange(
+                                                        option.value,
+                                                    )
+                                                }
+                                                title={option.label}
+                                            />
                                         );
                                     })}
                                 </div>
@@ -937,7 +949,7 @@ export default function StaffReturnedControlNumberCreatePage({
 
                             {form.data.remittance_linkage_mode ===
                             'evidenced_remittance' ? (
-                                <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                                <div className="space-y-4 rounded-lg border border-border bg-sunken p-4">
                                     <p className="text-xs text-muted-foreground">
                                         Attach an existing canonical COGS
                                         request-to-filing link, Filed PMA
@@ -1080,7 +1092,7 @@ export default function StaffReturnedControlNumberCreatePage({
                                 </div>
                             ) : form.data.remittance_linkage_mode ===
                               'evidenced_no_remittance' ? (
-                                <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                                <div className="space-y-4 rounded-lg border border-border bg-sunken p-4">
                                     <p className="text-xs text-muted-foreground">
                                         Use this option only when explicit
                                         evidence establishes that no PMA
@@ -1248,7 +1260,7 @@ export default function StaffReturnedControlNumberCreatePage({
                                     </div>
                                 </div>
                             ) : (
-                                <div className="rounded-lg border bg-muted/20 p-4 text-xs text-muted-foreground">
+                                <div className="rounded-lg border border-border bg-sunken p-4 text-xs text-muted-foreground">
                                     Recording an unlinked return preserves the
                                     literal PMA control number in Held status
                                     until an evidenced filing link or
@@ -1288,18 +1300,12 @@ export default function StaffReturnedControlNumberCreatePage({
                             ) : null}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
                             <Button
                                 type="submit"
                                 className="min-h-11 lg:min-h-9"
-                                disabled={form.processing}
+                                loading={form.processing}
                             >
-                                {form.processing ? (
-                                    <Loader2
-                                        className="size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
                                 Record returned control
                             </Button>
 

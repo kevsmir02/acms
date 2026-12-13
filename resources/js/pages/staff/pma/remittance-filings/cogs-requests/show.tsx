@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Download } from 'lucide-react';
+import { ChevronLeft, Download } from 'lucide-react';
 import { DetailField } from '@/components/detail-field';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -69,14 +69,9 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-8"
-                >
+                <Button asChild variant="ghost" size="sm">
                     <Link href={showFiling.url(filing.id)}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
+                        <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to filing
                     </Link>
                 </Button>
@@ -95,7 +90,7 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                 </div>
             </div>
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>Provenance Link Scope</AlertTitle>
                 <AlertDescription>
                     This record links an already evidenced COGS control-number
@@ -175,8 +170,8 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                     </dl>
 
                     {requestLink.externalCustodyReference ? (
-                        <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
-                            <Alert>
+                        <div className="space-y-3 rounded-lg border border-border bg-sunken p-4">
+                            <Alert variant="info" showIcon>
                                 <AlertTitle>
                                     Plain-Text Metadata Only
                                 </AlertTitle>

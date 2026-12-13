@@ -1,8 +1,12 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
+import { AlertTriangle, ChevronLeft } from 'lucide-react';
 import { type FormEvent } from 'react';
 import { DetailField } from '@/components/detail-field';
-import { MemberStandingBadge, StatusBadge } from '@/components/status-badge';
+import {
+    MemberStandingBadge,
+    ReturnedControlStagingBadge,
+    StatusBadge,
+} from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -112,6 +116,33 @@ export default function StaffReturnedControlNumberShowPage({
                     ) : null}
                 </div>
             }
+            mobilePrimaryAction={
+                returnedControl.issueActionUrl ? (
+                    <Button asChild size="lg">
+                        <Link href={returnedControl.issueActionUrl}>
+                            Issue COGS from this control
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                ...(returnedControl.issuedCertificate?.detailUrl
+                    ? [
+                          {
+                              label: 'View issued COGS',
+                              href: returnedControl.issuedCertificate.detailUrl,
+                          },
+                      ]
+                    : []),
+                ...(canRecordControls
+                    ? [
+                          {
+                              label: 'Record another returned control',
+                              href: createReturnedControl.url(),
+                          },
+                      ]
+                    : []),
+            ]}
         >
             <Head
                 title={`Returned Control — ${returnedControl.controlNumberLiteral}`}
@@ -120,32 +151,24 @@ export default function StaffReturnedControlNumberShowPage({
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button
                     asChild
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
-                    className="min-h-11 lg:min-h-8"
+                    className="hidden lg:inline-flex"
                 >
                     <Link href={returnedControlsIndex.url()}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
+                        <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to Returned Controls
                     </Link>
                 </Button>
 
-                <StatusBadge
-                    role={
-                        isRetired
-                            ? 'neutral'
-                            : isHeld
-                              ? 'warning'
-                              : 'information'
-                    }
-                >
-                    {returnedControl.stagingStatusLabel}
-                </StatusBadge>
+                <ReturnedControlStagingBadge
+                    status={returnedControl.stagingStatus}
+                    label={returnedControl.stagingStatusLabel}
+                />
             </div>
 
             {isRetired ? (
-                <Alert>
-                    <AlertTriangle className="size-4" aria-hidden="true" />
+                <Alert variant="neutral" showIcon>
                     <AlertTitle>
                         Retired Unissued Control Number (Preserved Audit Record)
                     </AlertTitle>
@@ -226,17 +249,10 @@ export default function StaffReturnedControlNumberShowPage({
                             </div>
                             <Button
                                 type="submit"
-                                variant="outline"
+                                variant="destructive-outline"
                                 size="sm"
-                                disabled={retireForm.processing}
-                                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                loading={retireForm.processing}
                             >
-                                {retireForm.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
                                 Retire unissued control number
                             </Button>
                         </form>
@@ -245,7 +261,7 @@ export default function StaffReturnedControlNumberShowPage({
             ) : null}
 
             {returnedControl.issuedCertificate ? (
-                <Alert>
+                <Alert variant="success" showIcon>
                     <AlertTitle>
                         Assigned to Issued COGS Certificate (
                         {returnedControl.issuedCertificate.releaseStatusLabel})
@@ -266,7 +282,7 @@ export default function StaffReturnedControlNumberShowPage({
                     </AlertDescription>
                 </Alert>
             ) : (
-                <Alert>
+                <Alert variant="authority" showIcon>
                     <AlertTitle>
                         Pre-Assignment Staging Boundary (Not Assigned / Not
                         Issued)
@@ -283,14 +299,14 @@ export default function StaffReturnedControlNumberShowPage({
             )}
 
             {isHeld && returnedControl.holdReasons.length > 0 ? (
-                <Card className="border-[var(--status-warning-border)]">
+                <Card className="border-status-warning-border">
                     <CardHeader>
                         <div className="flex items-center gap-2">
                             <AlertTriangle
-                                className="size-5 shrink-0 text-[var(--status-warning-text)]"
+                                className="size-4 shrink-0 text-status-warning-text"
                                 aria-hidden="true"
                             />
-                            <CardTitle className="text-lg">
+                            <CardTitle>
                                 Staging Holds Requiring Review
                             </CardTitle>
                         </div>
@@ -305,7 +321,7 @@ export default function StaffReturnedControlNumberShowPage({
                             {returnedControl.holdReasons.map((reason) => (
                                 <li
                                     key={reason.code}
-                                    className="rounded-md border bg-muted/30 p-3"
+                                    className="rounded-md border border-border bg-sunken p-3"
                                 >
                                     <p className="text-sm font-semibold text-foreground">
                                         {reason.label}
@@ -319,7 +335,7 @@ export default function StaffReturnedControlNumberShowPage({
 
                         {returnedControl.detectedCompoundTokens.length > 0 ? (
                             <div className="space-y-1.5">
-                                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                <p className="text-xs font-medium text-muted-foreground">
                                     Detected Compound Reference Components
                                     (Literal Value Preserved)
                                 </p>
@@ -341,7 +357,7 @@ export default function StaffReturnedControlNumberShowPage({
 
                         {returnedControl.candidateMembers.length > 0 ? (
                             <div className="space-y-2">
-                                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                <p className="text-xs font-medium text-muted-foreground">
                                     Candidate ACMS Members for Disambiguation
                                 </p>
                                 <ul
@@ -401,7 +417,7 @@ export default function StaffReturnedControlNumberShowPage({
             ) : null}
 
             {returnedControl.conflictingControls.length > 0 ? (
-                <Card className="border-[var(--status-warning-border)]">
+                <Card className="border-status-warning-border">
                     <CardHeader>
                         <CardTitle className="text-lg">
                             Related / Conflicting Returned Controls (Uniqueness
@@ -633,8 +649,8 @@ export default function StaffReturnedControlNumberShowPage({
                     </dl>
 
                     {returnedControl.operationalContext ? (
-                        <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
-                            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        <div className="space-y-3 rounded-lg border border-border bg-sunken p-4">
+                            <p className="text-xs font-semibold text-muted-foreground">
                                 Operational Member Context (Read-Only
                                 Pre-Assignment Reference)
                             </p>

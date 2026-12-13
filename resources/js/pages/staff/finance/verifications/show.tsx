@@ -1,9 +1,11 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { DetailField } from '@/components/detail-field';
 import { PaidAllocationCorrectionPanel } from '@/components/finance/paid-allocation-correction-panel';
 import { ProofViewer } from '@/components/finance/proof-viewer';
+import { MetricStrip } from '@/components/metric-strip';
 import {
     ObligationDisplayStatusBadge,
     PaymentSubmissionStatusBadge,
@@ -27,6 +29,7 @@ import {
     Card,
     CardContent,
     CardDescription,
+    CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
@@ -372,9 +375,12 @@ function VerificationDetailWorkbench({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={backToQueueUrl}>
-                            <ArrowLeft className="size-4" aria-hidden="true" />
+                            <ChevronLeft
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                             Back to Verification Queue
                         </Link>
                     </Button>
@@ -419,7 +425,7 @@ function VerificationDetailWorkbench({
             </div>
 
             {reviewAid.summary.isSingleYearSettlementAcrossMultiYearArrears ? (
-                <Alert role="note">
+                <Alert variant="warning" showIcon role="note">
                     <AlertTitle>
                         Multi-Year Arrears Notice — Single-Period Settlement
                     </AlertTitle>
@@ -442,8 +448,14 @@ function VerificationDetailWorkbench({
                 </Alert>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-                <div className="min-w-0 lg:sticky lg:top-20 lg:col-span-5">
+            <div
+                className={
+                    submission.canDecide && currentAttempt !== null
+                        ? 'grid grid-cols-1 gap-5 pb-36 lg:grid-cols-12 lg:items-start lg:pb-0'
+                        : 'grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start'
+                }
+            >
+                <div className="min-w-0 lg:sticky lg:top-16 lg:col-span-6 xl:col-span-7">
                     <ProofViewer
                         submissionId={submission.id}
                         attemptNumber={currentAttempt?.attemptNumber ?? 1}
@@ -467,7 +479,7 @@ function VerificationDetailWorkbench({
                     />
                 </div>
 
-                <div className="min-w-0 space-y-6 lg:col-span-7">
+                <div className="min-w-0 space-y-5 lg:col-span-6 xl:col-span-5">
                     <Card>
                         <CardHeader>
                             <CardTitle>Submission Summary</CardTitle>
@@ -477,7 +489,7 @@ function VerificationDetailWorkbench({
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            <dl className="grid gap-3 sm:grid-cols-2">
                                 <DetailField
                                     label="Member"
                                     value={
@@ -584,6 +596,670 @@ function VerificationDetailWorkbench({
                         </CardContent>
                     </Card>
 
+                    {submission.canDecide && currentAttempt !== null ? (
+                        <Card data-testid="payment-decision-panel">
+                            <dl className="grid grid-cols-3 overflow-hidden rounded-t-lg border-b border-border">
+                                <div className="border-r border-border px-3.5 py-3">
+                                    <dt className="text-xs text-muted-foreground">
+                                        Submitted
+                                    </dt>
+                                    <dd className="mt-0.5 text-[15px]/5 font-semibold text-foreground tabular-nums">
+                                        {formatCurrencyNbsp(
+                                            selectedTransfersTotal,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div className="border-r border-border px-3.5 py-3">
+                                    <dt className="text-xs text-muted-foreground">
+                                        Claimed
+                                    </dt>
+                                    <dd className="mt-0.5 text-[15px]/5 font-semibold text-foreground tabular-nums">
+                                        {formatCurrencyNbsp(
+                                            submission.variance
+                                                .claimedTotalAmount,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div
+                                    className={
+                                        submission.variance.varianceState ===
+                                        'shortfall'
+                                            ? 'bg-status-danger-bg px-3.5 py-3 text-status-danger-text'
+                                            : submission.variance
+                                                    .varianceState === 'excess'
+                                              ? 'bg-status-info-bg px-3.5 py-3 text-status-info-text'
+                                              : 'bg-status-neutral-bg px-3.5 py-3 text-status-neutral-text'
+                                    }
+                                >
+                                    <dt className="text-xs font-medium">
+                                        Variance
+                                    </dt>
+                                    <dd className="mt-0.5 text-[15px]/5 font-semibold tabular-nums">
+                                        {submission.variance.varianceState ===
+                                        'shortfall'
+                                            ? `− ${formatCurrencyNbsp(submission.variance.varianceAmount)}`
+                                            : submission.variance
+                                                    .varianceState === 'excess'
+                                              ? `+ ${formatCurrencyNbsp(submission.variance.varianceAmount)}`
+                                              : 'Exact match'}
+                                    </dd>
+                                </div>
+                            </dl>
+
+                            <div className="space-y-4 px-4 py-3.5">
+                                {submission.variance.varianceState !==
+                                'exact_match' ? (
+                                    <Alert
+                                        variant="warning"
+                                        showIcon
+                                        role="note"
+                                    >
+                                        <AlertTitle>
+                                            {submission.variance
+                                                .varianceState === 'shortfall'
+                                                ? 'Submitted amount is below claimed obligations'
+                                                : 'Submitted amount exceeds claimed obligations'}
+                                        </AlertTitle>
+                                        <AlertDescription>
+                                            {submission.variance
+                                                .varianceState ===
+                                            'shortfall' ? (
+                                                <>
+                                                    The submitted amount (
+                                                    <span className="tabular-nums">
+                                                        {formatCurrencyNbsp(
+                                                            submission.submittedAmount,
+                                                        )}
+                                                    </span>
+                                                    ) has a shortfall of{' '}
+                                                    <span className="tabular-nums">
+                                                        {formatCurrencyNbsp(
+                                                            submission.variance
+                                                                .varianceAmount,
+                                                        )}
+                                                    </span>{' '}
+                                                    against the claimed
+                                                    obligations total (
+                                                    <span className="tabular-nums">
+                                                        {formatCurrencyNbsp(
+                                                            submission.variance
+                                                                .claimedTotalAmount,
+                                                        )}
+                                                    </span>
+                                                    ). Partial settlement is not
+                                                    allowed; decline with
+                                                    insufficient amount unless
+                                                    verified bank records and a
+                                                    replacement proof correct
+                                                    it.
+                                                </>
+                                            ) : (
+                                                <>
+                                                    The submitted amount (
+                                                    <span className="tabular-nums">
+                                                        {formatCurrencyNbsp(
+                                                            submission.submittedAmount,
+                                                        )}
+                                                    </span>
+                                                    ) exceeds the claimed
+                                                    obligations total (
+                                                    <span className="tabular-nums">
+                                                        {formatCurrencyNbsp(
+                                                            submission.variance
+                                                                .claimedTotalAmount,
+                                                        )}
+                                                    </span>
+                                                    ) by{' '}
+                                                    <span className="tabular-nums">
+                                                        {formatCurrencyNbsp(
+                                                            submission.variance
+                                                                .varianceAmount,
+                                                        )}
+                                                    </span>
+                                                    . Unallocated excess cannot
+                                                    be confirmed automatically
+                                                    or applied to future fiscal
+                                                    periods. No credit balance
+                                                    is created; follow up
+                                                    manually with the member,
+                                                    verify against actual bank
+                                                    records, and require Finance
+                                                    authorization before any
+                                                    later application.
+                                                </>
+                                            )}
+                                        </AlertDescription>
+                                    </Alert>
+                                ) : null}
+
+                                <form
+                                    id="confirm-submission-form"
+                                    ref={confirmFormRef}
+                                    onSubmit={handleConfirmSubmit}
+                                    className="space-y-4"
+                                >
+                                    {confirmErrors.length > 0 ? (
+                                        <Alert
+                                            variant="danger"
+                                            showIcon
+                                            role="alert"
+                                        >
+                                            <AlertDescription>
+                                                <ul className="list-disc space-y-1 pl-4">
+                                                    {confirmErrors.map(
+                                                        (error, idx) => (
+                                                            <li key={idx}>
+                                                                {error}
+                                                            </li>
+                                                        ),
+                                                    )}
+                                                </ul>
+                                            </AlertDescription>
+                                        </Alert>
+                                    ) : null}
+
+                                    <input
+                                        type="hidden"
+                                        name="payment_review_attempt_id"
+                                        value={currentAttemptId}
+                                    />
+
+                                    <fieldset
+                                        data-error-target="allocations"
+                                        className="flex flex-col gap-2"
+                                    >
+                                        <legend className="float-left mb-1 w-full text-[13px] font-medium text-foreground">
+                                            Confirm each allocation ·{' '}
+                                            <span className="font-normal text-muted-foreground tabular-nums">
+                                                {confirmedIds.length} of{' '}
+                                                {
+                                                    submission
+                                                        .referencedObligations
+                                                        .length
+                                                }{' '}
+                                                confirmed
+                                            </span>
+                                        </legend>
+                                        <div className="space-y-2">
+                                            {submission.referencedObligations.map(
+                                                (obligation) => {
+                                                    const checked =
+                                                        confirmedIds.includes(
+                                                            obligation.id,
+                                                        );
+                                                    const checkboxId = `confirm-obligation-${obligation.id}`;
+
+                                                    return (
+                                                        <ChoiceCard
+                                                            key={obligation.id}
+                                                            id={checkboxId}
+                                                            name="allocations[]"
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            align="start"
+                                                            ariaInvalid={Boolean(
+                                                                confirmForm
+                                                                    .errors
+                                                                    .allocations,
+                                                            )}
+                                                            ariaDescribedBy={
+                                                                confirmForm
+                                                                    .errors
+                                                                    .allocations
+                                                                    ? 'confirm-allocations-error'
+                                                                    : undefined
+                                                            }
+                                                            onChange={() =>
+                                                                toggleReferencedObligation(
+                                                                    obligation.id,
+                                                                )
+                                                            }
+                                                            title={
+                                                                obligation.title
+                                                            }
+                                                            meta={`${formatObligationPeriod(obligation.fiscalYearLabel, obligation.coveredPeriodLabel)} · ${obligation.obligationKindLabel}`}
+                                                            trailing={formatCurrencyNbsp(
+                                                                obligation.amountOwed,
+                                                            )}
+                                                        />
+                                                    );
+                                                },
+                                            )}
+                                        </div>
+                                        {confirmForm.errors.allocations ? (
+                                            <p
+                                                id="confirm-allocations-error"
+                                                role="alert"
+                                                className="text-sm text-destructive"
+                                            >
+                                                {confirmForm.errors.allocations}
+                                            </p>
+                                        ) : null}
+                                    </fieldset>
+
+                                    {relatedTransfers.companionAwaitingTransfers
+                                        .length > 0 ? (
+                                        <fieldset
+                                            data-error-target="additional_transfers"
+                                            className="flex flex-col gap-2"
+                                        >
+                                            <legend className="float-left mb-1 w-full text-[13px] font-medium text-foreground">
+                                                Related awaiting transfers to
+                                                combine (optional aggregate
+                                                settlement)
+                                            </legend>
+                                            <div className="space-y-2">
+                                                {relatedTransfers.companionAwaitingTransfers.map(
+                                                    (transfer) => {
+                                                        const checked =
+                                                            selectedCompanionIds.includes(
+                                                                transfer.submissionId,
+                                                            );
+                                                        const checkboxId = `confirm-companion-transfer-${transfer.submissionId}`;
+
+                                                        return (
+                                                            <ChoiceCard
+                                                                key={
+                                                                    transfer.submissionId
+                                                                }
+                                                                id={checkboxId}
+                                                                name="additional_transfers[]"
+                                                                type="checkbox"
+                                                                checked={
+                                                                    checked
+                                                                }
+                                                                align="start"
+                                                                onChange={() =>
+                                                                    toggleCompanionTransfer(
+                                                                        transfer.submissionId,
+                                                                    )
+                                                                }
+                                                                title={
+                                                                    <span className="tabular-nums">
+                                                                        Include
+                                                                        Submission
+                                                                        #
+                                                                        {
+                                                                            transfer.submissionId
+                                                                        }{' '}
+                                                                        (Attempt
+                                                                        #
+                                                                        {
+                                                                            transfer.attemptNumber
+                                                                        }
+                                                                        )
+                                                                    </span>
+                                                                }
+                                                                meta={`Transfer date: ${formatDateOnly(transfer.transferDate, 'Not provided')} · ${transfer.submittedByRoleLabel}`}
+                                                                trailing={formatCurrencyNbsp(
+                                                                    transfer.submittedAmount,
+                                                                )}
+                                                            />
+                                                        );
+                                                    },
+                                                )}
+                                            </div>
+                                            {confirmForm.errors
+                                                .additional_transfers ? (
+                                                <p
+                                                    id="confirm-additional_transfers-error"
+                                                    role="alert"
+                                                    className="text-sm text-destructive"
+                                                >
+                                                    {
+                                                        confirmForm.errors
+                                                            .additional_transfers
+                                                    }
+                                                </p>
+                                            ) : null}
+                                        </fieldset>
+                                    ) : null}
+
+                                    <div
+                                        aria-live="polite"
+                                        className="space-y-1 rounded-md border border-border bg-sunken p-3 text-xs tabular-nums"
+                                    >
+                                        <div className="flex justify-between gap-2">
+                                            <span className="text-muted-foreground">
+                                                Selected obligations total:
+                                            </span>
+                                            <span className="font-semibold text-foreground tabular-nums">
+                                                {formatCurrencyNbsp(
+                                                    confirmedTotal,
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between gap-2">
+                                            <span className="text-muted-foreground">
+                                                {selectedCompanions.length > 0
+                                                    ? `Combined transfers total (${selectedCompanions.length + 1} transfers):`
+                                                    : 'Submitted amount:'}
+                                            </span>
+                                            <span className="font-semibold text-foreground tabular-nums">
+                                                {formatCurrencyNbsp(
+                                                    selectedTransfersTotal,
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between gap-2">
+                                            <span className="text-muted-foreground">
+                                                Selected variance:
+                                            </span>
+                                            <span className="font-semibold text-foreground tabular-nums">
+                                                {selectedVarianceFormatted}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="confirm_decision_notes">
+                                            Verification notes (optional)
+                                        </Label>
+                                        <Textarea
+                                            id="confirm_decision_notes"
+                                            name="decision_notes"
+                                            rows={2}
+                                            value={
+                                                confirmForm.data.decision_notes
+                                            }
+                                            aria-invalid={Boolean(
+                                                confirmForm.errors
+                                                    .decision_notes,
+                                            )}
+                                            aria-describedby={
+                                                confirmForm.errors
+                                                    .decision_notes
+                                                    ? 'confirm_decision_notes-error'
+                                                    : undefined
+                                            }
+                                            onChange={(event) => {
+                                                confirmForm.setData(
+                                                    'decision_notes',
+                                                    event.target.value,
+                                                );
+                                                if (
+                                                    confirmForm.errors
+                                                        .decision_notes
+                                                ) {
+                                                    confirmForm.clearErrors(
+                                                        'decision_notes',
+                                                    );
+                                                }
+                                            }}
+                                            placeholder="Optional bank statement reference or verification note…"
+                                        />
+                                        {confirmForm.errors.decision_notes ? (
+                                            <p
+                                                id="confirm_decision_notes-error"
+                                                role="alert"
+                                                className="text-sm text-destructive"
+                                            >
+                                                {
+                                                    confirmForm.errors
+                                                        .decision_notes
+                                                }
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </form>
+
+                                <div className="border-t border-border pt-4">
+                                    <div className="mb-3 space-y-0.5">
+                                        <h3 className="text-[13px] font-semibold text-foreground">
+                                            Structured Decline
+                                        </h3>
+                                        <p className="text-xs text-muted-foreground">
+                                            Declining preserves this review
+                                            attempt and proof file immutably
+                                            while leaving the obligations
+                                            unpaid.
+                                        </p>
+                                    </div>
+
+                                    <form
+                                        id="decline-submission-form"
+                                        ref={declineFormRef}
+                                        onSubmit={handleDeclineSubmit}
+                                        className="space-y-3"
+                                    >
+                                        {declineErrors.length > 0 ? (
+                                            <Alert
+                                                variant="danger"
+                                                showIcon
+                                                role="alert"
+                                            >
+                                                <AlertDescription>
+                                                    <ul className="list-disc space-y-1 pl-4">
+                                                        {declineErrors.map(
+                                                            (error, idx) => (
+                                                                <li key={idx}>
+                                                                    {error}
+                                                                </li>
+                                                            ),
+                                                        )}
+                                                    </ul>
+                                                </AlertDescription>
+                                            </Alert>
+                                        ) : null}
+
+                                        <input
+                                            type="hidden"
+                                            name="payment_review_attempt_id"
+                                            value={currentAttemptId}
+                                        />
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="decline_reason">
+                                                Decline reason
+                                            </Label>
+                                            <NativeSelect
+                                                id="decline_reason"
+                                                name="decline_reason"
+                                                value={
+                                                    declineForm.data
+                                                        .decline_reason
+                                                }
+                                                aria-invalid={Boolean(
+                                                    declineForm.errors
+                                                        .decline_reason,
+                                                )}
+                                                aria-describedby={
+                                                    declineForm.errors
+                                                        .decline_reason
+                                                        ? 'decline_reason-error'
+                                                        : undefined
+                                                }
+                                                onChange={(event) => {
+                                                    declineForm.setData(
+                                                        'decline_reason',
+                                                        event.target.value,
+                                                    );
+                                                    if (
+                                                        declineForm.errors
+                                                            .decline_reason
+                                                    ) {
+                                                        declineForm.clearErrors(
+                                                            'decline_reason',
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                <option value="">
+                                                    Select a structured reason
+                                                </option>
+                                                {declineReasons.map(
+                                                    (reason) => (
+                                                        <option
+                                                            key={reason.value}
+                                                            value={reason.value}
+                                                        >
+                                                            {reason.label}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </NativeSelect>
+                                            {declineForm.errors
+                                                .decline_reason ? (
+                                                <p
+                                                    id="decline_reason-error"
+                                                    role="alert"
+                                                    className="text-sm text-destructive"
+                                                >
+                                                    {
+                                                        declineForm.errors
+                                                            .decline_reason
+                                                    }
+                                                </p>
+                                            ) : null}
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="decline_decision_notes">
+                                                Decline notes (optional)
+                                            </Label>
+                                            <Textarea
+                                                id="decline_decision_notes"
+                                                name="decision_notes"
+                                                rows={2}
+                                                value={
+                                                    declineForm.data
+                                                        .decision_notes
+                                                }
+                                                aria-invalid={Boolean(
+                                                    declineForm.errors
+                                                        .decision_notes,
+                                                )}
+                                                aria-describedby={
+                                                    declineForm.errors
+                                                        .decision_notes
+                                                        ? 'decline_decision_notes-error'
+                                                        : undefined
+                                                }
+                                                onChange={(event) => {
+                                                    declineForm.setData(
+                                                        'decision_notes',
+                                                        event.target.value,
+                                                    );
+                                                    if (
+                                                        declineForm.errors
+                                                            .decision_notes
+                                                    ) {
+                                                        declineForm.clearErrors(
+                                                            'decision_notes',
+                                                        );
+                                                    }
+                                                }}
+                                                placeholder="Explain what the member should correct in a replacement submission…"
+                                            />
+                                            {declineForm.errors
+                                                .decision_notes ? (
+                                                <p
+                                                    id="decline_decision_notes-error"
+                                                    role="alert"
+                                                    className="text-sm text-destructive"
+                                                >
+                                                    {
+                                                        declineForm.errors
+                                                            .decision_notes
+                                                    }
+                                                </p>
+                                            ) : null}
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <CardFooter
+                                data-testid="payment-decision-bar"
+                                className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-between gap-2 rounded-none border-t border-border bg-card/95 px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-xs lg:sticky lg:inset-x-auto lg:bottom-0 lg:z-10 lg:rounded-b-lg lg:bg-sunken lg:px-5 lg:py-3"
+                            >
+                                <span className="min-w-0 flex-1 text-xs text-muted-foreground max-lg:w-full max-lg:flex-none">
+                                    {confirmedIds.length <
+                                    submission.referencedObligations.length
+                                        ? 'Check every allocation to confirm.'
+                                        : 'All allocations checked.'}
+                                </span>
+                                <div className="flex items-center gap-2 max-lg:w-full">
+                                    <Button
+                                        type="submit"
+                                        form="decline-submission-form"
+                                        variant="destructive-outline"
+                                        loading={declineForm.processing}
+                                        className="max-lg:flex-1"
+                                    >
+                                        Decline submission
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        form="confirm-submission-form"
+                                        loading={confirmForm.processing}
+                                        className="max-lg:flex-1"
+                                    >
+                                        Confirm payment
+                                    </Button>
+                                </div>
+                            </CardFooter>
+
+                            <AlertDialog
+                                open={declineDialogOpen}
+                                onOpenChange={setDeclineDialogOpen}
+                            >
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>
+                                            Confirm decline of payment
+                                            submission
+                                        </AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            Declining Submission #
+                                            {submission.id} (Attempt #
+                                            {currentAttempt.attemptNumber})
+                                            records the decision under reason{' '}
+                                            <strong className="text-foreground">
+                                                {selectedDeclineReasonLabel}
+                                            </strong>
+                                            . This attempt, its claimed
+                                            obligations snapshot, and the
+                                            private proof file are preserved
+                                            immutably in audit history while the
+                                            obligations remain unpaid.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    {declineForm.data.decision_notes.trim() !==
+                                    '' ? (
+                                        <div className="rounded-md border border-border bg-sunken p-3 text-sm text-foreground">
+                                            <div className="text-xs font-medium text-muted-foreground">
+                                                Decision notes
+                                            </div>
+                                            <p className="mt-1 break-words">
+                                                {declineForm.data.decision_notes.trim()}
+                                            </p>
+                                        </div>
+                                    ) : null}
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel
+                                            disabled={declineForm.processing}
+                                        >
+                                            Cancel
+                                        </AlertDialogCancel>
+                                        <AlertDialogAction
+                                            variant="destructive"
+                                            disabled={declineForm.processing}
+                                            onClick={(event) => {
+                                                event.preventDefault();
+                                                executeDecline();
+                                            }}
+                                        >
+                                            {declineForm.processing
+                                                ? 'Declining…'
+                                                : 'Confirm decline'}
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </Card>
+                    ) : null}
+
                     {submission.confirmedPayment !== null ? (
                         <Card>
                             <CardHeader>
@@ -623,7 +1299,7 @@ function VerificationDetailWorkbench({
                                             .confirmedAmount,
                                     )}
                                 </div>
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>
@@ -670,7 +1346,7 @@ function VerificationDetailWorkbench({
                                             </span>
                                             )
                                         </div>
-                                        <Table>
+                                        <Table compact>
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead>
@@ -806,45 +1482,35 @@ function VerificationDetailWorkbench({
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <div className="rounded-md border p-3">
-                                        <dt className="text-xs text-muted-foreground">
-                                            Obligations Total Due
-                                        </dt>
-                                        <dd className="mt-1 text-base font-semibold tabular-nums">
-                                            {formatCurrencyNbsp(
+                                <MetricStrip
+                                    items={[
+                                        {
+                                            label: 'Obligations Total Due',
+                                            value: formatCurrencyNbsp(
                                                 relatedTransfers.coveredObligationsTotal,
-                                            )}
-                                        </dd>
-                                    </div>
-                                    <div className="rounded-md border p-3">
-                                        <dt className="text-xs text-muted-foreground">
-                                            Awaiting Transfers Total (
-                                            {
-                                                relatedTransfers
-                                                    .awaitingTransfers.length
-                                            }
-                                            )
-                                        </dt>
-                                        <dd className="mt-1 text-base font-semibold tabular-nums">
-                                            {formatCurrencyNbsp(
+                                            ),
+                                        },
+                                        {
+                                            label: `Awaiting Transfers Total (${relatedTransfers.awaitingTransfers.length})`,
+                                            value: formatCurrencyNbsp(
                                                 relatedTransfers.awaitingTransfersTotal,
-                                            )}
-                                        </dd>
-                                    </div>
-                                    <div className="rounded-md border p-3">
-                                        <dt className="text-xs text-muted-foreground">
-                                            Remaining Residual
-                                        </dt>
-                                        <dd className="mt-1 text-base font-semibold tabular-nums">
-                                            {formatCurrencyNbsp(
+                                            ),
+                                        },
+                                        {
+                                            label: 'Remaining Residual',
+                                            value: formatCurrencyNbsp(
                                                 relatedTransfers.remainingResidualAmount,
-                                            )}
-                                        </dd>
-                                    </div>
-                                </dl>
+                                            ),
+                                            tone:
+                                                relatedTransfers.aggregateVarianceState ===
+                                                'shortfall'
+                                                    ? 'warning'
+                                                    : 'default',
+                                        },
+                                    ]}
+                                />
 
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>Submission</TableHead>
@@ -934,7 +1600,11 @@ function VerificationDetailWorkbench({
                                 </Table>
 
                                 {relatedTransfers.hasDuplicateProofHash ? (
-                                    <Alert variant="destructive" role="alert">
+                                    <Alert
+                                        variant="danger"
+                                        showIcon
+                                        role="alert"
+                                    >
                                         <AlertTitle>
                                             Duplicate Proof File Detected
                                         </AlertTitle>
@@ -948,7 +1618,11 @@ function VerificationDetailWorkbench({
                                     </Alert>
                                 ) : relatedTransfers.aggregateVarianceState ===
                                   'shortfall' ? (
-                                    <Alert role="note">
+                                    <Alert
+                                        variant="warning"
+                                        showIcon
+                                        role="note"
+                                    >
                                         <AlertTitle>
                                             Short Payment — Confirmation &amp;
                                             Clearance Withheld
@@ -969,7 +1643,11 @@ function VerificationDetailWorkbench({
                                     </Alert>
                                 ) : relatedTransfers.aggregateVarianceState ===
                                   'excess' ? (
-                                    <Alert role="note">
+                                    <Alert
+                                        variant="warning"
+                                        showIcon
+                                        role="note"
+                                    >
                                         <AlertTitle>
                                             Aggregate Excess — Manual Variance
                                             Hold
@@ -988,7 +1666,7 @@ function VerificationDetailWorkbench({
                                         </AlertDescription>
                                     </Alert>
                                 ) : (
-                                    <Alert role="note">
+                                    <Alert variant="info" showIcon role="note">
                                         <AlertTitle>
                                             Exact Aggregate Available for
                                             Synthetic Review
@@ -1026,49 +1704,44 @@ function VerificationDetailWorkbench({
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-5">
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                <div className="rounded-md border p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Paid
-                                    </div>
-                                    <div className="text-lg font-semibold tabular-nums">
-                                        {reviewAid.summary.paidCount}
-                                    </div>
-                                </div>
-                                <div className="rounded-md border p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Awaiting Review
-                                    </div>
-                                    <div className="text-lg font-semibold tabular-nums">
-                                        {reviewAid.summary.awaitingReviewCount}
-                                    </div>
-                                </div>
-                                <div className="rounded-md border p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Declined
-                                    </div>
-                                    <div className="text-lg font-semibold tabular-nums">
-                                        {reviewAid.summary.declinedCount}
-                                    </div>
-                                </div>
-                                <div className="rounded-md border p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Unpaid
-                                    </div>
-                                    <div className="text-lg font-semibold tabular-nums">
-                                        {reviewAid.summary.unpaidCount}
-                                    </div>
-                                </div>
-                            </div>
+                            <MetricStrip
+                                items={[
+                                    {
+                                        label: 'Paid',
+                                        value: reviewAid.summary.paidCount,
+                                    },
+                                    {
+                                        label: 'Awaiting Review',
+                                        value: reviewAid.summary
+                                            .awaitingReviewCount,
+                                    },
+                                    {
+                                        label: 'Declined',
+                                        value: reviewAid.summary.declinedCount,
+                                        tone:
+                                            reviewAid.summary.declinedCount > 0
+                                                ? 'danger'
+                                                : 'default',
+                                    },
+                                    {
+                                        label: 'Unpaid',
+                                        value: reviewAid.summary.unpaidCount,
+                                        tone:
+                                            reviewAid.summary.unpaidCount > 0
+                                                ? 'warning'
+                                                : 'default',
+                                    },
+                                ]}
+                            />
 
                             <div className="space-y-4">
                                 {reviewAid.groups.map((group) => (
                                     <div
                                         key={group.groupKey}
-                                        className="rounded-md border"
+                                        className="overflow-hidden rounded-lg border border-border"
                                     >
-                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2.5">
-                                            <div className="font-medium">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-sunken px-4 py-2.5">
+                                            <div className="text-sm font-semibold text-foreground">
                                                 {group.groupLabel}
                                             </div>
                                             <div className="text-xs text-muted-foreground tabular-nums">
@@ -1082,7 +1755,7 @@ function VerificationDetailWorkbench({
                                                 )}
                                             </div>
                                         </div>
-                                        <Table>
+                                        <Table compact>
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead className="min-w-[180px]">
@@ -1212,706 +1885,6 @@ function VerificationDetailWorkbench({
                             </div>
                         </CardContent>
                     </Card>
-
-                    {submission.canDecide && currentAttempt !== null ? (
-                        <div className="space-y-6">
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>
-                                        Explicit Payment Confirmation
-                                    </CardTitle>
-                                    <CardDescription>
-                                        Select every obligation claimed on this
-                                        submission to confirm at its exact full
-                                        amount owed. Confirmation requires
-                                        allocations to sum strictly to{' '}
-                                        <span className="font-medium tabular-nums">
-                                            {formatCurrencyNbsp(
-                                                submission.submittedAmount,
-                                            )}
-                                        </span>{' '}
-                                        and must always be verified against
-                                        actual bank records.
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-4">
-                                    {submission.variance.varianceState !==
-                                    'exact_match' ? (
-                                        <Alert role="note">
-                                            <AlertTitle>
-                                                {submission.variance
-                                                    .varianceState ===
-                                                'shortfall'
-                                                    ? 'Submitted amount is below claimed obligations'
-                                                    : 'Submitted amount exceeds claimed obligations'}
-                                            </AlertTitle>
-                                            <AlertDescription>
-                                                {submission.variance
-                                                    .varianceState ===
-                                                'shortfall' ? (
-                                                    <>
-                                                        The submitted amount (
-                                                        <span className="tabular-nums">
-                                                            {formatCurrencyNbsp(
-                                                                submission.submittedAmount,
-                                                            )}
-                                                        </span>
-                                                        ) has a shortfall of{' '}
-                                                        <span className="tabular-nums">
-                                                            {formatCurrencyNbsp(
-                                                                submission
-                                                                    .variance
-                                                                    .varianceAmount,
-                                                            )}
-                                                        </span>{' '}
-                                                        against the claimed
-                                                        obligations total (
-                                                        <span className="tabular-nums">
-                                                            {formatCurrencyNbsp(
-                                                                submission
-                                                                    .variance
-                                                                    .claimedTotalAmount,
-                                                            )}
-                                                        </span>
-                                                        ). Partial settlement is
-                                                        not allowed; decline
-                                                        with insufficient amount
-                                                        unless verified bank
-                                                        records and a
-                                                        replacement proof
-                                                        correct it.
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        The submitted amount (
-                                                        <span className="tabular-nums">
-                                                            {formatCurrencyNbsp(
-                                                                submission.submittedAmount,
-                                                            )}
-                                                        </span>
-                                                        ) exceeds the claimed
-                                                        obligations total (
-                                                        <span className="tabular-nums">
-                                                            {formatCurrencyNbsp(
-                                                                submission
-                                                                    .variance
-                                                                    .claimedTotalAmount,
-                                                            )}
-                                                        </span>
-                                                        ) by{' '}
-                                                        <span className="tabular-nums">
-                                                            {formatCurrencyNbsp(
-                                                                submission
-                                                                    .variance
-                                                                    .varianceAmount,
-                                                            )}
-                                                        </span>
-                                                        . Unallocated excess
-                                                        cannot be confirmed
-                                                        automatically or applied
-                                                        to future fiscal
-                                                        periods. No credit
-                                                        balance is created;
-                                                        follow up manually with
-                                                        the member, verify
-                                                        against actual bank
-                                                        records, and require
-                                                        Finance authorization
-                                                        before any later
-                                                        application.
-                                                    </>
-                                                )}
-                                            </AlertDescription>
-                                        </Alert>
-                                    ) : null}
-
-                                    <form
-                                        ref={confirmFormRef}
-                                        onSubmit={handleConfirmSubmit}
-                                        className="space-y-4"
-                                    >
-                                        {confirmErrors.length > 0 ? (
-                                            <Alert
-                                                variant="destructive"
-                                                role="alert"
-                                            >
-                                                <AlertDescription>
-                                                    <ul className="list-disc space-y-1 pl-4">
-                                                        {confirmErrors.map(
-                                                            (error, idx) => (
-                                                                <li key={idx}>
-                                                                    {error}
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ul>
-                                                </AlertDescription>
-                                            </Alert>
-                                        ) : null}
-
-                                        <input
-                                            type="hidden"
-                                            name="payment_review_attempt_id"
-                                            value={currentAttemptId}
-                                        />
-
-                                        <fieldset
-                                            data-error-target="allocations"
-                                            className="space-y-2"
-                                        >
-                                            <legend className="text-sm font-medium">
-                                                Claimed obligations to allocate
-                                            </legend>
-                                            <div className="space-y-2">
-                                                {submission.referencedObligations.map(
-                                                    (obligation) => {
-                                                        const checked =
-                                                            confirmedIds.includes(
-                                                                obligation.id,
-                                                            );
-                                                        const checkboxId = `confirm-obligation-${obligation.id}`;
-
-                                                        return (
-                                                            <label
-                                                                key={
-                                                                    obligation.id
-                                                                }
-                                                                htmlFor={
-                                                                    checkboxId
-                                                                }
-                                                                className="flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-3 transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
-                                                            >
-                                                                <span className="flex min-w-0 flex-1 items-start gap-3">
-                                                                    <input
-                                                                        id={
-                                                                            checkboxId
-                                                                        }
-                                                                        name="allocations[]"
-                                                                        type="checkbox"
-                                                                        checked={
-                                                                            checked
-                                                                        }
-                                                                        aria-invalid={Boolean(
-                                                                            confirmForm
-                                                                                .errors
-                                                                                .allocations,
-                                                                        )}
-                                                                        aria-describedby={
-                                                                            confirmForm
-                                                                                .errors
-                                                                                .allocations
-                                                                                ? 'confirm-allocations-error'
-                                                                                : undefined
-                                                                        }
-                                                                        onChange={() =>
-                                                                            toggleReferencedObligation(
-                                                                                obligation.id,
-                                                                            )
-                                                                        }
-                                                                        className="mt-0.5 size-5 shrink-0 rounded border-input accent-primary sm:mt-1 sm:size-4"
-                                                                    />
-                                                                    <span className="min-w-0 flex-1 space-y-0.5">
-                                                                        <span className="block text-sm font-medium text-foreground">
-                                                                            {
-                                                                                obligation.title
-                                                                            }
-                                                                        </span>
-                                                                        <span className="block text-xs text-muted-foreground">
-                                                                            {formatObligationPeriod(
-                                                                                obligation.fiscalYearLabel,
-                                                                                obligation.coveredPeriodLabel,
-                                                                            )}{' '}
-                                                                            ·{' '}
-                                                                            {
-                                                                                obligation.obligationKindLabel
-                                                                            }
-                                                                        </span>
-                                                                    </span>
-                                                                </span>
-                                                                <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
-                                                                    {formatCurrencyNbsp(
-                                                                        obligation.amountOwed,
-                                                                    )}
-                                                                </span>
-                                                            </label>
-                                                        );
-                                                    },
-                                                )}
-                                            </div>
-                                            {confirmForm.errors.allocations ? (
-                                                <p
-                                                    id="confirm-allocations-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {
-                                                        confirmForm.errors
-                                                            .allocations
-                                                    }
-                                                </p>
-                                            ) : null}
-                                        </fieldset>
-
-                                        {relatedTransfers
-                                            .companionAwaitingTransfers.length >
-                                        0 ? (
-                                            <fieldset
-                                                data-error-target="additional_transfers"
-                                                className="space-y-2"
-                                            >
-                                                <legend className="text-sm font-medium">
-                                                    Related awaiting transfers
-                                                    to combine (optional
-                                                    aggregate settlement)
-                                                </legend>
-                                                <div className="space-y-2">
-                                                    {relatedTransfers.companionAwaitingTransfers.map(
-                                                        (transfer) => {
-                                                            const checked =
-                                                                selectedCompanionIds.includes(
-                                                                    transfer.submissionId,
-                                                                );
-                                                            const checkboxId = `confirm-companion-transfer-${transfer.submissionId}`;
-
-                                                            return (
-                                                                <label
-                                                                    key={
-                                                                        transfer.submissionId
-                                                                    }
-                                                                    htmlFor={
-                                                                        checkboxId
-                                                                    }
-                                                                    className="flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-3 transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
-                                                                >
-                                                                    <span className="flex min-w-0 flex-1 items-start gap-3">
-                                                                        <input
-                                                                            id={
-                                                                                checkboxId
-                                                                            }
-                                                                            name="additional_transfers[]"
-                                                                            type="checkbox"
-                                                                            checked={
-                                                                                checked
-                                                                            }
-                                                                            onChange={() =>
-                                                                                toggleCompanionTransfer(
-                                                                                    transfer.submissionId,
-                                                                                )
-                                                                            }
-                                                                            className="mt-0.5 size-5 shrink-0 rounded border-input accent-primary sm:mt-1 sm:size-4"
-                                                                        />
-                                                                        <span className="min-w-0 flex-1 space-y-0.5">
-                                                                            <span className="block text-sm font-medium text-foreground tabular-nums">
-                                                                                Include
-                                                                                Submission
-                                                                                #
-                                                                                {
-                                                                                    transfer.submissionId
-                                                                                }{' '}
-                                                                                (Attempt
-                                                                                #
-                                                                                {
-                                                                                    transfer.attemptNumber
-                                                                                }
-                                                                                )
-                                                                            </span>
-                                                                            <span className="block text-xs text-muted-foreground">
-                                                                                Transfer
-                                                                                date:{' '}
-                                                                                {formatDateOnly(
-                                                                                    transfer.transferDate,
-                                                                                    'Not provided',
-                                                                                )}{' '}
-                                                                                ·{' '}
-                                                                                {
-                                                                                    transfer.submittedByRoleLabel
-                                                                                }
-                                                                            </span>
-                                                                        </span>
-                                                                    </span>
-                                                                    <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
-                                                                        {formatCurrencyNbsp(
-                                                                            transfer.submittedAmount,
-                                                                        )}
-                                                                    </span>
-                                                                </label>
-                                                            );
-                                                        },
-                                                    )}
-                                                </div>
-                                                {confirmForm.errors
-                                                    .additional_transfers ? (
-                                                    <p
-                                                        id="confirm-additional_transfers-error"
-                                                        role="alert"
-                                                        className="text-sm text-destructive"
-                                                    >
-                                                        {
-                                                            confirmForm.errors
-                                                                .additional_transfers
-                                                        }
-                                                    </p>
-                                                ) : null}
-                                            </fieldset>
-                                        ) : null}
-
-                                        <div
-                                            aria-live="polite"
-                                            className="space-y-1 rounded-md bg-muted/50 p-3 text-sm tabular-nums"
-                                        >
-                                            <div className="flex justify-between gap-2">
-                                                <span className="text-muted-foreground">
-                                                    Selected obligations total:
-                                                </span>
-                                                <span className="font-semibold tabular-nums">
-                                                    {formatCurrencyNbsp(
-                                                        confirmedTotal,
-                                                    )}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between gap-2">
-                                                <span className="text-muted-foreground">
-                                                    {selectedCompanions.length >
-                                                    0
-                                                        ? `Combined transfers total (${selectedCompanions.length + 1} transfers):`
-                                                        : 'Submitted amount:'}
-                                                </span>
-                                                <span className="font-semibold tabular-nums">
-                                                    {formatCurrencyNbsp(
-                                                        selectedTransfersTotal,
-                                                    )}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between gap-2">
-                                                <span className="text-muted-foreground">
-                                                    Selected variance:
-                                                </span>
-                                                <span className="font-semibold tabular-nums">
-                                                    {selectedVarianceFormatted}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="confirm_decision_notes">
-                                                Verification notes (optional)
-                                            </Label>
-                                            <Textarea
-                                                id="confirm_decision_notes"
-                                                name="decision_notes"
-                                                rows={2}
-                                                value={
-                                                    confirmForm.data
-                                                        .decision_notes
-                                                }
-                                                aria-invalid={Boolean(
-                                                    confirmForm.errors
-                                                        .decision_notes,
-                                                )}
-                                                aria-describedby={
-                                                    confirmForm.errors
-                                                        .decision_notes
-                                                        ? 'confirm_decision_notes-error'
-                                                        : undefined
-                                                }
-                                                onChange={(event) => {
-                                                    confirmForm.setData(
-                                                        'decision_notes',
-                                                        event.target.value,
-                                                    );
-                                                    if (
-                                                        confirmForm.errors
-                                                            .decision_notes
-                                                    ) {
-                                                        confirmForm.clearErrors(
-                                                            'decision_notes',
-                                                        );
-                                                    }
-                                                }}
-                                                placeholder="Optional bank statement reference or verification note…"
-                                            />
-                                            {confirmForm.errors
-                                                .decision_notes ? (
-                                                <p
-                                                    id="confirm_decision_notes-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {
-                                                        confirmForm.errors
-                                                            .decision_notes
-                                                    }
-                                                </p>
-                                            ) : null}
-                                        </div>
-
-                                        <Button
-                                            type="submit"
-                                            disabled={confirmForm.processing}
-                                            className="w-full"
-                                        >
-                                            {confirmForm.processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
-                                            Confirm payment
-                                        </Button>
-                                    </form>
-                                </CardContent>
-                            </Card>
-
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Structured Decline</CardTitle>
-                                    <CardDescription>
-                                        Declining preserves this review attempt,
-                                        submitted amount, obligation snapshot,
-                                        and private proof file immutably while
-                                        leaving the obligations unpaid.
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent>
-                                    <form
-                                        ref={declineFormRef}
-                                        onSubmit={handleDeclineSubmit}
-                                        className="space-y-4"
-                                    >
-                                        {declineErrors.length > 0 ? (
-                                            <Alert
-                                                variant="destructive"
-                                                role="alert"
-                                            >
-                                                <AlertDescription>
-                                                    <ul className="list-disc space-y-1 pl-4">
-                                                        {declineErrors.map(
-                                                            (error, idx) => (
-                                                                <li key={idx}>
-                                                                    {error}
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ul>
-                                                </AlertDescription>
-                                            </Alert>
-                                        ) : null}
-
-                                        <input
-                                            type="hidden"
-                                            name="payment_review_attempt_id"
-                                            value={currentAttemptId}
-                                        />
-
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="decline_reason">
-                                                Decline reason
-                                            </Label>
-                                            <NativeSelect
-                                                id="decline_reason"
-                                                name="decline_reason"
-                                                value={
-                                                    declineForm.data
-                                                        .decline_reason
-                                                }
-                                                aria-invalid={Boolean(
-                                                    declineForm.errors
-                                                        .decline_reason,
-                                                )}
-                                                aria-describedby={
-                                                    declineForm.errors
-                                                        .decline_reason
-                                                        ? 'decline_reason-error'
-                                                        : undefined
-                                                }
-                                                onChange={(event) => {
-                                                    declineForm.setData(
-                                                        'decline_reason',
-                                                        event.target.value,
-                                                    );
-                                                    if (
-                                                        declineForm.errors
-                                                            .decline_reason
-                                                    ) {
-                                                        declineForm.clearErrors(
-                                                            'decline_reason',
-                                                        );
-                                                    }
-                                                }}
-                                            >
-                                                <option value="">
-                                                    Select a structured reason
-                                                </option>
-                                                {declineReasons.map(
-                                                    (reason) => (
-                                                        <option
-                                                            key={reason.value}
-                                                            value={reason.value}
-                                                        >
-                                                            {reason.label}
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </NativeSelect>
-                                            {declineForm.errors
-                                                .decline_reason ? (
-                                                <p
-                                                    id="decline_reason-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {
-                                                        declineForm.errors
-                                                            .decline_reason
-                                                    }
-                                                </p>
-                                            ) : null}
-                                        </div>
-
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="decline_decision_notes">
-                                                Decline notes (optional)
-                                            </Label>
-                                            <Textarea
-                                                id="decline_decision_notes"
-                                                name="decision_notes"
-                                                rows={3}
-                                                value={
-                                                    declineForm.data
-                                                        .decision_notes
-                                                }
-                                                aria-invalid={Boolean(
-                                                    declineForm.errors
-                                                        .decision_notes,
-                                                )}
-                                                aria-describedby={
-                                                    declineForm.errors
-                                                        .decision_notes
-                                                        ? 'decline_decision_notes-error'
-                                                        : undefined
-                                                }
-                                                onChange={(event) => {
-                                                    declineForm.setData(
-                                                        'decision_notes',
-                                                        event.target.value,
-                                                    );
-                                                    if (
-                                                        declineForm.errors
-                                                            .decision_notes
-                                                    ) {
-                                                        declineForm.clearErrors(
-                                                            'decision_notes',
-                                                        );
-                                                    }
-                                                }}
-                                                placeholder="Explain what the member should correct in a replacement submission…"
-                                            />
-                                            {declineForm.errors
-                                                .decision_notes ? (
-                                                <p
-                                                    id="decline_decision_notes-error"
-                                                    role="alert"
-                                                    className="text-sm text-destructive"
-                                                >
-                                                    {
-                                                        declineForm.errors
-                                                            .decision_notes
-                                                    }
-                                                </p>
-                                            ) : null}
-                                        </div>
-
-                                        <Button
-                                            type="submit"
-                                            variant="destructive"
-                                            disabled={declineForm.processing}
-                                            className="w-full"
-                                        >
-                                            {declineForm.processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
-                                            Decline submission
-                                        </Button>
-                                    </form>
-
-                                    <AlertDialog
-                                        open={declineDialogOpen}
-                                        onOpenChange={setDeclineDialogOpen}
-                                    >
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>
-                                                    Confirm decline of payment
-                                                    submission
-                                                </AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    Declining Submission #
-                                                    {submission.id} (Attempt #
-                                                    {
-                                                        currentAttempt.attemptNumber
-                                                    }
-                                                    ) records the decision under
-                                                    reason{' '}
-                                                    <strong className="text-foreground">
-                                                        {
-                                                            selectedDeclineReasonLabel
-                                                        }
-                                                    </strong>
-                                                    . This attempt, its claimed
-                                                    obligations snapshot, and
-                                                    the private proof file are
-                                                    preserved immutably in audit
-                                                    history while the
-                                                    obligations remain unpaid.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            {declineForm.data.decision_notes.trim() !==
-                                            '' ? (
-                                                <div className="rounded-md border bg-muted/40 p-3 text-sm text-foreground">
-                                                    <div className="text-xs font-medium text-muted-foreground">
-                                                        Decision notes
-                                                    </div>
-                                                    <p className="mt-1 break-words">
-                                                        {declineForm.data.decision_notes.trim()}
-                                                    </p>
-                                                </div>
-                                            ) : null}
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel
-                                                    disabled={
-                                                        declineForm.processing
-                                                    }
-                                                >
-                                                    Cancel
-                                                </AlertDialogCancel>
-                                                <AlertDialogAction
-                                                    variant="destructive"
-                                                    disabled={
-                                                        declineForm.processing
-                                                    }
-                                                    onClick={(event) => {
-                                                        event.preventDefault();
-                                                        executeDecline();
-                                                    }}
-                                                >
-                                                    {declineForm.processing ? (
-                                                        <Loader2
-                                                            className="mr-1.5 size-4 animate-spin"
-                                                            aria-hidden="true"
-                                                        />
-                                                    ) : null}
-                                                    Confirm decline
-                                                </AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                </CardContent>
-                            </Card>
-                        </div>
-                    ) : null}
 
                     <Card>
                         <CardHeader>

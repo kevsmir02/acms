@@ -5,10 +5,10 @@ import {
     CheckCircle2,
     Clock,
     Lock,
-    ShieldAlert,
     Vote,
 } from 'lucide-react';
-import { MemberStandingBadge } from '@/components/status-badge';
+import { EmptyState } from '@/components/empty-state';
+import { MemberStandingBadge, StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,28 +35,14 @@ function WindowBadge({
     label: string;
 }) {
     if (state === 'open') {
-        return (
-            <Badge
-                variant="outline"
-                className="border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]"
-            >
-                {label}
-            </Badge>
-        );
+        return <StatusBadge role="success">{label}</StatusBadge>;
     }
 
     if (state === 'before_open') {
-        return (
-            <Badge
-                variant="outline"
-                className="border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]"
-            >
-                {label}
-            </Badge>
-        );
+        return <StatusBadge role="warning">{label}</StatusBadge>;
     }
 
-    return <Badge variant="secondary">{label}</Badge>;
+    return <StatusBadge role="neutral">{label}</StatusBadge>;
 }
 
 export default function MemberElectionsIndexPage({
@@ -72,8 +58,7 @@ export default function MemberElectionsIndexPage({
         >
             <Head title="Elections" />
 
-            <Alert>
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     {liveVotingClearance.statusLabel} (
                     <span translate="no">
@@ -105,13 +90,13 @@ export default function MemberElectionsIndexPage({
 
             {elections.length === 0 ? (
                 <Card>
-                    <CardHeader>
-                        <CardTitle>No Prepared Elections</CardTitle>
-                        <CardDescription>
-                            There are currently no prepared elections published
-                            for member review.
-                        </CardDescription>
-                    </CardHeader>
+                    <CardContent className="p-0">
+                        <EmptyState
+                            icon={Vote}
+                            title="No Prepared Elections"
+                            description="There are currently no prepared elections published for member review."
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <div className="space-y-4">
@@ -133,13 +118,13 @@ export default function MemberElectionsIndexPage({
                                                     {election.title}
                                                 </CardTitle>
                                                 {election.isSyntheticRehearsal ? (
-                                                    <Badge variant="outline">
+                                                    <Badge variant="provenance">
                                                         Synthetic Rehearsal
                                                     </Badge>
                                                 ) : (
-                                                    <Badge variant="secondary">
+                                                    <StatusBadge role="authority">
                                                         Live Voting Disabled
-                                                    </Badge>
+                                                    </StatusBadge>
                                                 )}
                                                 <WindowBadge
                                                     state={
@@ -152,7 +137,10 @@ export default function MemberElectionsIndexPage({
                                                 />
                                             </div>
                                             <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                                <span translate="no">
+                                                <span
+                                                    translate="no"
+                                                    data-identifier=""
+                                                >
                                                     {election.electionCode}
                                                 </span>
                                                 {election.scopeLabel ? (
@@ -166,12 +154,12 @@ export default function MemberElectionsIndexPage({
                                         <div className="shrink-0">
                                             <Button
                                                 asChild
+                                                size="lg"
                                                 variant={
                                                     canOpenBallot
                                                         ? 'default'
                                                         : 'outline'
                                                 }
-                                                className="min-h-11 md:min-h-9"
                                             >
                                                 <Link
                                                     href={showMemberBallot.url(
@@ -254,7 +242,7 @@ export default function MemberElectionsIndexPage({
                                                     .eligible ? (
                                                     <>
                                                         <CheckCircle2
-                                                            className="size-4 shrink-0 text-[var(--status-success-text)]"
+                                                            className="size-4 shrink-0 text-status-success-text"
                                                             aria-hidden="true"
                                                         />
                                                         <span>
@@ -271,7 +259,7 @@ export default function MemberElectionsIndexPage({
                                                   null ? (
                                                     <>
                                                         <Clock
-                                                            className="size-4 shrink-0 text-[var(--status-warning-text)]"
+                                                            className="size-4 shrink-0 text-status-warning-text"
                                                             aria-hidden="true"
                                                         />
                                                         <span>
@@ -281,7 +269,7 @@ export default function MemberElectionsIndexPage({
                                                 ) : (
                                                     <>
                                                         <AlertCircle
-                                                            className="size-4 shrink-0 text-[var(--status-danger-text)]"
+                                                            className="size-4 shrink-0 text-status-danger-text"
                                                             aria-hidden="true"
                                                         />
                                                         <span>
@@ -300,7 +288,7 @@ export default function MemberElectionsIndexPage({
                                     </dl>
 
                                     {election.participation ? (
-                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-[var(--status-success-bg)] px-3 py-2 text-xs text-[var(--status-success-text)]">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
                                             <span className="font-medium">
                                                 Ballot confirmed on{' '}
                                                 {formatManilaDateTime(
@@ -310,7 +298,8 @@ export default function MemberElectionsIndexPage({
                                             </span>
                                             <span
                                                 translate="no"
-                                                className="font-mono font-semibold"
+                                                data-identifier=""
+                                                className="font-semibold"
                                             >
                                                 {
                                                     election.participation

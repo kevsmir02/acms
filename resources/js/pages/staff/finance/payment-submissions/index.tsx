@@ -1,11 +1,14 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, Loader2, UserSearch } from 'lucide-react';
+import { AlertTriangle, UserSearch } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { AdditionalTransferForm } from '@/components/additional-transfer-form';
+import { ChoiceCard } from '@/components/choice-card';
+import { EmptyState } from '@/components/empty-state';
 import {
     MemberCombobox,
     type MemberComboboxOption,
 } from '@/components/member-combobox';
+import { MetricStrip } from '@/components/metric-strip';
 import { ReplacementProofForm } from '@/components/replacement-proof-form';
 import {
     ObligationDisplayStatusBadge,
@@ -423,19 +426,12 @@ export default function StaffPaymentSubmissionsPage({
 
             {selectedMember === null ? (
                 <Card>
-                    <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                        <UserSearch
-                            aria-hidden="true"
-                            className="size-8 text-muted-foreground"
+                    <CardContent className="p-0">
+                        <EmptyState
+                            icon={UserSearch}
+                            title="Select a member to begin payment entry"
+                            description="Search by member name or PMA number above to review unpaid dues, declined submissions, and upload payment proof on the member's behalf."
                         />
-                        <h2 className="text-base font-semibold text-foreground">
-                            Select a member to begin payment entry
-                        </h2>
-                        <p className="max-w-md text-sm text-muted-foreground">
-                            Search by member name or PMA number above to review
-                            unpaid dues, declined submissions, and upload
-                            payment proof on the member&apos;s behalf.
-                        </p>
                     </CardContent>
                 </Card>
             ) : (
@@ -448,9 +444,14 @@ export default function StaffPaymentSubmissionsPage({
                                         {selectedMember.member.fullName}
                                     </CardTitle>
                                     {selectedMemberOption?.pmaNumber ? (
-                                        <p className="text-xs text-muted-foreground tabular-nums">
+                                        <p className="text-xs text-muted-foreground">
                                             PMA:{' '}
-                                            {selectedMemberOption.pmaNumber}
+                                            <span
+                                                translate="no"
+                                                data-identifier=""
+                                            >
+                                                {selectedMemberOption.pmaNumber}
+                                            </span>
                                         </p>
                                     ) : null}
                                 </div>
@@ -467,48 +468,45 @@ export default function StaffPaymentSubmissionsPage({
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                <div className="rounded-md border bg-background p-3">
-                                    <dt className="text-xs text-muted-foreground">
-                                        Unpaid Total
-                                    </dt>
-                                    <dd className="mt-1 text-base font-semibold tabular-nums">
-                                        {formatCurrencyNbsp(
+                            <MetricStrip
+                                items={[
+                                    {
+                                        label: 'Unpaid Total',
+                                        value: formatCurrencyNbsp(
                                             selectedMember.summary
                                                 .totalUnpaidAmount,
-                                        )}
-                                    </dd>
-                                </div>
-                                <div className="rounded-md border bg-background p-3">
-                                    <dt className="text-xs text-muted-foreground">
-                                        Unpaid / Declined
-                                    </dt>
-                                    <dd className="mt-1 text-base font-semibold tabular-nums">
-                                        {selectedMember.summary.unpaidCount +
+                                        ),
+                                        tone:
+                                            selectedMember.summary.unpaidCount +
+                                                selectedMember.summary
+                                                    .declinedCount >
+                                            0
+                                                ? 'warning'
+                                                : 'default',
+                                    },
+                                    {
+                                        label: 'Unpaid / Declined',
+                                        value:
+                                            selectedMember.summary.unpaidCount +
                                             selectedMember.summary
-                                                .declinedCount}
-                                    </dd>
-                                </div>
-                                <div className="rounded-md border bg-background p-3">
-                                    <dt className="text-xs text-muted-foreground">
-                                        Awaiting Review
-                                    </dt>
-                                    <dd className="mt-1 text-base font-semibold tabular-nums">
-                                        {
+                                                .declinedCount,
+                                        tone:
                                             selectedMember.summary
-                                                .awaitingReviewCount
-                                        }
-                                    </dd>
-                                </div>
-                                <div className="rounded-md border bg-background p-3">
-                                    <dt className="text-xs text-muted-foreground">
-                                        Paid
-                                    </dt>
-                                    <dd className="mt-1 text-base font-semibold tabular-nums">
-                                        {selectedMember.summary.paidCount}
-                                    </dd>
-                                </div>
-                            </dl>
+                                                .declinedCount > 0
+                                                ? 'danger'
+                                                : 'default',
+                                    },
+                                    {
+                                        label: 'Awaiting Review',
+                                        value: selectedMember.summary
+                                            .awaitingReviewCount,
+                                    },
+                                    {
+                                        label: 'Paid',
+                                        value: selectedMember.summary.paidCount,
+                                    },
+                                ]}
+                            />
                         </CardContent>
                     </Card>
 
@@ -517,9 +515,9 @@ export default function StaffPaymentSubmissionsPage({
                             aria-labelledby="staff-declined-guidance-heading"
                             className="space-y-3"
                         >
-                            <Card className="border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/35">
+                            <Card className="border-status-danger-border bg-status-danger-bg">
                                 <CardHeader className="space-y-1.5 pb-2">
-                                    <div className="flex items-center gap-2 text-[var(--status-danger-text)]">
+                                    <div className="flex items-center gap-2 text-status-danger-text">
                                         <AlertTriangle
                                             className="size-4 shrink-0"
                                             aria-hidden="true"
@@ -558,7 +556,7 @@ export default function StaffPaymentSubmissionsPage({
                                                     data-declined-guidance-item={
                                                         submission.submissionId
                                                     }
-                                                    className="rounded-lg border border-[var(--status-danger-border)] bg-background p-4"
+                                                    className="rounded-lg border border-status-danger-border bg-card p-4"
                                                 >
                                                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                                         <div className="min-w-0 space-y-1.5">
@@ -607,7 +605,7 @@ export default function StaffPaymentSubmissionsPage({
                                                                     .join(', ')}
                                                             </p>
                                                             {submission.declineReasonLabel ? (
-                                                                <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                                                                <p className="text-xs font-medium text-status-danger-text">
                                                                     Decline
                                                                     reason:{' '}
                                                                     {
@@ -709,7 +707,8 @@ export default function StaffPaymentSubmissionsPage({
                                 >
                                     {errorEntries.length > 0 ? (
                                         <Alert
-                                            variant="destructive"
+                                            variant="danger"
+                                            showIcon
                                             role="alert"
                                         >
                                             <AlertDescription>
@@ -725,7 +724,13 @@ export default function StaffPaymentSubmissionsPage({
                                         tabIndex={-1}
                                         className="space-y-3"
                                     >
-                                        <legend className="text-sm font-medium text-foreground">
+                                        <legend className="flex items-center gap-2.5 text-sm font-medium text-foreground">
+                                            <span
+                                                aria-hidden="true"
+                                                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                            >
+                                                1
+                                            </span>
                                             Obligations covered by this transfer
                                         </legend>
                                         <div className="space-y-2">
@@ -742,65 +747,36 @@ export default function StaffPaymentSubmissionsPage({
                                                         obligation.obligationKindLabel;
 
                                                     return (
-                                                        <label
+                                                        <ChoiceCard
                                                             key={obligation.id}
-                                                            htmlFor={checkboxId}
-                                                            className="flex cursor-pointer items-start justify-between gap-3 rounded-md border bg-background p-3 text-sm transition-colors hover:bg-accent/40"
-                                                        >
-                                                            <span className="flex min-w-0 items-start gap-3">
-                                                                <input
-                                                                    id={
-                                                                        checkboxId
-                                                                    }
-                                                                    type="checkbox"
-                                                                    name="obligation_ids[]"
-                                                                    value={
-                                                                        obligation.id
-                                                                    }
-                                                                    checked={
-                                                                        checked
-                                                                    }
-                                                                    onChange={() =>
-                                                                        toggleObligation(
-                                                                            obligation.id,
-                                                                        )
-                                                                    }
-                                                                    className="mt-1 size-4 shrink-0 rounded border-input accent-primary"
-                                                                />
-                                                                <span className="min-w-0 space-y-0.5">
-                                                                    <span className="block font-medium text-foreground">
-                                                                        {
-                                                                            obligation.title
-                                                                        }
-                                                                    </span>
-                                                                    <span className="block text-xs text-muted-foreground">
-                                                                        {
-                                                                            periodText
-                                                                        }{' '}
-                                                                        ·{' '}
-                                                                        {
-                                                                            obligation.obligationKindLabel
-                                                                        }{' '}
-                                                                        ·{' '}
-                                                                        {
-                                                                            obligation.displayStatusLabel
-                                                                        }
-                                                                    </span>
-                                                                </span>
-                                                            </span>
-                                                            <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                                                                {formatCurrencyNbsp(
-                                                                    obligation.amountOwed,
-                                                                )}
-                                                            </span>
-                                                        </label>
+                                                            id={checkboxId}
+                                                            type="checkbox"
+                                                            name="obligation_ids[]"
+                                                            value={
+                                                                obligation.id
+                                                            }
+                                                            checked={checked}
+                                                            align="start"
+                                                            onChange={() =>
+                                                                toggleObligation(
+                                                                    obligation.id,
+                                                                )
+                                                            }
+                                                            title={
+                                                                obligation.title
+                                                            }
+                                                            meta={`${periodText} · ${obligation.obligationKindLabel} · ${obligation.displayStatusLabel}`}
+                                                            trailing={formatCurrencyNbsp(
+                                                                obligation.amountOwed,
+                                                            )}
+                                                        />
                                                     );
                                                 },
                                             )}
                                         </div>
 
                                         {selectedTotal !== null ? (
-                                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-sunken px-3 py-2 text-xs">
                                                 <span>
                                                     Selected obligations total:{' '}
                                                     <strong className="font-semibold text-foreground tabular-nums">
@@ -947,18 +923,12 @@ export default function StaffPaymentSubmissionsPage({
                                         </div>
                                     </div>
 
-                                    <div className="pt-1">
+                                    <div className="border-t border-border pt-4">
                                         <Button
                                             type="submit"
                                             className="w-full sm:w-auto"
-                                            disabled={form.processing}
+                                            loading={form.processing}
                                         >
-                                            {form.processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Submit payment proof on behalf
                                         </Button>
                                     </div>
@@ -1316,7 +1286,7 @@ export default function StaffPaymentSubmissionsPage({
                                                     ) : null}
 
                                                     {submission.declineReasonLabel ? (
-                                                        <p className="mt-2 text-xs text-[var(--status-danger-text)]">
+                                                        <p className="mt-2 text-xs text-status-danger-text">
                                                             Decline reason:{' '}
                                                             {
                                                                 submission.declineReasonLabel

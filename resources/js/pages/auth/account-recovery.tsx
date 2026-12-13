@@ -1,6 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef } from 'react';
+import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +11,6 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 import { focusFirstError } from '@/lib/form-errors';
 import { login } from '@/routes';
@@ -62,20 +61,23 @@ export default function AccountRecovery({ status }: AccountRecoveryProps) {
     return (
         <AuthLayout>
             <Head title="Account Recovery" />
-            <Card className="border-border shadow-sm">
-                <CardHeader className="space-y-1">
-                    <CardTitle as="h1" className="text-xl tracking-tight">
+            <Card className="rounded-xl border-border bg-card shadow-e2">
+                <CardHeader className="space-y-1 px-7 pt-7 pb-4">
+                    <CardTitle
+                        as="h1"
+                        className="text-xl/7 font-semibold tracking-[-0.011em]"
+                    >
                         Account Recovery
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="text-[15px]/6">
                         Request password recovery for an existing verified ACMS
                         Sign-in account binding.
                     </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-[18px] px-7 pb-7">
                     {status ? (
-                        <Alert role="status">
+                        <Alert variant="success" showIcon>
                             <AlertDescription>{status}</AlertDescription>
                         </Alert>
                     ) : null}
@@ -86,10 +88,12 @@ export default function AccountRecovery({ status }: AccountRecoveryProps) {
                         noValidate
                         className="space-y-4"
                     >
-                        <div className="space-y-2">
-                            <Label htmlFor="recovery_email">
-                                Sign-in email
-                            </Label>
+                        <FormField
+                            id="recovery_email"
+                            label="Sign-in email"
+                            error={errors.email}
+                            errorRole="polite"
+                        >
                             <Input
                                 ref={emailInputRef}
                                 id="recovery_email"
@@ -111,46 +115,35 @@ export default function AccountRecovery({ status }: AccountRecoveryProps) {
                                         : undefined
                                 }
                                 placeholder="member@example.test…"
+                                className="h-11 text-base sm:text-base"
                             />
-                            {errors.email ? (
-                                <p
-                                    id="recovery_email-error"
-                                    aria-live="polite"
-                                    className="text-xs text-destructive"
-                                >
-                                    {errors.email}
-                                </p>
-                            ) : null}
-                        </div>
+                        </FormField>
 
                         <Button
                             type="submit"
-                            className="min-h-11 w-full sm:min-h-9"
-                            disabled={form.processing}
+                            size="lg"
+                            className="w-full"
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Request account recovery
                         </Button>
                     </form>
 
-                    <Alert role="note">
-                        <AlertDescription>
-                            Cannot access your email, experiencing bounced
-                            messages, or using an unverified, shared,
-                            secretary-managed, or privileged staff account?
-                            Contact chapter staff for assisted account recovery.
-                        </AlertDescription>
-                    </Alert>
+                    <div
+                        role="note"
+                        className="rounded-lg bg-sunken px-3.5 py-3 text-[13px]/5 text-ink-2"
+                    >
+                        Cannot access your email, experiencing bounced messages,
+                        or using an unverified, shared, secretary-managed, or
+                        privileged staff account? Contact chapter staff for
+                        assisted account recovery.
+                    </div>
 
                     <Button
                         asChild
                         variant="outline"
-                        className="min-h-11 w-full sm:min-h-9"
+                        size="lg"
+                        className="w-full"
                     >
                         <Link href={login.url()}>Return to Sign in</Link>
                     </Button>

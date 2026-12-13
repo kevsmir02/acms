@@ -1,16 +1,19 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ChevronRight, Plus, Users } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
+import { PaginationBar } from '@/components/pagination-bar';
+import { SegmentedControl } from '@/components/segmented-control';
 import { MemberStandingBadge } from '@/components/status-badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -21,6 +24,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useIsDesktopOrPrint } from '@/hooks/use-is-desktop-or-print';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import {
     create as createStaffMember,
@@ -49,28 +53,6 @@ function formatRosterName(member: RosterMember): string {
     return `${member.lastName}, ${givenNames}`;
 }
 
-function useIsDesktopOrPrint(): boolean {
-    const [matches, setMatches] = useState<boolean>(() => {
-        if (typeof window === 'undefined') {
-            return true;
-        }
-
-        return window.matchMedia('(min-width: 768px), print').matches;
-    });
-
-    useEffect(() => {
-        const mediaQuery = window.matchMedia('(min-width: 768px), print');
-        const update = () => setMatches(mediaQuery.matches);
-
-        update();
-        mediaQuery.addEventListener('change', update);
-
-        return () => mediaQuery.removeEventListener('change', update);
-    }, []);
-
-    return matches;
-}
-
 export default function StaffMemberRosterPage({
     members,
     pagination,
@@ -79,7 +61,7 @@ export default function StaffMemberRosterPage({
 }: StaffMemberRosterPageProps) {
     const { auth } = usePage().props;
     const canManageMembers = auth.account?.canManageMembers ?? false;
-    const isDesktopOrPrint = useIsDesktopOrPrint();
+    const isDesktopOrPrint = useIsDesktopOrPrint(768);
     const [search, setSearch] = useState(filters.search);
     const [classification, setClassification] = useState(
         filters.classification ?? '',
@@ -101,11 +83,36 @@ export default function StaffMemberRosterPage({
         filters.standing,
     ]);
 
-    const hasActiveFilters =
-        filters.search !== '' ||
-        filters.classification !== null ||
-        filters.designation !== null ||
-        filters.standing !== null;
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.classification !== null) {
+        const matchedClassification = filterOptions.classifications.find(
+            (option) => String(option.id) === String(filters.classification),
+        );
+        activeFilterLabels.push(
+            `Classification: ${matchedClassification?.name ?? filters.classification}`,
+        );
+    }
+
+    if (filters.designation !== null) {
+        activeFilterLabels.push(`Designation: ${filters.designation}`);
+    }
+
+    if (filters.standing !== null) {
+        const matchedStanding = filterOptions.standings.find(
+            (option) => option.value === filters.standing,
+        );
+        activeFilterLabels.push(
+            `Standing: ${matchedStanding?.label ?? filters.standing}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveFilters = activeFilterCount > 0;
 
     function buildFilterQuery(next: {
         search: string;
@@ -180,9 +187,6 @@ export default function StaffMemberRosterPage({
         router.get(staffRosterIndex.url(), {}, { replace: true });
     }
 
-    const pageLinks =
-        pagination.links.length > 2 ? pagination.links.slice(1, -1) : [];
-
     const memberDetailQuery = (() => {
         const query = buildFilterQuery(filters);
 
@@ -199,38 +203,86 @@ export default function StaffMemberRosterPage({
             description="Directory of society members ordered alphabetically by last name."
             width="wide"
             actions={
+                <>
+                    <SegmentedControl
+                        ariaLabel="Directory column view"
+                        value={viewMode}
+                        onChange={handleToggleViewMode}
+                        options={[
+                            { value: 'summary', label: 'Summary view' },
+                            {
+                                value: 'comparison',
+                                label: 'Comparison columns',
+                            },
+                        ]}
+                    />
+                    {canManageMembers ? (
+                        <Button asChild size="sm">
+                            <Link href={createStaffMember.url()}>
+                                <Plus className="size-4" aria-hidden="true" />
+                                Enroll member
+                            </Link>
+                        </Button>
+                    ) : null}
+                </>
+            }
+            mobilePrimaryAction={
                 canManageMembers ? (
-                    <Button asChild size="sm">
+                    <Button asChild size="lg">
                         <Link href={createStaffMember.url()}>
+                            <Plus className="size-4" aria-hidden="true" />
                             Enroll member
                         </Link>
                     </Button>
-                ) : null
+                ) : undefined
             }
+            mobileOverflowActions={[
+                {
+                    label:
+                        viewMode === 'summary'
+                            ? 'Comparison columns'
+                            : 'Summary view',
+                    onSelect: () =>
+                        handleToggleViewMode(
+                            viewMode === 'summary' ? 'comparison' : 'summary',
+                        ),
+                },
+            ]}
         >
             <Head title="Member Roster" />
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg">Society Members</CardTitle>
-                    <CardDescription>
-                        Search by name, PMA number, or PRC number, or filter by
-                        membership classification, designation, or standing.
-                    </CardDescription>
-                </CardHeader>
+            {isComparisonView ? (
+                <Alert variant="info" showIcon role="status">
+                    <AlertDescription>
+                        Comparison view active: authorized directory contact and
+                        licence columns are displayed on request. Switch back to
+                        Summary view to minimize personal fields on screen.
+                    </AlertDescription>
+                </Alert>
+            ) : null}
 
-                <CardContent className="space-y-6">
-                    <form
-                        onSubmit={handleSubmit}
-                        role="search"
-                        aria-label="Search and filter member roster"
-                        className="grid grid-cols-1 gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-12"
-                    >
-                        <div className="space-y-1.5 sm:col-span-4">
-                            <Label htmlFor="roster-search">
+            <Card className="overflow-hidden">
+                <FilterToolbar
+                    onSubmit={handleSubmit}
+                    ariaLabel="Search and filter member roster"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={staffRosterIndex.url()}
+                    onClear={handleClearFilters}
+                    clearAsButton
+                    clearScreenReaderSuffix=" filters"
+                    applyScreenReaderSuffix=" filters"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'member' : 'members'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label htmlFor="roster-search" className="sr-only">
                                 Search members
                             </Label>
-                            <Input
+                            <SearchFilterInput
                                 id="roster-search"
                                 name="search"
                                 type="search"
@@ -239,164 +291,209 @@ export default function StaffMemberRosterPage({
                                 onChange={(event) =>
                                     setSearch(event.target.value)
                                 }
+                                active={filters.search !== ''}
                             />
                         </div>
-
-                        <div className="space-y-1.5 sm:col-span-3">
-                            <Label htmlFor="roster-classification">
-                                Classification
-                            </Label>
-                            <NativeSelect
-                                id="roster-classification"
-                                name="classification"
-                                value={classification}
-                                onChange={(event) =>
-                                    setClassification(event.target.value)
-                                }
-                            >
-                                <option value="">All classifications</option>
-                                {filterOptions.classifications.map((option) => (
-                                    <option key={option.id} value={option.id}>
-                                        {option.isActive
-                                            ? option.name
-                                            : `${option.name} (Inactive)`}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-
-                        <div className="space-y-1.5 sm:col-span-3">
-                            <Label htmlFor="roster-designation">
-                                Designation
-                            </Label>
-                            <NativeSelect
-                                id="roster-designation"
-                                name="designation"
-                                value={designation}
-                                onChange={(event) =>
-                                    setDesignation(event.target.value)
-                                }
-                            >
-                                <option value="">All designations</option>
-                                {filterOptions.designations.map((item) => (
-                                    <option key={item} value={item}>
-                                        {item}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-
-                        <div className="space-y-1.5 sm:col-span-2">
-                            <Label htmlFor="roster-standing">Standing</Label>
-                            <NativeSelect
-                                id="roster-standing"
-                                name="standing"
-                                value={standing}
-                                onChange={(event) =>
-                                    setStanding(event.target.value)
-                                }
-                            >
-                                <option value="">All standings</option>
-                                {filterOptions.standings.map((option) => (
-                                    <option
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-12">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Button type="submit" size="sm">
-                                    Apply filters
-                                </Button>
-                                {hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={handleClearFilters}
-                                    >
-                                        Clear filters
-                                    </Button>
-                                ) : null}
-                            </div>
-                            <div
-                                role="group"
-                                aria-label="Directory column view"
-                                className="flex flex-wrap items-center gap-1.5"
-                            >
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={
-                                        !isComparisonView
-                                            ? 'default'
-                                            : 'outline'
-                                    }
-                                    aria-pressed={!isComparisonView}
-                                    onClick={() =>
-                                        handleToggleViewMode('summary')
-                                    }
+                    }
+                    filters={
+                        <>
+                            <div>
+                                <Label
+                                    htmlFor="roster-classification"
+                                    className="sr-only"
                                 >
-                                    Summary view
-                                </Button>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={
-                                        isComparisonView ? 'default' : 'outline'
+                                    Classification
+                                </Label>
+                                <NativeSelect
+                                    id="roster-classification"
+                                    name="classification"
+                                    value={classification}
+                                    onChange={(event) =>
+                                        setClassification(event.target.value)
                                     }
-                                    aria-pressed={isComparisonView}
-                                    onClick={() =>
-                                        handleToggleViewMode('comparison')
-                                    }
+                                    wrapperClassName="w-[185px]"
+                                    className={filterControlClass(
+                                        filters.classification !== null,
+                                    )}
                                 >
-                                    Comparison columns
-                                </Button>
+                                    <option value="">
+                                        All classifications
+                                    </option>
+                                    {filterOptions.classifications.map(
+                                        (option) => (
+                                            <option
+                                                key={option.id}
+                                                value={option.id}
+                                            >
+                                                {option.isActive
+                                                    ? option.name
+                                                    : `${option.name} (Inactive)`}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
                             </div>
-                        </div>
-                    </form>
 
-                    {isComparisonView ? (
-                        <p
-                            role="status"
-                            className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
-                        >
-                            Comparison view active: authorized directory contact
-                            and licence columns are displayed on request. Switch
-                            back to Summary view to minimize personal fields on
-                            screen.
-                        </p>
-                    ) : null}
+                            <div>
+                                <Label
+                                    htmlFor="roster-designation"
+                                    className="sr-only"
+                                >
+                                    Designation
+                                </Label>
+                                <NativeSelect
+                                    id="roster-designation"
+                                    name="designation"
+                                    value={designation}
+                                    onChange={(event) =>
+                                        setDesignation(event.target.value)
+                                    }
+                                    wrapperClassName="w-[175px]"
+                                    className={filterControlClass(
+                                        filters.designation !== null,
+                                    )}
+                                >
+                                    <option value="">All designations</option>
+                                    {filterOptions.designations.map((item) => (
+                                        <option key={item} value={item}>
+                                            {item}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
 
-                    {pagination.total > 0 ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                            <p className="tabular-nums">
-                                Showing {pagination.from ?? 0}–
-                                {pagination.to ?? 0} of {pagination.total}{' '}
-                                {pagination.total === 1 ? 'member' : 'members'}
-                            </p>
-                        </div>
-                    ) : null}
+                            <div>
+                                <Label
+                                    htmlFor="roster-standing"
+                                    className="sr-only"
+                                >
+                                    Standing
+                                </Label>
+                                <NativeSelect
+                                    id="roster-standing"
+                                    name="standing"
+                                    value={standing}
+                                    onChange={(event) =>
+                                        setStanding(event.target.value)
+                                    }
+                                    wrapperClassName="w-[155px]"
+                                    className={filterControlClass(
+                                        filters.standing !== null,
+                                    )}
+                                >
+                                    <option value="">All standings</option>
+                                    {filterOptions.standings.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="roster-classification">
+                                    Classification
+                                </Label>
+                                <NativeSelect
+                                    id="roster-classification"
+                                    name="classification"
+                                    value={classification}
+                                    onChange={(event) =>
+                                        setClassification(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.classification !== null,
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="">
+                                        All classifications
+                                    </option>
+                                    {filterOptions.classifications.map(
+                                        (option) => (
+                                            <option
+                                                key={option.id}
+                                                value={option.id}
+                                            >
+                                                {option.isActive
+                                                    ? option.name
+                                                    : `${option.name} (Inactive)`}
+                                            </option>
+                                        ),
+                                    )}
+                                </NativeSelect>
+                            </div>
 
-                    {members.length === 0 ? (
-                        pagination.total > 0 ? (
-                            <div
-                                role="status"
-                                className="rounded-lg border border-dashed px-6 py-10 text-center"
-                            >
-                                <h3 className="text-base font-semibold text-foreground">
-                                    No members on this page
-                                </h3>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    This page exceeds the available member
-                                    results.
-                                </p>
-                                <div className="mt-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="roster-designation">
+                                    Designation
+                                </Label>
+                                <NativeSelect
+                                    id="roster-designation"
+                                    name="designation"
+                                    value={designation}
+                                    onChange={(event) =>
+                                        setDesignation(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.designation !== null,
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="">All designations</option>
+                                    {filterOptions.designations.map((item) => (
+                                        <option key={item} value={item}>
+                                            {item}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="roster-standing">
+                                    Standing
+                                </Label>
+                                <NativeSelect
+                                    id="roster-standing"
+                                    name="standing"
+                                    value={standing}
+                                    onChange={(event) =>
+                                        setStanding(event.target.value)
+                                    }
+                                    className={filterControlClass(
+                                        filters.standing !== null,
+                                        'h-11',
+                                    )}
+                                >
+                                    <option value="">All standings</option>
+                                    {filterOptions.standings.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </>
+                    }
+                />
+
+                {members.length === 0 ? (
+                    pagination.total > 0 ? (
+                        <div role="status">
+                            <EmptyState
+                                icon={Users}
+                                title="No members on this page"
+                                description="This page exceeds the available member results."
+                                actions={
                                     <Button asChild variant="outline" size="sm">
                                         <Link
                                             href={staffRosterIndex.url({
@@ -408,21 +505,16 @@ export default function StaffMemberRosterPage({
                                             Return to first page
                                         </Link>
                                     </Button>
-                                </div>
-                            </div>
-                        ) : hasActiveFilters ? (
-                            <div
-                                role="status"
-                                className="rounded-lg border border-dashed px-6 py-10 text-center"
-                            >
-                                <h3 className="text-base font-semibold text-foreground">
-                                    No matching members found
-                                </h3>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    No members match your current search or
-                                    filter criteria.
-                                </p>
-                                <div className="mt-4">
+                                }
+                            />
+                        </div>
+                    ) : hasActiveFilters ? (
+                        <div role="status">
+                            <EmptyState
+                                icon={Users}
+                                title="No matching members found"
+                                description="No members match your current search or filter criteria."
+                                actions={
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -431,341 +523,265 @@ export default function StaffMemberRosterPage({
                                     >
                                         Reset filters
                                     </Button>
-                                </div>
-                            </div>
-                        ) : (
-                            <div
-                                role="status"
-                                className="rounded-lg border border-dashed px-6 py-10 text-center"
-                            >
-                                <h3 className="text-base font-semibold text-foreground">
-                                    No members in the roster
-                                </h3>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    There are currently no member records
-                                    available to browse.
-                                </p>
-                            </div>
-                        )
-                    ) : isDesktopOrPrint ? (
-                        <div className="overflow-x-auto">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead scope="col">Name</TableHead>
-                                        <TableHead scope="col">
-                                            PMA Number
-                                        </TableHead>
-                                        {isComparisonView ? (
-                                            <>
-                                                <TableHead scope="col">
-                                                    PRC Number
-                                                </TableHead>
-                                                <TableHead scope="col">
-                                                    Licence Expiry
-                                                </TableHead>
-                                                <TableHead scope="col">
-                                                    Field of Practice
-                                                </TableHead>
-                                                <TableHead scope="col">
-                                                    Birthday
-                                                </TableHead>
-                                                <TableHead scope="col">
-                                                    Contact Email
-                                                </TableHead>
-                                                <TableHead scope="col">
-                                                    Phone
-                                                </TableHead>
-                                                <TableHead scope="col">
-                                                    Mailing Address
-                                                </TableHead>
-                                            </>
-                                        ) : null}
-                                        <TableHead scope="col">
-                                            Classification
-                                        </TableHead>
-                                        <TableHead scope="col">
-                                            Standing
-                                        </TableHead>
-                                        <TableHead scope="col">
-                                            Designations
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {members.map((member) => (
-                                        <TableRow key={member.id}>
-                                            <TableCell className="font-medium">
-                                                <Link
-                                                    href={showStaffMember.url(
-                                                        member.id,
-                                                        memberDetailQuery,
-                                                    )}
-                                                    className="inline-flex min-h-9 items-center rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                                >
-                                                    {formatRosterName(member)}
-                                                </Link>
-                                            </TableCell>
-                                            <TableCell
-                                                data-numeric="true"
-                                                className="tabular-nums"
-                                            >
-                                                {member.pmaNumber ?? (
-                                                    <span className="text-muted-foreground">
-                                                        Not assigned
-                                                    </span>
-                                                )}
-                                            </TableCell>
-                                            {isComparisonView ? (
-                                                <>
-                                                    <TableCell
-                                                        translate="no"
-                                                        className="font-mono text-xs tabular-nums"
-                                                    >
-                                                        {member.prcNumber ??
-                                                            '—'}
-                                                    </TableCell>
-                                                    <TableCell className="text-xs whitespace-nowrap tabular-nums">
-                                                        {member.licenceExpiryDate ??
-                                                            '—'}
-                                                    </TableCell>
-                                                    <TableCell className="text-xs">
-                                                        {member.fieldOfPractice ??
-                                                            '—'}
-                                                    </TableCell>
-                                                    <TableCell className="text-xs whitespace-nowrap tabular-nums">
-                                                        {member.birthDate ??
-                                                            '—'}
-                                                    </TableCell>
-                                                    <TableCell
-                                                        translate="no"
-                                                        className="text-xs"
-                                                    >
-                                                        {member.contactEmail ??
-                                                            '—'}
-                                                    </TableCell>
-                                                    <TableCell
-                                                        translate="no"
-                                                        className="text-xs whitespace-nowrap tabular-nums"
-                                                    >
-                                                        {member.phone ?? '—'}
-                                                    </TableCell>
-                                                    <TableCell className="max-w-56 text-xs whitespace-normal">
-                                                        {member.mailingAddress ??
-                                                            '—'}
-                                                    </TableCell>
-                                                </>
-                                            ) : null}
-                                            <TableCell>
-                                                <Badge variant="secondary">
-                                                    {
-                                                        member.membershipClassification
-                                                    }
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell>
-                                                <MemberStandingBadge
-                                                    standing={member.standing}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                {member.designations.length >
-                                                0 ? (
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {member.designations.map(
-                                                            (item) => (
-                                                                <Badge
-                                                                    key={item}
-                                                                    variant="outline"
-                                                                >
-                                                                    {item}
-                                                                </Badge>
-                                                            ),
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-muted-foreground">
-                                                        None
-                                                    </span>
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                                }
+                            />
                         </div>
                     ) : (
-                        <ul
-                            aria-label="Member directory list"
-                            className="space-y-3"
-                        >
+                        <div role="status" className="p-4">
+                            <EmptyState
+                                variant="dashed"
+                                icon={Users}
+                                title="No members in the roster"
+                                description="There are currently no member records available to browse."
+                                actions={
+                                    canManageMembers ? (
+                                        <Button asChild size="sm">
+                                            <Link
+                                                href={createStaffMember.url()}
+                                            >
+                                                Enroll member
+                                            </Link>
+                                        </Button>
+                                    ) : null
+                                }
+                            />
+                        </div>
+                    )
+                ) : isDesktopOrPrint ? (
+                    <Table
+                        scrollableLabel={
+                            isComparisonView
+                                ? 'Society member comparison table'
+                                : undefined
+                        }
+                    >
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead scope="col">Name</TableHead>
+                                <TableHead scope="col">PMA Number</TableHead>
+                                {isComparisonView ? (
+                                    <>
+                                        <TableHead scope="col">
+                                            PRC Number
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Licence Expiry
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Field of Practice
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Birthday
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Contact Email
+                                        </TableHead>
+                                        <TableHead scope="col">Phone</TableHead>
+                                        <TableHead scope="col">
+                                            Mailing Address
+                                        </TableHead>
+                                    </>
+                                ) : null}
+                                <TableHead scope="col">
+                                    Classification
+                                </TableHead>
+                                <TableHead scope="col">Standing</TableHead>
+                                <TableHead scope="col">Designations</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {members.map((member) => (
-                                <li
-                                    key={member.id}
-                                    className="rounded-lg border bg-card p-4"
-                                >
-                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                <TableRow key={member.id}>
+                                    <TableCell className="font-medium">
                                         <Link
                                             href={showStaffMember.url(
                                                 member.id,
                                                 memberDetailQuery,
                                             )}
-                                            className="inline-flex min-h-11 items-center rounded-sm text-base font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            className="inline-flex min-h-9 items-center rounded-sm text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
                                             {formatRosterName(member)}
                                         </Link>
+                                    </TableCell>
+                                    <TableCell>
+                                        {member.pmaNumber ? (
+                                            <span
+                                                data-identifier=""
+                                                translate="no"
+                                            >
+                                                {member.pmaNumber}
+                                            </span>
+                                        ) : (
+                                            <span className="text-muted-foreground">
+                                                Not assigned
+                                            </span>
+                                        )}
+                                    </TableCell>
+                                    {isComparisonView ? (
+                                        <>
+                                            <TableCell>
+                                                {member.prcNumber ? (
+                                                    <span
+                                                        data-identifier=""
+                                                        translate="no"
+                                                    >
+                                                        {member.prcNumber}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-muted-foreground">
+                                                        Not recorded
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-xs whitespace-nowrap tabular-nums">
+                                                {member.licenceExpiryDate ?? (
+                                                    <span className="text-muted-foreground">
+                                                        Not recorded
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-xs">
+                                                {member.fieldOfPractice ?? (
+                                                    <span className="text-muted-foreground">
+                                                        Not recorded
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-xs whitespace-nowrap tabular-nums">
+                                                {member.birthDate ?? (
+                                                    <span className="text-muted-foreground">
+                                                        Not recorded
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell
+                                                translate="no"
+                                                className="text-xs"
+                                            >
+                                                {member.contactEmail ?? (
+                                                    <span className="text-muted-foreground">
+                                                        Not recorded
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell
+                                                translate="no"
+                                                className="text-xs whitespace-nowrap tabular-nums"
+                                            >
+                                                {member.phone ?? (
+                                                    <span className="text-muted-foreground">
+                                                        Not recorded
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="max-w-56 text-xs whitespace-normal">
+                                                {member.mailingAddress ?? (
+                                                    <span className="text-muted-foreground">
+                                                        Not recorded
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                        </>
+                                    ) : null}
+                                    <TableCell>
+                                        <Badge variant="outline">
+                                            {member.membershipClassification}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>
                                         <MemberStandingBadge
                                             standing={member.standing}
                                         />
-                                    </div>
-
-                                    <dl className="mt-3 grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
-                                        <div>
-                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                                PMA Number
-                                            </dt>
-                                            <dd className="mt-0.5 tabular-nums">
-                                                {member.pmaNumber ?? (
-                                                    <span className="text-muted-foreground">
-                                                        Not assigned
-                                                    </span>
+                                    </TableCell>
+                                    <TableCell>
+                                        {member.designations.length > 0 ? (
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {member.designations.map(
+                                                    (item) => (
+                                                        <Badge
+                                                            key={item}
+                                                            variant="outline"
+                                                        >
+                                                            {item}
+                                                        </Badge>
+                                                    ),
                                                 )}
-                                            </dd>
-                                        </div>
-                                        <div>
-                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                                Classification
-                                            </dt>
-                                            <dd className="mt-1">
-                                                <Badge variant="secondary">
-                                                    {
-                                                        member.membershipClassification
-                                                    }
-                                                </Badge>
-                                            </dd>
-                                        </div>
-                                        <div className="sm:col-span-2">
-                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                                Designations
-                                            </dt>
-                                            <dd className="mt-1">
-                                                {member.designations.length >
-                                                0 ? (
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {member.designations.map(
-                                                            (item) => (
-                                                                <Badge
-                                                                    key={item}
-                                                                    variant="outline"
-                                                                >
-                                                                    {item}
-                                                                </Badge>
-                                                            ),
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-muted-foreground">
-                                                        None
-                                                    </span>
-                                                )}
-                                            </dd>
-                                        </div>
-                                    </dl>
-                                </li>
+                                            </div>
+                                        ) : (
+                                            <span className="text-muted-foreground">
+                                                None
+                                            </span>
+                                        )}
+                                    </TableCell>
+                                </TableRow>
                             ))}
-                        </ul>
-                    )}
-
-                    {pagination.lastPage > 1 ? (
-                        <nav
-                            aria-label="Member roster pagination"
-                            className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"
-                        >
-                            <p className="text-sm text-muted-foreground tabular-nums">
-                                Page {pagination.currentPage} of{' '}
-                                {pagination.lastPage}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                {pagination.prevPageUrl ? (
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link
-                                            href={pagination.prevPageUrl}
-                                            preserveScroll
-                                        >
-                                            Previous
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled
-                                    >
-                                        Previous
-                                    </Button>
-                                )}
-
-                                {pageLinks.map((link, index) =>
-                                    link.url === null ? (
-                                        <span
-                                            key={`ellipsis-${index}`}
-                                            aria-hidden="true"
-                                            className="px-2 text-sm text-muted-foreground"
-                                        >
-                                            …
-                                        </span>
-                                    ) : (
-                                        <Button
-                                            key={link.label}
-                                            asChild
-                                            variant={
-                                                link.active
-                                                    ? 'default'
-                                                    : 'outline'
-                                            }
-                                            size="sm"
-                                            className="tabular-nums"
-                                        >
-                                            <Link
-                                                href={link.url}
-                                                aria-current={
-                                                    link.active
-                                                        ? 'page'
-                                                        : undefined
-                                                }
-                                                aria-label={`Page ${link.label}`}
-                                                preserveScroll
+                        </TableBody>
+                    </Table>
+                ) : (
+                    <ul
+                        aria-label="Member directory list"
+                        className="divide-y divide-border"
+                    >
+                        {members.map((member) => (
+                            <li key={member.id}>
+                                <Link
+                                    href={showStaffMember.url(
+                                        member.id,
+                                        memberDetailQuery,
+                                    )}
+                                    className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                                >
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        <p className="text-[15px]/5 font-semibold break-words text-foreground">
+                                            {formatRosterName(member)}
+                                        </p>
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                                            <span
+                                                data-identifier=""
+                                                translate="no"
                                             >
-                                                {link.label}
-                                            </Link>
-                                        </Button>
-                                    ),
-                                )}
+                                                {member.pmaNumber ??
+                                                    'Not assigned'}
+                                            </span>
+                                            <span aria-hidden="true">·</span>
+                                            <span>
+                                                {
+                                                    member.membershipClassification
+                                                }
+                                            </span>
+                                            {member.designations.length > 0 ? (
+                                                <>
+                                                    <span aria-hidden="true">
+                                                        ·
+                                                    </span>
+                                                    <span>
+                                                        {member.designations.join(
+                                                            ', ',
+                                                        )}
+                                                    </span>
+                                                </>
+                                            ) : null}
+                                        </div>
+                                        <div className="pt-0.5">
+                                            <MemberStandingBadge
+                                                standing={member.standing}
+                                            />
+                                        </div>
+                                    </div>
+                                    <ChevronRight
+                                        className="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
 
-                                {pagination.nextPageUrl ? (
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link
-                                            href={pagination.nextPageUrl}
-                                            preserveScroll
-                                        >
-                                            Next
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled
-                                    >
-                                        Next
-                                    </Button>
-                                )}
-                            </div>
-                        </nav>
-                    ) : null}
-                </CardContent>
+                <PaginationBar
+                    pagination={pagination}
+                    ariaLabel="Member roster pagination"
+                />
             </Card>
         </StaffWorkspaceLayout>
     );

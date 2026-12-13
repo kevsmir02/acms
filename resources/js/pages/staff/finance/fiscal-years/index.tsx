@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Loader2, Plus, Sparkles } from 'lucide-react';
+import { CalendarDays, Plus, Sparkles } from 'lucide-react';
 import { type FormEvent, useMemo, useRef, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import FinanceSetupNav from '@/components/finance-setup-nav';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -182,7 +183,7 @@ function CreateFiscalYearDialog({
                     className="space-y-4"
                 >
                     {form.hasErrors ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 Please review and correct the highlighted fiscal
                                 year fields.
@@ -190,7 +191,7 @@ function CreateFiscalYearDialog({
                         </Alert>
                     ) : null}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-muted/30 px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-sunken px-3 py-2 text-xs">
                         <span className="text-muted-foreground">
                             Next sequential period:{' '}
                             <strong className="font-medium text-foreground">
@@ -314,13 +315,7 @@ function CreateFiscalYearDialog({
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
-                            {form.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
+                        <Button type="submit" loading={form.processing}>
                             Add fiscal year
                         </Button>
                     </DialogFooter>
@@ -361,29 +356,23 @@ export default function StaffFiscalYearsPage({
 
             <FinanceSetupNav />
 
-            <Card>
-                <CardHeader>
-                    <CardTitle as="h2" className="text-base">
-                        Fiscal Year Catalogue
-                    </CardTitle>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border px-4 py-3.5">
+                    <CardTitle as="h2">Fiscal Year Catalogue</CardTitle>
                     <CardDescription>
                         Each Fiscal year defines a unique June 1 through May 31
                         society dues period.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {fiscalYears.length === 0 ? (
-                        <div className="rounded-lg border border-dashed px-6 py-10 text-center">
-                            <h3 className="text-base font-semibold text-foreground">
-                                No fiscal years recorded
-                            </h3>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Add a June 1 to May 31 Fiscal year to link
-                                annual fee schedules and dues assessments.
-                            </p>
-                        </div>
+                        <EmptyState
+                            icon={CalendarDays}
+                            title="No fiscal years recorded"
+                            description="Add a June 1 to May 31 Fiscal year to link annual fee schedules and dues assessments."
+                        />
                     ) : isDesktopOrPrint ? (
-                        <Table>
+                        <Table compact>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead scope="col">Label</TableHead>
@@ -427,11 +416,11 @@ export default function StaffFiscalYearsPage({
                             </TableBody>
                         </Table>
                     ) : (
-                        <div className="space-y-3">
+                        <div className="divide-y divide-border">
                             {fiscalYears.map((fiscalYear) => (
                                 <article
                                     key={fiscalYear.id}
-                                    className="space-y-2 rounded-lg border border-border bg-card p-3.5"
+                                    className="space-y-1.5 p-4"
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <p className="font-medium text-foreground">

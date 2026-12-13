@@ -1,4 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
+import { GitMerge } from 'lucide-react';
+import { EmptyState } from '@/components/empty-state';
 import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -34,7 +36,7 @@ export default function StaffLegacyReconciliationIndexPage({
 
             <MigrationReconciliationNav />
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>Three-Stage Reconciliation Governance</AlertTitle>
                 <AlertDescription>
                     Staging completeness, operational conversion completeness,
@@ -46,16 +48,13 @@ export default function StaffLegacyReconciliationIndexPage({
 
             {batches.length === 0 ? (
                 <Card>
-                    <CardHeader>
-                        <CardTitle as="h2" className="text-base">
-                            No Staged Batches Found
-                        </CardTitle>
-                        <CardDescription>
-                            Stage a synthetic or designated legacy dataset via
-                            the guarded Artisan staging CLI to inspect control
-                            totals and recorded discrepancies.
-                        </CardDescription>
-                    </CardHeader>
+                    <CardContent className="p-0">
+                        <EmptyState
+                            icon={GitMerge}
+                            title="No Staged Batches Found"
+                            description="Stage a synthetic or designated legacy dataset via the guarded Artisan staging CLI to inspect control totals and recorded discrepancies."
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <div className="space-y-4">
@@ -77,7 +76,7 @@ export default function StaffLegacyReconciliationIndexPage({
                                         <Badge
                                             variant={
                                                 batch.isSynthetic
-                                                    ? 'secondary'
+                                                    ? 'provenance'
                                                     : 'outline'
                                             }
                                         >
@@ -90,7 +89,8 @@ export default function StaffLegacyReconciliationIndexPage({
                                         {batch.sourceLabel}
                                     </CardDescription>
                                     <p
-                                        className="font-mono text-xs break-all text-muted-foreground"
+                                        data-identifier=""
+                                        className="text-xs break-all text-muted-foreground"
                                         translate="no"
                                     >
                                         SHA-256: {batch.sourceSha256}
@@ -125,10 +125,10 @@ export default function StaffLegacyReconciliationIndexPage({
                             <CardContent className="grid gap-4 pt-4 md:grid-cols-3">
                                 <section
                                     aria-label="Staging completeness"
-                                    className="space-y-1.5 rounded-md border bg-background p-3.5"
+                                    className="space-y-1.5 rounded-md border border-border bg-sunken p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold text-muted-foreground">
                                             1. Staging completeness
                                         </h3>
                                         <StatusBadge
@@ -166,10 +166,10 @@ export default function StaffLegacyReconciliationIndexPage({
 
                                 <section
                                     aria-label="Conversion completeness"
-                                    className="space-y-1.5 rounded-md border bg-background p-3.5"
+                                    className="space-y-1.5 rounded-md border border-border bg-sunken p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold text-muted-foreground">
                                             2. Conversion completeness
                                         </h3>
                                         <StatusBadge role="neutral">
@@ -223,10 +223,10 @@ export default function StaffLegacyReconciliationIndexPage({
 
                                 <section
                                     aria-label="Production migration readiness"
-                                    className="space-y-1.5 rounded-md border bg-background p-3.5"
+                                    className="space-y-1.5 rounded-md border border-border bg-sunken p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold text-muted-foreground">
                                             3. Production migration readiness
                                         </h3>
                                         <StatusBadge role="danger">

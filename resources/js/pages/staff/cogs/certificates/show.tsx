@@ -1,20 +1,21 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import {
-    AlertTriangle,
-    ArrowLeft,
     CheckCircle2,
+    ChevronLeft,
     Download,
     FileCheck2,
     GitBranch,
     History,
-    Loader2,
     Lock,
-    ShieldAlert,
     XCircle,
 } from 'lucide-react';
 import { type FormEvent, useMemo, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
-import { StatusBadge } from '@/components/status-badge';
+import { LifecycleTracker } from '@/components/lifecycle-tracker';
+import {
+    CertificateLifecycleBadge,
+    StatusBadge,
+} from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -44,10 +45,7 @@ import {
     replace as replaceCogsCertificate,
     withdraw as withdrawCogsCertificate,
 } from '@/routes/staff/cogs/certificates';
-import type {
-    CogsCertificateLifecycleStatusValue,
-    StaffCogsCertificateShowProps,
-} from '@/types/cogs';
+import type { StaffCogsCertificateShowProps } from '@/types/cogs';
 
 interface ReleaseCogsFormData {
     release_reason: string;
@@ -74,20 +72,6 @@ interface WithdrawCogsFormData {
     authority_reference: string;
     evidence_summary: string;
     idempotency_key: string;
-}
-
-function lifecycleBadgeRole(
-    status: CogsCertificateLifecycleStatusValue,
-): 'success' | 'warning' | 'danger' {
-    if (status === 'replaced') {
-        return 'warning';
-    }
-
-    if (status === 'withdrawn') {
-        return 'danger';
-    }
-
-    return 'success';
 }
 
 export default function StaffCogsCertificateShowPage({
@@ -256,18 +240,16 @@ export default function StaffCogsCertificateShowPage({
             ]}
             actions={
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={cogsCertificatesIndex.url()}>
-                            <ArrowLeft className="size-4" aria-hidden="true" />
+                            <ChevronLeft
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                             Back to COGS Certificates
                         </Link>
                     </Button>
-                    <Button asChild size="sm" className="min-h-11 lg:min-h-8">
+                    <Button asChild size="sm">
                         <a href={certificate.artifact.downloadUrl}>
                             <Download className="size-4" aria-hidden="true" />
                             Download Preserved PDF
@@ -275,11 +257,18 @@ export default function StaffCogsCertificateShowPage({
                     </Button>
                 </div>
             }
+            mobilePrimaryAction={
+                <Button asChild size="lg">
+                    <a href={certificate.artifact.downloadUrl}>
+                        <Download className="size-4" aria-hidden="true" />
+                        Download Preserved PDF
+                    </a>
+                </Button>
+            }
         >
             <Head title={`COGS · ${certificate.controlNumberLiteral}`} />
 
-            <Alert>
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Synthetic Specimen &amp; Policy Holds (ART-03 / GATE-03 /
                     GATE-06)
@@ -287,28 +276,66 @@ export default function StaffCogsCertificateShowPage({
                 <AlertDescription>{authorityLimitsNotice}</AlertDescription>
             </Alert>
 
+            <LifecycleTracker
+                steps={[
+                    {
+                        label: 'Issued',
+                        state: 'done',
+                        subline: formatManilaDateTime(certificate.issuedAtUtc),
+                    },
+                    {
+                        label: 'Released',
+                        state: certificate.isReleased
+                            ? 'done'
+                            : certificate.isCurrentActive
+                              ? 'held'
+                              : 'pending',
+                        subline: certificate.release
+                            ? formatManilaDateTime(
+                                  certificate.release.releasedAtUtc,
+                              )
+                            : 'Awaiting authorization',
+                    },
+                ]}
+            />
+
+            {certificate.lifecycleStatus === 'replaced' ||
+            certificate.lifecycleStatus === 'withdrawn' ? (
+                <Alert variant="neutral" showIcon>
+                    <AlertTitle>
+                        {certificate.lifecycleStatus === 'replaced'
+                            ? 'Superseded by Evidenced Replacement'
+                            : 'Withdrawn from Active Use'}
+                    </AlertTitle>
+                    <AlertDescription>
+                        {certificate.disposition
+                            ? `Recorded ${formatManilaDateTime(certificate.disposition.recordedAtUtc)}. `
+                            : ''}
+                        This preserved certificate record and its private PDF
+                        remain intact in staff custody.
+                    </AlertDescription>
+                </Alert>
+            ) : null}
+
             <Card>
                 <CardHeader>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle className="text-lg">
+                        <CardTitle>
                             Issuance &amp; Control-Number Assignment
                         </CardTitle>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                             <StatusBadge role="neutral">
                                 Version v{certificate.versionNumber}
                             </StatusBadge>
-                            <StatusBadge
-                                role={lifecycleBadgeRole(
-                                    certificate.lifecycleStatus,
-                                )}
-                            >
-                                {certificate.lifecycleStatusLabel}
-                            </StatusBadge>
+                            <CertificateLifecycleBadge
+                                status={certificate.lifecycleStatus}
+                                label={certificate.lifecycleStatusLabel}
+                            />
                             <StatusBadge
                                 role={
                                     certificate.isReleased
                                         ? 'success'
-                                        : 'warning'
+                                        : 'authority'
                                 }
                             >
                                 {certificate.releaseStatusLabel}
@@ -440,15 +467,40 @@ export default function StaffCogsCertificateShowPage({
                 </CardContent>
             </Card>
 
-            <Card>
+            <Card
+                data-acms-specimen={
+                    certificate.specimenMode === 'synthetic_specimen'
+                        ? ''
+                        : undefined
+                }
+                className={
+                    certificate.specimenMode === 'synthetic_specimen'
+                        ? 'relative border-[3px] border-dashed border-seal-bronze-frame bg-[repeating-linear-gradient(-30deg,oklch(0.53_0.095_68/.06)_0_22px,transparent_22px_44px)]'
+                        : undefined
+                }
+            >
+                {certificate.specimenMode === 'synthetic_specimen' ? (
+                    <div className="px-5 pt-4">
+                        <div className="inline-block border border-seal-bronze-border bg-seal-bronze-surface px-3 py-2 text-xs font-bold tracking-[0.12em] text-seal-bronze">
+                            SYNTHETIC SPECIMEN · NOT AN OFFICIAL CERTIFICATE
+                        </div>
+                    </div>
+                ) : null}
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                        <FileCheck2
-                            className="size-5 shrink-0"
-                            aria-hidden="true"
-                        />
-                        Preserved Private PDF Artifact (ADR 0001 / ADR 0006)
-                    </CardTitle>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <CardTitle className="flex items-center gap-2">
+                            <FileCheck2
+                                className="size-4 shrink-0 text-seal-bronze"
+                                aria-hidden="true"
+                            />
+                            Preserved Private PDF Artifact (ADR 0001 / ADR 0006)
+                        </CardTitle>
+                        {certificate.specimenMode === 'synthetic_specimen' ? (
+                            <StatusBadge role="authority">
+                                {certificate.specimenModeLabel}
+                            </StatusBadge>
+                        ) : null}
+                    </div>
                     <CardDescription>
                         Re-deliveries stream this exact preserved file without
                         re-rendering from subsequent Member profile edits or
@@ -555,18 +607,15 @@ export default function StaffCogsCertificateShowPage({
                                                 {item.controlNumberLiteral}
                                             </Link>
                                         )}
-                                        <StatusBadge
-                                            role={lifecycleBadgeRole(
-                                                item.lifecycleStatus,
-                                            )}
-                                        >
-                                            {item.lifecycleStatusLabel}
-                                        </StatusBadge>
+                                        <CertificateLifecycleBadge
+                                            status={item.lifecycleStatus}
+                                            label={item.lifecycleStatusLabel}
+                                        />
                                         <StatusBadge
                                             role={
                                                 item.isReleased
                                                     ? 'success'
-                                                    : 'warning'
+                                                    : 'authority'
                                             }
                                         >
                                             {item.releaseStatusLabel}
@@ -654,17 +703,23 @@ export default function StaffCogsCertificateShowPage({
                 </CardContent>
             </Card>
 
-            <Card>
+            <Card
+                className={
+                    !certificate.isReleased && certificate.isCurrentActive
+                        ? 'border-status-authority-border'
+                        : undefined
+                }
+            >
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
+                    <CardTitle className="flex items-center gap-2">
                         {certificate.isReleased ? (
                             <CheckCircle2
-                                className="size-5 shrink-0 text-[var(--status-success-text)]"
+                                className="size-4 shrink-0 text-status-success-text"
                                 aria-hidden="true"
                             />
                         ) : (
                             <Lock
-                                className="size-5 shrink-0 text-[var(--status-warning-text)]"
+                                className="size-4 shrink-0 text-status-authority-text"
                                 aria-hidden="true"
                             />
                         )}
@@ -680,11 +735,7 @@ export default function StaffCogsCertificateShowPage({
                     {certificate.release ? (
                         <>
                             {!certificate.isCurrentActive ? (
-                                <Alert>
-                                    <Lock
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
+                                <Alert variant="authority" showIcon>
                                     <AlertTitle>
                                         Member Portal Download Held (GATE-03 /
                                         GATE-06)
@@ -791,8 +842,7 @@ export default function StaffCogsCertificateShowPage({
                             </dl>
                         </>
                     ) : !certificate.isCurrentActive ? (
-                        <Alert>
-                            <Lock className="size-4" aria-hidden="true" />
+                        <Alert variant="authority" showIcon>
                             <AlertTitle>
                                 Release Unavailable for Disposed Version
                             </AlertTitle>
@@ -875,21 +925,13 @@ export default function StaffCogsCertificateShowPage({
 
                             <Button
                                 type="submit"
-                                disabled={releaseForm.processing}
-                                className="min-h-11 lg:min-h-9"
+                                loading={releaseForm.processing}
                             >
-                                {releaseForm.processing ? (
-                                    <Loader2
-                                        className="size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
                                 Authorize Member Portal Release
                             </Button>
                         </form>
                     ) : (
-                        <Alert>
-                            <Lock className="size-4" aria-hidden="true" />
+                        <Alert variant="authority" showIcon>
                             <AlertTitle>
                                 Awaiting Separate Release Authorization
                             </AlertTitle>
@@ -922,8 +964,7 @@ export default function StaffCogsCertificateShowPage({
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <Alert>
-                        <ShieldAlert className="size-4" aria-hidden="true" />
+                    <Alert variant="authority" showIcon>
                         <AlertTitle>
                             Policy &amp; Custody Hold (GATE-03 / GATE-06)
                         </AlertTitle>
@@ -939,25 +980,18 @@ export default function StaffCogsCertificateShowPage({
                                     {certificate.disposition.dispositionType ===
                                     'withdrawn' ? (
                                         <XCircle
-                                            className="size-4 text-[var(--status-danger-text)]"
+                                            className="size-4 text-muted-foreground"
                                             aria-hidden="true"
                                         />
                                     ) : (
                                         <GitBranch
-                                            className="size-4 text-[var(--status-warning-text)]"
+                                            className="size-4 text-muted-foreground"
                                             aria-hidden="true"
                                         />
                                     )}
                                     Recorded Immutable Disposition
                                 </h2>
-                                <StatusBadge
-                                    role={
-                                        certificate.disposition
-                                            .dispositionType === 'withdrawn'
-                                            ? 'danger'
-                                            : 'warning'
-                                    }
-                                >
+                                <StatusBadge role="neutral">
                                     {
                                         certificate.disposition
                                             .dispositionTypeLabel
@@ -1115,11 +1149,7 @@ export default function StaffCogsCertificateShowPage({
                                     </div>
 
                                     {replacementControlOptions.length === 0 ? (
-                                        <Alert>
-                                            <AlertTriangle
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
+                                        <Alert variant="warning" showIcon>
                                             <AlertTitle>
                                                 Distinct Staged Control Required
                                                 for Replacement
@@ -1563,17 +1593,8 @@ export default function StaffCogsCertificateShowPage({
 
                                             <Button
                                                 type="submit"
-                                                disabled={
-                                                    replaceForm.processing
-                                                }
-                                                className="min-h-11 lg:min-h-9"
+                                                loading={replaceForm.processing}
                                             >
-                                                {replaceForm.processing ? (
-                                                    <Loader2
-                                                        className="size-4 animate-spin"
-                                                        aria-hidden="true"
-                                                    />
-                                                ) : null}
                                                 Issue Linked Replacement
                                                 Certificate
                                             </Button>
@@ -1789,16 +1810,9 @@ export default function StaffCogsCertificateShowPage({
 
                                         <Button
                                             type="submit"
-                                            variant="destructive"
-                                            disabled={withdrawForm.processing}
-                                            className="min-h-11 lg:min-h-9"
+                                            variant="destructive-outline"
+                                            loading={withdrawForm.processing}
                                         >
-                                            {withdrawForm.processing ? (
-                                                <Loader2
-                                                    className="size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Record Evidenced Withdrawal
                                         </Button>
                                     </form>
@@ -1806,8 +1820,7 @@ export default function StaffCogsCertificateShowPage({
                             ) : null}
                         </div>
                     ) : (
-                        <Alert>
-                            <Lock className="size-4" aria-hidden="true" />
+                        <Alert variant="authority" showIcon>
                             <AlertTitle>
                                 Evidenced Disposition Authority Required
                             </AlertTitle>

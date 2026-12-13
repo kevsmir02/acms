@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Check, Copy, Loader2 } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { StatusBadge } from '@/components/status-badge';
@@ -197,7 +197,12 @@ export function MemberAccountRecoveryCard({
 
             <CardContent className="space-y-5">
                 {accountRecovery.issuedHandoff ? (
-                    <Alert role="note" className="space-y-3">
+                    <Alert
+                        variant="success"
+                        showIcon
+                        role="note"
+                        className="space-y-3"
+                    >
                         <AlertDescription className="space-y-2.5">
                             <div className="space-y-1">
                                 <p className="font-medium text-foreground">
@@ -272,7 +277,7 @@ export function MemberAccountRecoveryCard({
                 ) : null}
 
                 {accountRecovery.isMemberClosed ? (
-                    <Alert role="note">
+                    <Alert variant="danger" showIcon role="note">
                         <AlertDescription>
                             This membership record is closed (deceased). Sign-in
                             access is suspended and account recovery handoffs
@@ -286,7 +291,7 @@ export function MemberAccountRecoveryCard({
                         issuing recovery handoffs.
                     </p>
                 ) : accountRecovery.hasPrivilegedStaffPermissions ? (
-                    <Alert role="note">
+                    <Alert variant="authority" showIcon role="note">
                         <AlertDescription>
                             This Sign-in account holds staff permissions.
                             Privileged account recovery is blocked pending
@@ -296,7 +301,7 @@ export function MemberAccountRecoveryCard({
                         </AlertDescription>
                     </Alert>
                 ) : !accountRecovery.canIssue ? (
-                    <Alert role="note">
+                    <Alert variant="authority" showIcon role="note">
                         <AlertDescription>
                             Verified account recovery issuance is currently
                             unavailable. Live proof standards and delivery
@@ -306,7 +311,7 @@ export function MemberAccountRecoveryCard({
                 ) : (
                     <>
                         {accountRecovery.activeDecision ? (
-                            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+                            <div className="space-y-3 rounded-lg border border-border bg-sunken p-4">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <h3 className="text-sm font-semibold text-foreground">
                                         Active Recovery Binding
@@ -440,7 +445,7 @@ export function MemberAccountRecoveryCard({
                             className="space-y-4"
                         >
                             {hasErrors ? (
-                                <Alert variant="destructive" role="alert">
+                                <Alert variant="danger" showIcon role="alert">
                                     <AlertDescription>
                                         {errors.recovery ??
                                             'Please review and correct the highlighted account recovery fields.'}
@@ -601,15 +606,8 @@ export function MemberAccountRecoveryCard({
                             <Button
                                 type="submit"
                                 size="sm"
-                                className="min-h-11 sm:min-h-9"
-                                disabled={authorizeForm.processing}
+                                loading={authorizeForm.processing}
                             >
-                                {authorizeForm.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
                                 Issue recovery handoff
                             </Button>
                         </form>

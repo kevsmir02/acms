@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { CircleAlert, Eye, EyeOff } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -88,36 +89,39 @@ export default function ActivateAccount({
     return (
         <AuthLayout>
             <Head title="Activate Sign-in Account" />
-            <Card className="border-border shadow-sm">
-                <CardHeader className="space-y-1.5">
+            <Card className="rounded-xl border-border bg-card shadow-e2">
+                <CardHeader className="space-y-1.5 px-7 pt-7 pb-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle as="h1" className="text-xl tracking-tight">
+                        <CardTitle
+                            as="h1"
+                            className="text-xl/7 font-semibold tracking-[-0.011em]"
+                        >
                             Activate Sign-in Account
                         </CardTitle>
                         <div className="flex flex-wrap items-center gap-1.5">
                             {tokenValid && handlingMode === 'assisted' ? (
-                                <Badge variant="secondary">
+                                <Badge variant="outline">
                                     Assisted handoff
                                 </Badge>
                             ) : null}
                             {tokenValid && isSynthetic ? (
-                                <Badge variant="outline">
+                                <StatusBadge role="authority">
                                     Synthetic verification
-                                </Badge>
+                                </StatusBadge>
                             ) : null}
                         </div>
                     </div>
-                    <CardDescription>
+                    <CardDescription className="text-[15px]/6">
                         {tokenValid
                             ? 'Set a fresh password for your verified ACMS Sign-in account.'
                             : 'This single-use activation handoff cannot be redeemed.'}
                     </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-[18px] px-7 pb-7">
                     {!tokenValid ? (
                         <>
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="warning" showIcon role="alert">
                                 <AlertDescription>
                                     {errors.token ??
                                         'This account activation link is invalid, expired, or has already been used. Contact chapter staff for a verified activation handoff.'}
@@ -127,7 +131,8 @@ export default function ActivateAccount({
                             <Button
                                 asChild
                                 variant="outline"
-                                className="min-h-11 w-full sm:min-h-9"
+                                size="lg"
+                                className="w-full"
                             >
                                 <Link href={login.url()}>
                                     Return to Sign in
@@ -137,7 +142,7 @@ export default function ActivateAccount({
                     ) : (
                         <>
                             {verifiedEmail ? (
-                                <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-sm">
+                                <div className="rounded-lg border border-border bg-sunken px-3.5 py-3 text-sm">
                                     <p className="text-xs font-medium text-muted-foreground">
                                         Verified Sign-in email
                                     </p>
@@ -157,7 +162,7 @@ export default function ActivateAccount({
                             ) : null}
 
                             {handlingMode === 'assisted' ? (
-                                <Alert role="note">
+                                <Alert variant="info" showIcon>
                                     <AlertDescription>
                                         Direct assisted activation handoff: set
                                         your private password directly here.
@@ -168,7 +173,7 @@ export default function ActivateAccount({
                             ) : null}
 
                             {isSynthetic ? (
-                                <Alert role="note">
+                                <Alert variant="authority" showIcon>
                                     <AlertDescription>
                                         Synthetic verification handoff for
                                         non-production testing. Live proof and
@@ -184,14 +189,14 @@ export default function ActivateAccount({
                                 className="space-y-4"
                             >
                                 {errors.token ? (
-                                    <Alert variant="destructive" role="alert">
+                                    <Alert variant="danger" showIcon>
                                         <AlertDescription>
                                             {errors.token}
                                         </AlertDescription>
                                     </Alert>
                                 ) : null}
 
-                                <div className="space-y-2">
+                                <div className="space-y-1.5">
                                     <Label htmlFor="activation_password">
                                         New password
                                     </Label>
@@ -222,7 +227,7 @@ export default function ActivateAccount({
                                                     ? 'activation_password-hint activation_password-error'
                                                     : 'activation_password-hint'
                                             }
-                                            className="pr-12"
+                                            className="h-11 pr-12 text-base sm:text-base"
                                         />
                                         <button
                                             type="button"
@@ -232,7 +237,7 @@ export default function ActivateAccount({
                                                     (current) => !current,
                                                 )
                                             }
-                                            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color] duration-[120ms] outline-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
                                             <span className="sr-only">
                                                 {showPassword
@@ -254,7 +259,7 @@ export default function ActivateAccount({
                                     </div>
                                     <p
                                         id="activation_password-hint"
-                                        className="text-xs text-muted-foreground"
+                                        className="text-xs/[18px] text-muted-foreground"
                                     >
                                         Use at least 12 characters. Do not reuse
                                         your PMA or PRC number.
@@ -263,14 +268,18 @@ export default function ActivateAccount({
                                         <p
                                             id="activation_password-error"
                                             aria-live="polite"
-                                            className="text-xs text-destructive"
+                                            className="flex items-start gap-1.5 text-xs/[18px] text-status-danger-text"
                                         >
-                                            {errors.password}
+                                            <CircleAlert
+                                                className="mt-0.5 size-3.5 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            <span>{errors.password}</span>
                                         </p>
                                     ) : null}
                                 </div>
 
-                                <div className="space-y-2">
+                                <div className="space-y-1.5">
                                     <Label htmlFor="activation_password_confirmation">
                                         Confirm new password
                                     </Label>
@@ -302,7 +311,7 @@ export default function ActivateAccount({
                                                     ? 'activation_password_confirmation-error'
                                                     : undefined
                                             }
-                                            className="pr-12"
+                                            className="h-11 pr-12 text-base sm:text-base"
                                         />
                                         <button
                                             type="button"
@@ -312,7 +321,7 @@ export default function ActivateAccount({
                                                     (current) => !current,
                                                 )
                                             }
-                                            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color] duration-[120ms] outline-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
                                             <span className="sr-only">
                                                 {showConfirmation
@@ -336,24 +345,25 @@ export default function ActivateAccount({
                                         <p
                                             id="activation_password_confirmation-error"
                                             aria-live="polite"
-                                            className="text-xs text-destructive"
+                                            className="flex items-start gap-1.5 text-xs/[18px] text-status-danger-text"
                                         >
-                                            {errors.password_confirmation}
+                                            <CircleAlert
+                                                className="mt-0.5 size-3.5 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            <span>
+                                                {errors.password_confirmation}
+                                            </span>
                                         </p>
                                     ) : null}
                                 </div>
 
                                 <Button
                                     type="submit"
-                                    className="min-h-11 w-full sm:min-h-9"
-                                    disabled={form.processing}
+                                    size="lg"
+                                    className="w-full"
+                                    loading={form.processing}
                                 >
-                                    {form.processing ? (
-                                        <Loader2
-                                            className="mr-1.5 size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     Activate account
                                 </Button>
                             </form>

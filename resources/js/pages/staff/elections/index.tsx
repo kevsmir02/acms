@@ -1,6 +1,17 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Vote } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { StatusBadge } from '@/components/status-badge';
+import { EmptyState } from '@/components/empty-state';
+import {
+    FilterToolbar,
+    SearchFilterInput,
+    filterControlClass,
+} from '@/components/filter-toolbar';
+import { PaginationBar } from '@/components/pagination-bar';
+import {
+    ElectionPreparationBadge,
+    StatusBadge,
+} from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,7 +21,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -30,16 +40,7 @@ import {
     show as showElection,
 } from '@/routes/staff/elections';
 import { show as showVoterRoll } from '@/routes/staff/elections/voter-roll';
-import type {
-    ElectionPreparationStatusValue,
-    StaffElectionsIndexProps,
-} from '@/types/election';
-
-function preparationBadgeRole(
-    status: ElectionPreparationStatusValue,
-): 'success' | 'warning' {
-    return status === 'prepared' ? 'success' : 'warning';
-}
+import type { StaffElectionsIndexProps } from '@/types/election';
 
 export default function StaffElectionsIndexPage({
     elections,
@@ -62,8 +63,23 @@ export default function StaffElectionsIndexPage({
         setPreparationStatus(filters.preparationStatus);
     }, [filters.search, filters.preparationStatus]);
 
-    const hasActiveFilters =
-        filters.search !== '' || filters.preparationStatus !== 'all';
+    const activeFilterLabels: string[] = [];
+
+    if (filters.search !== '') {
+        activeFilterLabels.push(`Search: “${filters.search}”`);
+    }
+
+    if (filters.preparationStatus !== 'all') {
+        const matched = preparationStatusOptions.find(
+            (option) => option.value === filters.preparationStatus,
+        );
+        activeFilterLabels.push(
+            `Status: ${matched?.label ?? filters.preparationStatus}`,
+        );
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
+    const hasActiveFilters = activeFilterCount > 0;
 
     function buildFilterQuery(next: {
         search: string;
@@ -101,9 +117,6 @@ export default function StaffElectionsIndexPage({
         router.get(electionsIndex.url(), {}, { replace: true });
     }
 
-    const pageLinks =
-        pagination.links.length > 2 ? pagination.links.slice(1, -1) : [];
-
     return (
         <StaffWorkspaceLayout
             title="Elections"
@@ -111,15 +124,22 @@ export default function StaffElectionsIndexPage({
             width="wide"
             actions={
                 canManageSetup ? (
-                    <Button asChild size="sm" className="min-h-11 lg:min-h-8">
+                    <Button asChild size="sm">
                         <Link href={createElection.url()}>Set up election</Link>
                     </Button>
                 ) : null
             }
+            mobilePrimaryAction={
+                canManageSetup ? (
+                    <Button asChild size="lg">
+                        <Link href={createElection.url()}>Set up election</Link>
+                    </Button>
+                ) : undefined
+            }
         >
             <Head title="Elections" />
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     {liveVotingClearance.statusLabel} (
                     <span translate="no">
@@ -132,11 +152,9 @@ export default function StaffElectionsIndexPage({
                 </AlertDescription>
             </Alert>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg">
-                        Configured Elections
-                    </CardTitle>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border px-4 py-3.5">
+                    <CardTitle as="h2">Configured Elections</CardTitle>
                     <CardDescription>
                         Each election is identified independently of calendar or
                         fiscal year so multiple elections can share the same
@@ -144,42 +162,58 @@ export default function StaffElectionsIndexPage({
                     </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-6">
-                    <form
-                        onSubmit={handleSubmit}
-                        role="search"
-                        aria-label="Search and filter elections"
-                        className="grid grid-cols-1 gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-12"
-                    >
-                        <div className="space-y-1.5 sm:col-span-7">
-                            <Label htmlFor="election-search">
+                <FilterToolbar
+                    onSubmit={handleSubmit}
+                    ariaLabel="Search and filter elections"
+                    activeFilterCount={activeFilterCount}
+                    activeFilterLabels={activeFilterLabels}
+                    clearHref={electionsIndex.url()}
+                    applyScreenReaderSuffix=" filters"
+                    summary={
+                        pagination.total > 0
+                            ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total} ${pagination.total === 1 ? 'election' : 'elections'}`
+                            : undefined
+                    }
+                    search={
+                        <div>
+                            <Label
+                                htmlFor="election-search"
+                                className="sr-only"
+                            >
                                 Search elections
                             </Label>
-                            <Input
+                            <SearchFilterInput
                                 id="election-search"
                                 name="search"
                                 type="search"
-                                className="h-11 lg:h-9"
                                 placeholder="Election code, title, scope label, or authority reference…"
                                 value={search}
                                 onChange={(event) =>
                                     setSearch(event.target.value)
                                 }
+                                active={filters.search !== ''}
                             />
                         </div>
-
-                        <div className="space-y-1.5 sm:col-span-5">
-                            <Label htmlFor="election-preparation-status">
+                    }
+                    filters={
+                        <div>
+                            <Label
+                                htmlFor="election-preparation-status"
+                                className="sr-only"
+                            >
                                 Preparation status
                             </Label>
                             <NativeSelect
                                 id="election-preparation-status"
                                 name="preparation_status"
-                                className="h-11 lg:h-9"
                                 value={preparationStatus}
                                 onChange={(event) =>
                                     setPreparationStatus(event.target.value)
                                 }
+                                wrapperClassName="w-[215px]"
+                                className={filterControlClass(
+                                    filters.preparationStatus !== 'all',
+                                )}
                             >
                                 <option value="all">
                                     All preparation statuses
@@ -194,61 +228,49 @@ export default function StaffElectionsIndexPage({
                                 ))}
                             </NativeSelect>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
-                            <Button
-                                type="submit"
-                                size="sm"
-                                className="min-h-11 lg:min-h-8"
+                    }
+                    mobileFilters={
+                        <div className="space-y-1.5">
+                            <Label htmlFor="election-preparation-status">
+                                Preparation status
+                            </Label>
+                            <NativeSelect
+                                id="election-preparation-status"
+                                name="preparation_status"
+                                value={preparationStatus}
+                                onChange={(event) =>
+                                    setPreparationStatus(event.target.value)
+                                }
+                                className={filterControlClass(
+                                    filters.preparationStatus !== 'all',
+                                    'h-11',
+                                )}
                             >
-                                Apply filters
-                            </Button>
-                            {hasActiveFilters ? (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="min-h-11 lg:min-h-8"
-                                    onClick={handleClearFilters}
-                                >
-                                    Clear filters
-                                </Button>
-                            ) : null}
+                                <option value="all">
+                                    All preparation statuses
+                                </option>
+                                {preparationStatusOptions.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
                         </div>
-                    </form>
+                    }
+                />
 
-                    {pagination.total > 0 ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                            <p className="tabular-nums">
-                                Showing {pagination.from ?? 0}–
-                                {pagination.to ?? 0} of {pagination.total}{' '}
-                                {pagination.total === 1
-                                    ? 'election'
-                                    : 'elections'}
-                            </p>
-                        </div>
-                    ) : null}
-
+                <CardContent className="p-0">
                     {elections.length === 0 ? (
                         pagination.total > 0 ? (
-                            <div
-                                role="status"
-                                className="rounded-lg border border-dashed px-6 py-10 text-center"
-                            >
-                                <h3 className="text-base font-semibold text-foreground">
-                                    No elections on this page
-                                </h3>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    This page exceeds the available configured
-                                    elections.
-                                </p>
-                                <div className="mt-4">
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        size="sm"
-                                        className="min-h-11 lg:min-h-8"
-                                    >
+                            <EmptyState
+                                icon={Vote}
+                                title="No elections on this page"
+                                description="This page exceeds the available configured elections."
+                                actions={
+                                    <Button asChild variant="outline" size="sm">
                                         <Link
                                             href={electionsIndex.url({
                                                 query: buildFilterQuery(
@@ -259,62 +281,42 @@ export default function StaffElectionsIndexPage({
                                             Return to first page
                                         </Link>
                                     </Button>
-                                </div>
-                            </div>
+                                }
+                            />
                         ) : hasActiveFilters ? (
-                            <div
-                                role="status"
-                                className="rounded-lg border border-dashed px-6 py-10 text-center"
-                            >
-                                <h3 className="text-base font-semibold text-foreground">
-                                    No matching elections found
-                                </h3>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    No configured elections match your search or
-                                    filter criteria.
-                                </p>
-                                <div className="mt-4">
+                            <EmptyState
+                                icon={Vote}
+                                title="No matching elections found"
+                                description="No configured elections match your search or filter criteria."
+                                actions={
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="min-h-11 lg:min-h-8"
                                         onClick={handleClearFilters}
                                     >
                                         Reset filters
                                     </Button>
-                                </div>
-                            </div>
+                                }
+                            />
                         ) : (
-                            <div
-                                role="status"
-                                className="rounded-lg border border-dashed px-6 py-10 text-center"
-                            >
-                                <h3 className="text-base font-semibold text-foreground">
-                                    No elections configured yet
-                                </h3>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    Create a distinct election record with its
-                                    authorizing source, voting window, approved
-                                    positions, seat counts, and certified slate.
-                                </p>
-                                {canManageSetup ? (
-                                    <div className="mt-4">
-                                        <Button
-                                            asChild
-                                            size="sm"
-                                            className="min-h-11 lg:min-h-8"
-                                        >
+                            <EmptyState
+                                icon={Vote}
+                                title="No elections configured yet"
+                                description="Create a distinct election record with its authorizing source, voting window, approved positions, seat counts, and certified slate."
+                                actions={
+                                    canManageSetup ? (
+                                        <Button asChild size="sm">
                                             <Link href={createElection.url()}>
                                                 Set up election
                                             </Link>
                                         </Button>
-                                    </div>
-                                ) : null}
-                            </div>
+                                    ) : undefined
+                                }
+                            />
                         )
                     ) : isDesktopOrPrint ? (
-                        <Table>
+                        <Table compact>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead scope="col">Election</TableHead>
@@ -332,19 +334,19 @@ export default function StaffElectionsIndexPage({
                             <TableBody>
                                 {elections.map((election) => (
                                     <TableRow key={election.id}>
-                                        <TableCell className="space-y-1">
+                                        <TableCell className="space-y-0.5">
                                             <Link
                                                 href={showElection.url(
                                                     election.id,
                                                 )}
-                                                className="inline-flex min-h-9 items-center rounded-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 {election.title}
                                             </Link>
                                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                                 <span
                                                     translate="no"
-                                                    className="font-mono"
+                                                    data-identifier
                                                 >
                                                     {election.electionCode}
                                                 </span>
@@ -408,16 +410,15 @@ export default function StaffElectionsIndexPage({
                                         </TableCell>
                                         <TableCell className="space-y-1">
                                             <div className="flex flex-wrap gap-1.5">
-                                                <StatusBadge
-                                                    role={preparationBadgeRole(
-                                                        election.preparationStatus,
-                                                    )}
-                                                >
-                                                    {
+                                                <ElectionPreparationBadge
+                                                    status={
+                                                        election.preparationStatus
+                                                    }
+                                                    label={
                                                         election.preparationStatusLabel
                                                     }
-                                                </StatusBadge>
-                                                <StatusBadge role="neutral">
+                                                />
+                                                <StatusBadge role="authority">
                                                     {election.votingStatusLabel}
                                                 </StatusBadge>
                                             </div>
@@ -425,6 +426,7 @@ export default function StaffElectionsIndexPage({
                                         <TableCell className="space-y-0.5 text-xs">
                                             <div
                                                 translate="no"
+                                                data-identifier
                                                 className="font-medium text-foreground"
                                             >
                                                 {election.authorityReference}
@@ -440,20 +442,17 @@ export default function StaffElectionsIndexPage({
                     ) : (
                         <ul
                             aria-label="Configured elections list"
-                            className="space-y-3"
+                            className="divide-y divide-border"
                         >
                             {elections.map((election) => (
-                                <li
-                                    key={election.id}
-                                    className="space-y-3 rounded-lg border bg-card p-4"
-                                >
+                                <li key={election.id} className="space-y-3 p-4">
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <div className="min-w-0 space-y-1">
                                             <Link
                                                 href={showElection.url(
                                                     election.id,
                                                 )}
-                                                className="inline-flex min-h-11 max-w-full min-w-0 items-center rounded-sm text-base font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                className="inline-flex min-h-11 max-w-full min-w-0 items-center rounded-sm text-base font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 <span className="min-w-0 [overflow-wrap:anywhere]">
                                                     {election.title}
@@ -461,22 +460,22 @@ export default function StaffElectionsIndexPage({
                                             </Link>
                                             <p
                                                 translate="no"
-                                                className="font-mono text-xs text-muted-foreground"
+                                                data-identifier
+                                                className="text-xs text-muted-foreground"
                                             >
                                                 {election.electionCode}
                                             </p>
                                         </div>
                                         <div className="flex flex-wrap gap-1.5">
-                                            <StatusBadge
-                                                role={preparationBadgeRole(
-                                                    election.preparationStatus,
-                                                )}
-                                            >
-                                                {
+                                            <ElectionPreparationBadge
+                                                status={
+                                                    election.preparationStatus
+                                                }
+                                                label={
                                                     election.preparationStatusLabel
                                                 }
-                                            </StatusBadge>
-                                            <StatusBadge role="neutral">
+                                            />
+                                            <StatusBadge role="authority">
                                                 {election.votingStatusLabel}
                                             </StatusBadge>
                                         </div>
@@ -484,7 +483,7 @@ export default function StaffElectionsIndexPage({
 
                                     <dl className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
                                         <div>
-                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                            <dt className="text-xs font-medium text-muted-foreground">
                                                 Voting Opens
                                             </dt>
                                             <dd className="mt-0.5 tabular-nums">
@@ -494,7 +493,7 @@ export default function StaffElectionsIndexPage({
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                            <dt className="text-xs font-medium text-muted-foreground">
                                                 Voting Closes
                                             </dt>
                                             <dd className="mt-0.5 tabular-nums">
@@ -504,7 +503,7 @@ export default function StaffElectionsIndexPage({
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                            <dt className="text-xs font-medium text-muted-foreground">
                                                 Approved Slate
                                             </dt>
                                             <dd className="mt-0.5 tabular-nums">
@@ -515,11 +514,12 @@ export default function StaffElectionsIndexPage({
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                            <dt className="text-xs font-medium text-muted-foreground">
                                                 Authority Reference
                                             </dt>
                                             <dd
                                                 translate="no"
+                                                data-identifier
                                                 className="mt-0.5 [overflow-wrap:anywhere]"
                                             >
                                                 {election.authorityReference}
@@ -532,105 +532,12 @@ export default function StaffElectionsIndexPage({
                     )}
 
                     {pagination.lastPage > 1 ? (
-                        <nav
-                            aria-label="Elections pagination"
-                            className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"
-                        >
-                            <p className="text-sm text-muted-foreground tabular-nums">
-                                Page {pagination.currentPage} of{' '}
-                                {pagination.lastPage}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                {pagination.prevPageUrl ? (
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        size="sm"
-                                        className="min-h-11 lg:min-h-8"
-                                    >
-                                        <Link
-                                            href={pagination.prevPageUrl}
-                                            preserveScroll
-                                        >
-                                            Previous
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="min-h-11 lg:min-h-8"
-                                        disabled
-                                    >
-                                        Previous
-                                    </Button>
-                                )}
-
-                                {pageLinks.map((link, index) =>
-                                    link.url === null ? (
-                                        <span
-                                            key={`ellipsis-${index}`}
-                                            aria-hidden="true"
-                                            className="px-2 text-sm text-muted-foreground"
-                                        >
-                                            …
-                                        </span>
-                                    ) : (
-                                        <Button
-                                            key={link.label}
-                                            asChild
-                                            variant={
-                                                link.active
-                                                    ? 'default'
-                                                    : 'outline'
-                                            }
-                                            size="sm"
-                                            className="min-h-11 min-w-11 tabular-nums lg:min-h-8 lg:min-w-8"
-                                        >
-                                            <Link
-                                                href={link.url}
-                                                aria-current={
-                                                    link.active
-                                                        ? 'page'
-                                                        : undefined
-                                                }
-                                                aria-label={`Page ${link.label}`}
-                                                preserveScroll
-                                            >
-                                                {link.label}
-                                            </Link>
-                                        </Button>
-                                    ),
-                                )}
-
-                                {pagination.nextPageUrl ? (
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        size="sm"
-                                        className="min-h-11 lg:min-h-8"
-                                    >
-                                        <Link
-                                            href={pagination.nextPageUrl}
-                                            preserveScroll
-                                        >
-                                            Next
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="min-h-11 lg:min-h-8"
-                                        disabled
-                                    >
-                                        Next
-                                    </Button>
-                                )}
-                            </div>
-                        </nav>
+                        <div className="px-4 pb-3">
+                            <PaginationBar
+                                pagination={pagination}
+                                ariaLabel="Elections pagination"
+                            />
+                        </div>
                     ) : null}
                 </CardContent>
             </Card>

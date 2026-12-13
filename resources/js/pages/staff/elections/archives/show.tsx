@@ -1,13 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
-import {
-    AlertTriangle,
-    Download,
-    Lock,
-    ShieldAlert,
-    ShieldCheck,
-} from 'lucide-react';
+import { ChevronLeft, Download, Lock, ShieldCheck } from 'lucide-react';
 import { DetailField } from '@/components/detail-field';
-import { StatusBadge } from '@/components/status-badge';
+import {
+    LegacyElectionRosterDispositionBadge,
+    StatusBadge,
+} from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -74,7 +71,16 @@ export default function StaffElectionArchiveShowPage({
                 { label: archive.stableElectionKey },
             ]}
             actions={
-                <>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={archivesIndex.url()}>
+                            <ChevronLeft
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                            Back to Archives
+                        </Link>
+                    </Button>
                     <Button asChild variant="outline" size="sm">
                         <a
                             href={archiveCustodyDossier.url({
@@ -85,17 +91,13 @@ export default function StaffElectionArchiveShowPage({
                             <span>Download Aggregate Custody Dossier</span>
                         </a>
                     </Button>
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={archivesIndex.url()}>Back to Archives</Link>
-                    </Button>
-                </>
+                </div>
             }
             width="wide"
         >
             <Head title={`${archive.stableElectionKey} · Election Archive`} />
 
-            <Alert>
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle className="flex flex-wrap items-center gap-2">
                     <span>Restricted Ballot Custody Boundary</span>
                     {custodyHolds.gates.map((gate) => (
@@ -112,8 +114,12 @@ export default function StaffElectionArchiveShowPage({
                             variant="outline"
                             size="sm"
                             disabled
+                            className="h-auto max-w-full py-1.5 text-left whitespace-normal"
                         >
-                            <Lock className="size-3.5" aria-hidden="true" />
+                            <Lock
+                                className="size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />
                             <span>
                                 Disclose Named Ballots (Blocked by
                                 GATE-01/GATE-06)
@@ -124,8 +130,12 @@ export default function StaffElectionArchiveShowPage({
                             variant="outline"
                             size="sm"
                             disabled
+                            className="h-auto max-w-full py-1.5 text-left whitespace-normal"
                         >
-                            <Lock className="size-3.5" aria-hidden="true" />
+                            <Lock
+                                className="size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />
                             <span>
                                 Promote to Certified Result (Prohibited)
                             </span>
@@ -135,8 +145,12 @@ export default function StaffElectionArchiveShowPage({
                             variant="outline"
                             size="sm"
                             disabled
+                            className="h-auto max-w-full py-1.5 text-left whitespace-normal"
                         >
-                            <Lock className="size-3.5" aria-hidden="true" />
+                            <Lock
+                                className="size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />
                             <span>
                                 Substitute Present Member Roster (Prohibited)
                             </span>
@@ -146,8 +160,7 @@ export default function StaffElectionArchiveShowPage({
             </Alert>
 
             {archive.rosterDisposition === 'absent' ? (
-                <Alert variant="destructive">
-                    <AlertTriangle className="size-4" aria-hidden="true" />
+                <Alert variant="warning" showIcon>
                     <AlertTitle>
                         Absent Year Roster Preserved Without Substitution
                     </AlertTitle>
@@ -162,7 +175,7 @@ export default function StaffElectionArchiveShowPage({
             ) : null}
 
             <section className="grid gap-4 lg:grid-cols-2">
-                <Card>
+                <Card className="min-w-0">
                     <CardHeader>
                         <CardTitle className="text-base">
                             Stable Election Identity &amp; Custody Provenance
@@ -238,11 +251,11 @@ export default function StaffElectionArchiveShowPage({
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="min-w-0">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-base">
                             <ShieldCheck
-                                className="size-4"
+                                className="size-4 text-status-success-text"
                                 aria-hidden="true"
                             />
                             <span>Enforced Preservation Invariants</span>
@@ -256,16 +269,10 @@ export default function StaffElectionArchiveShowPage({
                         <DetailField
                             label="Roster Disposition"
                             value={
-                                <StatusBadge
-                                    role={
-                                        archive.rosterDisposition ===
-                                        'preserved'
-                                            ? 'success'
-                                            : 'warning'
-                                    }
-                                >
-                                    {archive.rosterDispositionLabel}
-                                </StatusBadge>
+                                <LegacyElectionRosterDispositionBadge
+                                    status={archive.rosterDisposition}
+                                    label={archive.rosterDispositionLabel}
+                                />
                             }
                         />
                         <DetailField
@@ -316,7 +323,7 @@ export default function StaffElectionArchiveShowPage({
                 </Card>
             </section>
 
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader>
                     <CardTitle className="text-base">
                         Preserved Candidate Slate &amp; Unresolved IDs
@@ -384,7 +391,7 @@ export default function StaffElectionArchiveShowPage({
             </Card>
 
             <section className="grid gap-4 lg:grid-cols-2">
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle className="text-base">
                             Aggregate Candidate Tallies
@@ -455,7 +462,7 @@ export default function StaffElectionArchiveShowPage({
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle className="text-base">
                             Preserved Repeated Choices &amp; Repeated Groups
@@ -531,7 +538,7 @@ export default function StaffElectionArchiveShowPage({
                 </Card>
             </section>
 
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader>
                     <CardTitle className="text-base">
                         Recorded Legacy Results (No Inferred Certification)
@@ -596,7 +603,7 @@ export default function StaffElectionArchiveShowPage({
             </Card>
 
             <section className="grid gap-4 lg:grid-cols-2">
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle className="text-base">
                             Historical Voter Roster Scope
@@ -694,7 +701,7 @@ export default function StaffElectionArchiveShowPage({
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-base">
                             <Lock className="size-4" aria-hidden="true" />
@@ -828,7 +835,7 @@ export default function StaffElectionArchiveShowPage({
             </section>
 
             {runHistory.length > 0 ? (
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle className="text-base">
                             Preservation &amp; Replay Audit Trail

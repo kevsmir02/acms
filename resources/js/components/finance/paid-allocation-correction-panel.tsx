@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { ArrowRight, Loader2, ShieldAlert } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -379,7 +379,7 @@ export function PaidAllocationCorrectionPanel({
                                     </div>
                                 </dl>
 
-                                <div className="rounded-md bg-muted/40 p-3 text-xs">
+                                <div className="rounded-md border border-border bg-sunken p-3 text-xs">
                                     <p className="font-medium text-foreground">
                                         Reason
                                     </p>
@@ -486,11 +486,7 @@ export function PaidAllocationCorrectionPanel({
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <Alert role="note">
-                            <ShieldAlert
-                                className="size-4"
-                                aria-hidden="true"
-                            />
+                        <Alert variant="authority" showIcon role="note">
                             <AlertTitle>
                                 Synthetic Authority Scope &amp; GATE-04 Limits
                             </AlertTitle>
@@ -506,7 +502,7 @@ export function PaidAllocationCorrectionPanel({
                         </Alert>
 
                         {confirmedPayment.isClosedPeriod ? (
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="danger" showIcon role="alert">
                                 <AlertTitle>
                                     Closed-Period Reallocation Blocked
                                 </AlertTitle>
@@ -523,7 +519,11 @@ export function PaidAllocationCorrectionPanel({
                                 className="space-y-4"
                             >
                                 {formErrors.length > 0 ? (
-                                    <Alert variant="destructive" role="alert">
+                                    <Alert
+                                        variant="danger"
+                                        showIcon
+                                        role="alert"
+                                    >
                                         <AlertTitle>
                                             Paid allocation correction could not
                                             be recorded

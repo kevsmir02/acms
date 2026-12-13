@@ -247,7 +247,7 @@ export function MemberAssistedAccountAccessCard({
 
             <CardContent className="space-y-5">
                 {!assistedAccountAccess.liveDeliveryAuthorized ? (
-                    <Alert role="note">
+                    <Alert variant="authority" showIcon role="note">
                         <AlertDescription>
                             GATE-05 authority hold: live assisted verification
                             methods, named backup helpers, and privileged
@@ -259,7 +259,12 @@ export function MemberAssistedAccountAccessCard({
                 ) : null}
 
                 {assistedAccountAccess.issuedHandoff ? (
-                    <Alert role="note" className="space-y-3">
+                    <Alert
+                        variant="success"
+                        showIcon
+                        role="note"
+                        className="space-y-3"
+                    >
                         <AlertDescription className="space-y-2.5">
                             <div className="space-y-1">
                                 <p className="font-medium text-foreground">
@@ -354,7 +359,7 @@ export function MemberAssistedAccountAccessCard({
                 ) : null}
 
                 {assistedAccountAccess.activeDecision ? (
-                    <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
+                    <div className="space-y-3 rounded-lg border border-border bg-sunken p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm font-medium text-foreground">
                                 Active Assisted Handoff Decision
@@ -495,14 +500,14 @@ export function MemberAssistedAccountAccessCard({
                 ) : null}
 
                 {assistedAccountAccess.isMemberClosed ? (
-                    <Alert variant="destructive" role="note">
+                    <Alert variant="danger" showIcon role="note">
                         <AlertDescription>
                             Assisted account access cannot be authorized for a
                             closed (deceased) membership record.
                         </AlertDescription>
                     </Alert>
                 ) : assistedAccountAccess.hasPrivilegedStaffPermissions ? (
-                    <Alert variant="destructive" role="note">
+                    <Alert variant="authority" showIcon role="note">
                         <AlertDescription>
                             Assisted account access for a privileged Sign-in
                             account holding staff permissions is blocked pending
@@ -510,7 +515,7 @@ export function MemberAssistedAccountAccessCard({
                         </AlertDescription>
                     </Alert>
                 ) : !assistedAccountAccess.canIssue ? (
-                    <Alert role="note">
+                    <Alert variant="authority" showIcon role="note">
                         <AlertDescription>
                             Assisted account access issuance is unavailable by
                             server configuration until GATE-05 live authority is
@@ -526,7 +531,7 @@ export function MemberAssistedAccountAccessCard({
                         className="space-y-4"
                     >
                         {hasErrors ? (
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="danger" showIcon role="alert">
                                 <AlertDescription>
                                     {errors.assisted_access ??
                                         errors.confirmed_member_id ??
@@ -535,7 +540,7 @@ export function MemberAssistedAccountAccessCard({
                             </Alert>
                         ) : null}
 
-                        <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                        <div className="rounded-md border border-border bg-sunken px-3 py-2 text-xs text-muted-foreground">
                             Confirmed target member:{' '}
                             <span className="font-medium text-foreground">
                                 {memberFullName}

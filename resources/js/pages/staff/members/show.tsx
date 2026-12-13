@@ -1,7 +1,8 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft, Loader2 } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
+import { MetricStrip } from '@/components/metric-strip';
 import { ObligationList } from '@/components/obligation-list';
 import { MemberAccountActivationCard } from '@/components/staff/member-account-activation-card';
 import { MemberAccountRecoveryCard } from '@/components/staff/member-account-recovery-card';
@@ -250,9 +251,12 @@ export default function StaffMemberDetailPage({
             ]}
             actions={
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={backToRosterUrl}>
-                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            <ChevronLeft
+                                aria-hidden="true"
+                                className="size-4"
+                            />
                             Back to Member Roster
                         </Link>
                     </Button>
@@ -296,11 +300,48 @@ export default function StaffMemberDetailPage({
                     ) : null}
                 </div>
             }
+            mobilePrimaryAction={
+                canManageMembers ? (
+                    <Button asChild size="lg">
+                        <Link href={editStaffMember.url(member.id)}>
+                            Edit member
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                ...(canManageFinanceAssessments
+                    ? [
+                          {
+                              label: 'Assessments & Balances',
+                              href: assessmentsShortcutUrl,
+                          },
+                      ]
+                    : []),
+                ...(canViewCogsEligibility
+                    ? [
+                          {
+                              label: 'COGS Eligibility',
+                              href: showMemberCogsEligibility.url(member.id),
+                          },
+                      ]
+                    : []),
+                ...(canSubmitPaymentsOnBehalf
+                    ? [
+                          {
+                              label: 'Submit payment proof on behalf',
+                              href: staffPaymentSubmissionsIndex.url({
+                                  query: { member: member.id },
+                              }),
+                          },
+                      ]
+                    : []),
+            ]}
         >
             <Head title={`${member.fullName} — Member Details`} />
 
             {member.isClosed ? (
-                <Alert variant="destructive" role="status">
+                <Alert variant="danger" showIcon role="status">
                     <AlertDescription className="space-y-1.5">
                         <p className="font-semibold">
                             Membership Closed (Deceased)
@@ -342,46 +383,36 @@ export default function StaffMemberDetailPage({
                 </Alert>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Active obligations</CardDescription>
-                        <p className="text-xl font-semibold text-foreground tabular-nums">
-                            {activeObligations.length}
-                        </p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                            {paidObligationsCount} paid · {awaitingReviewCount}{' '}
-                            awaiting review · {unpaidObligations.length}{' '}
-                            unsettled
-                        </p>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Unsettled amount owed</CardDescription>
-                        <p className="text-xl font-semibold text-foreground tabular-nums">
-                            {formatCurrencyNbsp(unpaidTotalAmount)}
-                        </p>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Review flags</CardDescription>
-                        <div className="flex items-center gap-2">
-                            <p className="text-xl font-semibold text-foreground tabular-nums">
-                                {needsReviewCount}
-                            </p>
-                            {needsReviewCount > 0 ? (
-                                <StatusBadge role="warning">
-                                    Needs Review
-                                </StatusBadge>
-                            ) : (
-                                <StatusBadge role="success">Clear</StatusBadge>
-                            )}
-                        </div>
-                    </CardHeader>
-                </Card>
-            </div>
+            <MetricStrip
+                items={[
+                    {
+                        label: 'Active obligations',
+                        value: activeObligations.length,
+                        subline: `${paidObligationsCount} paid · ${awaitingReviewCount} awaiting review · ${unpaidObligations.length} unsettled`,
+                    },
+                    {
+                        label: 'Unsettled amount owed',
+                        value: formatCurrencyNbsp(unpaidTotalAmount),
+                    },
+                    {
+                        label: 'Review flags',
+                        value: (
+                            <span className="inline-flex items-center gap-2">
+                                <span>{needsReviewCount}</span>
+                                {needsReviewCount > 0 ? (
+                                    <StatusBadge role="warning">
+                                        Needs Review
+                                    </StatusBadge>
+                                ) : (
+                                    <StatusBadge role="success">
+                                        Clear
+                                    </StatusBadge>
+                                )}
+                            </span>
+                        ),
+                    },
+                ]}
+            />
 
             <Card>
                 <CardHeader className="space-y-2">
@@ -610,7 +641,7 @@ export default function StaffMemberDetailPage({
                                 return (
                                     <li
                                         key={auditEvent.id}
-                                        className="space-y-2 rounded-lg border bg-muted/20 p-3 text-sm"
+                                        className="space-y-2 rounded-lg border border-border bg-sunken p-3 text-sm"
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div className="flex flex-wrap items-center gap-2">

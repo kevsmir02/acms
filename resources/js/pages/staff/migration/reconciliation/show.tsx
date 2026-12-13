@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { FilterToolbar, filterControlClass } from '@/components/filter-toolbar';
 import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -167,7 +168,7 @@ function classificationStatusRole(value: string): StatusRole {
         case 'conversion_defect':
             return 'danger';
         case 'source_gap':
-            return 'warning';
+            return 'information';
         default:
             return 'neutral';
     }
@@ -178,10 +179,11 @@ function dispositionStatusRole(value: string): StatusRole {
         case 'resolved':
             return 'success';
         case 'accepted_source_gap':
-            return 'information';
         case 'explicitly_excluded':
-            return 'information';
+            return 'neutral';
         case 'requires_external_adjudication':
+            return 'authority';
+        case 'open':
             return 'warning';
         default:
             return 'neutral';
@@ -360,7 +362,8 @@ function DiscrepancyDispositionDialog({
                     >
                         {form.hasErrors ? (
                             <Alert
-                                variant="destructive"
+                                variant="danger"
+                                showIcon
                                 role="alert"
                                 aria-live="polite"
                             >
@@ -547,13 +550,7 @@ function DiscrepancyDispositionDialog({
                             >
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
+                            <Button type="submit" loading={form.processing}>
                                 Save disposition
                             </Button>
                         </DialogFooter>
@@ -633,7 +630,7 @@ function DiscrepancyCard({
 
             <CardContent className="space-y-4">
                 {detailEntries.length > 0 ? (
-                    <dl className="grid gap-2 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                    <dl className="grid gap-2 rounded-md border border-border bg-sunken p-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
                         {detailEntries.map(([key, value]) => (
                             <div key={key} className="min-w-0">
                                 <dt className="font-medium text-muted-foreground">
@@ -647,14 +644,14 @@ function DiscrepancyCard({
                     </dl>
                 ) : null}
 
-                <details className="rounded-md border bg-muted/15 p-3 text-sm">
+                <details className="rounded-md border border-border bg-sunken p-3 text-sm">
                     <summary className="cursor-pointer rounded font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                         Inspect raw sanitized staging payload (credentials
                         redacted)
                     </summary>
                     <div className="mt-3 space-y-3">
                         <div>
-                            <p className="text-xs font-semibold text-muted-foreground uppercase">
+                            <p className="text-xs font-semibold text-muted-foreground">
                                 Raw anomaly details (JSON)
                             </p>
                             <pre className="mt-1 overflow-x-auto rounded bg-background p-2 font-mono text-xs">
@@ -664,7 +661,7 @@ function DiscrepancyCard({
 
                         {discrepancy.stagedRecord ? (
                             <div className="space-y-1">
-                                <p className="text-xs font-semibold text-muted-foreground uppercase">
+                                <p className="text-xs font-semibold text-muted-foreground">
                                     Staged record snapshot (ID{' '}
                                     {discrepancy.stagedRecord.id})
                                 </p>
@@ -700,7 +697,7 @@ function DiscrepancyCard({
 
                 {discrepancy.dispositions.length > 0 ? (
                     <div className="space-y-2">
-                        <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        <h4 className="text-xs font-semibold text-muted-foreground">
                             Attributable disposition history (
                             <span className="tabular-nums">
                                 {discrepancy.dispositions.length}
@@ -829,11 +826,27 @@ export default function StaffLegacyReconciliationShowPage({
         filters.status,
     ]);
 
-    const hasActiveFilters =
-        filters.collection !== 'all' ||
-        filters.code !== 'all' ||
-        filters.classification !== 'all' ||
-        filters.status !== 'all';
+    const activeFilterLabels: string[] = [];
+
+    if (filters.collection !== 'all') {
+        activeFilterLabels.push(`Collection: ${filters.collection}`);
+    }
+
+    if (filters.code !== 'all') {
+        activeFilterLabels.push(`Anomaly: ${filters.code}`);
+    }
+
+    if (filters.classification !== 'all') {
+        activeFilterLabels.push(
+            `Classification: ${formatClassificationLabel(filters.classification)}`,
+        );
+    }
+
+    if (filters.status !== 'all') {
+        activeFilterLabels.push(`Status: ${formatStatusLabel(filters.status)}`);
+    }
+
+    const activeFilterCount = activeFilterLabels.length;
 
     function handleFilterSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -856,14 +869,6 @@ export default function StaffLegacyReconciliationShowPage({
         router.get(show.url(batch.id, { query }), {}, { preserveScroll: true });
     }
 
-    function handleFilterReset() {
-        setCollectionFilter('all');
-        setCodeFilter('all');
-        setClassificationFilter('all');
-        setStatusFilter('all');
-        router.get(show.url(batch.id), {}, { preserveScroll: true });
-    }
-
     const discrepancySummary = productionMigrationReadiness.discrepancySummary;
 
     return (
@@ -876,9 +881,9 @@ export default function StaffLegacyReconciliationShowPage({
                 { label: batch.datasetId },
             ]}
             actions={
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="ghost" size="sm">
                     <Link href={index.url()}>
-                        <ArrowLeft className="size-4" aria-hidden="true" />
+                        <ChevronLeft className="size-4" aria-hidden="true" />
                         Back to Reconciliation Dashboard
                     </Link>
                 </Button>
@@ -1039,7 +1044,7 @@ export default function StaffLegacyReconciliationShowPage({
                                 Collection Totals (Separated Namespaces)
                             </h3>
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
@@ -1189,7 +1194,7 @@ export default function StaffLegacyReconciliationShowPage({
                                 Control Totals by Collection and Recorded Status
                             </h3>
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
@@ -1459,7 +1464,7 @@ export default function StaffLegacyReconciliationShowPage({
                         </div>
 
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead scope="col">
@@ -1639,7 +1644,7 @@ export default function StaffLegacyReconciliationShowPage({
                                 Converted Obligations by Provenance Source
                             </h3>
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
@@ -1762,7 +1767,7 @@ export default function StaffLegacyReconciliationShowPage({
                                 </p>
                             </div>
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
@@ -1959,7 +1964,7 @@ export default function StaffLegacyReconciliationShowPage({
                             ) : (
                                 <div className="space-y-4">
                                     <div className="overflow-x-auto">
-                                        <Table>
+                                        <Table compact>
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead scope="col">
@@ -2161,7 +2166,7 @@ export default function StaffLegacyReconciliationShowPage({
                                     {conversionRuns.runs[0] &&
                                     conversionRuns.runs[0].units.length > 0 ? (
                                         <div className="space-y-2">
-                                            <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                            <h4 className="text-xs font-semibold text-muted-foreground">
                                                 Latest Run Unit Mapping Ledger (
                                                 <span translate="no">
                                                     Run #
@@ -2170,7 +2175,7 @@ export default function StaffLegacyReconciliationShowPage({
                                                 )
                                             </h4>
                                             <div className="overflow-x-auto">
-                                                <Table>
+                                                <Table compact>
                                                     <TableHeader>
                                                         <TableRow>
                                                             <TableHead scope="col">
@@ -2433,7 +2438,7 @@ export default function StaffLegacyReconciliationShowPage({
                         </p>
 
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead scope="col">
@@ -2654,7 +2659,7 @@ export default function StaffLegacyReconciliationShowPage({
                         </div>
 
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead scope="col">
@@ -2971,124 +2976,275 @@ export default function StaffLegacyReconciliationShowPage({
                     </div>
                 </div>
 
-                <Card>
-                    <CardContent className="pt-6">
-                        <form
-                            onSubmit={handleFilterSubmit}
-                            data-testid="discrepancy-filter-form"
-                            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-                        >
-                            <div className="space-y-1.5">
-                                <Label htmlFor="filter-collection">
-                                    Collection
-                                </Label>
-                                <NativeSelect
-                                    id="filter-collection"
-                                    name="collection"
-                                    value={collectionFilter}
-                                    onChange={(event) =>
-                                        setCollectionFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">All collections</option>
-                                    {filterOptions.collections.map((item) => (
-                                        <option key={item} value={item}>
-                                            {item}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="filter-code">
-                                    Anomaly code
-                                </Label>
-                                <NativeSelect
-                                    id="filter-code"
-                                    name="code"
-                                    value={codeFilter}
-                                    onChange={(event) =>
-                                        setCodeFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">
-                                        All anomaly codes
-                                    </option>
-                                    {filterOptions.codes.map((item) => (
-                                        <option key={item} value={item}>
-                                            {item}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="filter-classification">
-                                    Classification
-                                </Label>
-                                <NativeSelect
-                                    id="filter-classification"
-                                    name="classification"
-                                    value={classificationFilter}
-                                    onChange={(event) =>
-                                        setClassificationFilter(
-                                            event.target.value,
-                                        )
-                                    }
-                                >
-                                    <option value="all">
-                                        All classifications
-                                    </option>
-                                    {filterOptions.classifications.map(
-                                        (item) => (
-                                            <option key={item} value={item}>
-                                                {formatClassificationLabel(
-                                                    item,
-                                                )}
-                                            </option>
-                                        ),
-                                    )}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="filter-status">
-                                    Disposition status
-                                </Label>
-                                <NativeSelect
-                                    id="filter-status"
-                                    name="status"
-                                    value={statusFilter}
-                                    onChange={(event) =>
-                                        setStatusFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">All statuses</option>
-                                    {filterOptions.statuses.map((item) => (
-                                        <option key={item} value={item}>
-                                            {formatStatusLabel(item)}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
-                                <Button type="submit" size="sm">
-                                    Apply filters
-                                </Button>
-                                {hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={handleFilterReset}
+                <Card className="overflow-hidden">
+                    <FilterToolbar
+                        onSubmit={handleFilterSubmit}
+                        ariaLabel="Filter migration discrepancies"
+                        formTestId="discrepancy-filter-form"
+                        activeFilterCount={activeFilterCount}
+                        activeFilterLabels={activeFilterLabels}
+                        clearHref={show.url(batch.id)}
+                        applyScreenReaderSuffix=" filters"
+                        summary={
+                            pagination.total > 0
+                                ? `Showing ${pagination.from ?? 0}–${pagination.to ?? 0} of ${pagination.total}`
+                                : `0 of ${discrepancySummary.total}`
+                        }
+                        filters={
+                            <>
+                                <div>
+                                    <Label
+                                        htmlFor="filter-collection"
+                                        className="sr-only"
                                     >
-                                        Reset filters
-                                    </Button>
-                                ) : null}
-                            </div>
-                        </form>
-                    </CardContent>
+                                        Collection
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-collection"
+                                        name="collection"
+                                        value={collectionFilter}
+                                        onChange={(event) =>
+                                            setCollectionFilter(
+                                                event.target.value,
+                                            )
+                                        }
+                                        wrapperClassName="w-[180px]"
+                                        className={filterControlClass(
+                                            filters.collection !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All collections
+                                        </option>
+                                        {filterOptions.collections.map(
+                                            (item) => (
+                                                <option key={item} value={item}>
+                                                    {item}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div>
+                                    <Label
+                                        htmlFor="filter-code"
+                                        className="sr-only"
+                                    >
+                                        Anomaly code
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-code"
+                                        name="code"
+                                        value={codeFilter}
+                                        onChange={(event) =>
+                                            setCodeFilter(event.target.value)
+                                        }
+                                        wrapperClassName="w-[205px]"
+                                        className={filterControlClass(
+                                            filters.code !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All anomaly codes
+                                        </option>
+                                        {filterOptions.codes.map((item) => (
+                                            <option key={item} value={item}>
+                                                {item}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+
+                                <div>
+                                    <Label
+                                        htmlFor="filter-classification"
+                                        className="sr-only"
+                                    >
+                                        Classification
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-classification"
+                                        name="classification"
+                                        value={classificationFilter}
+                                        onChange={(event) =>
+                                            setClassificationFilter(
+                                                event.target.value,
+                                            )
+                                        }
+                                        wrapperClassName="w-[185px]"
+                                        className={filterControlClass(
+                                            filters.classification !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All classifications
+                                        </option>
+                                        {filterOptions.classifications.map(
+                                            (item) => (
+                                                <option key={item} value={item}>
+                                                    {formatClassificationLabel(
+                                                        item,
+                                                    )}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div>
+                                    <Label
+                                        htmlFor="filter-status"
+                                        className="sr-only"
+                                    >
+                                        Disposition status
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-status"
+                                        name="status"
+                                        value={statusFilter}
+                                        onChange={(event) =>
+                                            setStatusFilter(event.target.value)
+                                        }
+                                        wrapperClassName="w-[195px]"
+                                        className={filterControlClass(
+                                            filters.status !== 'all',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All statuses
+                                        </option>
+                                        {filterOptions.statuses.map((item) => (
+                                            <option key={item} value={item}>
+                                                {formatStatusLabel(item)}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+                            </>
+                        }
+                        mobileFilters={
+                            <>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="filter-collection">
+                                        Collection
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-collection"
+                                        name="collection"
+                                        value={collectionFilter}
+                                        onChange={(event) =>
+                                            setCollectionFilter(
+                                                event.target.value,
+                                            )
+                                        }
+                                        className={filterControlClass(
+                                            filters.collection !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All collections
+                                        </option>
+                                        {filterOptions.collections.map(
+                                            (item) => (
+                                                <option key={item} value={item}>
+                                                    {item}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="filter-code">
+                                        Anomaly code
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-code"
+                                        name="code"
+                                        value={codeFilter}
+                                        onChange={(event) =>
+                                            setCodeFilter(event.target.value)
+                                        }
+                                        className={filterControlClass(
+                                            filters.code !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All anomaly codes
+                                        </option>
+                                        {filterOptions.codes.map((item) => (
+                                            <option key={item} value={item}>
+                                                {item}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="filter-classification">
+                                        Classification
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-classification"
+                                        name="classification"
+                                        value={classificationFilter}
+                                        onChange={(event) =>
+                                            setClassificationFilter(
+                                                event.target.value,
+                                            )
+                                        }
+                                        className={filterControlClass(
+                                            filters.classification !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All classifications
+                                        </option>
+                                        {filterOptions.classifications.map(
+                                            (item) => (
+                                                <option key={item} value={item}>
+                                                    {formatClassificationLabel(
+                                                        item,
+                                                    )}
+                                                </option>
+                                            ),
+                                        )}
+                                    </NativeSelect>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="filter-status">
+                                        Disposition status
+                                    </Label>
+                                    <NativeSelect
+                                        id="filter-status"
+                                        name="status"
+                                        value={statusFilter}
+                                        onChange={(event) =>
+                                            setStatusFilter(event.target.value)
+                                        }
+                                        className={filterControlClass(
+                                            filters.status !== 'all',
+                                            'h-11',
+                                        )}
+                                    >
+                                        <option value="all">
+                                            All statuses
+                                        </option>
+                                        {filterOptions.statuses.map((item) => (
+                                            <option key={item} value={item}>
+                                                {formatStatusLabel(item)}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+                            </>
+                        }
+                    />
                 </Card>
 
                 {discrepancies.length === 0 ? (

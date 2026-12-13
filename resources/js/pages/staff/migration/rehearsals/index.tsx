@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Lock, ShieldCheck } from 'lucide-react';
+import { MetricStrip } from '@/components/metric-strip';
 import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -94,10 +95,10 @@ export default function StaffMigrationRehearsalsIndexPage({
             <MigrationReconciliationNav />
 
             <Alert
-                variant="destructive"
+                variant="authority"
+                showIcon
                 data-testid="rehearsal-authority-holds-alert"
             >
-                <ShieldAlert className="size-4" aria-hidden="true" />
                 <AlertTitle>
                     GATE-02 &amp; GATE-06 Authority Holds Active — No Live
                     Cutover Authorized
@@ -120,84 +121,47 @@ export default function StaffMigrationRehearsalsIndexPage({
                 </AlertDescription>
             </Alert>
 
-            <section
-                aria-label="Rehearsal and recovery summary metrics"
-                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-            >
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Rehearsal Runs</CardDescription>
-                        <CardTitle
-                            as="h2"
-                            className="text-2xl tabular-nums"
-                            data-testid="summary-rehearsal-runs"
-                        >
-                            {rehearsals.length}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground tabular-nums">
-                        Completed &amp; reconciled: {completedCount}
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Source Freezes</CardDescription>
-                        <CardTitle
-                            as="h2"
-                            className="text-2xl tabular-nums"
-                            data-testid="summary-source-freezes"
-                        >
-                            {sourceFreezes.length}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground tabular-nums">
-                        Final delta applied once:{' '}
+            <section aria-label="Rehearsal and recovery summary metrics">
+                <MetricStrip
+                    items={[
                         {
-                            sourceFreezes.filter((f) => f.finalDeltaApplied)
-                                .length
-                        }
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Verified Joint Recoveries
-                        </CardDescription>
-                        <CardTitle
-                            as="h2"
-                            className="text-2xl tabular-nums"
-                            data-testid="summary-verified-recoveries"
-                        >
-                            {verifiedRecoveriesCount}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground tabular-nums">
-                        Total recovery bundles: {recoveryRehearsals.length}
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Proposed Recovery Limits (GATE-02)
-                        </CardDescription>
-                        <CardTitle as="h2" className="text-2xl tabular-nums">
-                            {proposedLimits.maxRecoveryDurationSeconds}&nbsp;s
-                            RTO
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground tabular-nums">
-                        Proposed RPO: {proposedLimits.maxRpoSeconds}&nbsp;s ·
-                        Downtime: {proposedLimits.maxCutoverDowntimeSeconds}
-                        &nbsp;s
-                    </CardContent>
-                </Card>
+                            label: 'Rehearsal Runs',
+                            value: (
+                                <span data-testid="summary-rehearsal-runs">
+                                    {rehearsals.length}
+                                </span>
+                            ),
+                            subline: `Completed & reconciled: ${completedCount}`,
+                        },
+                        {
+                            label: 'Source Freezes',
+                            value: (
+                                <span data-testid="summary-source-freezes">
+                                    {sourceFreezes.length}
+                                </span>
+                            ),
+                            subline: `Final delta applied once: ${sourceFreezes.filter((f) => f.finalDeltaApplied).length}`,
+                        },
+                        {
+                            label: 'Verified Joint Recoveries',
+                            value: (
+                                <span data-testid="summary-verified-recoveries">
+                                    {verifiedRecoveriesCount}
+                                </span>
+                            ),
+                            subline: `Total recovery bundles: ${recoveryRehearsals.length}`,
+                        },
+                        {
+                            label: 'Proposed Recovery Limits (GATE-02)',
+                            value: `${proposedLimits.maxRecoveryDurationSeconds}\u00a0s RTO`,
+                            subline: `Proposed RPO: ${proposedLimits.maxRpoSeconds}\u00a0s · Downtime: ${proposedLimits.maxCutoverDowntimeSeconds}\u00a0s`,
+                        },
+                    ]}
+                />
             </section>
 
-            <Card>
-                <CardHeader>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
                     <CardTitle as="h2" className="text-base">
                         End-to-End Conversion Rehearsal Runs
                     </CardTitle>
@@ -207,15 +171,15 @@ export default function StaffMigrationRehearsalsIndexPage({
                         complete manifest reconciliation.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {rehearsals.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="px-6 py-8 text-center text-sm text-muted-foreground">
                             No migration rehearsal runs have been executed in
                             this isolated environment yet.
                         </p>
                     ) : (
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Rehearsal</TableHead>
@@ -250,7 +214,7 @@ export default function StaffMigrationRehearsalsIndexPage({
                                                     {run.datasetId}
                                                 </div>
                                                 <div className="mt-1 flex flex-wrap gap-1">
-                                                    <Badge variant="secondary">
+                                                    <Badge variant="provenance">
                                                         Synthetic
                                                     </Badge>
                                                     {run.finalDeltaApplied ? (
@@ -349,8 +313,8 @@ export default function StaffMigrationRehearsalsIndexPage({
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
                     <CardTitle as="h2" className="text-base">
                         Source Freezes &amp; Single Final-Delta Enforcement
                     </CardTitle>
@@ -359,14 +323,14 @@ export default function StaffMigrationRehearsalsIndexPage({
                         tracking for post-freeze final deltas.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {sourceFreezes.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="px-6 py-8 text-center text-sm text-muted-foreground">
                             No source snapshots have been frozen yet.
                         </p>
                     ) : (
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Dataset</TableHead>
@@ -422,8 +386,8 @@ export default function StaffMigrationRehearsalsIndexPage({
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
                     <CardTitle as="h2" className="text-base">
                         Joint Database &amp; Private Objects Recovery Rehearsals
                     </CardTitle>
@@ -433,14 +397,14 @@ export default function StaffMigrationRehearsalsIndexPage({
                         and access-control verification.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {recoveryRehearsals.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="px-6 py-8 text-center text-sm text-muted-foreground">
                             No joint recovery rehearsals have been captured yet.
                         </p>
                     ) : (
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Recovery Bundle</TableHead>

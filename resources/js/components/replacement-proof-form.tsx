@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FileUploadField } from '@/components/ui/file-upload-field';
@@ -27,6 +27,7 @@ interface ReplacementProofFormProps {
     expectedMemberId?: string;
     headingLevel?: 'h3' | 'h4';
     autoFocus?: boolean;
+    controlSize?: 'default' | 'lg';
 }
 
 interface ReplacementFormData {
@@ -48,7 +49,12 @@ export function ReplacementProofForm({
     expectedMemberId,
     headingLevel = 'h3',
     autoFocus = false,
+    controlSize = 'default',
 }: ReplacementProofFormProps) {
+    const isLargeControl = controlSize === 'lg';
+    const inputSizeClass = isLargeControl
+        ? 'h-11 text-base sm:text-base'
+        : undefined;
     const formRef = useRef<HTMLFormElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -217,7 +223,7 @@ export function ReplacementProofForm({
             tabIndex={-1}
             onSubmit={handleSubmit}
             noValidate
-            className="mt-4 space-y-4 rounded-lg border bg-muted/30 p-4 outline-none"
+            className="mt-4 space-y-4 rounded-lg border border-border bg-sunken p-4 outline-none"
         >
             <div className="space-y-1">
                 <HeadingTag className="text-sm font-semibold text-foreground">
@@ -236,7 +242,7 @@ export function ReplacementProofForm({
             </div>
 
             {errorEntries.length > 0 ? (
-                <Alert variant="destructive" role="alert">
+                <Alert variant="danger" showIcon>
                     <AlertDescription>
                         {errorsRecord.submission ??
                             'Please review and correct the highlighted replacement proof fields.'}
@@ -269,47 +275,31 @@ export function ReplacementProofForm({
                             );
 
                             return (
-                                <label
+                                <ChoiceCard
                                     key={obligation.id}
-                                    htmlFor={checkboxId}
-                                    className="flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-md border bg-background p-3 text-xs transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 sm:min-h-9"
-                                >
-                                    <span className="flex min-w-0 items-start gap-2.5">
-                                        <input
-                                            id={checkboxId}
-                                            type="checkbox"
-                                            name="obligation_ids[]"
-                                            value={obligation.id}
-                                            checked={checked}
-                                            aria-invalid={Boolean(
-                                                errorsRecord.obligation_ids,
-                                            )}
-                                            aria-describedby={
-                                                errorsRecord.obligation_ids
-                                                    ? `${prefix}-obligation_ids-error`
-                                                    : undefined
-                                            }
-                                            onChange={() =>
-                                                toggleObligation(obligation.id)
-                                            }
-                                            className="mt-0.5 size-4 shrink-0 rounded border-input accent-primary"
-                                        />
-                                        <span className="min-w-0 space-y-0.5">
-                                            <span className="block font-medium text-foreground">
-                                                {obligation.title}
-                                            </span>
-                                            <span className="block text-muted-foreground">
-                                                Covers {periodText} ·{' '}
-                                                {obligation.displayStatusLabel}
-                                            </span>
-                                        </span>
-                                    </span>
-                                    <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                                        {formatCurrencyNbsp(
-                                            obligation.amountOwed,
-                                        )}
-                                    </span>
-                                </label>
+                                    id={checkboxId}
+                                    type="checkbox"
+                                    name="obligation_ids[]"
+                                    value={obligation.id}
+                                    checked={checked}
+                                    align="start"
+                                    ariaInvalid={Boolean(
+                                        errorsRecord.obligation_ids,
+                                    )}
+                                    ariaDescribedBy={
+                                        errorsRecord.obligation_ids
+                                            ? `${prefix}-obligation_ids-error`
+                                            : undefined
+                                    }
+                                    onChange={() =>
+                                        toggleObligation(obligation.id)
+                                    }
+                                    title={obligation.title}
+                                    meta={`Covers ${periodText} · ${obligation.displayStatusLabel}`}
+                                    trailing={formatCurrencyNbsp(
+                                        obligation.amountOwed,
+                                    )}
+                                />
                             );
                         })}
                     </div>
@@ -329,8 +319,12 @@ export function ReplacementProofForm({
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    size="sm"
-                                    className="min-h-11 sm:min-h-8"
+                                    size={isLargeControl ? 'lg' : 'sm'}
+                                    className={
+                                        isLargeControl
+                                            ? undefined
+                                            : 'min-h-11 sm:min-h-8'
+                                    }
                                     onClick={() =>
                                         form.setData(
                                             'submitted_amount',
@@ -372,6 +366,7 @@ export function ReplacementProofForm({
                         type="text"
                         inputMode="decimal"
                         placeholder="Enter exact amount…"
+                        className={inputSizeClass}
                         value={form.data.submitted_amount}
                         onChange={(event) =>
                             form.setData('submitted_amount', event.target.value)
@@ -409,6 +404,7 @@ export function ReplacementProofForm({
                         id={`${prefix}-transfer-date`}
                         name="transfer_date"
                         type="date"
+                        className={inputSizeClass}
                         value={form.data.transfer_date}
                         onChange={(event) =>
                             form.setData('transfer_date', event.target.value)
@@ -450,7 +446,9 @@ export function ReplacementProofForm({
                         }
                         maxSizeBytes={uploadConstraints.maxSizeBytes}
                         error={errorsRecord.proof_file}
+                        uploadProgress={form.progress?.percentage ?? null}
                         disabled={form.processing}
+                        controlSize={controlSize}
                     />
                 </div>
             </div>
@@ -458,23 +456,15 @@ export function ReplacementProofForm({
             <div className="flex flex-wrap items-center gap-2">
                 <Button
                     type="submit"
-                    size="sm"
-                    className="min-h-11 sm:min-h-9"
-                    disabled={form.processing}
+                    size={isLargeControl ? 'lg' : 'sm'}
+                    loading={form.processing}
                 >
-                    {form.processing ? (
-                        <Loader2
-                            className="size-4 animate-spin"
-                            aria-hidden="true"
-                        />
-                    ) : null}
                     {submitLabel}
                 </Button>
                 <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    className="min-h-11 sm:min-h-9"
+                    size={isLargeControl ? 'lg' : 'sm'}
                     onClick={onCancel}
                     disabled={form.processing}
                 >

@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Receipt } from 'lucide-react';
 import {
     type FormEvent,
     useCallback,
@@ -9,6 +9,9 @@ import {
     useState,
 } from 'react';
 import { AdditionalTransferForm } from '@/components/additional-transfer-form';
+import { ChoiceCard } from '@/components/choice-card';
+import { EmptyState } from '@/components/empty-state';
+import { MetricStrip } from '@/components/metric-strip';
 import { ReplacementProofForm } from '@/components/replacement-proof-form';
 import {
     ObligationDisplayStatusBadge,
@@ -443,101 +446,78 @@ export default function MemberObligationsPage({
     );
 
     return (
-        <MemberPortalLayout title="My Obligations">
+        <MemberPortalLayout
+            title="My Obligations"
+            description={`${member.fullName} · Active dues assessments and historical balances grouped by fiscal year or covered period.`}
+            badges={
+                <Badge variant="outline">
+                    {member.membershipClassification}
+                </Badge>
+            }
+        >
             <Head title="My Obligations" />
 
-            <Card>
-                <CardHeader className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle as="h2" className="text-lg">
-                            {member.fullName}
-                        </CardTitle>
-                        <Badge variant="secondary">
-                            {member.membershipClassification}
-                        </Badge>
-                    </div>
-                    <CardDescription>
-                        Active dues assessments and historical balances grouped
-                        by fiscal year or covered period.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                        <div className="rounded-lg border bg-background p-4">
-                            <dt className="text-xs font-medium text-muted-foreground">
-                                Unpaid Total
-                            </dt>
-                            <dd className="mt-1.5 text-lg font-semibold tabular-nums">
-                                {formatCurrencyNbsp(summary.totalUnpaidAmount)}
-                            </dd>
-                        </div>
-                        <div className="rounded-lg border bg-background p-4">
-                            <dt className="text-xs font-medium text-muted-foreground">
-                                Unpaid / Declined
-                            </dt>
-                            <dd className="mt-1.5 text-lg font-semibold tabular-nums">
-                                {summary.unpaidCount + summary.declinedCount}
-                            </dd>
-                        </div>
-                        <div className="rounded-lg border bg-background p-4">
-                            <dt className="text-xs font-medium text-muted-foreground">
-                                Awaiting Review
-                            </dt>
-                            <dd className="mt-1.5 text-lg font-semibold tabular-nums">
-                                {summary.awaitingReviewCount}
-                            </dd>
-                        </div>
-                        <div className="rounded-lg border bg-background p-4">
-                            <dt className="text-xs font-medium text-muted-foreground">
-                                Paid
-                            </dt>
-                            <dd className="mt-1.5 text-lg font-semibold tabular-nums">
-                                {summary.paidCount}
-                            </dd>
-                        </div>
-                    </dl>
+            <MetricStrip
+                items={[
+                    {
+                        label: 'Unpaid Total',
+                        value: formatCurrencyNbsp(summary.totalUnpaidAmount),
+                        tone:
+                            summary.unpaidCount + summary.declinedCount > 0
+                                ? 'warning'
+                                : 'default',
+                    },
+                    {
+                        label: 'Unpaid / Declined',
+                        value: summary.unpaidCount + summary.declinedCount,
+                        tone: summary.declinedCount > 0 ? 'danger' : 'default',
+                    },
+                    {
+                        label: 'Awaiting Review',
+                        value: summary.awaitingReviewCount,
+                    },
+                    {
+                        label: 'Paid',
+                        value: summary.paidCount,
+                    },
+                ]}
+            />
 
-                    {summary.provenanceSubtotals &&
-                    summary.provenanceSubtotals.some(
-                        (item) => item.count > 0,
-                    ) ? (
-                        <div
-                            data-testid="member-provenance-subtotals"
-                            className="mt-4 rounded-lg border bg-muted/30 p-3"
-                        >
-                            <p className="text-xs font-medium text-muted-foreground">
-                                Historical Obligations by Source
-                            </p>
-                            <dl className="mt-2 grid gap-2 sm:grid-cols-3">
-                                {summary.provenanceSubtotals.map((item) => (
-                                    <div
-                                        key={item.source}
-                                        className="flex items-baseline justify-between gap-2 rounded border bg-background px-3 py-2 text-xs"
-                                    >
-                                        <dt className="text-muted-foreground">
-                                            {item.label} ({item.count})
-                                        </dt>
-                                        <dd className="font-semibold text-foreground tabular-nums">
-                                            {formatCurrencyNbsp(
-                                                item.totalAmount,
-                                            )}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        </div>
-                    ) : null}
-                </CardContent>
-            </Card>
+            {summary.provenanceSubtotals &&
+            summary.provenanceSubtotals.some((item) => item.count > 0) ? (
+                <div
+                    data-testid="member-provenance-subtotals"
+                    className="rounded-lg border border-border bg-sunken p-3"
+                >
+                    <p className="text-xs font-medium text-muted-foreground">
+                        Historical Obligations by Source
+                    </p>
+                    <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+                        {summary.provenanceSubtotals.map((item) => (
+                            <div
+                                key={item.source}
+                                className="flex items-baseline justify-between gap-2 rounded border border-border bg-card px-3 py-2 text-xs"
+                            >
+                                <dt className="text-muted-foreground">
+                                    {item.label} ({item.count})
+                                </dt>
+                                <dd className="font-semibold text-foreground tabular-nums">
+                                    {formatCurrencyNbsp(item.totalAmount)}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+            ) : null}
 
             {replaceableDeclinedSubmissions.length > 0 ? (
                 <section
                     aria-labelledby="declined-guidance-heading"
                     className="space-y-3"
                 >
-                    <Card className="border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/35">
+                    <Card className="border-status-danger-border bg-status-danger-bg">
                         <CardHeader className="space-y-1.5 pb-2">
-                            <div className="flex items-center gap-2 text-[var(--status-danger-text)]">
+                            <div className="flex items-center gap-2 text-status-danger-text">
                                 <AlertTriangle
                                     className="size-4 shrink-0"
                                     aria-hidden="true"
@@ -572,7 +552,7 @@ export default function MemberObligationsPage({
                                             data-declined-guidance-item={
                                                 submission.submissionId
                                             }
-                                            className="rounded-lg border border-[var(--status-danger-border)] bg-background p-4"
+                                            className="rounded-lg border border-status-danger-border bg-card p-4"
                                         >
                                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                                 <div className="min-w-0 space-y-1.5">
@@ -620,7 +600,7 @@ export default function MemberObligationsPage({
                                                     </p>
 
                                                     {submission.declineReasonLabel ? (
-                                                        <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                                                        <p className="rounded-md border border-status-danger-border/50 bg-status-danger-bg/50 px-2.5 py-1.5 text-xs font-medium text-status-danger-text">
                                                             Decline reason:{' '}
                                                             {
                                                                 submission.declineReasonLabel
@@ -630,7 +610,7 @@ export default function MemberObligationsPage({
                                                                 : ''}
                                                         </p>
                                                     ) : submission.decisionNotes ? (
-                                                        <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                                                        <p className="rounded-md border border-status-danger-border/50 bg-status-danger-bg/50 px-2.5 py-1.5 text-xs font-medium text-status-danger-text">
                                                             Verifier note:{' '}
                                                             {
                                                                 submission.decisionNotes
@@ -643,7 +623,7 @@ export default function MemberObligationsPage({
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        size="sm"
+                                                        size="lg"
                                                         data-replace-trigger={
                                                             submission.submissionId
                                                         }
@@ -655,7 +635,7 @@ export default function MemberObligationsPage({
                                                                 ? `replacement-form-${submission.submissionId}`
                                                                 : undefined
                                                         }
-                                                        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                                                        className="w-full sm:w-auto"
                                                         onClick={(event) =>
                                                             openReplacementForm(
                                                                 submission.submissionId,
@@ -683,6 +663,7 @@ export default function MemberObligationsPage({
                                                     )}
                                                     submitLabel="Submit replacement proof"
                                                     headingLevel="h3"
+                                                    controlSize="lg"
                                                     autoFocus={
                                                         autoFocusReplacement
                                                     }
@@ -718,355 +699,374 @@ export default function MemberObligationsPage({
                 </section>
             ) : null}
 
-            {groups.length === 0 ? (
-                <section aria-labelledby="obligations-heading">
-                    <h2
-                        id="obligations-heading"
-                        className="mb-3 text-lg font-semibold tracking-tight text-foreground"
+            <div className="flex flex-col gap-6 md:flex-row md:items-start">
+                {groups.length === 0 ? (
+                    <section
+                        aria-labelledby="obligations-heading"
+                        className="min-w-0 flex-[6_1_420px] space-y-4"
                     >
-                        Active Dues &amp; Balances
-                    </h2>
-                    <Card>
-                        <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                            You currently have no active dues assessments or
-                            historical balances.
-                        </CardContent>
-                    </Card>
-                </section>
-            ) : (
-                <section
-                    aria-labelledby="obligations-heading"
-                    className="space-y-4"
-                >
-                    <h2
-                        id="obligations-heading"
-                        className="text-lg font-semibold tracking-tight text-foreground"
+                        <h2
+                            id="obligations-heading"
+                            className="text-lg font-semibold tracking-tight text-foreground"
+                        >
+                            Active Dues &amp; Balances
+                        </h2>
+                        <Card>
+                            <CardContent className="p-0">
+                                <EmptyState
+                                    icon={Receipt}
+                                    title="No active dues or historical balances"
+                                    description="You currently have no active dues assessments or historical balances."
+                                />
+                            </CardContent>
+                        </Card>
+                    </section>
+                ) : (
+                    <section
+                        aria-labelledby="obligations-heading"
+                        className="min-w-0 flex-[6_1_420px] space-y-4"
                     >
-                        Active Dues &amp; Balances
-                    </h2>
+                        <h2
+                            id="obligations-heading"
+                            className="text-lg font-semibold tracking-tight text-foreground"
+                        >
+                            Active Dues &amp; Balances
+                        </h2>
 
-                    {groups.map((group) => {
-                        const settled = isGroupSettled(group);
+                        {groups.map((group) => {
+                            const settled = isGroupSettled(group);
 
-                        return (
-                            <Card key={group.groupKey}>
-                                <CardHeader className="pb-3">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <CardTitle
-                                                as="h3"
-                                                className="text-base"
-                                            >
-                                                {group.groupLabel}
-                                            </CardTitle>
-                                            {settled ? (
-                                                <StatusBadge role="success">
-                                                    All obligations in this
-                                                    period settled
-                                                </StatusBadge>
-                                            ) : null}
+                            return (
+                                <Card key={group.groupKey}>
+                                    <CardHeader className="pb-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <CardTitle
+                                                    as="h3"
+                                                    className="text-base"
+                                                >
+                                                    {group.groupLabel}
+                                                </CardTitle>
+                                                {settled ? (
+                                                    <StatusBadge role="success">
+                                                        All obligations in this
+                                                        period settled
+                                                    </StatusBadge>
+                                                ) : null}
+                                            </div>
+                                            <span className="text-sm font-medium text-muted-foreground tabular-nums">
+                                                Period total (assessed):{' '}
+                                                {formatCurrencyNbsp(
+                                                    group.totalOwed,
+                                                )}
+                                            </span>
                                         </div>
-                                        <span className="text-sm font-medium text-muted-foreground tabular-nums">
-                                            Period total (assessed):{' '}
-                                            {formatCurrencyNbsp(
-                                                group.totalOwed,
-                                            )}
-                                        </span>
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="space-y-3">
-                                    {group.obligations.map((obligation) => (
-                                        <article
-                                            key={obligation.id}
-                                            className="rounded-lg border bg-background p-4"
-                                        >
-                                            <div className="flex flex-wrap items-start justify-between gap-3">
-                                                <div className="min-w-0 space-y-1">
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <h4 className="text-sm font-semibold text-foreground">
-                                                            {obligation.title}
-                                                        </h4>
-                                                        <span
-                                                            translate="no"
-                                                            className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs font-medium text-foreground tabular-nums"
-                                                        >
-                                                            Obligation #
-                                                            {obligation.id}
-                                                        </span>
-                                                        <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                                                            {
-                                                                obligation.obligationKindLabel
-                                                            }
-                                                        </span>
-                                                    </div>
-                                                    <p className="text-xs text-muted-foreground">
-                                                        Period:{' '}
-                                                        {formatObligationPeriod(
-                                                            obligation.fiscalYearLabel,
-                                                            obligation.coveredPeriodLabel,
-                                                        )}
-                                                        {obligation.provenanceSourceLabel
-                                                            ? ` · Source: ${obligation.provenanceSourceLabel}`
-                                                            : ''}
-                                                        {obligation.assignedDateUnknown
-                                                            ? ' · Assignment date unknown'
-                                                            : ''}
-                                                    </p>
-                                                    {obligation.exemptionBasis
-                                                        ?.ruleLabel ? (
+                                    </CardHeader>
+                                    <CardContent className="space-y-3">
+                                        {group.obligations.map((obligation) => (
+                                            <article
+                                                key={obligation.id}
+                                                className="rounded-lg border border-border bg-card p-4"
+                                            >
+                                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                                    <div className="min-w-0 space-y-1">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <h4 className="text-sm font-semibold text-foreground">
+                                                                {
+                                                                    obligation.title
+                                                                }
+                                                            </h4>
+                                                            <span
+                                                                translate="no"
+                                                                data-identifier=""
+                                                                className="inline-flex items-center rounded-md border border-border bg-sunken px-2 py-0.5 text-xs font-medium text-foreground tabular-nums"
+                                                            >
+                                                                Obligation #
+                                                                {obligation.id}
+                                                            </span>
+                                                            <Badge variant="outline">
+                                                                {
+                                                                    obligation.obligationKindLabel
+                                                                }
+                                                            </Badge>
+                                                        </div>
                                                         <p className="text-xs text-muted-foreground">
-                                                            Exemption:{' '}
-                                                            {
-                                                                obligation
-                                                                    .exemptionBasis
-                                                                    .ruleLabel
-                                                            }
-                                                            {obligation
-                                                                .exemptionBasis
-                                                                .notes
-                                                                ? ` — ${obligation.exemptionBasis.notes}`
+                                                            Period:{' '}
+                                                            {formatObligationPeriod(
+                                                                obligation.fiscalYearLabel,
+                                                                obligation.coveredPeriodLabel,
+                                                            )}
+                                                            {obligation.provenanceSourceLabel
+                                                                ? ` · Source: ${obligation.provenanceSourceLabel}`
+                                                                : ''}
+                                                            {obligation.assignedDateUnknown
+                                                                ? ' · Assignment date unknown'
                                                                 : ''}
                                                         </p>
-                                                    ) : null}
-                                                </div>
-
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="text-sm font-semibold tabular-nums">
-                                                        {formatCurrencyNbsp(
-                                                            obligation.amountOwed,
-                                                        )}
-                                                    </span>
-                                                    <ObligationDisplayStatusBadge
-                                                        status={
-                                                            obligation.displayStatus
-                                                        }
-                                                        label={
-                                                            obligation.displayStatusLabel
-                                                        }
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            {obligation.confirmedAllocation &&
-                                            !obligation.latestSubmission ? (
-                                                <div className="mt-3 border-t pt-3 text-xs text-muted-foreground tabular-nums">
-                                                    Settled by Confirmed Payment
-                                                    #
-                                                    {
-                                                        obligation
-                                                            .confirmedAllocation
-                                                            .confirmedPaymentId
-                                                    }{' '}
-                                                    (
-                                                    {formatCurrencyNbsp(
-                                                        obligation
-                                                            .confirmedAllocation
-                                                            .allocatedAmount,
-                                                    )}
-                                                    ) ·{' '}
-                                                    {formatManilaDateTime(
-                                                        obligation
-                                                            .confirmedAllocation
-                                                            .approvedAt,
-                                                        obligation
-                                                            .confirmedAllocation
-                                                            .approvalDateUnknown,
-                                                    )}
-                                                </div>
-                                            ) : null}
-
-                                            {obligation.latestSubmission ? (
-                                                <div className="mt-3 space-y-1.5 border-t pt-3 text-xs text-muted-foreground">
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <span
-                                                            className="tabular-nums"
-                                                            title={
-                                                                !obligation
-                                                                    .latestSubmission
-                                                                    .submittedDateUnknown &&
-                                                                obligation
-                                                                    .latestSubmission
-                                                                    .submittedAt
-                                                                    ? obligation
-                                                                          .latestSubmission
-                                                                          .submittedAt
-                                                                    : undefined
-                                                            }
-                                                        >
-                                                            Latest submission:{' '}
-                                                            {formatCurrencyNbsp(
-                                                                obligation
-                                                                    .latestSubmission
-                                                                    .submittedAmount,
-                                                            )}
-                                                            {' · '}
-                                                            {formatManilaDateTime(
-                                                                obligation
-                                                                    .latestSubmission
-                                                                    .submittedAt,
-                                                                obligation
-                                                                    .latestSubmission
-                                                                    .submittedDateUnknown,
-                                                            )}
-                                                            {obligation
-                                                                .latestSubmission
-                                                                .transferDate
-                                                                ? ` · Transfer date ${formatDateOnly(obligation.latestSubmission.transferDate)}`
-                                                                : ''}
-                                                        </span>
                                                         {obligation
-                                                            .latestSubmission
-                                                            .proofUrl ? (
-                                                            <a
-                                                                href={
+                                                            .exemptionBasis
+                                                            ?.ruleLabel ? (
+                                                            <p className="text-xs text-muted-foreground">
+                                                                Exemption:{' '}
+                                                                {
                                                                     obligation
-                                                                        .latestSubmission
-                                                                        .proofUrl
+                                                                        .exemptionBasis
+                                                                        .ruleLabel
                                                                 }
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-                                                            >
-                                                                View uploaded
-                                                                proof
-                                                            </a>
+                                                                {obligation
+                                                                    .exemptionBasis
+                                                                    .notes
+                                                                    ? ` — ${obligation.exemptionBasis.notes}`
+                                                                    : ''}
+                                                            </p>
                                                         ) : null}
                                                     </div>
 
-                                                    {obligation.displayStatus ===
-                                                        'declined' &&
-                                                    obligation.latestSubmission
-                                                        .declineReasonLabel ? (
-                                                        <p className="font-medium text-[var(--status-danger-text)]">
-                                                            Declined:{' '}
-                                                            {
-                                                                obligation
-                                                                    .latestSubmission
-                                                                    .declineReasonLabel
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="text-sm font-semibold tabular-nums">
+                                                            {formatCurrencyNbsp(
+                                                                obligation.amountOwed,
+                                                            )}
+                                                        </span>
+                                                        <ObligationDisplayStatusBadge
+                                                            status={
+                                                                obligation.displayStatus
                                                             }
-                                                            {obligation
-                                                                .latestSubmission
-                                                                .decisionNotes
-                                                                ? ` — ${obligation.latestSubmission.decisionNotes}`
-                                                                : ''}
-                                                        </p>
-                                                    ) : null}
+                                                            label={
+                                                                obligation.displayStatusLabel
+                                                            }
+                                                        />
+                                                    </div>
                                                 </div>
-                                            ) : null}
-                                        </article>
-                                    ))}
-                                </CardContent>
-                            </Card>
-                        );
-                    })}
-                </section>
-            )}
 
-            {selectableObligations.length > 0 ? (
-                <section aria-labelledby="submit-payment-heading">
-                    <Card>
-                        <CardHeader className="space-y-1">
-                            <CardTitle
-                                as="h2"
-                                id="submit-payment-heading"
-                                className="text-base"
-                            >
-                                Submit Payment Proof
-                            </CardTitle>
-                            <CardDescription>
-                                Select the exact unpaid or declined
-                                obligation(s) covered by your bank transfer or
-                                deposit slip, enter the exact amount paid, and
-                                attach your receipt file.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <form
-                                ref={submitFormRef}
-                                onSubmit={handleSubmit}
-                                noValidate
-                                className="space-y-5"
-                            >
-                                {errorEntries.length > 0 ? (
-                                    <Alert variant="destructive" role="alert">
-                                        <AlertDescription>
-                                            Please review and correct the
-                                            highlighted payment submission
-                                            fields.
-                                        </AlertDescription>
-                                    </Alert>
-                                ) : null}
+                                                {obligation.confirmedAllocation &&
+                                                !obligation.latestSubmission ? (
+                                                    <div className="mt-3 border-t pt-3 text-xs text-muted-foreground tabular-nums">
+                                                        Settled by Confirmed
+                                                        Payment #
+                                                        {
+                                                            obligation
+                                                                .confirmedAllocation
+                                                                .confirmedPaymentId
+                                                        }{' '}
+                                                        (
+                                                        {formatCurrencyNbsp(
+                                                            obligation
+                                                                .confirmedAllocation
+                                                                .allocatedAmount,
+                                                        )}
+                                                        ) ·{' '}
+                                                        {formatManilaDateTime(
+                                                            obligation
+                                                                .confirmedAllocation
+                                                                .approvedAt,
+                                                            obligation
+                                                                .confirmedAllocation
+                                                                .approvalDateUnknown,
+                                                        )}
+                                                    </div>
+                                                ) : null}
 
-                                <fieldset
-                                    aria-invalid={Boolean(
-                                        form.errors.obligation_ids,
-                                    )}
-                                    aria-describedby={
-                                        form.errors.obligation_ids
-                                            ? 'obligation_ids-error'
-                                            : undefined
-                                    }
-                                    className="space-y-3"
-                                >
-                                    <legend className="text-sm font-medium text-foreground">
-                                        Obligations covered by this transfer
-                                    </legend>
-                                    <div className="space-y-2">
-                                        {selectableObligations.map(
-                                            (obligation) => {
-                                                const checkboxId = `obligation-${obligation.id}`;
-                                                const checked =
-                                                    form.data.obligation_ids.includes(
-                                                        obligation.id,
-                                                    );
-                                                const periodText =
-                                                    formatObligationPeriod(
-                                                        obligation.fiscalYearLabel,
-                                                        obligation.coveredPeriodLabel,
-                                                    );
-
-                                                return (
-                                                    <label
-                                                        key={obligation.id}
-                                                        htmlFor={checkboxId}
-                                                        className="flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-lg border bg-background p-3.5 text-sm transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
-                                                    >
-                                                        <span className="flex min-w-0 items-start gap-3">
-                                                            <input
-                                                                id={checkboxId}
-                                                                type="checkbox"
-                                                                name="obligation_ids[]"
-                                                                value={
-                                                                    obligation.id
-                                                                }
-                                                                checked={
-                                                                    checked
-                                                                }
-                                                                aria-invalid={Boolean(
-                                                                    form.errors
-                                                                        .obligation_ids,
-                                                                )}
-                                                                aria-describedby={
-                                                                    form.errors
-                                                                        .obligation_ids
-                                                                        ? 'obligation_ids-error'
+                                                {obligation.latestSubmission ? (
+                                                    <div className="mt-3 space-y-1.5 border-t pt-3 text-xs text-muted-foreground">
+                                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                                            <span
+                                                                className="tabular-nums"
+                                                                title={
+                                                                    !obligation
+                                                                        .latestSubmission
+                                                                        .submittedDateUnknown &&
+                                                                    obligation
+                                                                        .latestSubmission
+                                                                        .submittedAt
+                                                                        ? obligation
+                                                                              .latestSubmission
+                                                                              .submittedAt
                                                                         : undefined
                                                                 }
-                                                                onChange={() =>
-                                                                    toggleObligation(
-                                                                        obligation.id,
-                                                                    )
+                                                            >
+                                                                Latest
+                                                                submission:{' '}
+                                                                {formatCurrencyNbsp(
+                                                                    obligation
+                                                                        .latestSubmission
+                                                                        .submittedAmount,
+                                                                )}
+                                                                {' · '}
+                                                                {formatManilaDateTime(
+                                                                    obligation
+                                                                        .latestSubmission
+                                                                        .submittedAt,
+                                                                    obligation
+                                                                        .latestSubmission
+                                                                        .submittedDateUnknown,
+                                                                )}
+                                                                {obligation
+                                                                    .latestSubmission
+                                                                    .transferDate
+                                                                    ? ` · Transfer date ${formatDateOnly(obligation.latestSubmission.transferDate)}`
+                                                                    : ''}
+                                                            </span>
+                                                            {obligation
+                                                                .latestSubmission
+                                                                .proofUrl ? (
+                                                                <a
+                                                                    href={
+                                                                        obligation
+                                                                            .latestSubmission
+                                                                            .proofUrl
+                                                                    }
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                                                                >
+                                                                    View
+                                                                    uploaded
+                                                                    proof
+                                                                </a>
+                                                            ) : null}
+                                                        </div>
+
+                                                        {obligation.displayStatus ===
+                                                            'declined' &&
+                                                        obligation
+                                                            .latestSubmission
+                                                            .declineReasonLabel ? (
+                                                            <p className="font-medium text-status-danger-text">
+                                                                Declined:{' '}
+                                                                {
+                                                                    obligation
+                                                                        .latestSubmission
+                                                                        .declineReasonLabel
                                                                 }
-                                                                className="mt-1 size-4 shrink-0 rounded border-input accent-primary"
-                                                            />
-                                                            <span className="min-w-0 space-y-0.5">
-                                                                <span className="block font-medium text-foreground">
+                                                                {obligation
+                                                                    .latestSubmission
+                                                                    .decisionNotes
+                                                                    ? ` — ${obligation.latestSubmission.decisionNotes}`
+                                                                    : ''}
+                                                            </p>
+                                                        ) : null}
+                                                    </div>
+                                                ) : null}
+                                            </article>
+                                        ))}
+                                    </CardContent>
+                                </Card>
+                            );
+                        })}
+                    </section>
+                )}
+
+                {selectableObligations.length > 0 ? (
+                    <section
+                        aria-labelledby="submit-payment-heading"
+                        className="min-w-0 flex-[5_1_380px]"
+                    >
+                        <Card>
+                            <CardHeader className="space-y-1 px-6 pt-5 pb-3">
+                                <CardTitle
+                                    as="h2"
+                                    id="submit-payment-heading"
+                                    className="text-base"
+                                >
+                                    Submit Payment Proof
+                                </CardTitle>
+                                <CardDescription>
+                                    Select the exact unpaid or declined
+                                    obligation(s) covered by your bank transfer
+                                    or deposit slip, enter the exact amount
+                                    paid, and attach your receipt file.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <form
+                                    ref={submitFormRef}
+                                    onSubmit={handleSubmit}
+                                    noValidate
+                                    className="space-y-5"
+                                >
+                                    {errorEntries.length > 0 ? (
+                                        <Alert
+                                            variant="danger"
+                                            showIcon
+                                            role="alert"
+                                        >
+                                            <AlertDescription>
+                                                Please review and correct the
+                                                highlighted payment submission
+                                                fields.
+                                            </AlertDescription>
+                                        </Alert>
+                                    ) : null}
+
+                                    <fieldset
+                                        aria-invalid={Boolean(
+                                            form.errors.obligation_ids,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.obligation_ids
+                                                ? 'obligation_ids-error'
+                                                : undefined
+                                        }
+                                        className="space-y-3"
+                                    >
+                                        <legend className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+                                            <span
+                                                aria-hidden="true"
+                                                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                            >
+                                                1
+                                            </span>
+                                            Obligations covered by this transfer
+                                        </legend>
+                                        <div className="space-y-2">
+                                            {selectableObligations.map(
+                                                (obligation) => {
+                                                    const checkboxId = `obligation-${obligation.id}`;
+                                                    const checked =
+                                                        form.data.obligation_ids.includes(
+                                                            obligation.id,
+                                                        );
+                                                    const periodText =
+                                                        formatObligationPeriod(
+                                                            obligation.fiscalYearLabel,
+                                                            obligation.coveredPeriodLabel,
+                                                        );
+
+                                                    return (
+                                                        <ChoiceCard
+                                                            key={obligation.id}
+                                                            id={checkboxId}
+                                                            type="checkbox"
+                                                            name="obligation_ids[]"
+                                                            value={
+                                                                obligation.id
+                                                            }
+                                                            checked={checked}
+                                                            align="start"
+                                                            ariaInvalid={Boolean(
+                                                                form.errors
+                                                                    .obligation_ids,
+                                                            )}
+                                                            ariaDescribedBy={
+                                                                form.errors
+                                                                    .obligation_ids
+                                                                    ? 'obligation_ids-error'
+                                                                    : undefined
+                                                            }
+                                                            onChange={() =>
+                                                                toggleObligation(
+                                                                    obligation.id,
+                                                                )
+                                                            }
+                                                            title={
+                                                                <>
                                                                     {
                                                                         obligation.title
                                                                     }{' '}
                                                                     <span
                                                                         translate="no"
-                                                                        className="font-mono text-xs text-muted-foreground tabular-nums"
+                                                                        className="font-mono text-xs font-normal text-muted-foreground tabular-nums"
                                                                     >
                                                                         (Obligation
                                                                         #
@@ -1075,209 +1075,250 @@ export default function MemberObligationsPage({
                                                                         }
                                                                         )
                                                                     </span>
-                                                                </span>
-                                                                <span className="block text-xs text-muted-foreground">
-                                                                    Covers{' '}
-                                                                    {periodText}{' '}
-                                                                    ·{' '}
-                                                                    {
-                                                                        obligation.displayStatusLabel
-                                                                    }
-                                                                </span>
-                                                            </span>
-                                                        </span>
-                                                        <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                                                            {formatCurrencyNbsp(
+                                                                </>
+                                                            }
+                                                            meta={`Covers ${periodText} · ${obligation.displayStatusLabel}`}
+                                                            trailing={formatCurrencyNbsp(
                                                                 obligation.amountOwed,
                                                             )}
-                                                        </span>
-                                                    </label>
-                                                );
-                                            },
-                                        )}
-                                    </div>
+                                                        />
+                                                    );
+                                                },
+                                            )}
+                                        </div>
 
-                                    <div
-                                        aria-live="polite"
-                                        className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs"
-                                    >
-                                        {selectedTotal !== null ? (
-                                            <>
-                                                <span>
-                                                    Selected obligations total:{' '}
-                                                    <strong className="font-semibold text-foreground tabular-nums">
-                                                        {formatCurrencyNbsp(
-                                                            selectedTotal,
-                                                        )}
-                                                    </strong>
+                                        <div
+                                            aria-live="polite"
+                                            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-sunken px-3 py-2 text-xs"
+                                        >
+                                            {selectedTotal !== null ? (
+                                                <>
+                                                    <span>
+                                                        Selected obligations
+                                                        total:{' '}
+                                                        <strong className="font-semibold text-foreground tabular-nums">
+                                                            {formatCurrencyNbsp(
+                                                                selectedTotal,
+                                                            )}
+                                                        </strong>
+                                                    </span>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="lg"
+                                                        onClick={() =>
+                                                            form.setData(
+                                                                'submitted_amount',
+                                                                selectedTotal,
+                                                            )
+                                                        }
+                                                    >
+                                                        Use selected total
+                                                    </Button>
+                                                </>
+                                            ) : (
+                                                <span className="text-muted-foreground">
+                                                    Select one or more
+                                                    obligations to calculate the
+                                                    combined amount.
                                                 </span>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="min-h-11 sm:min-h-8"
-                                                    onClick={() =>
+                                            )}
+                                        </div>
+
+                                        {form.errors.obligation_ids ? (
+                                            <p
+                                                id="obligation_ids-error"
+                                                role="alert"
+                                                className="text-sm text-destructive"
+                                            >
+                                                {form.errors.obligation_ids}
+                                            </p>
+                                        ) : null}
+                                    </fieldset>
+
+                                    <Separator />
+
+                                    <div className="space-y-3">
+                                        <p className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+                                            <span
+                                                aria-hidden="true"
+                                                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                            >
+                                                2
+                                            </span>
+                                            Transfer details
+                                        </p>
+                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                            <div className="space-y-2">
+                                                <Label htmlFor="submitted_amount">
+                                                    Submitted amount (PHP)
+                                                </Label>
+                                                <Input
+                                                    id="submitted_amount"
+                                                    name="submitted_amount"
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    placeholder="Enter exact amount…"
+                                                    className="h-11 text-base sm:text-base"
+                                                    value={
+                                                        form.data
+                                                            .submitted_amount
+                                                    }
+                                                    onChange={(event) =>
                                                         form.setData(
                                                             'submitted_amount',
-                                                            selectedTotal,
+                                                            event.target.value,
                                                         )
                                                     }
+                                                    aria-invalid={Boolean(
+                                                        form.errors
+                                                            .submitted_amount,
+                                                    )}
+                                                    aria-describedby={
+                                                        form.errors
+                                                            .submitted_amount
+                                                            ? 'submitted_amount-hint submitted_amount-error'
+                                                            : 'submitted_amount-hint'
+                                                    }
+                                                />
+                                                <p
+                                                    id="submitted_amount-hint"
+                                                    className="text-xs text-muted-foreground"
                                                 >
-                                                    Use selected total
-                                                </Button>
-                                            </>
-                                        ) : (
-                                            <span className="text-muted-foreground">
-                                                Select one or more obligations
-                                                to calculate the combined
-                                                amount.
-                                            </span>
-                                        )}
-                                    </div>
+                                                    Enter the exact decimal
+                                                    amount shown on your bank
+                                                    transfer or deposit slip
+                                                    (for example, 1250.00).
+                                                </p>
+                                                {form.errors
+                                                    .submitted_amount ? (
+                                                    <p
+                                                        id="submitted_amount-error"
+                                                        role="alert"
+                                                        className="text-sm text-destructive"
+                                                    >
+                                                        {
+                                                            form.errors
+                                                                .submitted_amount
+                                                        }
+                                                    </p>
+                                                ) : null}
+                                            </div>
 
-                                    {form.errors.obligation_ids ? (
-                                        <p
-                                            id="obligation_ids-error"
-                                            role="alert"
-                                            className="text-sm text-destructive"
-                                        >
-                                            {form.errors.obligation_ids}
-                                        </p>
-                                    ) : null}
-                                </fieldset>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="transfer_date">
+                                                    Bank transfer date
+                                                    (optional)
+                                                </Label>
+                                                <Input
+                                                    id="transfer_date"
+                                                    name="transfer_date"
+                                                    type="date"
+                                                    className="h-11 text-base sm:text-base"
+                                                    value={
+                                                        form.data.transfer_date
+                                                    }
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'transfer_date',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    aria-invalid={Boolean(
+                                                        form.errors
+                                                            .transfer_date,
+                                                    )}
+                                                    aria-describedby={
+                                                        form.errors
+                                                            .transfer_date
+                                                            ? 'transfer_date-hint transfer_date-error'
+                                                            : 'transfer_date-hint'
+                                                    }
+                                                />
+                                                <p
+                                                    id="transfer_date-hint"
+                                                    className="text-xs text-muted-foreground"
+                                                >
+                                                    Optional transfer date
+                                                    printed on your bank
+                                                    receipt.
+                                                </p>
+                                                {form.errors.transfer_date ? (
+                                                    <p
+                                                        id="transfer_date-error"
+                                                        role="alert"
+                                                        className="text-sm text-destructive"
+                                                    >
+                                                        {
+                                                            form.errors
+                                                                .transfer_date
+                                                        }
+                                                    </p>
+                                                ) : null}
+                                            </div>
+                                        </div>
 
-                                <Separator />
+                                        <Separator />
 
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <div className="space-y-2">
-                                        <Label htmlFor="submitted_amount">
-                                            Submitted amount (PHP)
-                                        </Label>
-                                        <Input
-                                            id="submitted_amount"
-                                            name="submitted_amount"
-                                            type="text"
-                                            inputMode="decimal"
-                                            placeholder="Enter exact amount…"
-                                            value={form.data.submitted_amount}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'submitted_amount',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            aria-invalid={Boolean(
-                                                form.errors.submitted_amount,
-                                            )}
-                                            aria-describedby={
-                                                form.errors.submitted_amount
-                                                    ? 'submitted_amount-hint submitted_amount-error'
-                                                    : 'submitted_amount-hint'
-                                            }
-                                        />
-                                        <p
-                                            id="submitted_amount-hint"
-                                            className="text-xs text-muted-foreground"
-                                        >
-                                            Enter the exact decimal amount shown
-                                            on your bank transfer or deposit
-                                            slip (for example, 1250.00).
-                                        </p>
-                                        {form.errors.submitted_amount ? (
-                                            <p
-                                                id="submitted_amount-error"
-                                                role="alert"
-                                                className="text-sm text-destructive"
-                                            >
-                                                {form.errors.submitted_amount}
+                                        <div className="space-y-3">
+                                            <p className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                                >
+                                                    3
+                                                </span>
+                                                Payment proof file
                                             </p>
-                                        ) : null}
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label htmlFor="transfer_date">
-                                            Bank transfer date (optional)
-                                        </Label>
-                                        <Input
-                                            id="transfer_date"
-                                            name="transfer_date"
-                                            type="date"
-                                            value={form.data.transfer_date}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'transfer_date',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            aria-invalid={Boolean(
-                                                form.errors.transfer_date,
-                                            )}
-                                            aria-describedby={
-                                                form.errors.transfer_date
-                                                    ? 'transfer_date-hint transfer_date-error'
-                                                    : 'transfer_date-hint'
-                                            }
-                                        />
-                                        <p
-                                            id="transfer_date-hint"
-                                            className="text-xs text-muted-foreground"
-                                        >
-                                            Optional transfer date printed on
-                                            your bank receipt.
-                                        </p>
-                                        {form.errors.transfer_date ? (
-                                            <p
-                                                id="transfer_date-error"
-                                                role="alert"
-                                                className="text-sm text-destructive"
-                                            >
-                                                {form.errors.transfer_date}
-                                            </p>
-                                        ) : null}
-                                    </div>
-
-                                    <div className="sm:col-span-2">
-                                        <FileUploadField
-                                            inputRef={fileInputRef}
-                                            id="proof_file"
-                                            name="proof_file"
-                                            label="Bank transfer or deposit slip file"
-                                            accept={
-                                                uploadConstraints.acceptAttribute
-                                            }
-                                            file={form.data.proof_file}
-                                            onFileChange={(file) =>
-                                                form.setData('proof_file', file)
-                                            }
-                                            maxSizeBytes={
-                                                uploadConstraints.maxSizeBytes
-                                            }
-                                            error={form.errors.proof_file}
-                                            disabled={form.processing}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="pt-1">
-                                    <Button
-                                        type="submit"
-                                        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                                        disabled={form.processing}
-                                    >
-                                        {form.processing ? (
-                                            <Loader2
-                                                className="size-4 animate-spin"
-                                                aria-hidden="true"
+                                            <FileUploadField
+                                                inputRef={fileInputRef}
+                                                id="proof_file"
+                                                name="proof_file"
+                                                label="Bank transfer or deposit slip file"
+                                                accept={
+                                                    uploadConstraints.acceptAttribute
+                                                }
+                                                file={form.data.proof_file}
+                                                onFileChange={(file) =>
+                                                    form.setData(
+                                                        'proof_file',
+                                                        file,
+                                                    )
+                                                }
+                                                maxSizeBytes={
+                                                    uploadConstraints.maxSizeBytes
+                                                }
+                                                error={form.errors.proof_file}
+                                                uploadProgress={
+                                                    form.progress?.percentage ??
+                                                    null
+                                                }
+                                                disabled={form.processing}
+                                                controlSize="lg"
                                             />
-                                        ) : null}
-                                        Submit payment proof
-                                    </Button>
-                                </div>
-                            </form>
-                        </CardContent>
-                    </Card>
-                </section>
-            ) : null}
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-2 border-t border-border pt-4">
+                                        <Button
+                                            type="submit"
+                                            size="lg"
+                                            className="w-full"
+                                            loading={form.processing}
+                                        >
+                                            Submit payment proof
+                                        </Button>
+                                        <p className="text-center text-xs text-muted-foreground">
+                                            ACMS staff verify every proof before
+                                            your obligations are marked paid.
+                                        </p>
+                                    </div>
+                                </form>
+                            </CardContent>
+                        </Card>
+                    </section>
+                ) : null}
+            </div>
 
             {submissions.length > 0 ? (
                 <section
@@ -1396,7 +1437,7 @@ export default function MemberObligationsPage({
                                                     .length > 0 ? (
                                                     <div
                                                         data-testid={`member-submission-corrections-${submission.submissionId}`}
-                                                        className="mt-2 space-y-1.5 rounded-md border bg-muted/40 p-2.5 text-xs"
+                                                        className="mt-2 space-y-1.5 rounded-md border border-border bg-sunken p-2.5 text-xs"
                                                     >
                                                         <p className="font-medium text-foreground">
                                                             Paid Allocation
@@ -1496,12 +1537,11 @@ export default function MemberObligationsPage({
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        size="sm"
+                                                        size="lg"
                                                         data-replace-history-trigger={
                                                             submission.submissionId
                                                         }
                                                         aria-expanded={false}
-                                                        className="min-h-11 sm:min-h-8"
                                                         onClick={(event) =>
                                                             openReplacementForm(
                                                                 submission.submissionId,
@@ -1518,12 +1558,11 @@ export default function MemberObligationsPage({
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        size="sm"
+                                                        size="lg"
                                                         data-additional-transfer-trigger={
                                                             submission.submissionId
                                                         }
                                                         aria-expanded={false}
-                                                        className="min-h-11 sm:min-h-8"
                                                         onClick={() =>
                                                             openAdditionalTransferForm(
                                                                 submission.submissionId,
@@ -1649,7 +1688,7 @@ export default function MemberObligationsPage({
                                         ) : null}
 
                                         {submission.declineReasonLabel ? (
-                                            <p className="mt-2 text-xs font-medium text-[var(--status-danger-text)]">
+                                            <p className="mt-2 text-xs font-medium text-status-danger-text">
                                                 Decline reason:{' '}
                                                 {submission.declineReasonLabel}
                                                 {submission.decisionNotes
@@ -1667,6 +1706,7 @@ export default function MemberObligationsPage({
                                                 actionUrl={storePaymentSubmission.url()}
                                                 submitLabel="Submit additional transfer"
                                                 headingLevel="h4"
+                                                controlSize="lg"
                                                 autoFocus
                                                 onDirtyChange={
                                                     handleAdditionalTransferDirtyChange
@@ -1698,6 +1738,7 @@ export default function MemberObligationsPage({
                                                 )}
                                                 submitLabel="Submit replacement proof"
                                                 headingLevel="h4"
+                                                controlSize="lg"
                                                 autoFocus={autoFocusReplacement}
                                                 onDirtyChange={
                                                     handleDirtyChange

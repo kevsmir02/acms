@@ -1,7 +1,9 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
+import { FormField } from '@/components/form-field';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +15,6 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
@@ -106,7 +107,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
             <Head title="My Profile" />
 
             {missingProfileFields.length > 0 ? (
-                <Alert role="note">
+                <Alert variant="info" showIcon role="note">
                     <AlertDescription>
                         Your profile is missing{' '}
                         {missingProfileFields.join(', ')}. You can complete
@@ -142,13 +143,18 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
 
                 <CardContent className="space-y-4">
                     <section aria-labelledby="identity-heading">
-                        <h3
-                            id="identity-heading"
-                            className="mb-2 text-sm font-semibold text-foreground"
-                        >
-                            Society Identity (Read-only)
-                        </h3>
-                        <dl className="grid grid-cols-1 gap-x-5 gap-y-2.5 rounded-lg border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <h3
+                                id="identity-heading"
+                                className="text-sm font-semibold text-foreground"
+                            >
+                                Society Identity (Read-only)
+                            </h3>
+                            <StatusBadge role="neutral" icon={Lock}>
+                                Maintained by chapter staff
+                            </StatusBadge>
+                        </div>
+                        <dl className="grid grid-cols-1 gap-x-5 gap-y-2 rounded-lg border border-border bg-sunken p-3 sm:grid-cols-2 lg:grid-cols-4">
                             <DetailField
                                 label="First name"
                                 value={member.firstName}
@@ -167,13 +173,23 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                             />
                             <DetailField
                                 label="PMA number"
-                                value={member.pmaNumber}
-                                valueClassName="tabular-nums"
+                                value={
+                                    member.pmaNumber ? (
+                                        <span translate="no" data-identifier="">
+                                            {member.pmaNumber}
+                                        </span>
+                                    ) : null
+                                }
                             />
                             <DetailField
                                 label="PRC number"
-                                value={member.prcNumber}
-                                valueClassName="tabular-nums"
+                                value={
+                                    member.prcNumber ? (
+                                        <span translate="no" data-identifier="">
+                                            {member.prcNumber}
+                                        </span>
+                                    ) : null
+                                }
                             />
                             {signInEmail ? (
                                 <DetailField
@@ -207,7 +223,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                             className="space-y-3"
                         >
                             {hasErrors ? (
-                                <Alert variant="destructive" role="alert">
+                                <Alert variant="danger" showIcon role="alert">
                                     <AlertDescription>
                                         Please review and correct the
                                         highlighted profile fields.
@@ -216,15 +232,20 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                             ) : null}
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="contact_email">
-                                        Contact email
-                                    </Label>
+                                <FormField
+                                    id="contact_email"
+                                    label="Contact email"
+                                    help="Independent of your Sign-in account email."
+                                    helpId="contact_email-hint"
+                                    error={errors.contact_email}
+                                    errorRole="polite"
+                                >
                                     <Input
                                         id="contact_email"
                                         name="contact_email"
                                         type="email"
                                         autoComplete="email"
+                                        className="h-11 text-base sm:text-base"
                                         value={form.data.contact_email}
                                         onChange={(event) =>
                                             form.setData(
@@ -241,31 +262,20 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                                 'contact_email-error',
                                         )}
                                     />
-                                    <p
-                                        id="contact_email-hint"
-                                        className="text-xs text-muted-foreground"
-                                    >
-                                        Independent of your Sign-in account
-                                        email.
-                                    </p>
-                                    {errors.contact_email ? (
-                                        <p
-                                            id="contact_email-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.contact_email}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                </FormField>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="phone">Phone</Label>
+                                <FormField
+                                    id="phone"
+                                    label="Phone"
+                                    error={errors.phone}
+                                    errorRole="polite"
+                                >
                                     <Input
                                         id="phone"
                                         name="phone"
                                         type="tel"
                                         autoComplete="tel"
+                                        className="h-11 text-base sm:text-base"
                                         value={form.data.phone}
                                         onChange={(event) =>
                                             form.setData(
@@ -278,26 +288,21 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                             errors.phone && 'phone-error',
                                         )}
                                     />
-                                    {errors.phone ? (
-                                        <p
-                                            id="phone-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.phone}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                </FormField>
 
-                                <div className="space-y-1.5 sm:col-span-2">
-                                    <Label htmlFor="mailing_address">
-                                        Mailing address
-                                    </Label>
+                                <FormField
+                                    id="mailing_address"
+                                    label="Mailing address"
+                                    error={errors.mailing_address}
+                                    errorRole="polite"
+                                    className="sm:col-span-2"
+                                >
                                     <Textarea
                                         id="mailing_address"
                                         name="mailing_address"
                                         autoComplete="street-address"
                                         rows={2}
+                                        className="min-h-[60px] text-base sm:text-base"
                                         value={form.data.mailing_address}
                                         onChange={(event) =>
                                             form.setData(
@@ -313,133 +318,105 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                                 'mailing_address-error',
                                         )}
                                     />
-                                    {errors.mailing_address ? (
-                                        <p
-                                            id="mailing_address-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.mailing_address}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                </FormField>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="birth_date">
-                                        Birth date
-                                    </Label>
-                                    <Input
+                                <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-3">
+                                    <FormField
                                         id="birth_date"
-                                        name="birth_date"
-                                        type="date"
-                                        autoComplete="bday"
-                                        value={form.data.birth_date}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'birth_date',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-invalid={Boolean(
-                                            errors.birth_date,
-                                        )}
-                                        aria-describedby={combineDescribedBy(
-                                            errors.birth_date &&
-                                                'birth_date-error',
-                                        )}
-                                    />
-                                    {errors.birth_date ? (
-                                        <p
-                                            id="birth_date-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.birth_date}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                        label="Birth date"
+                                        error={errors.birth_date}
+                                        errorRole="polite"
+                                    >
+                                        <Input
+                                            id="birth_date"
+                                            name="birth_date"
+                                            type="date"
+                                            autoComplete="bday"
+                                            className="h-11 text-base sm:text-base"
+                                            value={form.data.birth_date}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'birth_date',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.birth_date,
+                                            )}
+                                            aria-describedby={combineDescribedBy(
+                                                errors.birth_date &&
+                                                    'birth_date-error',
+                                            )}
+                                        />
+                                    </FormField>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="field_of_practice">
-                                        Field of practice
-                                    </Label>
-                                    <Input
+                                    <FormField
                                         id="field_of_practice"
-                                        name="field_of_practice"
-                                        type="text"
-                                        value={form.data.field_of_practice}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'field_of_practice',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-invalid={Boolean(
-                                            errors.field_of_practice,
-                                        )}
-                                        aria-describedby={combineDescribedBy(
-                                            errors.field_of_practice &&
-                                                'field_of_practice-error',
-                                        )}
-                                    />
-                                    {errors.field_of_practice ? (
-                                        <p
-                                            id="field_of_practice-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.field_of_practice}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                        label="Field of practice"
+                                        error={errors.field_of_practice}
+                                        errorRole="polite"
+                                    >
+                                        <Input
+                                            id="field_of_practice"
+                                            name="field_of_practice"
+                                            type="text"
+                                            className="h-11 text-base sm:text-base"
+                                            value={form.data.field_of_practice}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'field_of_practice',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.field_of_practice,
+                                            )}
+                                            aria-describedby={combineDescribedBy(
+                                                errors.field_of_practice &&
+                                                    'field_of_practice-error',
+                                            )}
+                                        />
+                                    </FormField>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="licence_expiry_date">
-                                        Licence expiry date
-                                    </Label>
-                                    <Input
+                                    <FormField
                                         id="licence_expiry_date"
-                                        name="licence_expiry_date"
-                                        type="date"
-                                        value={form.data.licence_expiry_date}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'licence_expiry_date',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-invalid={Boolean(
-                                            errors.licence_expiry_date,
-                                        )}
-                                        aria-describedby={combineDescribedBy(
-                                            errors.licence_expiry_date &&
-                                                'licence_expiry_date-error',
-                                        )}
-                                    />
-                                    {errors.licence_expiry_date ? (
-                                        <p
-                                            id="licence_expiry_date-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.licence_expiry_date}
-                                        </p>
-                                    ) : null}
+                                        label="Licence expiry date"
+                                        error={errors.licence_expiry_date}
+                                        errorRole="polite"
+                                    >
+                                        <Input
+                                            id="licence_expiry_date"
+                                            name="licence_expiry_date"
+                                            type="date"
+                                            className="h-11 text-base sm:text-base"
+                                            value={
+                                                form.data.licence_expiry_date
+                                            }
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'licence_expiry_date',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.licence_expiry_date,
+                                            )}
+                                            aria-describedby={combineDescribedBy(
+                                                errors.licence_expiry_date &&
+                                                    'licence_expiry_date-error',
+                                            )}
+                                        />
+                                    </FormField>
                                 </div>
                             </div>
 
-                            <div className="pt-1">
+                            <div className="border-t border-border pt-3">
                                 <Button
                                     type="submit"
+                                    size="lg"
                                     className="w-full sm:w-auto"
-                                    disabled={form.processing}
+                                    loading={form.processing}
                                 >
-                                    {form.processing ? (
-                                        <Loader2
-                                            className="mr-1.5 size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     Save changes
                                 </Button>
                             </div>

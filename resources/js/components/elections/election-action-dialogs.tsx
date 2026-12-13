@@ -1,5 +1,4 @@
 import { useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect } from 'react';
 import {
     MemberCombobox,
@@ -83,7 +82,7 @@ export function ReturnToDraftDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.election ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 {errors.election}
                             </AlertDescription>
@@ -159,14 +158,8 @@ export function ReturnToDraftDialog({
                         <Button
                             type="submit"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Return to draft
                         </Button>
                     </DialogFooter>
@@ -242,7 +235,7 @@ export function EditPositionDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.position || errors.election ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 {errors.position ?? errors.election}
                             </AlertDescription>
@@ -402,14 +395,8 @@ export function EditPositionDialog({
                         <Button
                             type="submit"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Save position changes
                         </Button>
                     </DialogFooter>
@@ -484,7 +471,7 @@ export function DeactivatePositionDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.position || errors.election ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 {errors.position ?? errors.election}
                             </AlertDescription>
@@ -560,14 +547,8 @@ export function DeactivatePositionDialog({
                             type="submit"
                             variant="destructive"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Deactivate position
                         </Button>
                     </DialogFooter>
@@ -663,7 +644,7 @@ export function ReplaceCandidateDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.candidate || errors.election ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 {errors.candidate ?? errors.election}
                             </AlertDescription>
@@ -841,14 +822,8 @@ export function ReplaceCandidateDialog({
                         <Button
                             type="submit"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Record replacement
                         </Button>
                     </DialogFooter>
@@ -921,7 +896,7 @@ export function WithdrawCandidateDialog({
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.candidate || errors.election ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 {errors.candidate ?? errors.election}
                             </AlertDescription>
@@ -998,14 +973,8 @@ export function WithdrawCandidateDialog({
                             type="submit"
                             variant="destructive"
                             className="min-h-11 lg:min-h-9"
-                            disabled={form.processing}
+                            loading={form.processing}
                         >
-                            {form.processing ? (
-                                <Loader2
-                                    className="size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Withdraw candidate
                         </Button>
                     </DialogFooter>

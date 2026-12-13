@@ -1,12 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import {
-    AlertCircle,
-    ArrowLeft,
-    CheckCircle2,
-    Clock,
-    Loader2,
-    ShieldAlert,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronLeft, Clock } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
 import {
@@ -60,7 +53,7 @@ function FindingIcon({ state }: { state: CogsEligibilityFindingStateValue }) {
     if (state === 'satisfied') {
         return (
             <CheckCircle2
-                className="size-4 shrink-0 text-[var(--status-success-text)]"
+                className="size-4 shrink-0 text-status-success-text"
                 aria-hidden="true"
             />
         );
@@ -69,7 +62,7 @@ function FindingIcon({ state }: { state: CogsEligibilityFindingStateValue }) {
     if (state === 'review') {
         return (
             <Clock
-                className="size-4 shrink-0 text-[var(--status-warning-text)]"
+                className="size-4 shrink-0 text-status-warning-text"
                 aria-hidden="true"
             />
         );
@@ -77,7 +70,7 @@ function FindingIcon({ state }: { state: CogsEligibilityFindingStateValue }) {
 
     return (
         <AlertCircle
-            className="size-4 shrink-0 text-[var(--status-danger-text)]"
+            className="size-4 shrink-0 text-status-danger-text"
             aria-hidden="true"
         />
     );
@@ -185,24 +178,17 @@ export default function StaffCogsEligibilityShowPage({
             ]}
             actions={
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={backUrl}>
-                            <ArrowLeft className="size-4" aria-hidden="true" />
+                            <ChevronLeft
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                             Back to COGS Eligibility
                         </Link>
                     </Button>
                     {canBrowseRoster ? (
-                        <Button
-                            asChild
-                            variant="outline"
-                            size="sm"
-                            className="min-h-11 lg:min-h-8"
-                        >
+                        <Button asChild variant="outline" size="sm">
                             <Link href={showStaffMember.url(memberSummary.id)}>
                                 Member record
                             </Link>
@@ -213,21 +199,23 @@ export default function StaffCogsEligibilityShowPage({
         >
             <Head title={`COGS Eligibility · ${memberSummary.fullName}`} />
 
-            <Alert>
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>Authority Limits (GATE-03)</AlertTitle>
                 <AlertDescription>{authorityLimitsNotice}</AlertDescription>
             </Alert>
 
             {issuedCertificate ? (
-                <Alert>
-                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                <Alert variant="success" showIcon>
                     <AlertTitle>
                         COGS Issued ({issuedCertificate.releaseStatusLabel})
                     </AlertTitle>
                     <AlertDescription>
                         Control number{' '}
-                        <span translate="no" className="font-mono font-medium">
+                        <span
+                            translate="no"
+                            data-identifier
+                            className="font-medium"
+                        >
                             {issuedCertificate.controlNumberLiteral}
                         </span>{' '}
                         has been assigned and preserved for this fiscal year.{' '}
@@ -691,17 +679,10 @@ export default function StaffCogsEligibilityShowPage({
                                     <div className="flex flex-wrap items-center gap-3">
                                         <Button
                                             type="submit"
-                                            disabled={
+                                            loading={
                                                 verificationForm.processing
                                             }
-                                            className="min-h-11 lg:min-h-9"
                                         >
-                                            {verificationForm.processing ? (
-                                                <Loader2
-                                                    className="size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Record PRC verification
                                         </Button>
                                     </div>

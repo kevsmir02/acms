@@ -28,15 +28,17 @@ export default function UndatedReconciliationCallout({
 
     return (
         <Alert
+            variant="warning"
+            showIcon
             role="region"
             aria-label="Undated Historical Records Reconciliation Callout"
             data-print-avoid-break=""
-            className="border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] print:border-black print:bg-white print:text-black"
+            className="print:border-black print:bg-white print:text-black"
         >
-            <AlertTitle className="font-semibold text-[var(--status-warning-text)] print:text-black">
+            <AlertTitle className="print:text-black">
                 Undated Historical Records Reconciliation Callout
             </AlertTitle>
-            <AlertDescription className="space-y-1.5 text-foreground print:text-black">
+            <AlertDescription className="space-y-1.5 print:text-black">
                 <p>{formattedSummaryMessage}</p>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 pt-1 text-xs font-medium">
                     <span>
@@ -83,7 +85,7 @@ export default function UndatedReconciliationCallout({
                         <>
                             <Link
                                 href={staffMigrationReconciliationIndex.url()}
-                                className="font-medium underline underline-offset-4 print:hidden"
+                                className="font-medium text-primary underline underline-offset-[3px] hover:text-primary-hover print:hidden"
                             >
                                 Open Legacy Migration Reconciliation
                             </Link>

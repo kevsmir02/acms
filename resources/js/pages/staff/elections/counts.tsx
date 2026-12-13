@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, FileText, Lock } from 'lucide-react';
+import { ChevronLeft, FileText, Lock } from 'lucide-react';
 import AggregateCountsBody from '@/components/elections/aggregate-counts-body';
 import ElectionReportShell from '@/components/elections/election-report-shell';
 import { StatusBadge } from '@/components/status-badge';
@@ -42,6 +42,7 @@ export default function StaffElectionCountsReportPage({
             title={`Aggregate Counts — ${election.title}`}
             description={`Scoped aggregate tally view for ${election.electionCode}. Voter identities and voter-choice links are strictly excluded under ADR 0002.`}
             width="wide"
+            hidePageHeaderInPrint
             breadcrumbs={[
                 { label: 'Elections', href: electionsIndex.url() },
                 {
@@ -51,14 +52,9 @@ export default function StaffElectionCountsReportPage({
                 { label: 'Aggregate Counts' },
             ]}
             actions={
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-8"
-                >
+                <Button asChild variant="ghost" size="sm">
                     <Link href={showElection.url(election.id)}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
+                        <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to Election
                     </Link>
                 </Button>
@@ -116,7 +112,7 @@ export default function StaffElectionCountsReportPage({
                         <CardHeader>
                             <div className="flex items-center gap-2">
                                 <Lock
-                                    className="size-5 text-amber-700"
+                                    className="size-5 text-status-authority-text"
                                     aria-hidden="true"
                                 />
                                 <CardTitle as="h3" className="text-lg">
@@ -130,7 +126,7 @@ export default function StaffElectionCountsReportPage({
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <Alert>
+                            <Alert variant="authority" showIcon>
                                 <AlertTitle>
                                     Suppression Policy Enforced (
                                     <span translate="no">
@@ -148,7 +144,7 @@ export default function StaffElectionCountsReportPage({
                             </Alert>
 
                             <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-                                <div className="rounded-lg border p-3">
+                                <div className="rounded-lg border border-border bg-sunken p-3">
                                     <dt className="text-muted-foreground">
                                         Voting Window State
                                     </dt>
@@ -156,7 +152,7 @@ export default function StaffElectionCountsReportPage({
                                         {electionWindow.stateLabel}
                                     </dd>
                                 </div>
-                                <div className="rounded-lg border p-3">
+                                <div className="rounded-lg border border-border bg-sunken p-3">
                                     <dt className="text-muted-foreground">
                                         Closes At ({governance.timezone})
                                     </dt>
@@ -164,7 +160,7 @@ export default function StaffElectionCountsReportPage({
                                         {electionWindow.closesAtManila}
                                     </dd>
                                 </div>
-                                <div className="rounded-lg border p-3">
+                                <div className="rounded-lg border border-border bg-sunken p-3">
                                     <dt className="text-muted-foreground">
                                         Election Interim Flag
                                     </dt>

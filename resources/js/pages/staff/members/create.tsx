@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
+import { ChoiceCard } from '@/components/choice-card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -139,9 +140,12 @@ export default function StaffMemberCreatePage({
             }
             actions={
                 canBrowseRoster ? (
-                    <Button asChild variant="outline" size="sm">
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={staffRosterIndex.url()}>
-                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            <ChevronLeft
+                                aria-hidden="true"
+                                className="size-4"
+                            />
                             Back to Member Roster
                         </Link>
                     </Button>
@@ -169,7 +173,7 @@ export default function StaffMemberCreatePage({
                         className="space-y-6"
                     >
                         {hasErrors ? (
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="danger" showIcon role="alert">
                                 <AlertDescription>
                                     {errors.member ??
                                         'Please review and correct the highlighted enrolment fields.'}
@@ -183,8 +187,14 @@ export default function StaffMemberCreatePage({
                         >
                             <h3
                                 id="create-identity-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    1
+                                </span>
                                 Identity and Identifiers
                             </h3>
 
@@ -374,8 +384,14 @@ export default function StaffMemberCreatePage({
                         >
                             <h3
                                 id="create-classification-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    2
+                                </span>
                                 Classification and Society Designations
                             </h3>
 
@@ -446,25 +462,20 @@ export default function StaffMemberCreatePage({
                                             const checkboxId = `designation-${designation.toLowerCase().replaceAll(' ', '-')}`;
 
                                             return (
-                                                <label
+                                                <ChoiceCard
                                                     key={designation}
-                                                    htmlFor={checkboxId}
-                                                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm text-foreground hover:bg-muted/40 sm:min-h-9"
-                                                >
-                                                    <input
-                                                        id={checkboxId}
-                                                        name="designations[]"
-                                                        type="checkbox"
-                                                        className="size-4 rounded border-input accent-primary"
-                                                        checked={checked}
-                                                        onChange={() =>
-                                                            toggleDesignation(
-                                                                designation,
-                                                            )
-                                                        }
-                                                    />
-                                                    <span>{designation}</span>
-                                                </label>
+                                                    id={checkboxId}
+                                                    name="designations[]"
+                                                    type="checkbox"
+                                                    compact
+                                                    checked={checked}
+                                                    onChange={() =>
+                                                        toggleDesignation(
+                                                            designation,
+                                                        )
+                                                    }
+                                                    title={designation}
+                                                />
                                             );
                                         })}
                                     </div>
@@ -493,8 +504,14 @@ export default function StaffMemberCreatePage({
                         >
                             <h3
                                 id="create-contact-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    3
+                                </span>
                                 Contact and Practice Details
                             </h3>
 
@@ -726,8 +743,14 @@ export default function StaffMemberCreatePage({
                         >
                             <h3
                                 id="create-approval-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    4
+                                </span>
                                 External Approval Provenance (Optional)
                             </h3>
 
@@ -778,14 +801,8 @@ export default function StaffMemberCreatePage({
                             </div>
                         </section>
 
-                        <div className="flex flex-wrap items-center gap-3 pt-2">
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
+                        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+                            <Button type="submit" loading={form.processing}>
                                 Enroll member
                             </Button>
                             {canBrowseRoster ? (
