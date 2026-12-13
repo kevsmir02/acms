@@ -65,6 +65,7 @@ export interface StatusBadgeProps extends VariantProps<
     className?: string;
     icon?: LucideIcon | null;
     wrap?: boolean;
+    'aria-live'?: 'off' | 'polite' | 'assertive';
 }
 
 export function StatusBadge({
@@ -73,6 +74,7 @@ export function StatusBadge({
     className,
     icon,
     wrap = false,
+    'aria-live': ariaLive,
 }: StatusBadgeProps) {
     const IconComponent = icon === undefined ? STATUS_ROLE_ICON[role] : icon;
 
@@ -80,6 +82,7 @@ export function StatusBadge({
         <span
             data-slot="status-badge"
             data-status-role={role}
+            aria-live={ariaLive}
             className={cn(statusBadgeVariants({ role, wrap }), className)}
         >
             {IconComponent ? <IconComponent aria-hidden="true" /> : null}

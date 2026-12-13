@@ -1302,6 +1302,11 @@ export default function MemberObligationsPage({
                                                 uploadConstraints.maxSizeBytes
                                             }
                                             error={form.errors.proof_file}
+                                            uploadProgress={
+                                                form.progress?.percentage ??
+                                                null
+                                            }
+                                            disabled={form.processing}
                                         />
                                     </div>
                                 </div>

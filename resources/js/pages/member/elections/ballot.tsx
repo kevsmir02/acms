@@ -591,128 +591,119 @@ export default function MemberElectionBallotPage({
                                     positionSelectedCount >= position.seatCount;
 
                                 return (
-                                    <Card key={position.id}>
-                                        <fieldset>
-                                            <CardHeader className="pb-3">
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <legend className="text-base font-semibold text-foreground">
-                                                        {position.title}
-                                                    </legend>
-                                                    <StatusBadge
-                                                        role={
-                                                            positionFull
-                                                                ? 'success'
-                                                                : 'neutral'
-                                                        }
-                                                    >
-                                                        {positionSelectedCount}{' '}
-                                                        / {position.seatCount}{' '}
-                                                        selected (up to{' '}
-                                                        {position.seatCount})
-                                                    </StatusBadge>
-                                                </div>
-                                            </CardHeader>
-                                            <CardContent className="space-y-2">
-                                                {position.candidates.map(
-                                                    (candidate) => {
-                                                        const checked =
-                                                            selectedSet.has(
-                                                                candidate.id,
-                                                            );
-                                                        const disabled =
-                                                            !checked &&
-                                                            (positionFull ||
-                                                                overallLimitReached);
+                                    <fieldset
+                                        key={position.id}
+                                        className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-5 text-card-foreground shadow-e1"
+                                    >
+                                        <legend className="float-left flex w-full flex-wrap items-center justify-between gap-2 text-[17px]/6 font-semibold text-foreground">
+                                            <span>{position.title}</span>
+                                            <StatusBadge
+                                                role={
+                                                    positionFull
+                                                        ? 'success'
+                                                        : 'neutral'
+                                                }
+                                                aria-live="polite"
+                                            >
+                                                {positionSelectedCount} /{' '}
+                                                {position.seatCount} selected
+                                                (up to {position.seatCount})
+                                            </StatusBadge>
+                                        </legend>
+                                        <div className="space-y-2">
+                                            {position.candidates.map(
+                                                (candidate) => {
+                                                    const checked =
+                                                        selectedSet.has(
+                                                            candidate.id,
+                                                        );
+                                                    const disabled =
+                                                        !checked &&
+                                                        (positionFull ||
+                                                            overallLimitReached);
 
-                                                        return (
-                                                            <label
-                                                                key={
+                                                    return (
+                                                        <label
+                                                            key={candidate.id}
+                                                            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 transition-[background-color,border-color] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
+                                                                checked
+                                                                    ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
+                                                                    : disabled
+                                                                      ? 'cursor-not-allowed border-border bg-muted text-subtle-foreground opacity-60'
+                                                                      : 'border-border-strong bg-card hover:bg-sunken'
+                                                            }`}
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                name={`position_${position.id}[]`}
+                                                                value={
                                                                     candidate.id
                                                                 }
-                                                                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 transition-[background-color,border-color] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
+                                                                checked={
                                                                     checked
-                                                                        ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                                        : disabled
-                                                                          ? 'cursor-not-allowed border-border bg-muted text-subtle-foreground opacity-60'
-                                                                          : 'border-border-strong bg-card hover:bg-sunken'
-                                                                }`}
-                                                            >
-                                                                <input
-                                                                    type="checkbox"
-                                                                    name={`position_${position.id}[]`}
-                                                                    value={
-                                                                        candidate.id
+                                                                }
+                                                                disabled={
+                                                                    disabled
+                                                                }
+                                                                onChange={() =>
+                                                                    handleToggleCandidate(
+                                                                        position.id,
+                                                                        candidate.id,
+                                                                    )
+                                                                }
+                                                                className="mt-1 size-4 shrink-0 accent-primary"
+                                                            />
+                                                            {candidate.photoUrl ? (
+                                                                <img
+                                                                    src={
+                                                                        candidate.photoUrl
                                                                     }
-                                                                    checked={
-                                                                        checked
-                                                                    }
-                                                                    disabled={
-                                                                        disabled
-                                                                    }
-                                                                    onChange={() =>
-                                                                        handleToggleCandidate(
-                                                                            position.id,
-                                                                            candidate.id,
-                                                                        )
-                                                                    }
-                                                                    className="mt-1 size-4 shrink-0 accent-primary"
+                                                                    alt={`${candidate.displayName} portrait`}
+                                                                    width={44}
+                                                                    height={44}
+                                                                    className="size-11 shrink-0 rounded-full border border-border object-cover"
                                                                 />
-                                                                {candidate.photoUrl ? (
-                                                                    <img
-                                                                        src={
-                                                                            candidate.photoUrl
-                                                                        }
-                                                                        alt={`${candidate.displayName} portrait`}
-                                                                        width={
-                                                                            44
-                                                                        }
-                                                                        height={
-                                                                            44
-                                                                        }
-                                                                        className="size-11 shrink-0 rounded-full border border-border object-cover"
-                                                                    />
-                                                                ) : (
-                                                                    <span
-                                                                        aria-hidden="true"
-                                                                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-xs font-semibold text-accent-foreground"
-                                                                    >
-                                                                        {getCandidateInitials(
-                                                                            candidate.displayName,
-                                                                        )}
-                                                                    </span>
-                                                                )}
-                                                                <span className="min-w-0 flex-1 space-y-0.5">
-                                                                    <span className="block text-sm font-medium text-foreground">
-                                                                        {
-                                                                            candidate.displayName
-                                                                        }
-                                                                    </span>
-                                                                    {candidate.candidateCode ? (
-                                                                        <span
-                                                                            translate="no"
-                                                                            data-identifier=""
-                                                                            className="block text-xs text-muted-foreground"
-                                                                        >
-                                                                            {
-                                                                                candidate.candidateCode
-                                                                            }
-                                                                        </span>
-                                                                    ) : null}
-                                                                    {candidate.biography ? (
-                                                                        <span className="block pt-1 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
-                                                                            {
-                                                                                candidate.biography
-                                                                            }
-                                                                        </span>
-                                                                    ) : null}
+                                                            ) : (
+                                                                <span
+                                                                    aria-hidden="true"
+                                                                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-xs font-semibold text-accent-foreground"
+                                                                >
+                                                                    {getCandidateInitials(
+                                                                        candidate.displayName,
+                                                                    )}
                                                                 </span>
-                                                            </label>
-                                                        );
-                                                    },
-                                                )}
-                                            </CardContent>
-                                        </fieldset>
-                                    </Card>
+                                                            )}
+                                                            <span className="min-w-0 flex-1 space-y-0.5">
+                                                                <span className="block text-sm font-medium text-foreground">
+                                                                    {
+                                                                        candidate.displayName
+                                                                    }
+                                                                </span>
+                                                                {candidate.candidateCode ? (
+                                                                    <span
+                                                                        translate="no"
+                                                                        data-identifier=""
+                                                                        className="block text-xs text-muted-foreground"
+                                                                    >
+                                                                        {
+                                                                            candidate.candidateCode
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                                {candidate.biography ? (
+                                                                    <span className="block pt-1 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+                                                                        {
+                                                                            candidate.biography
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                            </span>
+                                                        </label>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
+                                    </fieldset>
                                 );
                             })}
 

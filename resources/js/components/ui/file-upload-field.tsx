@@ -54,7 +54,7 @@ export function FileUploadField({
     const isUploading =
         typeof uploadProgress === 'number' &&
         uploadProgress >= 0 &&
-        uploadProgress < 100;
+        uploadProgress <= 100;
     const describedBy = hasError ? `${hintId} ${errorId}` : hintId;
 
     function handleTriggerPicker() {
