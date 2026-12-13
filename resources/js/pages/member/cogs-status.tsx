@@ -2,12 +2,13 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     AlertCircle,
     ArrowRight,
+    Award,
     CheckCircle2,
     Clock,
     Download,
-    Lock,
     ShieldCheck,
 } from 'lucide-react';
+import { EmptyState } from '@/components/empty-state';
 import {
     CogsFindingStateBadge,
     CogsOverallStatusBadge,
@@ -42,7 +43,7 @@ function FindingStateIcon({
     if (state === 'satisfied') {
         return (
             <CheckCircle2
-                className="size-4 shrink-0 text-[var(--status-success-text)]"
+                className="size-[22px] shrink-0 text-status-success-text"
                 aria-hidden="true"
             />
         );
@@ -51,7 +52,7 @@ function FindingStateIcon({
     if (state === 'review') {
         return (
             <Clock
-                className="size-4 shrink-0 text-[var(--status-warning-text)]"
+                className="size-[22px] shrink-0 text-status-warning-text"
                 aria-hidden="true"
             />
         );
@@ -59,7 +60,7 @@ function FindingStateIcon({
 
     return (
         <AlertCircle
-            className="size-4 shrink-0 text-[var(--status-danger-text)]"
+            className="size-[22px] shrink-0 text-status-danger-text"
             aria-hidden="true"
         />
     );
@@ -133,14 +134,13 @@ export default function MemberCogsStatusPage({
 
             {evaluation === null ? (
                 <Card>
-                    <CardHeader>
-                        <CardTitle>No Fiscal Period Available</CardTitle>
-                        <CardDescription>
-                            ACMS has not configured a fiscal period for COGS
-                            eligibility checks yet. Please check back later or
-                            contact ACMS Secretariat.
-                        </CardDescription>
-                    </CardHeader>
+                    <CardContent className="p-0">
+                        <EmptyState
+                            icon={Award}
+                            title="No Fiscal Period Available"
+                            description="ACMS has not configured a fiscal period for COGS eligibility checks yet. Please check back later or contact ACMS Secretariat."
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <>
@@ -180,12 +180,12 @@ export default function MemberCogsStatusPage({
 
                             {evaluation.certificateAvailability.isReleased &&
                             evaluation.certificateAvailability.downloadUrl ? (
-                                <div className="space-y-3 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/30 p-4">
+                                <div className="space-y-3 rounded-lg border border-status-success-border bg-status-success-bg p-4">
                                     <div className="flex flex-wrap items-start justify-between gap-3">
                                         <div className="min-w-0 space-y-1">
                                             <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                                                 <CheckCircle2
-                                                    className="size-4 shrink-0 text-[var(--status-success-text)]"
+                                                    className="size-4 shrink-0 text-status-success-text"
                                                     aria-hidden="true"
                                                 />
                                                 Certificate Availability:{' '}
@@ -210,7 +210,8 @@ export default function MemberCogsStatusPage({
                                                         Control #{' '}
                                                         <span
                                                             translate="no"
-                                                            className="font-mono font-medium text-foreground"
+                                                            data-identifier=""
+                                                            className="font-medium text-foreground"
                                                         >
                                                             {
                                                                 evaluation
@@ -284,11 +285,7 @@ export default function MemberCogsStatusPage({
                                     </div>
                                 </div>
                             ) : (
-                                <Alert>
-                                    <Lock
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
+                                <Alert variant="authority" showIcon>
                                     <AlertTitle>
                                         Certificate Availability:{' '}
                                         {
@@ -357,7 +354,7 @@ export default function MemberCogsStatusPage({
                                                 {requirement.summary}
                                             </p>
                                             {requirement.nextStep ? (
-                                                <p className="text-xs text-muted-foreground">
+                                                <p className="rounded-md border border-border bg-sunken px-3 py-1.5 text-xs text-muted-foreground">
                                                     Next step:{' '}
                                                     {requirement.nextStep}
                                                 </p>
@@ -410,8 +407,7 @@ export default function MemberCogsStatusPage({
             )}
 
             {historicalVisibilityHoldNotice ? (
-                <Alert>
-                    <Lock className="size-4" aria-hidden="true" />
+                <Alert variant="authority" showIcon>
                     <AlertTitle>
                         Historical Pre-Cutover Certificates (GATE-06 Hold)
                     </AlertTitle>
@@ -441,7 +437,7 @@ export default function MemberCogsStatusPage({
                                 {historicalCertificates.map((item) => (
                                     <li
                                         key={item.id}
-                                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-3.5"
+                                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-sunken p-3.5"
                                     >
                                         <div className="min-w-0 space-y-0.5">
                                             <p className="text-sm font-semibold text-foreground">
@@ -453,7 +449,8 @@ export default function MemberCogsStatusPage({
                                                 {item.controlNumberLiteral ? (
                                                     <span
                                                         translate="no"
-                                                        className="font-mono text-foreground"
+                                                        data-identifier=""
+                                                        className="text-foreground"
                                                     >
                                                         Control #
                                                         {

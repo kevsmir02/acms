@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Receipt } from 'lucide-react';
 import {
     type FormEvent,
     useCallback,
@@ -9,6 +9,8 @@ import {
     useState,
 } from 'react';
 import { AdditionalTransferForm } from '@/components/additional-transfer-form';
+import { EmptyState } from '@/components/empty-state';
+import { MetricStrip } from '@/components/metric-strip';
 import { ReplacementProofForm } from '@/components/replacement-proof-form';
 import {
     ObligationDisplayStatusBadge,
@@ -462,40 +464,40 @@ export default function MemberObligationsPage({
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                        <div className="rounded-lg border bg-background p-4">
-                            <dt className="text-xs font-medium text-muted-foreground">
-                                Unpaid Total
-                            </dt>
-                            <dd className="mt-1.5 text-lg font-semibold tabular-nums">
-                                {formatCurrencyNbsp(summary.totalUnpaidAmount)}
-                            </dd>
-                        </div>
-                        <div className="rounded-lg border bg-background p-4">
-                            <dt className="text-xs font-medium text-muted-foreground">
-                                Unpaid / Declined
-                            </dt>
-                            <dd className="mt-1.5 text-lg font-semibold tabular-nums">
-                                {summary.unpaidCount + summary.declinedCount}
-                            </dd>
-                        </div>
-                        <div className="rounded-lg border bg-background p-4">
-                            <dt className="text-xs font-medium text-muted-foreground">
-                                Awaiting Review
-                            </dt>
-                            <dd className="mt-1.5 text-lg font-semibold tabular-nums">
-                                {summary.awaitingReviewCount}
-                            </dd>
-                        </div>
-                        <div className="rounded-lg border bg-background p-4">
-                            <dt className="text-xs font-medium text-muted-foreground">
-                                Paid
-                            </dt>
-                            <dd className="mt-1.5 text-lg font-semibold tabular-nums">
-                                {summary.paidCount}
-                            </dd>
-                        </div>
-                    </dl>
+                    <MetricStrip
+                        items={[
+                            {
+                                label: 'Unpaid Total',
+                                value: formatCurrencyNbsp(
+                                    summary.totalUnpaidAmount,
+                                ),
+                                tone:
+                                    summary.unpaidCount +
+                                        summary.declinedCount >
+                                    0
+                                        ? 'warning'
+                                        : 'default',
+                            },
+                            {
+                                label: 'Unpaid / Declined',
+                                value:
+                                    summary.unpaidCount + summary.declinedCount,
+                                tone:
+                                    summary.declinedCount > 0
+                                        ? 'danger'
+                                        : 'default',
+                            },
+                            {
+                                label: 'Awaiting Review',
+                                value: summary.awaitingReviewCount,
+                            },
+                            {
+                                label: 'Paid',
+                                value: summary.paidCount,
+                                tone: 'success',
+                            },
+                        ]}
+                    />
 
                     {summary.provenanceSubtotals &&
                     summary.provenanceSubtotals.some(
@@ -503,7 +505,7 @@ export default function MemberObligationsPage({
                     ) ? (
                         <div
                             data-testid="member-provenance-subtotals"
-                            className="mt-4 rounded-lg border bg-muted/30 p-3"
+                            className="mt-4 rounded-lg border border-border bg-sunken p-3"
                         >
                             <p className="text-xs font-medium text-muted-foreground">
                                 Historical Obligations by Source
@@ -512,7 +514,7 @@ export default function MemberObligationsPage({
                                 {summary.provenanceSubtotals.map((item) => (
                                     <div
                                         key={item.source}
-                                        className="flex items-baseline justify-between gap-2 rounded border bg-background px-3 py-2 text-xs"
+                                        className="flex items-baseline justify-between gap-2 rounded border border-border bg-card px-3 py-2 text-xs"
                                     >
                                         <dt className="text-muted-foreground">
                                             {item.label} ({item.count})
@@ -535,9 +537,9 @@ export default function MemberObligationsPage({
                     aria-labelledby="declined-guidance-heading"
                     className="space-y-3"
                 >
-                    <Card className="border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/35">
+                    <Card className="border-status-danger-border bg-status-danger-bg">
                         <CardHeader className="space-y-1.5 pb-2">
-                            <div className="flex items-center gap-2 text-[var(--status-danger-text)]">
+                            <div className="flex items-center gap-2 text-status-danger-text">
                                 <AlertTriangle
                                     className="size-4 shrink-0"
                                     aria-hidden="true"
@@ -572,7 +574,7 @@ export default function MemberObligationsPage({
                                             data-declined-guidance-item={
                                                 submission.submissionId
                                             }
-                                            className="rounded-lg border border-[var(--status-danger-border)] bg-background p-4"
+                                            className="rounded-lg border border-status-danger-border bg-card p-4"
                                         >
                                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                                 <div className="min-w-0 space-y-1.5">
@@ -620,7 +622,7 @@ export default function MemberObligationsPage({
                                                     </p>
 
                                                     {submission.declineReasonLabel ? (
-                                                        <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                                                        <p className="rounded-md border border-status-danger-border/50 bg-status-danger-bg/50 px-2.5 py-1.5 text-xs font-medium text-status-danger-text">
                                                             Decline reason:{' '}
                                                             {
                                                                 submission.declineReasonLabel
@@ -630,7 +632,7 @@ export default function MemberObligationsPage({
                                                                 : ''}
                                                         </p>
                                                     ) : submission.decisionNotes ? (
-                                                        <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                                                        <p className="rounded-md border border-status-danger-border/50 bg-status-danger-bg/50 px-2.5 py-1.5 text-xs font-medium text-status-danger-text">
                                                             Verifier note:{' '}
                                                             {
                                                                 submission.decisionNotes
@@ -727,9 +729,12 @@ export default function MemberObligationsPage({
                         Active Dues &amp; Balances
                     </h2>
                     <Card>
-                        <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                            You currently have no active dues assessments or
-                            historical balances.
+                        <CardContent className="p-0">
+                            <EmptyState
+                                icon={Receipt}
+                                title="No active dues or historical balances"
+                                description="You currently have no active dues assessments or historical balances."
+                            />
                         </CardContent>
                     </Card>
                 </section>
@@ -778,7 +783,7 @@ export default function MemberObligationsPage({
                                     {group.obligations.map((obligation) => (
                                         <article
                                             key={obligation.id}
-                                            className="rounded-lg border bg-background p-4"
+                                            className="rounded-lg border border-border bg-card p-4"
                                         >
                                             <div className="flex flex-wrap items-start justify-between gap-3">
                                                 <div className="min-w-0 space-y-1">
@@ -788,16 +793,17 @@ export default function MemberObligationsPage({
                                                         </h4>
                                                         <span
                                                             translate="no"
-                                                            className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs font-medium text-foreground tabular-nums"
+                                                            data-identifier=""
+                                                            className="inline-flex items-center rounded-md border border-border bg-sunken px-2 py-0.5 text-xs font-medium text-foreground tabular-nums"
                                                         >
                                                             Obligation #
                                                             {obligation.id}
                                                         </span>
-                                                        <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                                                        <Badge variant="outline">
                                                             {
                                                                 obligation.obligationKindLabel
                                                             }
-                                                        </span>
+                                                        </Badge>
                                                     </div>
                                                     <p className="text-xs text-muted-foreground">
                                                         Period:{' '}
@@ -937,7 +943,7 @@ export default function MemberObligationsPage({
                                                         'declined' &&
                                                     obligation.latestSubmission
                                                         .declineReasonLabel ? (
-                                                        <p className="font-medium text-[var(--status-danger-text)]">
+                                                        <p className="font-medium text-status-danger-text">
                                                             Declined:{' '}
                                                             {
                                                                 obligation
@@ -988,7 +994,11 @@ export default function MemberObligationsPage({
                                 className="space-y-5"
                             >
                                 {errorEntries.length > 0 ? (
-                                    <Alert variant="destructive" role="alert">
+                                    <Alert
+                                        variant="danger"
+                                        showIcon
+                                        role="alert"
+                                    >
                                         <AlertDescription>
                                             Please review and correct the
                                             highlighted payment submission
@@ -1008,7 +1018,13 @@ export default function MemberObligationsPage({
                                     }
                                     className="space-y-3"
                                 >
-                                    <legend className="text-sm font-medium text-foreground">
+                                    <legend className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+                                        <span
+                                            aria-hidden="true"
+                                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                        >
+                                            1
+                                        </span>
                                         Obligations covered by this transfer
                                     </legend>
                                     <div className="space-y-2">
@@ -1029,7 +1045,11 @@ export default function MemberObligationsPage({
                                                     <label
                                                         key={obligation.id}
                                                         htmlFor={checkboxId}
-                                                        className="flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-lg border bg-background p-3.5 text-sm transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+                                                        className={`flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
+                                                            checked
+                                                                ? 'bg-brand-green-50 border-primary'
+                                                                : 'border-border-strong bg-card hover:bg-sunken'
+                                                        }`}
                                                     >
                                                         <span className="flex min-w-0 items-start gap-3">
                                                             <input
@@ -1099,7 +1119,7 @@ export default function MemberObligationsPage({
 
                                     <div
                                         aria-live="polite"
-                                        className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs"
+                                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-sunken px-3 py-2 text-xs"
                                     >
                                         {selectedTotal !== null ? (
                                             <>
@@ -1148,95 +1168,124 @@ export default function MemberObligationsPage({
 
                                 <Separator />
 
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <div className="space-y-2">
-                                        <Label htmlFor="submitted_amount">
-                                            Submitted amount (PHP)
-                                        </Label>
-                                        <Input
-                                            id="submitted_amount"
-                                            name="submitted_amount"
-                                            type="text"
-                                            inputMode="decimal"
-                                            placeholder="Enter exact amount…"
-                                            value={form.data.submitted_amount}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'submitted_amount',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            aria-invalid={Boolean(
-                                                form.errors.submitted_amount,
-                                            )}
-                                            aria-describedby={
-                                                form.errors.submitted_amount
-                                                    ? 'submitted_amount-hint submitted_amount-error'
-                                                    : 'submitted_amount-hint'
-                                            }
-                                        />
-                                        <p
-                                            id="submitted_amount-hint"
-                                            className="text-xs text-muted-foreground"
+                                <div className="space-y-3">
+                                    <p className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+                                        <span
+                                            aria-hidden="true"
+                                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
                                         >
-                                            Enter the exact decimal amount shown
-                                            on your bank transfer or deposit
-                                            slip (for example, 1250.00).
-                                        </p>
-                                        {form.errors.submitted_amount ? (
+                                            2
+                                        </span>
+                                        Transfer details
+                                    </p>
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="submitted_amount">
+                                                Submitted amount (PHP)
+                                            </Label>
+                                            <Input
+                                                id="submitted_amount"
+                                                name="submitted_amount"
+                                                type="text"
+                                                inputMode="decimal"
+                                                placeholder="Enter exact amount…"
+                                                value={
+                                                    form.data.submitted_amount
+                                                }
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'submitted_amount',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={Boolean(
+                                                    form.errors
+                                                        .submitted_amount,
+                                                )}
+                                                aria-describedby={
+                                                    form.errors.submitted_amount
+                                                        ? 'submitted_amount-hint submitted_amount-error'
+                                                        : 'submitted_amount-hint'
+                                                }
+                                            />
                                             <p
-                                                id="submitted_amount-error"
-                                                role="alert"
-                                                className="text-sm text-destructive"
+                                                id="submitted_amount-hint"
+                                                className="text-xs text-muted-foreground"
                                             >
-                                                {form.errors.submitted_amount}
+                                                Enter the exact decimal amount
+                                                shown on your bank transfer or
+                                                deposit slip (for example,
+                                                1250.00).
                                             </p>
-                                        ) : null}
+                                            {form.errors.submitted_amount ? (
+                                                <p
+                                                    id="submitted_amount-error"
+                                                    role="alert"
+                                                    className="text-sm text-destructive"
+                                                >
+                                                    {
+                                                        form.errors
+                                                            .submitted_amount
+                                                    }
+                                                </p>
+                                            ) : null}
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label htmlFor="transfer_date">
+                                                Bank transfer date (optional)
+                                            </Label>
+                                            <Input
+                                                id="transfer_date"
+                                                name="transfer_date"
+                                                type="date"
+                                                value={form.data.transfer_date}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'transfer_date',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={Boolean(
+                                                    form.errors.transfer_date,
+                                                )}
+                                                aria-describedby={
+                                                    form.errors.transfer_date
+                                                        ? 'transfer_date-hint transfer_date-error'
+                                                        : 'transfer_date-hint'
+                                                }
+                                            />
+                                            <p
+                                                id="transfer_date-hint"
+                                                className="text-xs text-muted-foreground"
+                                            >
+                                                Optional transfer date printed
+                                                on your bank receipt.
+                                            </p>
+                                            {form.errors.transfer_date ? (
+                                                <p
+                                                    id="transfer_date-error"
+                                                    role="alert"
+                                                    className="text-sm text-destructive"
+                                                >
+                                                    {form.errors.transfer_date}
+                                                </p>
+                                            ) : null}
+                                        </div>
                                     </div>
 
-                                    <div className="space-y-2">
-                                        <Label htmlFor="transfer_date">
-                                            Bank transfer date (optional)
-                                        </Label>
-                                        <Input
-                                            id="transfer_date"
-                                            name="transfer_date"
-                                            type="date"
-                                            value={form.data.transfer_date}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'transfer_date',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            aria-invalid={Boolean(
-                                                form.errors.transfer_date,
-                                            )}
-                                            aria-describedby={
-                                                form.errors.transfer_date
-                                                    ? 'transfer_date-hint transfer_date-error'
-                                                    : 'transfer_date-hint'
-                                            }
-                                        />
-                                        <p
-                                            id="transfer_date-hint"
-                                            className="text-xs text-muted-foreground"
-                                        >
-                                            Optional transfer date printed on
-                                            your bank receipt.
-                                        </p>
-                                        {form.errors.transfer_date ? (
-                                            <p
-                                                id="transfer_date-error"
-                                                role="alert"
-                                                className="text-sm text-destructive"
-                                            >
-                                                {form.errors.transfer_date}
-                                            </p>
-                                        ) : null}
-                                    </div>
+                                    <Separator />
 
-                                    <div className="sm:col-span-2">
+                                    <div className="space-y-3">
+                                        <p className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+                                            <span
+                                                aria-hidden="true"
+                                                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                            >
+                                                3
+                                            </span>
+                                            Payment proof file
+                                        </p>
                                         <FileUploadField
                                             inputRef={fileInputRef}
                                             id="proof_file"
@@ -1253,25 +1302,22 @@ export default function MemberObligationsPage({
                                                 uploadConstraints.maxSizeBytes
                                             }
                                             error={form.errors.proof_file}
-                                            disabled={form.processing}
                                         />
                                     </div>
                                 </div>
 
-                                <div className="pt-1">
+                                <div className="space-y-2 border-t border-border pt-4">
                                     <Button
                                         type="submit"
                                         className="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                                        disabled={form.processing}
+                                        loading={form.processing}
                                     >
-                                        {form.processing ? (
-                                            <Loader2
-                                                className="size-4 animate-spin"
-                                                aria-hidden="true"
-                                            />
-                                        ) : null}
                                         Submit payment proof
                                     </Button>
+                                    <p className="text-xs text-muted-foreground">
+                                        ACMS staff verify every proof before
+                                        your obligations are marked paid.
+                                    </p>
                                 </div>
                             </form>
                         </CardContent>
@@ -1396,7 +1442,7 @@ export default function MemberObligationsPage({
                                                     .length > 0 ? (
                                                     <div
                                                         data-testid={`member-submission-corrections-${submission.submissionId}`}
-                                                        className="mt-2 space-y-1.5 rounded-md border bg-muted/40 p-2.5 text-xs"
+                                                        className="mt-2 space-y-1.5 rounded-md border border-border bg-sunken p-2.5 text-xs"
                                                     >
                                                         <p className="font-medium text-foreground">
                                                             Paid Allocation
@@ -1649,7 +1695,7 @@ export default function MemberObligationsPage({
                                         ) : null}
 
                                         {submission.declineReasonLabel ? (
-                                            <p className="mt-2 text-xs font-medium text-[var(--status-danger-text)]">
+                                            <p className="mt-2 text-xs font-medium text-status-danger-text">
                                                 Decline reason:{' '}
                                                 {submission.declineReasonLabel}
                                                 {submission.decisionNotes

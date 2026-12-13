@@ -1,7 +1,8 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -106,7 +107,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
             <Head title="My Profile" />
 
             {missingProfileFields.length > 0 ? (
-                <Alert role="note">
+                <Alert variant="info" showIcon role="note">
                     <AlertDescription>
                         Your profile is missing{' '}
                         {missingProfileFields.join(', ')}. You can complete
@@ -142,13 +143,18 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
 
                 <CardContent className="space-y-4">
                     <section aria-labelledby="identity-heading">
-                        <h3
-                            id="identity-heading"
-                            className="mb-2 text-sm font-semibold text-foreground"
-                        >
-                            Society Identity (Read-only)
-                        </h3>
-                        <dl className="grid grid-cols-1 gap-x-5 gap-y-2.5 rounded-lg border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <h3
+                                id="identity-heading"
+                                className="text-sm font-semibold text-foreground"
+                            >
+                                Society Identity (Read-only)
+                            </h3>
+                            <StatusBadge role="neutral" icon={Lock}>
+                                Maintained by chapter staff
+                            </StatusBadge>
+                        </div>
+                        <dl className="grid grid-cols-1 gap-x-5 gap-y-2.5 rounded-lg border border-border bg-sunken p-4 sm:grid-cols-2 lg:grid-cols-4">
                             <DetailField
                                 label="First name"
                                 value={member.firstName}
@@ -167,13 +173,23 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                             />
                             <DetailField
                                 label="PMA number"
-                                value={member.pmaNumber}
-                                valueClassName="tabular-nums"
+                                value={
+                                    member.pmaNumber ? (
+                                        <span translate="no" data-identifier="">
+                                            {member.pmaNumber}
+                                        </span>
+                                    ) : null
+                                }
                             />
                             <DetailField
                                 label="PRC number"
-                                value={member.prcNumber}
-                                valueClassName="tabular-nums"
+                                value={
+                                    member.prcNumber ? (
+                                        <span translate="no" data-identifier="">
+                                            {member.prcNumber}
+                                        </span>
+                                    ) : null
+                                }
                             />
                             {signInEmail ? (
                                 <DetailField
@@ -207,7 +223,7 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                             className="space-y-3"
                         >
                             {hasErrors ? (
-                                <Alert variant="destructive" role="alert">
+                                <Alert variant="danger" showIcon role="alert">
                                     <AlertDescription>
                                         Please review and correct the
                                         highlighted profile fields.
@@ -428,18 +444,12 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                 </div>
                             </div>
 
-                            <div className="pt-1">
+                            <div className="border-t border-border pt-4">
                                 <Button
                                     type="submit"
                                     className="w-full sm:w-auto"
-                                    disabled={form.processing}
+                                    loading={form.processing}
                                 >
-                                    {form.processing ? (
-                                        <Loader2
-                                            className="mr-1.5 size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     Save changes
                                 </Button>
                             </div>
