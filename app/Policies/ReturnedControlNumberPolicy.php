@@ -22,4 +22,9 @@ class ReturnedControlNumberPolicy
     {
         return $user->hasPermission(Permission::RecordReturnedControlNumbers);
     }
+
+    public function retire(User $user, ReturnedControlNumber $returnedControl): bool
+    {
+        return $user->hasPermission(Permission::RecordReturnedControlNumbers);
+    }
 }

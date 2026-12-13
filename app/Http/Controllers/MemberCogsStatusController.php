@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\HistoricalCogsEvidenceClassification;
 use App\Http\Presenters\CogsEligibilityPresenter;
 use App\Http\Presenters\HistoricalCogsPresenter;
 use App\Models\CogsCertificate;
 use App\Models\FiscalYear;
+use App\Models\HistoricalCogsRecord;
 use App\Models\Member;
 use App\Queries\Certificates\EvaluateCogsEligibility;
 use Illuminate\Database\Eloquent\Collection;
@@ -51,6 +53,38 @@ class MemberCogsStatusController
             )
             : null;
 
+        $historicalMemberPortalApproved = config('acms.historical_cogs.member_portal_visibility_gate_06_approved') === true;
+        $historicalCertificates = [];
+        $historicalVisibilityHoldNotice = HistoricalCogsPresenter::MEMBER_PORTAL_GATE_06_HOLD_NOTICE;
+
+        if ($historicalMemberPortalApproved) {
+            $historicalVisibilityHoldNotice = null;
+            $historicalCertificates = HistoricalCogsRecord::query()
+                ->with('fiscalYear:id,label')
+                ->where('member_id', $member->id)
+                ->where('evidence_classification', HistoricalCogsEvidenceClassification::IssuedOriginal->value)
+                ->where('is_held', false)
+                ->whereNotNull('artifact_disk')
+                ->whereNotNull('artifact_storage_key')
+                ->whereNotNull('artifact_sha256')
+                ->orderByDesc('issued_date')
+                ->orderByDesc('id')
+                ->get()
+                ->filter(static fn (HistoricalCogsRecord $record): bool => Gate::forUser($user)->allows('download', $record))
+                ->map(static fn (HistoricalCogsRecord $record): array => [
+                    'id' => (string) $record->id,
+                    'controlNumberLiteral' => $record->control_number_literal,
+                    'coveredPeriodLabel' => $record->covered_period_label,
+                    'fiscalYearLabel' => $record->fiscalYear?->label,
+                    'issuedDate' => $record->issued_date?->toDateString(),
+                    'issuedDateUnknown' => $record->issued_date_unknown,
+                    'originalFilename' => $record->artifact_original_filename,
+                    'downloadUrl' => route('historical-cogs.download', ['historicalRecord' => $record->id]),
+                ])
+                ->values()
+                ->all();
+        }
+
         return Inertia::render('member/cogs-status', [
             'member' => [
                 'id' => (string) $member->id,
@@ -67,7 +101,8 @@ class MemberCogsStatusController
                 ? CogsEligibilityPresenter::fiscalYearOption($selectedFiscalYear)
                 : null,
             'evaluation' => $evaluation,
-            'historicalVisibilityHoldNotice' => HistoricalCogsPresenter::MEMBER_PORTAL_GATE_06_HOLD_NOTICE,
+            'historicalVisibilityHoldNotice' => $historicalVisibilityHoldNotice,
+            'historicalCertificates' => $historicalCertificates,
         ]);
     }
 

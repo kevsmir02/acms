@@ -643,6 +643,7 @@ class RecordReturnedControlNumber
         $placeholders = implode(', ', array_fill(0, count($lookupTokens), '?'));
 
         return ReturnedControlNumber::query()
+            ->where('staging_status', '!=', ReturnedControlStagingStatus::Retired->value)
             ->where(static function (Builder $query) use ($lookupTokens, $placeholders): void {
                 $query->whereIn('control_number_normalized', $lookupTokens)
                     ->orWhereRaw(

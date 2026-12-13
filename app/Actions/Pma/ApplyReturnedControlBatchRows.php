@@ -536,6 +536,7 @@ class ApplyReturnedControlBatchRows
 
         if ($row->control_number_normalized !== null) {
             $existingControl = ReturnedControlNumber::query()
+                ->where('staging_status', '!=', ReturnedControlStagingStatus::Retired->value)
                 ->where('control_number_normalized', $row->control_number_normalized)
                 ->where(static function ($query) use ($controlIdempotencyKey): void {
                     $query->whereNull('idempotency_key')

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Pma\RecordReturnedControlNumber;
+use App\Actions\Pma\RetireReturnedControlNumber;
 use App\Enums\Permission;
 use App\Enums\PmaReturnedControlLinkageMode;
 use App\Enums\ReturnedControlStagingStatus;
 use App\Http\Presenters\ReturnedControlNumberPresenter;
+use App\Http\Requests\RetireReturnedControlNumberRequest;
 use App\Http\Requests\StoreReturnedControlNumberRequest;
 use App\Models\CogsControlNumberRequest;
 use App\Models\CogsControlNumberRequestLink;
@@ -335,6 +337,7 @@ class StaffReturnedControlNumberController
                 'cogsRequest:id,request_reference',
                 'cogsRequestLink:id,pma_remittance_filing_id,cogs_control_number_request_id',
                 'encodedBy:id,email',
+                'retiredBy:id,email',
                 'cogsCertificate.release',
             ])
             ->findOrFail($recordId);
@@ -353,8 +356,44 @@ class StaffReturnedControlNumberController
                 canBrowseRoster: $user->hasPermission(Permission::BrowseRoster),
                 canViewCertificates: $user->hasPermission(Permission::ViewCogsCertificates),
                 canIssueCertificates: $user->hasPermission(Permission::IssueCogsCertificates),
+                canRetireControls: $user->hasPermission(Permission::RecordReturnedControlNumbers),
             ),
         ]);
+    }
+
+    public function retire(
+        RetireReturnedControlNumberRequest $request,
+        string $returnedControl,
+        RetireReturnedControlNumber $retireReturnedControlNumber,
+    ): RedirectResponse {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $recordId = filter_var($returnedControl, FILTER_VALIDATE_INT);
+
+        if ($recordId === false || $recordId <= 0) {
+            abort(404);
+        }
+
+        $record = ReturnedControlNumber::query()->findOrFail($recordId);
+
+        Gate::forUser($user)->authorize('retire', $record);
+
+        $retired = $retireReturnedControlNumber->execute(
+            actor: $user,
+            returnedControl: $record,
+            retirementReason: $request->retirementReason(),
+        );
+
+        return redirect()
+            ->route('staff.pma.returned-controls.show', ['returnedControl' => $retired->id])
+            ->with('status', sprintf(
+                'Returned control number %s retired without deleting history.',
+                $retired->control_number_literal,
+            ));
     }
 
     /**
@@ -408,6 +447,7 @@ class StaffReturnedControlNumberController
         return ReturnedControlNumber::query()
             ->with(['member:id,first_name,middle_name,last_name', 'fiscalYear:id,label'])
             ->where('id', '!=', $record->id)
+            ->where('staging_status', '!=', ReturnedControlStagingStatus::Retired->value)
             ->where(static function (Builder $query) use ($lookupTokens, $placeholders): void {
                 $query->whereIn('control_number_normalized', $lookupTokens)
                     ->orWhereRaw(

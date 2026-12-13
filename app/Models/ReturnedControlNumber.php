@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property list<string> $hold_reasons
  * @property array<string, mixed> $match_diagnostics
  * @property CarbonImmutable $encoded_at
+ * @property CarbonImmutable|null $retired_at
  */
 class ReturnedControlNumber extends Model
 {
@@ -61,6 +62,9 @@ class ReturnedControlNumber extends Model
         'provenance_notes',
         'encoded_by_user_id',
         'encoded_at',
+        'retired_at',
+        'retired_by_user_id',
+        'retirement_reason',
         'idempotency_key',
         'submission_fingerprint',
     ];
@@ -77,6 +81,7 @@ class ReturnedControlNumber extends Model
         'staging_status' => ReturnedControlStagingStatus::class,
         'hold_reasons' => 'array',
         'encoded_at' => 'immutable_datetime',
+        'retired_at' => 'immutable_datetime',
     ];
 
     /** @return Attribute<array<string, mixed>, array<string, mixed>> */
@@ -140,6 +145,12 @@ class ReturnedControlNumber extends Model
     public function encodedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'encoded_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function retiredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'retired_by_user_id');
     }
 
     /** @return HasOne<CogsCertificate, $this> */

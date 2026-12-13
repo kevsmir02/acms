@@ -1,5 +1,6 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft } from 'lucide-react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
+import { type FormEvent } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { MemberStandingBadge, StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -11,6 +12,8 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import {
     formatDateOnly,
@@ -21,6 +24,7 @@ import {
 import {
     create as createReturnedControl,
     index as returnedControlsIndex,
+    retire as retireReturnedControl,
 } from '@/routes/staff/pma/returned-controls';
 import type { ReturnedControlDetail } from '@/types/pma';
 
@@ -36,6 +40,21 @@ export default function StaffReturnedControlNumberShowPage({
         auth.account?.canRecordReturnedControlNumbers ?? false;
 
     const isHeld = returnedControl.stagingStatus === 'held';
+    const isRetired = returnedControl.stagingStatus === 'retired';
+    const retireForm = useForm<{ retirement_reason: string }>({
+        retirement_reason: '',
+    });
+    const retireErrors = retireForm.errors as Record<
+        string,
+        string | undefined
+    >;
+
+    function handleRetireSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        retireForm.post(retireReturnedControl.url(returnedControl.id), {
+            preserveScroll: true,
+        });
+    }
 
     return (
         <StaffWorkspaceLayout
@@ -111,10 +130,121 @@ export default function StaffReturnedControlNumberShowPage({
                     </Link>
                 </Button>
 
-                <StatusBadge role={isHeld ? 'warning' : 'information'}>
+                <StatusBadge
+                    role={
+                        isRetired
+                            ? 'neutral'
+                            : isHeld
+                              ? 'warning'
+                              : 'information'
+                    }
+                >
                     {returnedControl.stagingStatusLabel}
                 </StatusBadge>
             </div>
+
+            {isRetired ? (
+                <Alert>
+                    <AlertTriangle className="size-4" aria-hidden="true" />
+                    <AlertTitle>
+                        Retired Unissued Control Number (Preserved Audit Record)
+                    </AlertTitle>
+                    <AlertDescription className="space-y-1">
+                        <p>
+                            This returned control number was retired prior to
+                            COGS certificate issuance and is excluded from
+                            issuance and duplicate-conflict holds.
+                        </p>
+                        {returnedControl.retirementReason ? (
+                            <p>
+                                Reason: {returnedControl.retirementReason}
+                            </p>
+                        ) : null}
+                        {returnedControl.retiredAt ? (
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                                Retired{' '}
+                                {formatManilaDateTime(
+                                    returnedControl.retiredAt,
+                                )}
+                                {returnedControl.retiredByEmail
+                                    ? ` by ${returnedControl.retiredByEmail}`
+                                    : ''}
+                            </p>
+                        ) : null}
+                    </AlertDescription>
+                </Alert>
+            ) : null}
+
+            {returnedControl.canRetire ? (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-base">
+                            Retire Erroneous Unissued Control Number
+                        </CardTitle>
+                        <CardDescription>
+                            Non-destructively retire a mistakenly encoded
+                            returned control number before any COGS certificate
+                            is issued, allowing a corrected control entry
+                            without false duplicate holds.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form
+                            onSubmit={handleRetireSubmit}
+                            className="space-y-3"
+                        >
+                            {retireErrors.returned_control ? (
+                                <Alert variant="destructive" role="alert">
+                                    <AlertDescription>
+                                        {retireErrors.returned_control}
+                                    </AlertDescription>
+                                </Alert>
+                            ) : null}
+                            <div className="space-y-1.5">
+                                <Label htmlFor="retirement-reason">
+                                    Retirement reason
+                                </Label>
+                                <Textarea
+                                    id="retirement-reason"
+                                    name="retirement_reason"
+                                    rows={3}
+                                    value={retireForm.data.retirement_reason}
+                                    onChange={(event) =>
+                                        retireForm.setData(
+                                            'retirement_reason',
+                                            event.target.value,
+                                        )
+                                    }
+                                    placeholder="Describe the encoding error or reason for retiring this unissued control number…"
+                                />
+                                {retireErrors.retirement_reason ? (
+                                    <p
+                                        role="alert"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {retireErrors.retirement_reason}
+                                    </p>
+                                ) : null}
+                            </div>
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                size="sm"
+                                disabled={retireForm.processing}
+                                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            >
+                                {retireForm.processing ? (
+                                    <Loader2
+                                        className="mr-1.5 size-4 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                Retire unissued control number
+                            </Button>
+                        </form>
+                    </CardContent>
+                </Card>
+            ) : null}
 
             {returnedControl.issuedCertificate ? (
                 <Alert>

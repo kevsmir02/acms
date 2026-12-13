@@ -8,6 +8,7 @@ use App\Enums\PmaNoRemittanceReason;
 use App\Enums\PmaReturnedControlLinkageMode;
 use App\Enums\ReturnedControlBatchRowConflictReason;
 use App\Enums\ReturnedControlBatchRowEligibility;
+use App\Enums\ReturnedControlStagingStatus;
 use App\Models\CogsCertificate;
 use App\Models\CogsControlNumberRequest;
 use App\Models\CogsControlNumberRequestLink;
@@ -1100,6 +1101,7 @@ class ReturnedControlBatchRowEvaluator
         $placeholders = implode(', ', array_fill(0, count($lookupTokens), '?'));
 
         return ReturnedControlNumber::query()
+            ->where('staging_status', '!=', ReturnedControlStagingStatus::Retired->value)
             ->where(static function (Builder $query) use ($lookupTokens, $placeholders): void {
                 $query->whereIn('control_number_normalized', $lookupTokens)
                     ->orWhereRaw(

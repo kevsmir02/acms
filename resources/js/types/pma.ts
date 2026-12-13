@@ -235,7 +235,10 @@ export interface PmaRemittanceFilingIndexProps {
     filingKindOptions: PmaFilingKindOption[];
 }
 
-export type ReturnedControlStagingStatusValue = 'staged_for_review' | 'held';
+export type ReturnedControlStagingStatusValue =
+    | 'staged_for_review'
+    | 'held'
+    | 'retired';
 
 export type PmaReturnedControlLinkageModeValue =
     | 'evidenced_remittance'
@@ -364,6 +367,10 @@ export interface ReturnedControlDetail {
     externalIssuanceDateUnknown: boolean;
     encodedAt: string;
     encodedByEmail: string | null;
+    retiredAt?: string | null;
+    retiredByEmail?: string | null;
+    retirementReason?: string | null;
+    canRetire?: boolean;
     remittanceLinkageMode: PmaReturnedControlLinkageModeValue;
     remittanceLinkageModeLabel: string;
     filing: {

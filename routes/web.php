@@ -357,6 +357,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/staff/pma/returned-controls/{returnedControl}', [StaffReturnedControlNumberController::class, 'show'])
         ->name('staff.pma.returned-controls.show');
 
+    Route::post('/staff/pma/returned-controls/{returnedControl}/retire', [StaffReturnedControlNumberController::class, 'retire'])
+        ->name('staff.pma.returned-controls.retire');
+
     Route::get('/staff/pma/returned-control-batches', [StaffReturnedControlBatchController::class, 'index'])
         ->name('staff.pma.returned-control-batches.index');
 

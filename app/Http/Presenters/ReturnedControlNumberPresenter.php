@@ -68,6 +68,7 @@ class ReturnedControlNumberPresenter
         bool $canBrowseRoster,
         bool $canViewCertificates = false,
         bool $canIssueCertificates = false,
+        bool $canRetireControls = false,
     ): array {
         $member = $record->member;
         $fiscalYear = $record->fiscalYear;
@@ -122,6 +123,12 @@ class ReturnedControlNumberPresenter
             'externalIssuanceDateUnknown' => $record->external_issuance_date_unknown,
             'encodedAt' => $record->encoded_at->utc()->toIso8601String(),
             'encodedByEmail' => $record->encodedBy?->email,
+            'retiredAt' => $record->retired_at?->utc()->toIso8601String(),
+            'retiredByEmail' => $record->retiredBy?->email,
+            'retirementReason' => $record->retirement_reason,
+            'canRetire' => $canRetireControls
+                && $issuedCertificate === null
+                && $record->staging_status !== ReturnedControlStagingStatus::Retired,
             'remittanceLinkageMode' => $record->remittance_linkage_mode->value,
             'remittanceLinkageModeLabel' => $record->remittance_linkage_mode->label(),
             'filing' => $filing !== null ? [

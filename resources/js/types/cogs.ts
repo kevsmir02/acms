@@ -190,6 +190,17 @@ export interface MemberCogsEvaluation {
     requirements: MemberCogsRequirementItem[];
 }
 
+export interface MemberHistoricalCogsItem {
+    id: string;
+    controlNumberLiteral: string | null;
+    coveredPeriodLabel: string | null;
+    fiscalYearLabel: string | null;
+    issuedDate: string | null;
+    issuedDateUnknown: boolean;
+    originalFilename: string | null;
+    downloadUrl: string;
+}
+
 export interface MemberCogsStatusPageProps {
     member: {
         id: string;
@@ -201,7 +212,8 @@ export interface MemberCogsStatusPageProps {
     fiscalYearOptions: CogsFiscalYearOption[];
     selectedFiscalYear: CogsFiscalYearOption | null;
     evaluation: MemberCogsEvaluation | null;
-    historicalVisibilityHoldNotice?: string;
+    historicalVisibilityHoldNotice?: string | null;
+    historicalCertificates?: MemberHistoricalCogsItem[];
 }
 
 export type CogsCertificateLifecycleStatusValue =

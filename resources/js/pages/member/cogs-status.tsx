@@ -71,6 +71,7 @@ export default function MemberCogsStatusPage({
     selectedFiscalYear,
     evaluation,
     historicalVisibilityHoldNotice,
+    historicalCertificates = [],
 }: MemberCogsStatusPageProps) {
     function handleFiscalYearChange(nextFiscalYearId: string) {
         router.get(
@@ -418,7 +419,80 @@ export default function MemberCogsStatusPage({
                         {historicalVisibilityHoldNotice}
                     </AlertDescription>
                 </Alert>
-            ) : null}
+            ) : (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-base">
+                            Historical Pre-Cutover Certificates
+                        </CardTitle>
+                        <CardDescription>
+                            Verified preserved historical original certificates
+                            for your membership record.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {historicalCertificates.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                                No verified historical original certificates are
+                                available on your record.
+                            </p>
+                        ) : (
+                            <ul className="space-y-3">
+                                {historicalCertificates.map((item) => (
+                                    <li
+                                        key={item.id}
+                                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-3.5"
+                                    >
+                                        <div className="min-w-0 space-y-0.5">
+                                            <p className="text-sm font-semibold text-foreground">
+                                                {item.fiscalYearLabel ??
+                                                    item.coveredPeriodLabel ??
+                                                    'Historical Certificate'}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {item.controlNumberLiteral ? (
+                                                    <span
+                                                        translate="no"
+                                                        className="font-mono text-foreground"
+                                                    >
+                                                        Control #
+                                                        {
+                                                            item.controlNumberLiteral
+                                                        }
+                                                    </span>
+                                                ) : (
+                                                    'Control number not recorded'
+                                                )}
+                                                {' · '}
+                                                {item.issuedDate &&
+                                                !item.issuedDateUnknown
+                                                    ? `Issued ${formatDateOnly(item.issuedDate)}`
+                                                    : 'Original issue date unknown'}
+                                            </p>
+                                        </div>
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                            className="min-h-11 md:min-h-9"
+                                        >
+                                            <a href={item.downloadUrl}>
+                                                <Download
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    Download Historical PDF
+                                                </span>
+                                            </a>
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </CardContent>
+                </Card>
+            )}
         </MemberPortalLayout>
     );
 }
