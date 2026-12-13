@@ -7,6 +7,7 @@ use App\Enums\LegacyConversionScope;
 use App\Enums\LegacyDiscrepancyClassification;
 use App\Enums\LegacyDiscrepancyDispositionStatus;
 use App\Enums\LegacySourceCollection;
+use App\Enums\MemberIdentityResolutionStatus;
 use App\Models\LegacyConversionUnit;
 use App\Models\LegacyIdentityCandidate;
 use App\Models\LegacyStagedRecord;
@@ -277,6 +278,52 @@ class LegacyMemberScopeConverter implements LegacyScopeConverter
         $candidate = $context->identityCandidateFor($record);
 
         if ($candidate instanceof LegacyIdentityCandidate) {
+            if ($candidate->pending_review_decision_id !== null || $candidate->resolution_status === MemberIdentityResolutionStatus::PendingDecisionReview) {
+                return LegacyConversionUnitOutcome::held(
+                    code: 'pending_identity_decision_review',
+                    reason: sprintf(
+                        'Users record "%s" held because a changed identity decision is awaiting independent review.',
+                        $record->legacy_source_record_ref,
+                    ),
+                    mappingMetadata: [
+                        'identity_candidate_id' => $candidate->id,
+                        'pending_review_decision_id' => $candidate->pending_review_decision_id,
+                        'credentials_imported' => false,
+                        'contact_verification_inferred' => false,
+                    ],
+                );
+            }
+
+            if ($candidate->resolution_status === MemberIdentityResolutionStatus::MergeHeldGate05) {
+                return LegacyConversionUnitOutcome::held(
+                    code: 'existing_account_merge_held_gate_05',
+                    reason: sprintf(
+                        'Users record "%s" held pending GATE-05 authority for existing-account merge governance.',
+                        $record->legacy_source_record_ref,
+                    ),
+                    mappingMetadata: [
+                        'identity_candidate_id' => $candidate->id,
+                        'credentials_imported' => false,
+                        'contact_verification_inferred' => false,
+                    ],
+                );
+            }
+
+            if ($candidate->resolution_status === MemberIdentityResolutionStatus::ConfirmedPlaceholder) {
+                return LegacyConversionUnitOutcome::held(
+                    code: 'confirmed_placeholder_identity',
+                    reason: sprintf(
+                        'Users record "%s" confirmed as a placeholder identity and held without operational mapping.',
+                        $record->legacy_source_record_ref,
+                    ),
+                    mappingMetadata: [
+                        'identity_candidate_id' => $candidate->id,
+                        'credentials_imported' => false,
+                        'contact_verification_inferred' => false,
+                    ],
+                );
+            }
+
             if ($candidate->resolved_member_id === null) {
                 return LegacyConversionUnitOutcome::held(
                     code: 'unresolved_identity_candidate',

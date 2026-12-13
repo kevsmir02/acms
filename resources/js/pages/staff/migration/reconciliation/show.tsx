@@ -41,6 +41,7 @@ import { focusFirstError } from '@/lib/form-errors';
 import { show as showStaffMember } from '@/routes/staff/members';
 import { index, show } from '@/routes/staff/migration/reconciliation';
 import { store as storeDisposition } from '@/routes/staff/migration/reconciliation/dispositions';
+import { index as reconciliationIdentitiesIndex } from '@/routes/staff/migration/reconciliation/identities';
 import type { PaginationMeta } from '@/types/member';
 import type {
     LegacyBatchDetailMeta,
@@ -909,6 +910,16 @@ export default function StaffLegacyReconciliationShowPage({
                         <a href="#discrepancies-heading">
                             Discrepancies ({discrepancySummary.total})
                         </a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <Link
+                            href={reconciliationIdentitiesIndex.url({
+                                query: { dataset: batch.datasetId },
+                            })}
+                        >
+                            Identity Resolution (
+                            {sourceInventory.identityCandidates.totalCount})
+                        </Link>
                     </Button>
                 </nav>
 

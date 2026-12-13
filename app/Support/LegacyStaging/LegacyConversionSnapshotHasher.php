@@ -77,8 +77,12 @@ class LegacyConversionSnapshotHasher
         foreach ($identityCandidates as $candidate) {
             $key = $candidate->legacy_source_collection.'::'.$candidate->legacy_source_record_ref;
             $candidateEntries[$key] = [
+                'active_decision_id' => $candidate->active_decision_id,
                 'collection' => $candidate->legacy_source_collection,
+                'identity_classification' => $candidate->identity_classification->value,
+                'pending_review_decision_id' => $candidate->pending_review_decision_id,
                 'record_ref' => $candidate->legacy_source_record_ref,
+                'resolution_status' => $candidate->resolution_status->value,
                 'resolved_member_id' => $candidate->resolved_member_id,
             ];
         }
