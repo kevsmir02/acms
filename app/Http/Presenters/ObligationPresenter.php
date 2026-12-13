@@ -270,8 +270,7 @@ class ObligationPresenter
         }
 
         $canReviseOrVoid = $obligation->status === ObligationStatus::Active
-            && $confirmedAllocation === null
-            && $settlementStatus !== 'awaiting_review';
+            && $confirmedAllocation === null;
 
         return [
             'settlementStatus' => $settlementStatus,

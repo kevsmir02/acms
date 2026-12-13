@@ -129,6 +129,11 @@ class StaffMembershipClassificationTest extends TestCase
                     'isActive' => true,
                     'isDefault' => true,
                     'memberCount' => 0,
+                    'createdAt' => $regular->created_at?->toIso8601String(),
+                    'updatedAt' => $regular->updated_at?->toIso8601String(),
+                    'legacySourceRecordRef' => null,
+                    'legacySourceCreatedAt' => null,
+                    'legacySourceUpdatedAt' => null,
                 ])
                 ->where('classifications.1', [
                     'id' => (string) $associate->id,
@@ -137,6 +142,11 @@ class StaffMembershipClassificationTest extends TestCase
                     'isActive' => true,
                     'isDefault' => false,
                     'memberCount' => 0,
+                    'createdAt' => $associate->created_at?->toIso8601String(),
+                    'updatedAt' => $associate->updated_at?->toIso8601String(),
+                    'legacySourceRecordRef' => null,
+                    'legacySourceCreatedAt' => null,
+                    'legacySourceUpdatedAt' => null,
                 ])
                 ->where('classifications.2', [
                     'id' => (string) $life->id,
@@ -145,6 +155,11 @@ class StaffMembershipClassificationTest extends TestCase
                     'isActive' => true,
                     'isDefault' => false,
                     'memberCount' => 2,
+                    'createdAt' => $life->created_at?->toIso8601String(),
+                    'updatedAt' => $life->updated_at?->toIso8601String(),
+                    'legacySourceRecordRef' => null,
+                    'legacySourceCreatedAt' => null,
+                    'legacySourceUpdatedAt' => null,
                 ])
                 ->where('classifications.3', [
                     'id' => (string) $legacyInactive->id,
@@ -153,6 +168,11 @@ class StaffMembershipClassificationTest extends TestCase
                     'isActive' => false,
                     'isDefault' => false,
                     'memberCount' => 1,
+                    'createdAt' => $legacyInactive->created_at?->toIso8601String(),
+                    'updatedAt' => $legacyInactive->updated_at?->toIso8601String(),
+                    'legacySourceRecordRef' => null,
+                    'legacySourceCreatedAt' => null,
+                    'legacySourceUpdatedAt' => null,
                 ])
             );
     }

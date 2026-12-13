@@ -240,34 +240,37 @@ class ConfirmPrivateBallot
                 submittedAt: $confirmedAt->utc()->startOfHour(),
             );
 
-            $acceptedSelections = $activePositions
-                ->sortBy([
+            $acceptedSelections = [];
+
+            foreach (
+                $activePositions->sortBy([
                     ['sort_order', 'asc'],
                     ['id', 'asc'],
-                ])
-                ->map(static function (ElectionPosition $position) use ($resolvedCandidates): array {
-                    $chosenForPosition = $resolvedCandidates
+                ]) as $position
+            ) {
+                $chosenForPosition = [];
+
+                foreach (
+                    $resolvedCandidates
                         ->filter(static fn (ElectionCandidate $candidate): bool => $candidate->election_position_id === $position->id)
                         ->sortBy([
                             ['sort_order', 'asc'],
                             ['id', 'asc'],
-                        ])
-                        ->map(static fn (ElectionCandidate $candidate): array => [
-                            'displayName' => $candidate->display_name,
-                            'candidateCode' => $candidate->candidate_code,
-                        ])
-                        ->values()
-                        ->all();
-
-                    return [
-                        'positionId' => (string) $position->id,
-                        'positionTitle' => $position->title,
-                        'sortOrder' => $position->sort_order,
-                        'candidates' => $chosenForPosition,
+                        ]) as $candidate
+                ) {
+                    $chosenForPosition[] = [
+                        'displayName' => $candidate->display_name,
+                        'candidateCode' => $candidate->candidate_code,
                     ];
-                })
-                ->values()
-                ->all();
+                }
+
+                $acceptedSelections[] = [
+                    'positionId' => (string) $position->id,
+                    'positionTitle' => $position->title,
+                    'sortOrder' => $position->sort_order,
+                    'candidates' => $chosenForPosition,
+                ];
+            }
 
             return new BallotConfirmationResult(
                 participation: $participation,

@@ -382,7 +382,7 @@ class ParityProofRetrievalAndMemberSettlementTest extends TestCase
             route('payment-proofs.show', ['attempt' => $awaitingAttempt->id]),
             $awaitingRow['latestSubmission']['proofUrl'],
         );
-        $this->assertFalse($awaitingRow['canReviseOrVoid']);
+        $this->assertTrue($awaitingRow['canReviseOrVoid']);
 
         $rosterOnlyProps = $this->actingAs($rosterOnlyStaff)
             ->get(route('staff.members.show', ['member' => $member->id]))
