@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { CircleAlert, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -44,18 +44,21 @@ export default function Login({ status }: LoginProps) {
     return (
         <AuthLayout>
             <Head title="Sign in" />
-            <Card className="border-border shadow-sm">
-                <CardHeader className="space-y-1">
-                    <CardTitle as="h1" className="text-xl tracking-tight">
+            <Card className="rounded-xl border-border bg-card shadow-e2">
+                <CardHeader className="space-y-1 px-7 pt-7 pb-4">
+                    <CardTitle
+                        as="h1"
+                        className="text-2xl/8 font-semibold tracking-[-0.011em]"
+                    >
                         Sign in
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="text-[15px]/6">
                         Sign in with your activated ACMS account credentials.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-[18px] px-7 pb-7">
                     {status ? (
-                        <Alert role="status">
+                        <Alert variant="success" showIcon>
                             <AlertDescription>{status}</AlertDescription>
                         </Alert>
                     ) : null}
@@ -83,8 +86,8 @@ export default function Login({ status }: LoginProps) {
                                     {errors.email ? (
                                         <Alert
                                             id="login-error-alert"
-                                            variant="destructive"
-                                            role="alert"
+                                            variant="danger"
+                                            showIcon
                                         >
                                             <AlertDescription>
                                                 {errors.email}
@@ -92,7 +95,7 @@ export default function Login({ status }: LoginProps) {
                                         </Alert>
                                     ) : null}
 
-                                    <div className="space-y-2">
+                                    <div className="space-y-1.5">
                                         <Label htmlFor="email">
                                             Sign-in email
                                         </Label>
@@ -106,12 +109,14 @@ export default function Login({ status }: LoginProps) {
                                             autoCorrect="off"
                                             autoCapitalize="none"
                                             spellCheck={false}
+                                            aria-invalid={Boolean(errors.email)}
                                             aria-describedby={emailDescribedBy}
                                             placeholder="member@example.test…"
+                                            className="h-11 text-base"
                                         />
                                     </div>
 
-                                    <div className="space-y-2">
+                                    <div className="space-y-1.5">
                                         <Label htmlFor="password">
                                             Password
                                         </Label>
@@ -132,23 +137,23 @@ export default function Login({ status }: LoginProps) {
                                                 aria-describedby={
                                                     passwordDescribedBy
                                                 }
-                                                className="pr-12"
+                                                className="h-11 pr-12 text-base"
                                             />
                                             <button
                                                 type="button"
                                                 aria-pressed={showPassword}
+                                                aria-label={
+                                                    showPassword
+                                                        ? 'Hide password'
+                                                        : 'Show password'
+                                                }
                                                 onClick={() =>
                                                     setShowPassword(
                                                         (current) => !current,
                                                     )
                                                 }
-                                                className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                                className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color] duration-[120ms] outline-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
-                                                <span className="sr-only">
-                                                    {showPassword
-                                                        ? 'Hide password'
-                                                        : 'Show password'}
-                                                </span>
                                                 {showPassword ? (
                                                     <EyeOff
                                                         className="size-4"
@@ -166,31 +171,30 @@ export default function Login({ status }: LoginProps) {
                                             <p
                                                 id="password-error"
                                                 aria-live="polite"
-                                                className="text-xs text-destructive"
+                                                className="flex items-start gap-1.5 text-xs/[18px] text-status-danger-text"
                                             >
-                                                {errors.password}
+                                                <CircleAlert
+                                                    className="mt-0.5 size-3.5 shrink-0"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>{errors.password}</span>
                                             </p>
                                         ) : null}
                                     </div>
 
                                     <Button
                                         type="submit"
-                                        className="min-h-11 w-full sm:min-h-9"
-                                        disabled={processing}
+                                        size="lg"
+                                        className="w-full"
+                                        loading={processing}
                                     >
-                                        {processing ? (
-                                            <Loader2
-                                                className="mr-1.5 size-4 animate-spin"
-                                                aria-hidden="true"
-                                            />
-                                        ) : null}
                                         Sign in
                                     </Button>
 
-                                    <div className="pt-1 text-center">
+                                    <div className="rounded-lg bg-sunken px-3.5 py-3 text-center text-[13px] text-ink-2">
                                         <Link
                                             href={requestAccountRecovery.url()}
-                                            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-6"
+                                            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-[3px] hover:text-primary-hover hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-6"
                                         >
                                             Need to recover account access?
                                         </Link>

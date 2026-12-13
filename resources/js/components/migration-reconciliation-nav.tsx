@@ -1,4 +1,5 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { SectionTabs } from '@/components/section-tabs';
 import { index as reconciliationIndex } from '@/routes/staff/migration/reconciliation';
 import { index as identitiesIndex } from '@/routes/staff/migration/reconciliation/identities';
 import { index as mediaIndex } from '@/routes/staff/migration/reconciliation/media';
@@ -45,24 +46,9 @@ export default function MigrationReconciliationNav() {
     ];
 
     return (
-        <nav
-            aria-label="Migration reconciliation sections"
-            className="flex flex-wrap items-center gap-2 border-b pb-3"
-        >
-            {items.map((item) => (
-                <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={item.isActive ? 'page' : undefined}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                        item.isActive
-                            ? 'bg-accent text-accent-foreground'
-                            : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                >
-                    {item.label}
-                </Link>
-            ))}
-        </nav>
+        <SectionTabs
+            ariaLabel="Migration reconciliation sections"
+            items={items}
+        />
     );
 }

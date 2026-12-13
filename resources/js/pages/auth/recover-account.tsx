@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { CircleAlert, Eye, EyeOff } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -91,36 +92,39 @@ export default function RecoverAccount({
     return (
         <AuthLayout>
             <Head title="Reset Sign-in Password" />
-            <Card className="border-border shadow-sm">
-                <CardHeader className="space-y-1.5">
+            <Card className="rounded-xl border-border bg-card shadow-e2">
+                <CardHeader className="space-y-1.5 px-7 pt-7 pb-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle as="h1" className="text-xl tracking-tight">
+                        <CardTitle
+                            as="h1"
+                            className="text-xl/7 font-semibold tracking-[-0.011em]"
+                        >
                             Reset Sign-in Password
                         </CardTitle>
                         <div className="flex flex-wrap items-center gap-1.5">
                             {tokenValid && handlingMode === 'assisted' ? (
-                                <Badge variant="secondary">
+                                <Badge variant="outline">
                                     Assisted handoff
                                 </Badge>
                             ) : null}
                             {tokenValid && isSynthetic ? (
-                                <Badge variant="outline">
+                                <StatusBadge role="authority">
                                     Synthetic verification
-                                </Badge>
+                                </StatusBadge>
                             ) : null}
                         </div>
                     </div>
-                    <CardDescription>
+                    <CardDescription className="text-[15px]/6">
                         {tokenValid
                             ? 'Set a fresh password for your verified ACMS Sign-in account. Prior active sessions will be signed out while preserving your Member record and transaction history.'
                             : 'This single-use recovery handoff cannot be redeemed.'}
                     </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-[18px] px-7 pb-7">
                     {!tokenValid ? (
                         <>
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="warning" showIcon role="alert">
                                 <AlertDescription>
                                     {errors.token ??
                                         'This account recovery link is invalid, expired, or has already been used. Submit a new recovery request or contact chapter staff for assisted handling.'}
@@ -128,10 +132,7 @@ export default function RecoverAccount({
                             </Alert>
 
                             <div className="flex flex-col gap-2">
-                                <Button
-                                    asChild
-                                    className="min-h-11 w-full sm:min-h-9"
-                                >
+                                <Button asChild size="lg" className="w-full">
                                     <Link href={requestAccountRecovery.url()}>
                                         Request account recovery
                                     </Link>
@@ -139,7 +140,8 @@ export default function RecoverAccount({
                                 <Button
                                     asChild
                                     variant="outline"
-                                    className="min-h-11 w-full sm:min-h-9"
+                                    size="lg"
+                                    className="w-full"
                                 >
                                     <Link href={login.url()}>
                                         Return to Sign in
@@ -150,7 +152,7 @@ export default function RecoverAccount({
                     ) : (
                         <>
                             {verifiedEmail ? (
-                                <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-sm">
+                                <div className="rounded-lg border border-border bg-sunken px-3.5 py-3 text-sm">
                                     <p className="text-xs font-medium text-muted-foreground">
                                         Verified Sign-in email
                                     </p>
@@ -170,7 +172,7 @@ export default function RecoverAccount({
                             ) : null}
 
                             {handlingMode === 'assisted' ? (
-                                <Alert role="note">
+                                <Alert variant="info" showIcon>
                                     <AlertDescription>
                                         Direct assisted recovery handoff: set
                                         your new private password directly here.
@@ -181,7 +183,7 @@ export default function RecoverAccount({
                             ) : null}
 
                             {isSynthetic ? (
-                                <Alert role="note">
+                                <Alert variant="authority" showIcon>
                                     <AlertDescription>
                                         Synthetic verification handoff for
                                         non-production testing. Live proof,
@@ -198,14 +200,14 @@ export default function RecoverAccount({
                                 className="space-y-4"
                             >
                                 {errors.token ? (
-                                    <Alert variant="destructive" role="alert">
+                                    <Alert variant="danger" showIcon>
                                         <AlertDescription>
                                             {errors.token}
                                         </AlertDescription>
                                     </Alert>
                                 ) : null}
 
-                                <div className="space-y-2">
+                                <div className="space-y-1.5">
                                     <Label htmlFor="recovery_password">
                                         New password
                                     </Label>
@@ -236,23 +238,23 @@ export default function RecoverAccount({
                                                     ? 'recovery_password-hint recovery_password-error'
                                                     : 'recovery_password-hint'
                                             }
-                                            className="pr-12"
+                                            className="h-11 pr-12 text-base"
                                         />
                                         <button
                                             type="button"
                                             aria-pressed={showPassword}
+                                            aria-label={
+                                                showPassword
+                                                    ? 'Hide password'
+                                                    : 'Show password'
+                                            }
                                             onClick={() =>
                                                 setShowPassword(
                                                     (current) => !current,
                                                 )
                                             }
-                                            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color] duration-[120ms] outline-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
-                                            <span className="sr-only">
-                                                {showPassword
-                                                    ? 'Hide password'
-                                                    : 'Show password'}
-                                            </span>
                                             {showPassword ? (
                                                 <EyeOff
                                                     className="size-4"
@@ -268,7 +270,7 @@ export default function RecoverAccount({
                                     </div>
                                     <p
                                         id="recovery_password-hint"
-                                        className="text-xs text-muted-foreground"
+                                        className="text-xs/[18px] text-muted-foreground"
                                     >
                                         Use at least 12 characters. Do not reuse
                                         your PMA or PRC number.
@@ -277,14 +279,18 @@ export default function RecoverAccount({
                                         <p
                                             id="recovery_password-error"
                                             aria-live="polite"
-                                            className="text-xs text-destructive"
+                                            className="flex items-start gap-1.5 text-xs/[18px] text-status-danger-text"
                                         >
-                                            {errors.password}
+                                            <CircleAlert
+                                                className="mt-0.5 size-3.5 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            <span>{errors.password}</span>
                                         </p>
                                     ) : null}
                                 </div>
 
-                                <div className="space-y-2">
+                                <div className="space-y-1.5">
                                     <Label htmlFor="recovery_password_confirmation">
                                         Confirm new password
                                     </Label>
@@ -316,23 +322,23 @@ export default function RecoverAccount({
                                                     ? 'recovery_password_confirmation-error'
                                                     : undefined
                                             }
-                                            className="pr-12"
+                                            className="h-11 pr-12 text-base"
                                         />
                                         <button
                                             type="button"
                                             aria-pressed={showConfirmation}
+                                            aria-label={
+                                                showConfirmation
+                                                    ? 'Hide password confirmation'
+                                                    : 'Show password confirmation'
+                                            }
                                             onClick={() =>
                                                 setShowConfirmation(
                                                     (current) => !current,
                                                 )
                                             }
-                                            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color] duration-[120ms] outline-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
-                                            <span className="sr-only">
-                                                {showConfirmation
-                                                    ? 'Hide password confirmation'
-                                                    : 'Show password confirmation'}
-                                            </span>
                                             {showConfirmation ? (
                                                 <EyeOff
                                                     className="size-4"
@@ -350,24 +356,25 @@ export default function RecoverAccount({
                                         <p
                                             id="recovery_password_confirmation-error"
                                             aria-live="polite"
-                                            className="text-xs text-destructive"
+                                            className="flex items-start gap-1.5 text-xs/[18px] text-status-danger-text"
                                         >
-                                            {errors.password_confirmation}
+                                            <CircleAlert
+                                                className="mt-0.5 size-3.5 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            <span>
+                                                {errors.password_confirmation}
+                                            </span>
                                         </p>
                                     ) : null}
                                 </div>
 
                                 <Button
                                     type="submit"
-                                    className="min-h-11 w-full sm:min-h-9"
-                                    disabled={form.processing}
+                                    size="lg"
+                                    className="w-full"
+                                    loading={form.processing}
                                 >
-                                    {form.processing ? (
-                                        <Loader2
-                                            className="mr-1.5 size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     Reset password
                                 </Button>
                             </form>
