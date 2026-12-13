@@ -12,7 +12,7 @@ interface DetailFieldProps {
 export function DetailField({
     label,
     value,
-    emptyText = 'Not provided',
+    emptyText = 'Not recorded',
     className,
     valueClassName,
 }: DetailFieldProps) {
@@ -23,10 +23,8 @@ export function DetailField({
         value === false;
 
     return (
-        <div className={cn('min-w-0 space-y-1', className)}>
-            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                {label}
-            </dt>
+        <div className={cn('min-w-0', className)}>
+            <dt className="mb-0.5 text-xs/4 text-muted-foreground">{label}</dt>
             <dd
                 className={cn(
                     'min-w-0 text-sm font-medium [overflow-wrap:anywhere] break-words text-foreground',
