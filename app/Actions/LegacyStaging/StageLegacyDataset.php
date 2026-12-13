@@ -452,6 +452,14 @@ class StageLegacyDataset
             $rawAmount = array_key_exists('amount_paid', $row) && $row['amount_paid'] !== null
                 ? $row['amount_paid']
                 : ($row['amount'] ?? null);
+        } elseif ($collection === LegacySourceCollection::UserBalance) {
+            if (array_key_exists('amount_to_pay', $row) && $row['amount_to_pay'] !== null && (! is_string($row['amount_to_pay']) || trim($row['amount_to_pay']) !== '')) {
+                $rawAmount = $row['amount_to_pay'];
+            } elseif (array_key_exists('amount', $row) && $row['amount'] !== null && (! is_string($row['amount']) || trim($row['amount']) !== '')) {
+                $rawAmount = $row['amount'];
+            } else {
+                $rawAmount = $row['amount_paid'] ?? null;
+            }
         } else {
             $rawAmount = $row['amount'] ?? null;
         }

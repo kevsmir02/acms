@@ -26,5 +26,9 @@ final readonly class MappedLegacyMember
         public array $designations,
         public MemberStanding $standing,
         public ?string $parentCategoryRef,
+        public ?string $parentCategoryDescription = null,
+        public ?string $parentCategoryCreatedAt = null,
+        public ?string $parentCategoryUpdatedAt = null,
+        public ?bool $parentCategoryIsActive = null,
     ) {}
 }

@@ -5,6 +5,7 @@ namespace App\Support\LegacyStaging;
 use App\Enums\LegacyDiscrepancyCode;
 use App\Enums\LegacySourceCollection;
 use App\Models\LegacyStagedRecord;
+use App\Support\Money\Money;
 use Illuminate\Support\Collection;
 
 class LegacyAnomalyDetector
@@ -31,6 +32,8 @@ class LegacyAnomalyDetector
         'CONFIRMED',
         'SUBMITTED',
         'FOR_VERIFICATION',
+        'AWAITING VERIFICATION',
+        'AWAITING_VERIFICATION',
     ];
 
     /**
@@ -478,7 +481,7 @@ class LegacyAnomalyDetector
                 $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
                 $ref = $record->legacy_source_record_ref;
                 $normalizedStatus = $record->recorded_status !== null ? strtoupper(trim($record->recorded_status)) : '';
-                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file']);
+                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file', 'proof_of_payment']);
                 $proofBinaryPresent = ($payload['proof_binary_present'] ?? null) === true
                     && ($payload['proof_file_missing'] ?? false) !== true;
                 $paidAt = $this->extractNonEmptyString($payload, ['paid_at', 'payment_date', 'transfer_date', 'date_of_payment']);
@@ -565,6 +568,12 @@ class LegacyAnomalyDetector
         foreach ($byCollection[LegacySourceCollection::UserBalance->value] as $record) {
             $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
             $ref = $record->legacy_source_record_ref;
+            $normalizedStatus = $record->recorded_status !== null ? strtoupper(trim($record->recorded_status)) : '';
+            $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file', 'proof_of_payment']);
+            $proofBinaryPresent = ($payload['proof_binary_present'] ?? null) === true
+                && ($payload['proof_file_missing'] ?? false) !== true;
+            $paidAt = $this->extractNonEmptyString($payload, ['paid_at', 'payment_date', 'transfer_date', 'date_of_payment']);
+            $hasValidPaidAt = $paidAt !== null && preg_match(self::SENTINEL_ZERO_DATE_PATTERN, $paidAt) !== 1;
             $referencedUserId = $this->extractReferenceString($payload['user_id'] ?? null);
 
             if ($referencedUserId === null || ! isset($stagedUserRefs[$referencedUserId])) {
@@ -579,6 +588,29 @@ class LegacyAnomalyDetector
                     details: [
                         'referenced_user_id' => $referencedUserId,
                         'referenced_collection' => LegacySourceCollection::Users->value,
+                    ],
+                ));
+            }
+
+            $balancePaidMoney = isset($payload['amount_paid']) && ! is_float($payload['amount_paid'])
+                ? Money::tryFromInput($payload['amount_paid'])
+                : null;
+
+            if ($normalizedStatus === 'PENDING' && $balancePaidMoney !== null && $balancePaidMoney->isPositive() && (! $proofBinaryPresent || ! $hasValidPaidAt)) {
+                $emit(new DetectedDiscrepancy(
+                    collection: LegacySourceCollection::UserBalance,
+                    recordRef: $ref,
+                    code: LegacyDiscrepancyCode::PrefilledPendingAmount,
+                    summary: sprintf(
+                        'PENDING user_balance record %s carries prefilled amount_paid %s without verified proof/payment date (D-03).',
+                        $ref,
+                        $balancePaidMoney->toDecimalString(),
+                    ),
+                    details: [
+                        'recorded_status' => $record->recorded_status,
+                        'recorded_amount' => $balancePaidMoney->toDecimalString(),
+                        'has_proof_binary' => $proofBinaryPresent,
+                        'has_paid_at' => $hasValidPaidAt,
                     ],
                 ));
             }
@@ -665,7 +697,7 @@ class LegacyAnomalyDetector
         ] as $collection) {
             foreach ($byCollection[$collection->value] as $record) {
                 $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
-                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file']);
+                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file', 'proof_of_payment']);
 
                 if ($proofFile === null) {
                     continue;

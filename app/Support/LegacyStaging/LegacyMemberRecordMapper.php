@@ -49,12 +49,28 @@ class LegacyMemberRecordMapper
     ];
 
     /**
-     * @return array{mapped: MappedLegacyMember|null, errorCode: string|null, errorReason: string|null}
+     * @return array{mapped: MappedLegacyMember|null, holdCode?: string|null, holdReason?: string|null, errorCode: string|null, errorReason: string|null}
      */
     public function map(LegacyStagedRecord $record, LegacyConversionRunContext $context): array
     {
         $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
         $recordRef = $record->legacy_source_record_ref;
+
+        $levelAccess = $this->extractNonEmptyString($payload, ['level_access']);
+
+        if ($levelAccess !== null && in_array(strtolower($levelAccess), ['admin', 'administrator', 'staff'], true)) {
+            return [
+                'mapped' => null,
+                'holdCode' => 'administrative_legacy_account',
+                'holdReason' => sprintf(
+                    'Users record "%s" carries legacy administrative level_access "%s" and is held separate from society Member records under ADR 0003.',
+                    $recordRef,
+                    $levelAccess,
+                ),
+                'errorCode' => null,
+                'errorReason' => null,
+            ];
+        }
 
         $categoryRef = $this->extractReferenceString($payload['member_category_id'] ?? null);
         $parentCategoryRecord = null;
@@ -152,7 +168,7 @@ class LegacyMemberRecordMapper
             ];
         }
 
-        $birthDateResult = $this->parseDateField($payload, ['birth_date', 'date_of_birth'], $recordRef, 'birth_date');
+        $birthDateResult = $this->parseDateField($payload, ['birth_date', 'date_of_birth', 'birthday'], $recordRef, 'birth_date');
 
         if ($birthDateResult['errorReason'] !== null) {
             return [
@@ -162,7 +178,7 @@ class LegacyMemberRecordMapper
             ];
         }
 
-        $licenceExpiryResult = $this->parseDateField($payload, ['licence_expiry_date', 'license_expiry_date', 'prc_expiry_date'], $recordRef, 'licence_expiry_date');
+        $licenceExpiryResult = $this->parseDateField($payload, ['licence_expiry_date', 'license_expiry_date', 'prc_expiry_date', 'expiration_date'], $recordRef, 'licence_expiry_date');
 
         if ($licenceExpiryResult['errorReason'] !== null) {
             return [
@@ -172,6 +188,21 @@ class LegacyMemberRecordMapper
             ];
         }
 
+        $parentCategoryPayload = $parentCategoryRecord !== null
+            ? LegacyPayloadSanitizer::stripCredentials($parentCategoryRecord->raw_payload)
+            : [];
+
+        $parentCategoryDescription = $this->extractNonEmptyString($parentCategoryPayload, ['description']);
+        $parentCategoryCreatedAt = $this->extractNonEmptyString($parentCategoryPayload, ['created_at']);
+        $parentCategoryUpdatedAt = $this->extractNonEmptyString($parentCategoryPayload, ['updated_at']);
+        $rawCategoryIsActive = $parentCategoryPayload['is_active'] ?? null;
+        $parentCategoryIsActive = match (true) {
+            is_bool($rawCategoryIsActive) => $rawCategoryIsActive,
+            is_int($rawCategoryIsActive) => $rawCategoryIsActive === 1,
+            is_string($rawCategoryIsActive) && in_array(trim($rawCategoryIsActive), ['0', '1'], true) => trim($rawCategoryIsActive) === '1',
+            default => null,
+        };
+
         return [
             'mapped' => new MappedLegacyMember(
                 firstName: $firstName,
@@ -180,7 +211,7 @@ class LegacyMemberRecordMapper
                 pmaNumber: $pmaNumber,
                 prcNumber: $prcNumber,
                 contactEmail: $contactEmail,
-                phone: $this->extractNonEmptyString($payload, ['phone', 'contact_number', 'mobile']),
+                phone: $this->extractNonEmptyString($payload, ['phone', 'contact_number', 'contact_num', 'mobile']),
                 mailingAddress: $this->extractNonEmptyString($payload, ['mailing_address', 'address']),
                 birthDate: $birthDateResult['date'],
                 fieldOfPractice: $this->extractNonEmptyString($payload, ['field_of_practice', 'specialty']),
@@ -190,6 +221,10 @@ class LegacyMemberRecordMapper
                 designations: $designations,
                 standing: $standingResult['standing'],
                 parentCategoryRef: $categoryRef,
+                parentCategoryDescription: $parentCategoryDescription,
+                parentCategoryCreatedAt: $parentCategoryCreatedAt,
+                parentCategoryUpdatedAt: $parentCategoryUpdatedAt,
+                parentCategoryIsActive: $parentCategoryIsActive,
             ),
             'errorCode' => null,
             'errorReason' => null,
@@ -235,6 +270,12 @@ class LegacyMemberRecordMapper
         $rawStanding = $this->extractNonEmptyString($payload, ['standing', 'status']) ?? $recordedStatus;
 
         if ($rawStanding === null || trim($rawStanding) === '') {
+            $levelAccess = $this->extractNonEmptyString($payload, ['level_access']);
+
+            if ($levelAccess !== null && strtolower($levelAccess) === 'user') {
+                return ['standing' => MemberStanding::Active, 'errorReason' => null];
+            }
+
             return [
                 'standing' => null,
                 'errorReason' => sprintf('Users record "%s" is missing an explicit membership standing/status.', $recordRef),

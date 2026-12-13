@@ -29,6 +29,8 @@ class LegacyPaymentRecordMapper
     private const array AWAITING_REVIEW_STATUSES = [
         'SUBMITTED',
         'FOR_VERIFICATION',
+        'AWAITING VERIFICATION',
+        'AWAITING_VERIFICATION',
     ];
 
     /** @var list<string> */
@@ -683,6 +685,10 @@ class LegacyPaymentRecordMapper
         }
 
         if ($record->legacy_source_collection === LegacySourceCollection::UserBalance) {
+            if (array_key_exists('amount_to_pay', $payload)) {
+                return null;
+            }
+
             if (array_key_exists('amount', $payload) && $payload['amount'] !== null && $payload['amount'] !== '') {
                 return $payload['amount'];
             }
@@ -1163,7 +1169,7 @@ class LegacyPaymentRecordMapper
      */
     private function extractProofMetadata(array $payload): array
     {
-        $legacyProofRef = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file']);
+        $legacyProofRef = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file', 'proof_of_payment']);
         $proofBinaryPresent = ($payload['proof_binary_present'] ?? false) === true
             && ($payload['proof_file_missing'] ?? false) !== true;
 
@@ -1232,6 +1238,12 @@ class LegacyPaymentRecordMapper
             $parts[] = 'Legacy proof ref: '.$legacyProofRef;
         }
 
+        $legacyDateOfPayment = $this->extractNonEmptyString($payload, ['date_of_payment']);
+
+        if ($legacyDateOfPayment !== null && preg_match(self::SENTINEL_ZERO_DATE_PATTERN, $legacyDateOfPayment) !== 1) {
+            $parts[] = 'Legacy date_of_payment (raw source date): '.$legacyDateOfPayment;
+        }
+
         if ($parts === []) {
             return null;
         }
@@ -1249,7 +1261,7 @@ class LegacyPaymentRecordMapper
             return ['date' => null, 'errorReason' => null];
         }
 
-        $rawValue = $this->extractNonEmptyString($payload, ['transfer_date', 'date_of_payment', 'paid_at', 'payment_date']);
+        $rawValue = $this->extractNonEmptyString($payload, ['transfer_date', 'paid_at', 'payment_date']);
 
         if ($rawValue === null || preg_match(self::SENTINEL_ZERO_DATE_PATTERN, $rawValue) === 1) {
             return ['date' => null, 'errorReason' => null];

@@ -21,6 +21,11 @@ class MembershipClassification extends Model
         'description',
         'is_active',
         'is_default',
+        'legacy_source_dataset',
+        'legacy_source_collection',
+        'legacy_source_record_ref',
+        'legacy_source_created_at',
+        'legacy_source_updated_at',
     ];
 
     protected function casts(): array

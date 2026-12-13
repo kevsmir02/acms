@@ -189,6 +189,7 @@ class LegacyObligationRecordMapper
                 $payload['amount'] ?? null,
             ]
             : [
+                $payload['amount_to_pay'] ?? null,
                 $payload['amount'] ?? null,
                 $record->recorded_amount,
                 $parentPayload['amount'] ?? null,

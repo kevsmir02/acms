@@ -25,6 +25,8 @@ class LegacyChronologyInspector
         'CONFIRMED',
         'SUBMITTED',
         'FOR_VERIFICATION',
+        'AWAITING VERIFICATION',
+        'AWAITING_VERIFICATION',
     ];
 
     /** @var list<string> */
@@ -100,7 +102,7 @@ class LegacyChronologyInspector
         $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
         $normalizedStatus = $record->recorded_status !== null ? strtoupper(trim($record->recorded_status)) : '';
 
-        $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file']);
+        $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file', 'proof_of_payment']);
         $proofBinaryPresent = ($payload['proof_binary_present'] ?? null) === true
             && ($payload['proof_file_missing'] ?? false) !== true;
 

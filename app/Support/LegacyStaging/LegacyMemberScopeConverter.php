@@ -75,6 +75,10 @@ class LegacyMemberScopeConverter implements LegacyScopeConverter
 
         $mappedResult = $this->mapper->map($record, $context);
 
+        if (($mappedResult['holdReason'] ?? null) !== null) {
+            return null;
+        }
+
         if ($mappedResult['mapped'] === null) {
             return LegacyConversionUnitOutcome::failed(
                 code: $mappedResult['errorCode'] ?? 'invalid_member_payload',
@@ -117,6 +121,13 @@ class LegacyMemberScopeConverter implements LegacyScopeConverter
 
         $mappedResult = $this->mapper->map($record, $context);
 
+        if (($mappedResult['holdReason'] ?? null) !== null) {
+            return LegacyConversionUnitOutcome::held(
+                code: $mappedResult['holdCode'] ?? 'administrative_legacy_account',
+                reason: (string) $mappedResult['holdReason'],
+            );
+        }
+
         if ($mappedResult['mapped'] === null) {
             return LegacyConversionUnitOutcome::failed(
                 code: $mappedResult['errorCode'] ?? 'invalid_member_payload',
@@ -138,7 +149,7 @@ class LegacyMemberScopeConverter implements LegacyScopeConverter
             return $operationalCollision;
         }
 
-        $classification = $this->resolveOrCreateClassification($mapped->baseClassificationName, $context->connectionName);
+        $classification = $this->resolveOrCreateClassification($mapped, $record->legacy_source_dataset, $context->connectionName);
 
         $member = new Member([
             'first_name' => $mapped->firstName,
@@ -592,19 +603,53 @@ class LegacyMemberScopeConverter implements LegacyScopeConverter
         return null;
     }
 
-    private function resolveOrCreateClassification(string $name, string $connectionName): MembershipClassification
-    {
-        $existing = MembershipClassification::findByCanonicalName($name, $connectionName);
+    private function resolveOrCreateClassification(
+        MappedLegacyMember $mapped,
+        string $legacySourceDataset,
+        string $connectionName,
+    ): MembershipClassification {
+        $existing = MembershipClassification::findByCanonicalName($mapped->baseClassificationName, $connectionName);
 
         if ($existing instanceof MembershipClassification) {
+            if (
+                $existing->legacy_source_dataset === null
+                && $mapped->parentCategoryRef !== null
+                && ! MembershipClassification::on($connectionName)
+                    ->where('legacy_source_dataset', $legacySourceDataset)
+                    ->where('legacy_source_collection', LegacySourceCollection::MemberCategory->value)
+                    ->where('legacy_source_record_ref', $mapped->parentCategoryRef)
+                    ->exists()
+            ) {
+                $existing->setConnection($connectionName);
+                $existing->forceFill([
+                    'legacy_source_dataset' => $legacySourceDataset,
+                    'legacy_source_collection' => LegacySourceCollection::MemberCategory->value,
+                    'legacy_source_record_ref' => $mapped->parentCategoryRef,
+                    'legacy_source_created_at' => $mapped->parentCategoryCreatedAt,
+                    'legacy_source_updated_at' => $mapped->parentCategoryUpdatedAt,
+                ])->save();
+            }
+
             return $existing;
         }
 
+        $hasProvenance = $mapped->parentCategoryRef !== null
+            && ! MembershipClassification::on($connectionName)
+                ->where('legacy_source_dataset', $legacySourceDataset)
+                ->where('legacy_source_collection', LegacySourceCollection::MemberCategory->value)
+                ->where('legacy_source_record_ref', $mapped->parentCategoryRef)
+                ->exists();
+
         $classification = new MembershipClassification([
-            'name' => $name,
-            'description' => 'Converted from approved legacy membership classification catalog.',
-            'is_active' => true,
+            'name' => $mapped->baseClassificationName,
+            'description' => $mapped->parentCategoryDescription ?? 'Converted from approved legacy membership classification catalog.',
+            'is_active' => $mapped->parentCategoryIsActive ?? true,
             'is_default' => false,
+            'legacy_source_dataset' => $hasProvenance ? $legacySourceDataset : null,
+            'legacy_source_collection' => $hasProvenance ? LegacySourceCollection::MemberCategory->value : null,
+            'legacy_source_record_ref' => $hasProvenance ? $mapped->parentCategoryRef : null,
+            'legacy_source_created_at' => $hasProvenance ? $mapped->parentCategoryCreatedAt : null,
+            'legacy_source_updated_at' => $hasProvenance ? $mapped->parentCategoryUpdatedAt : null,
         ]);
         $classification->setConnection($connectionName);
         $classification->save();
