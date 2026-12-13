@@ -8,6 +8,7 @@ enum LegacyConversionScope: string
     case Obligations = 'obligations';
     case Payments = 'payments';
     case Media = 'media';
+    case ElectionArchives = 'election_archives';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum LegacyConversionScope: string
             self::Obligations => 'Obligations and Historical Balances',
             self::Payments => 'Supported Payment History',
             self::Media => 'Private Legacy Media Recovery',
+            self::ElectionArchives => 'Restricted Historical Election Archives',
         };
     }
 

@@ -35,6 +35,8 @@ export interface AuthAccount {
     canViewElectionCounts: boolean;
     canViewElectionInterimCounts: boolean;
     canCertifyElectionResults: boolean;
+    canViewElectionArchives: boolean;
+    canPreserveElectionArchives: boolean;
 }
 
 declare module '@inertiajs/core' {

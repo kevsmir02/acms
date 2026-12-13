@@ -200,4 +200,13 @@ class LegacyImportBatch extends Model
             ->orderBy('manifest_entry_key')
             ->orderBy('id');
     }
+
+    /** @return HasMany<LegacyElectionArchive, $this> */
+    public function electionArchives(): HasMany
+    {
+        return $this->hasMany(LegacyElectionArchive::class, 'batch_id')
+            ->orderByDesc('election_year')
+            ->orderBy('stable_election_key')
+            ->orderBy('id');
+    }
 }

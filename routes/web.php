@@ -14,6 +14,7 @@ use App\Http\Controllers\StaffBalanceDefinitionController;
 use App\Http\Controllers\StaffCogsCertificateController;
 use App\Http\Controllers\StaffCogsControlNumberRequestLinkController;
 use App\Http\Controllers\StaffCogsEligibilityController;
+use App\Http\Controllers\StaffElectionArchiveController;
 use App\Http\Controllers\StaffElectionCandidateController;
 use App\Http\Controllers\StaffElectionCertificationController;
 use App\Http\Controllers\StaffElectionController;
@@ -396,6 +397,17 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/elections', [StaffElectionController::class, 'index'])
         ->name('staff.elections.index');
+
+    Route::get('/staff/elections/archives', [StaffElectionArchiveController::class, 'index'])
+        ->name('staff.elections.archives.index');
+
+    Route::get('/staff/elections/archives/{archive}', [StaffElectionArchiveController::class, 'show'])
+        ->whereNumber('archive')
+        ->name('staff.elections.archives.show');
+
+    Route::get('/staff/elections/archives/{archive}/custody-dossier', [StaffElectionArchiveController::class, 'custodyDossier'])
+        ->whereNumber('archive')
+        ->name('staff.elections.archives.custody-dossier');
 
     Route::get('/staff/elections/create', [StaffElectionController::class, 'create'])
         ->name('staff.elections.create');

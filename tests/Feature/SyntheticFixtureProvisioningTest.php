@@ -465,7 +465,25 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertFalse($electionCertifier->hasPermission(Permission::ViewElectionParticipation));
         $this->assertFalse($electionCertifier->hasPermission(Permission::ViewElectionCounts));
         $this->assertFalse($electionCertifier->hasPermission(Permission::ViewElectionInterimCounts));
+        $this->assertFalse($electionCertifier->hasPermission(Permission::ViewElectionArchives));
+        $this->assertFalse($electionCertifier->hasPermission(Permission::PreserveElectionArchives));
         $this->assertNull($electionCertifier->member_id);
+
+        $electionArchiveCustodian = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_ELECTION_ARCHIVE_CUSTODIAN_EMAIL)
+            ->firstOrFail();
+
+        $this->assertTrue($electionArchiveCustodian->isActivated());
+        $this->assertTrue($electionArchiveCustodian->hasPermission(Permission::ViewElectionArchives));
+        $this->assertTrue($electionArchiveCustodian->hasPermission(Permission::PreserveElectionArchives));
+        $this->assertFalse($electionArchiveCustodian->hasPermission(Permission::ViewElections));
+        $this->assertFalse($electionArchiveCustodian->hasPermission(Permission::ManageElectionSetup));
+        $this->assertFalse($electionArchiveCustodian->hasPermission(Permission::ManageElectionVoterRoll));
+        $this->assertFalse($electionArchiveCustodian->hasPermission(Permission::ViewElectionCounts));
+        $this->assertFalse($electionArchiveCustodian->hasPermission(Permission::CertifyElectionResults));
+        $this->assertFalse($electionArchiveCustodian->hasPermission(Permission::ViewMigrationReconciliation));
+        $this->assertFalse($electionArchiveCustodian->hasPermission(Permission::BrowseRoster));
+        $this->assertNull($electionArchiveCustodian->member_id);
 
         $outsider = User::query()
             ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
@@ -482,7 +500,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
         $this->assertNull($candidate->resolved_member_id);
 
         $this->assertSame(2, Member::query()->count());
-        $this->assertSame(32, User::query()->count());
+        $this->assertSame(33, User::query()->count());
         $this->assertSame(1, LegacyIdentityCandidate::query()->count());
         $this->assertSame(1, FiscalYear::query()->count());
         $this->assertSame(1, FeeSchedule::query()->count());
@@ -517,7 +535,7 @@ class SyntheticFixtureProvisioningTest extends TestCase
             $this->assertNotEmpty($executedConnections);
             $this->assertSame(['pgsql'], array_values(array_unique($executedConnections)));
             $this->assertSame(2, Member::on('pgsql')->count());
-            $this->assertSame(32, User::on('pgsql')->count());
+            $this->assertSame(33, User::on('pgsql')->count());
             $this->assertSame(1, LegacyIdentityCandidate::on('pgsql')->count());
             $this->assertSame(1, FiscalYear::on('pgsql')->count());
             $this->assertSame(1, FeeSchedule::on('pgsql')->count());

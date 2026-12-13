@@ -1,5 +1,6 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import {
+    Archive,
     Award,
     CheckCircle2,
     ChevronRight,
@@ -48,6 +49,7 @@ import {
 } from '@/routes/staff/cogs/certificates';
 import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
 import { index as staffElectionsIndex } from '@/routes/staff/elections';
+import { index as staffElectionArchivesIndex } from '@/routes/staff/elections/archives';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/balance-definitions';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
@@ -504,6 +506,7 @@ export default function StaffWorkspaceLayout({
     }
 
     const electionsItems: SidebarNavItem[] = [];
+    const electionArchivesUrl = staffElectionArchivesIndex.url();
     if (
         account?.canViewElections ||
         account?.canManageElectionSetup ||
@@ -516,8 +519,18 @@ export default function StaffWorkspaceLayout({
         electionsItems.push({
             label: 'Elections',
             href: staffElectionsIndex.url(),
-            active: currentPath.startsWith(staffElectionsIndex.url()),
+            active:
+                currentPath.startsWith(staffElectionsIndex.url()) &&
+                !currentPath.startsWith(electionArchivesUrl),
             icon: ClipboardCheck,
+        });
+    }
+    if (account?.canViewElectionArchives) {
+        electionsItems.push({
+            label: 'Election Archives',
+            href: electionArchivesUrl,
+            active: currentPath.startsWith(electionArchivesUrl),
+            icon: Archive,
         });
     }
 

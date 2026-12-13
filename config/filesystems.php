@@ -47,6 +47,13 @@ return [
             'throw' => true,
             'report' => false,
         ],
+        'legacy_election_archives' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/legacy-election-archives'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
     ],
 
     'links' => [

@@ -35,4 +35,6 @@ enum Permission: string
     case ViewElectionCounts = 'elections.counts.view';
     case ViewElectionInterimCounts = 'elections.counts.view_interim';
     case CertifyElectionResults = 'elections.results.certify';
+    case ViewElectionArchives = 'elections.archives.view';
+    case PreserveElectionArchives = 'elections.archives.preserve';
 }

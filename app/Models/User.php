@@ -136,6 +136,7 @@ class User extends Authenticatable
             [Permission::ViewElectionCounts->value, 'staff.elections.index', 'Elections'],
             [Permission::ViewElectionInterimCounts->value, 'staff.elections.index', 'Elections'],
             [Permission::CertifyElectionResults->value, 'staff.elections.index', 'Elections'],
+            [Permission::ViewElectionArchives->value, 'staff.elections.archives.index', 'Election Archives'],
         ];
 
         foreach ($staffPrecedence as [$permissionValue, $routeName, $label]) {

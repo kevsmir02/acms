@@ -97,4 +97,12 @@ class LegacyConversionRun extends Model
             ->orderBy('manifest_entry_key')
             ->orderBy('id');
     }
+
+    /** @return HasMany<LegacyElectionArchiveRunItem, $this> */
+    public function electionArchiveRunItems(): HasMany
+    {
+        return $this->hasMany(LegacyElectionArchiveRunItem::class, 'conversion_run_id')
+            ->orderBy('stable_election_key')
+            ->orderBy('id');
+    }
 }

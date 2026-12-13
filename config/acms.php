@@ -30,6 +30,11 @@ return [
         'approved_synthetic_root' => database_path('fixtures/legacy/media'),
         'default_synthetic_manifest' => database_path('fixtures/legacy/media/synthetic-legacy-media-v1.json'),
     ],
+    'legacy_election_archives' => [
+        'disk' => env('ACMS_LEGACY_ELECTION_ARCHIVES_DISK', 'legacy_election_archives'),
+        'approved_synthetic_root' => database_path('fixtures/legacy/election-archives'),
+        'default_synthetic_manifest' => database_path('fixtures/legacy/election-archives/synthetic-election-archives-v1.json'),
+    ],
     'test_database' => [
         'allow_destructive' => filter_var(env('ACMS_ALLOW_DESTRUCTIVE_TEST_DB', false), FILTER_VALIDATE_BOOLEAN),
         'allowed_environments' => ['testing'],

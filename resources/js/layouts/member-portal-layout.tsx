@@ -23,6 +23,7 @@ import {
 } from '@/routes/staff/cogs/certificates';
 import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
 import { index as staffElectionsIndex } from '@/routes/staff/elections';
+import { index as staffElectionArchivesIndex } from '@/routes/staff/elections/archives';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
 import { index as staffPaymentSubmissionsIndex } from '@/routes/staff/finance/payment-submissions';
@@ -146,6 +147,10 @@ export function resolveStaffWorkspaceHomeUrl(
         account.canCertifyElectionResults
     ) {
         return staffElectionsIndex.url();
+    }
+
+    if (account.canViewElectionArchives) {
+        return staffElectionArchivesIndex.url();
     }
 
     return null;

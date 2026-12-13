@@ -81,6 +81,8 @@ class SyntheticFixtureSeeder
 
     public const string STAFF_ELECTION_CERTIFIER_EMAIL = 'staff.elections.certifier@synthetic.acms.test';
 
+    public const string STAFF_ELECTION_ARCHIVE_CUSTODIAN_EMAIL = 'staff.elections.archive.custodian@synthetic.acms.test';
+
     public const string OUTSIDER_EMAIL = 'outsider.unlinked@synthetic.acms.test';
 
     public const string LEGACY_DATASET = 'synthetic-legacy-2026-12';
@@ -560,6 +562,19 @@ class SyntheticFixtureSeeder
             );
             $electionCertifier->setConnection($connectionName);
             $electionCertifier->grantPermission(Permission::CertifyElectionResults);
+
+            $electionArchiveCustodian = User::on($connectionName)->updateOrCreate(
+                ['email' => self::STAFF_ELECTION_ARCHIVE_CUSTODIAN_EMAIL],
+                [
+                    'password' => self::DEFAULT_PASSWORD,
+                    'email_verified_at' => now(),
+                    'activated_at' => now(),
+                    'member_id' => null,
+                ],
+            );
+            $electionArchiveCustodian->setConnection($connectionName);
+            $electionArchiveCustodian->grantPermission(Permission::ViewElectionArchives);
+            $electionArchiveCustodian->grantPermission(Permission::PreserveElectionArchives);
 
             $fiscalYear = FiscalYear::on($connectionName)->firstOrCreate(
                 ['starts_on' => '2025-06-01'],
