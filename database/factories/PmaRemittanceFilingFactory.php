@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\PmaFilingEvidenceMode;
+use App\Enums\PmaFilingKind;
 use App\Models\PmaRemittanceFiling;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -25,6 +26,10 @@ class PmaRemittanceFilingFactory extends Factory
 
         return [
             'evidence_mode' => PmaFilingEvidenceMode::ExternalReference,
+            'filing_kind' => PmaFilingKind::Original,
+            'amends_filing_id' => null,
+            'adjustment_reason' => null,
+            'adjustment_authority_reference' => null,
             'report_reference' => $reference,
             'remittance_date' => '2026-06-15',
             'remittance_date_unknown' => false,

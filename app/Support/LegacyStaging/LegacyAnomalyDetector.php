@@ -5,6 +5,7 @@ namespace App\Support\LegacyStaging;
 use App\Enums\LegacyDiscrepancyCode;
 use App\Enums\LegacySourceCollection;
 use App\Models\LegacyStagedRecord;
+use App\Support\Money\Money;
 use Illuminate\Support\Collection;
 
 class LegacyAnomalyDetector
@@ -31,6 +32,8 @@ class LegacyAnomalyDetector
         'CONFIRMED',
         'SUBMITTED',
         'FOR_VERIFICATION',
+        'AWAITING VERIFICATION',
+        'AWAITING_VERIFICATION',
     ];
 
     /**
@@ -113,7 +116,7 @@ class LegacyAnomalyDetector
         $this->detectDeletedArchiveDefinitionsWithAssignments($byCollection, $recordDiscrepancy);
         $this->detectRepeatedVerifiedBalancePairs($byCollection, $recordDiscrepancy);
         $this->detectCrossDefinitionAnnualOverlaps($byCollection, $recordDiscrepancy);
-        $this->detectMissingSubmissionTimestamps($byCollection, $recordDiscrepancy);
+        $this->detectChronologyAnomalies($byCollection, $recordDiscrepancy);
 
         return new LegacyAnomalyDetectionReport(
             discrepancies: $discrepancies,
@@ -478,13 +481,11 @@ class LegacyAnomalyDetector
                 $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
                 $ref = $record->legacy_source_record_ref;
                 $normalizedStatus = $record->recorded_status !== null ? strtoupper(trim($record->recorded_status)) : '';
-                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file']);
+                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file', 'proof_of_payment']);
                 $proofBinaryPresent = ($payload['proof_binary_present'] ?? null) === true
                     && ($payload['proof_file_missing'] ?? false) !== true;
-                $paidAt = $this->extractNonEmptyString($payload, ['paid_at', 'payment_date']);
+                $paidAt = $this->extractNonEmptyString($payload, ['paid_at', 'payment_date', 'transfer_date', 'date_of_payment']);
                 $hasValidPaidAt = $paidAt !== null && preg_match(self::SENTINEL_ZERO_DATE_PATTERN, $paidAt) !== 1;
-                $approvedAt = $this->extractNonEmptyString($payload, ['approved_at', 'verified_at']);
-                $hasValidApprovedAt = $approvedAt !== null && preg_match(self::SENTINEL_ZERO_DATE_PATTERN, $approvedAt) !== 1;
 
                 if ($userPaymentCollection->isArchiveFinanceCollection() && $record->recorded_amount !== null && ! $record->recorded_amount->isPositive()) {
                     $emit(new DetectedDiscrepancy(
@@ -561,28 +562,18 @@ class LegacyAnomalyDetector
                         ],
                     ));
                 }
-
-                if (in_array($normalizedStatus, self::SETTLED_PAYMENT_STATUSES, true) && ! $hasValidApprovedAt) {
-                    $emit(new DetectedDiscrepancy(
-                        collection: $userPaymentCollection,
-                        recordRef: $ref,
-                        code: LegacyDiscrepancyCode::MissingApprovalTimestamp,
-                        summary: sprintf(
-                            'Settled payment %s lacks an approval timestamp (F8); no approval timestamp fabricated.',
-                            $ref,
-                        ),
-                        details: [
-                            'recorded_status' => $record->recorded_status,
-                            'raw_approved_at' => $approvedAt,
-                        ],
-                    ));
-                }
             }
         }
 
         foreach ($byCollection[LegacySourceCollection::UserBalance->value] as $record) {
             $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
             $ref = $record->legacy_source_record_ref;
+            $normalizedStatus = $record->recorded_status !== null ? strtoupper(trim($record->recorded_status)) : '';
+            $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file', 'proof_of_payment']);
+            $proofBinaryPresent = ($payload['proof_binary_present'] ?? null) === true
+                && ($payload['proof_file_missing'] ?? false) !== true;
+            $paidAt = $this->extractNonEmptyString($payload, ['paid_at', 'payment_date', 'transfer_date', 'date_of_payment']);
+            $hasValidPaidAt = $paidAt !== null && preg_match(self::SENTINEL_ZERO_DATE_PATTERN, $paidAt) !== 1;
             $referencedUserId = $this->extractReferenceString($payload['user_id'] ?? null);
 
             if ($referencedUserId === null || ! isset($stagedUserRefs[$referencedUserId])) {
@@ -597,6 +588,29 @@ class LegacyAnomalyDetector
                     details: [
                         'referenced_user_id' => $referencedUserId,
                         'referenced_collection' => LegacySourceCollection::Users->value,
+                    ],
+                ));
+            }
+
+            $balancePaidMoney = isset($payload['amount_paid']) && ! is_float($payload['amount_paid'])
+                ? Money::tryFromInput($payload['amount_paid'])
+                : null;
+
+            if ($normalizedStatus === 'PENDING' && $balancePaidMoney !== null && $balancePaidMoney->isPositive() && (! $proofBinaryPresent || ! $hasValidPaidAt)) {
+                $emit(new DetectedDiscrepancy(
+                    collection: LegacySourceCollection::UserBalance,
+                    recordRef: $ref,
+                    code: LegacyDiscrepancyCode::PrefilledPendingAmount,
+                    summary: sprintf(
+                        'PENDING user_balance record %s carries prefilled amount_paid %s without verified proof/payment date (D-03).',
+                        $ref,
+                        $balancePaidMoney->toDecimalString(),
+                    ),
+                    details: [
+                        'recorded_status' => $record->recorded_status,
+                        'recorded_amount' => $balancePaidMoney->toDecimalString(),
+                        'has_proof_binary' => $proofBinaryPresent,
+                        'has_paid_at' => $hasValidPaidAt,
                     ],
                 ));
             }
@@ -683,7 +697,7 @@ class LegacyAnomalyDetector
         ] as $collection) {
             foreach ($byCollection[$collection->value] as $record) {
                 $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
-                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file']);
+                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file', 'proof_of_payment']);
 
                 if ($proofFile === null) {
                     continue;
@@ -1052,59 +1066,104 @@ class LegacyAnomalyDetector
      * @param  array<string, list<LegacyStagedRecord>>  $byCollection
      * @param  callable(DetectedDiscrepancy): void  $emit
      */
-    private function detectMissingSubmissionTimestamps(array $byCollection, callable $emit): void
+    private function detectChronologyAnomalies(array $byCollection, callable $emit): void
     {
-        foreach ([LegacySourceCollection::UserPayments, LegacySourceCollection::UserPaymentsArchive2024] as $collection) {
+        $inspector = new LegacyChronologyInspector;
+        $parentCoverageIndex = $inspector->buildParentCoverageIndex($byCollection);
+
+        foreach ([
+            LegacySourceCollection::UserPayments,
+            LegacySourceCollection::UserPaymentsArchive2024,
+            LegacySourceCollection::UserBalance,
+        ] as $collection) {
             foreach ($byCollection[$collection->value] as $record) {
-                $payload = LegacyPayloadSanitizer::stripCredentials($record->raw_payload);
-                $normalizedStatus = $record->recorded_status !== null ? strtoupper(trim($record->recorded_status)) : '';
-                $proofFile = $this->extractNonEmptyString($payload, ['proof_file', 'proof_path', 'receipt_file']);
-                $proofBinaryPresent = ($payload['proof_binary_present'] ?? null) === true
-                    && ($payload['proof_file_missing'] ?? false) !== true;
+                $chronology = $inspector->inspectRecord($record, $parentCoverageIndex);
+                $details = $chronology->toDiscrepancyDetails($record->recorded_status);
+                $ref = $record->legacy_source_record_ref;
 
-                $hasSubmissionActivity = in_array($normalizedStatus, self::SUBMITTED_OR_SETTLED_PAYMENT_STATUSES, true)
-                    || $proofFile !== null
-                    || $proofBinaryPresent;
-
-                if (! $hasSubmissionActivity) {
-                    continue;
+                if ($chronology->isMissingTransferDate()) {
+                    $emit(new DetectedDiscrepancy(
+                        collection: $collection,
+                        recordRef: $ref,
+                        code: LegacyDiscrepancyCode::MissingTransferDate,
+                        summary: sprintf(
+                            'Transfer/payment date evidence is missing or invalid on %s record %s; no historical date fabricated.',
+                            $collection->value,
+                            $ref,
+                        ),
+                        details: $details,
+                    ));
                 }
 
-                $submissionDateUnknown = ($payload['submission_date_unknown'] ?? false) === true;
-                $hasValidChronologyDate = false;
+                if ($chronology->isMissingSubmissionTimestamp()) {
+                    $summary = $chronology->hasPaymentOnlySubmissionGap
+                        ? sprintf(
+                            'Submission timestamp is missing on %s record %s (payment/transfer date present only; never inferred as submission timestamp).',
+                            $collection->value,
+                            $ref,
+                        )
+                        : ($chronology->hasStaffDateOnlySubmissionGap
+                            ? sprintf(
+                                'Submission timestamp is missing on %s record %s (staff/approval dates present only; never inferred as submission timestamp).',
+                                $collection->value,
+                                $ref,
+                            )
+                            : sprintf(
+                                'Submission chronology is missing or unknown on %s record %s; no historical date fabricated.',
+                                $collection->value,
+                                $ref,
+                            ));
 
-                foreach (['submitted_at', 'uploaded_at', 'date_of_payment', 'paid_at', 'payment_date'] as $dateKey) {
-                    $candidateDate = $this->extractNonEmptyString($payload, [$dateKey]);
-
-                    if ($candidateDate !== null && preg_match(self::SENTINEL_ZERO_DATE_PATTERN, $candidateDate) !== 1) {
-                        $hasValidChronologyDate = true;
-                        break;
-                    }
+                    $emit(new DetectedDiscrepancy(
+                        collection: $collection,
+                        recordRef: $ref,
+                        code: LegacyDiscrepancyCode::MissingSubmissionTimestamp,
+                        summary: $summary,
+                        details: $details,
+                    ));
                 }
 
-                if ($hasValidChronologyDate && ! $submissionDateUnknown) {
-                    continue;
+                if ($chronology->isMissingApprovalTimestamp()) {
+                    $emit(new DetectedDiscrepancy(
+                        collection: $collection,
+                        recordRef: $ref,
+                        code: LegacyDiscrepancyCode::MissingApprovalTimestamp,
+                        summary: sprintf(
+                            'Settled %s record %s lacks an authoritative approval timestamp (F8); no approval timestamp fabricated.',
+                            $collection->value,
+                            $ref,
+                        ),
+                        details: $details,
+                    ));
                 }
 
-                $rawSubmittedAt = $this->extractNonEmptyString($payload, ['submitted_at', 'uploaded_at']);
-                $rawPaidAt = $this->extractNonEmptyString($payload, ['date_of_payment', 'paid_at', 'payment_date']);
+                if ($chronology->isMissingAssignmentTimestamp()) {
+                    $emit(new DetectedDiscrepancy(
+                        collection: $collection,
+                        recordRef: $ref,
+                        code: LegacyDiscrepancyCode::MissingAssignmentTimestamp,
+                        summary: sprintf(
+                            'Assignment timestamp is missing or unknown on %s record %s; no assignment month fabricated.',
+                            $collection->value,
+                            $ref,
+                        ),
+                        details: $details,
+                    ));
+                }
 
-                $emit(new DetectedDiscrepancy(
-                    collection: $collection,
-                    recordRef: $record->legacy_source_record_ref,
-                    code: LegacyDiscrepancyCode::MissingSubmissionTimestamp,
-                    summary: sprintf(
-                        'Submission chronology is missing or unknown on %s record %s; no historical date fabricated.',
-                        $collection->value,
-                        $record->legacy_source_record_ref,
-                    ),
-                    details: [
-                        'recorded_status' => $record->recorded_status,
-                        'raw_submitted_at' => $rawSubmittedAt,
-                        'raw_paid_at' => $rawPaidAt,
-                        'chronology_inferred' => false,
-                    ],
-                ));
+                if ($chronology->isMissingCoverageEvidence()) {
+                    $emit(new DetectedDiscrepancy(
+                        collection: $collection,
+                        recordRef: $ref,
+                        code: LegacyDiscrepancyCode::MissingCoverageEvidence,
+                        summary: sprintf(
+                            'Coverage period or fiscal year evidence is missing on %s record %s; no coverage period fabricated.',
+                            $collection->value,
+                            $ref,
+                        ),
+                        details: $details,
+                    ));
+                }
             }
         }
     }

@@ -3,14 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Finance\ConfirmPaymentSubmission;
+use App\Actions\Finance\CorrectPaidAllocation;
 use App\Actions\Finance\DeclinePaymentSubmission;
+use App\Actions\Finance\StalePaidAllocationCorrectionException;
 use App\Actions\Finance\StalePaymentReviewAttemptException;
 use App\Enums\ObligationStatus;
 use App\Enums\PaymentSubmissionStatus;
 use App\Enums\Permission;
 use App\Http\Presenters\PaymentVerificationPresenter;
 use App\Http\Requests\ConfirmPaymentSubmissionRequest;
+use App\Http\Requests\CorrectPaidAllocationRequest;
 use App\Http\Requests\DeclinePaymentSubmissionRequest;
+use App\Models\ConfirmedPayment;
 use App\Models\Member;
 use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
@@ -102,6 +106,8 @@ class StaffPaymentVerificationController
                 ->with([
                     'currentAttempt',
                     'obligationLinks:id,payment_submission_id,obligation_id',
+                    'confirmedPayment.allocationCorrections:id,confirmed_payment_id',
+                    'confirmedPaymentTransfer.confirmedPayment.allocationCorrections:id,confirmed_payment_id',
                 ])
                 ->whereIn('member_id', $memberIds)
                 ->orderByDesc('id')
@@ -186,14 +192,33 @@ class StaffPaymentVerificationController
             'createdBy:id,email',
             'currentAttempt.submittedBy:id,email',
             'currentAttempt.decidedBy:id,email',
+            'currentAttempt.paymentSubmission:id,member_id',
+            'currentAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
             'attempts.submittedBy:id,email',
             'attempts.decidedBy:id,email',
+            'attempts.paymentSubmission:id,member_id',
+            'attempts.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
             'obligations.fiscalYear:id,label,starts_on,ends_on',
             'obligations.balanceDefinition:id,title',
             'obligations.paymentAllocation.confirmedPayment',
             'confirmedPayment.approvedBy:id,email',
             'confirmedPayment.allocations.obligation.fiscalYear:id,label',
             'confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+            'confirmedPayment.allocationCorrections.actor:id,email',
+            'confirmedPayment.transfers.paymentReviewAttempt:id,payment_submission_id,attempt_number,is_current,proof_storage_key,proof_file_missing,proof_mime_type,proof_size_bytes,proof_sha256,submitted_at,submitted_date_unknown,submitted_by_role',
+            'confirmedPayment.transfers.paymentReviewAttempt.paymentSubmission:id,member_id',
+            'confirmedPayment.transfers.paymentReviewAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
+            'confirmedPayment.transfers.allocations.obligation.fiscalYear:id,label',
+            'confirmedPayment.transfers.allocations.obligation.balanceDefinition:id,title',
+            'confirmedPaymentTransfer.confirmedPayment.approvedBy:id,email',
+            'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.fiscalYear:id,label',
+            'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+            'confirmedPaymentTransfer.confirmedPayment.allocationCorrections.actor:id,email',
+            'confirmedPaymentTransfer.confirmedPayment.transfers.paymentReviewAttempt:id,payment_submission_id,attempt_number,is_current,proof_storage_key,proof_file_missing,proof_mime_type,proof_size_bytes,proof_sha256,submitted_at,submitted_date_unknown,submitted_by_role',
+            'confirmedPaymentTransfer.confirmedPayment.transfers.paymentReviewAttempt.paymentSubmission:id,member_id',
+            'confirmedPaymentTransfer.confirmedPayment.transfers.paymentReviewAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
+            'confirmedPaymentTransfer.confirmedPayment.transfers.allocations.obligation.fiscalYear:id,label',
+            'confirmedPaymentTransfer.confirmedPayment.transfers.allocations.obligation.balanceDefinition:id,title',
         ]);
 
         $memberActiveObligations = Obligation::query()
@@ -210,8 +235,10 @@ class StaffPaymentVerificationController
 
         $memberSubmissions = PaymentSubmission::query()
             ->with([
-                'currentAttempt',
+                'currentAttempt.submittedBy:id,email',
                 'obligationLinks:id,payment_submission_id,obligation_id',
+                'confirmedPayment.allocationCorrections:id,confirmed_payment_id',
+                'confirmedPaymentTransfer.confirmedPayment.allocationCorrections:id,confirmed_payment_id',
             ])
             ->where('member_id', $record->member_id)
             ->orderByDesc('id')
@@ -224,6 +251,9 @@ class StaffPaymentVerificationController
                 $memberActiveObligations,
                 $memberSubmissions,
                 $this->buildQueueContext($record, $statusFilter, $returnQuery),
+                $user->hasPermission(Permission::VerifyPayments),
+                $user->hasPermission(Permission::CorrectPaidAllocations),
+                viewer: $user,
             ),
         );
     }
@@ -247,6 +277,8 @@ class StaffPaymentVerificationController
 
         Gate::forUser($user)->authorize('confirm', $record);
 
+        $additionalTransfers = $request->additionalTransfers();
+
         try {
             $confirmPaymentSubmission->execute(
                 $user,
@@ -254,14 +286,23 @@ class StaffPaymentVerificationController
                 $request->paymentReviewAttemptId(),
                 $request->confirmedAllocations(),
                 $request->decisionNotes(),
+                $additionalTransfers,
             );
         } catch (StalePaymentReviewAttemptException $exception) {
             return $this->staleAttemptResponse($request, $exception);
         }
 
+        $transferCount = count($additionalTransfers) + 1;
+        $statusMessage = $transferCount > 1
+            ? sprintf(
+                'Aggregate payment settlement confirmed across %d transfers and allocations recorded.',
+                $transferCount,
+            )
+            : 'Payment submission confirmed and allocations recorded.';
+
         return redirect()
             ->route('staff.finance.verifications.show', $this->detailRouteParameters($record, $returnQuery))
-            ->with('status', 'Payment submission confirmed and allocations recorded.');
+            ->with('status', $statusMessage);
     }
 
     public function decline(
@@ -298,6 +339,78 @@ class StaffPaymentVerificationController
         return redirect()
             ->route('staff.finance.verifications.show', $this->detailRouteParameters($record, $returnQuery))
             ->with('status', 'Payment submission has been declined and review history preserved.');
+    }
+
+    public function correctAllocation(
+        CorrectPaidAllocationRequest $request,
+        string $submission,
+        CorrectPaidAllocation $correctPaidAllocation,
+    ): RedirectResponse|JsonResponse {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $statusFilter = $this->resolveStatusFilter($request);
+        $returnQuery = $this->resolveReturnQuery($request, $statusFilter);
+        $record = $this->findSubmissionOrFail($submission);
+
+        Gate::forUser($user)->authorize('correctPaidAllocation', $record);
+
+        $record->load([
+            'confirmedPayment',
+            'confirmedPaymentTransfer.confirmedPayment',
+        ]);
+
+        $confirmedPayment = $record->resolveConfirmedPayment();
+
+        if (! $confirmedPayment instanceof ConfirmedPayment) {
+            throw ValidationException::withMessages([
+                'source_obligation_id' => 'Only confirmed payments with recorded allocations can undergo a paid allocation correction.',
+            ]);
+        }
+
+        try {
+            $result = $correctPaidAllocation->execute(
+                $user,
+                $confirmedPayment,
+                $request->sourceObligationId(),
+                $request->targetObligationId(),
+                $request->correctionDisposition(),
+                $request->correctionScope(),
+                $request->externalAuthorityReference(),
+                $request->reason(),
+                $request->effectiveDateLocal(),
+                $request->expectedAllocationVersion(),
+                $request->idempotencyKey(),
+            );
+        } catch (StalePaidAllocationCorrectionException $exception) {
+            if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                return response()->json([
+                    'message' => $exception->getMessage(),
+                    'errors' => [
+                        'expected_allocation_version' => [$exception->getMessage()],
+                    ],
+                ], 409);
+            }
+
+            throw ValidationException::withMessages([
+                'expected_allocation_version' => $exception->getMessage(),
+            ]);
+        }
+
+        $statusMessage = $result->wasReplay
+            ? 'Paid allocation correction was already recorded for this submission (idempotent replay preserved).'
+            : sprintf(
+                'Paid allocation correction #%d recorded under authority %s. Original confirmed payment and audit history remain preserved.',
+                $result->correction->id,
+                $result->correction->external_authority_reference,
+            );
+
+        return redirect()
+            ->route('staff.finance.verifications.show', $this->detailRouteParameters($record, $returnQuery))
+            ->with('status', $statusMessage);
     }
 
     /**
@@ -398,6 +511,8 @@ class StaffPaymentVerificationController
             ->with([
                 'currentAttempt',
                 'obligationLinks:id,payment_submission_id,obligation_id',
+                'confirmedPayment.allocationCorrections:id,confirmed_payment_id',
+                'confirmedPaymentTransfer.confirmedPayment.allocationCorrections:id,confirmed_payment_id',
             ])
             ->whereIn('member_id', $memberIds)
             ->orderByDesc('id')

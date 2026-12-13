@@ -172,6 +172,144 @@ class PaymentSubmissionConcurrencyTest extends TestCase
         $this->assertCount(1, File::files($this->tempProofRoot));
     }
 
+    public function test_concurrent_additional_transfers_against_short_payment_residual_resolve_deterministically(): void
+    {
+        $member = Member::factory()->create();
+        $user = User::factory()->forMember($member)->create();
+        $balanceDefinition = BalanceDefinition::factory()->create();
+
+        $obligation = Obligation::factory()->historicalBalance($balanceDefinition)->create([
+            'member_id' => $member->id,
+            'original_amount_owed' => '2900.00',
+            'amount_owed' => '2900.00',
+            'status' => ObligationStatus::Active,
+        ]);
+
+        $initialSubmission = PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $user->id,
+            'submitted_amount' => '2000.00',
+            'transfer_date' => '2026-06-10',
+        ]);
+        PaymentSubmissionObligation::query()->create([
+            'payment_submission_id' => $initialSubmission->id,
+            'obligation_id' => $obligation->id,
+        ]);
+        PaymentReviewAttempt::factory()->create([
+            'payment_submission_id' => $initialSubmission->id,
+            'submitted_by_user_id' => $user->id,
+            'submitted_amount' => '2000.00',
+            'transfer_date' => '2026-06-10',
+        ]);
+
+        $submitScript = <<<'PHP'
+            require 'vendor/autoload.php';
+            $app = require 'bootstrap/app.php';
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            config()->set('filesystems.disks.payment_proofs.root', $argv[5]);
+            $tmpFile = tempnam(sys_get_temp_dir(), 'acms_proof_');
+            file_put_contents($tmpFile, "%PDF-1.4\n%".$argv[6]."\n%%EOF\n");
+            $upload = new Illuminate\Http\UploadedFile($tmpFile, 'topup.pdf', 'application/pdf', null, true);
+            $actor = App\Models\User::query()->findOrFail((int) $argv[1]);
+            $member = App\Models\Member::query()->findOrFail((int) $argv[2]);
+            $obligationId = (int) $argv[3];
+            $relatedSubmissionId = (int) $argv[4];
+            $action = $app->make(App\Actions\Finance\SubmitPaymentProof::class);
+            try {
+                $action->execute(
+                    $actor,
+                    $member,
+                    App\Enums\PaymentSubmitterRole::Member,
+                    App\Support\Money\Money::fromDecimalString('900.00'),
+                    Carbon\CarbonImmutable::createFromFormat('!Y-m-d', '2026-06-15', 'UTC'),
+                    [$obligationId],
+                    $upload,
+                    $relatedSubmissionId,
+                );
+                echo 'SUBMITTED';
+            } catch (Illuminate\Validation\ValidationException) {
+                echo 'REJECTED';
+            } finally {
+                @unlink($tmpFile);
+            }
+        PHP;
+
+        DB::beginTransaction();
+
+        try {
+            Obligation::query()
+                ->whereKey($obligation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $processOne = new Process(
+                [
+                    'php',
+                    '-r',
+                    $submitScript,
+                    (string) $user->id,
+                    (string) $member->id,
+                    (string) $obligation->id,
+                    (string) $initialSubmission->id,
+                    $this->tempProofRoot,
+                    'topup-worker-1',
+                ],
+                base_path(),
+                $this->approvedChildEnv(),
+            );
+            $processOne->setTimeout(20);
+            $processOne->start();
+
+            $processTwo = new Process(
+                [
+                    'php',
+                    '-r',
+                    $submitScript,
+                    (string) $user->id,
+                    (string) $member->id,
+                    (string) $obligation->id,
+                    (string) $initialSubmission->id,
+                    $this->tempProofRoot,
+                    'topup-worker-2',
+                ],
+                base_path(),
+                $this->approvedChildEnv(),
+            );
+            $processTwo->setTimeout(20);
+            $processTwo->start();
+
+            usleep(350_000);
+            $this->assertTrue($processOne->isRunning());
+            $this->assertTrue($processTwo->isRunning());
+
+            DB::commit();
+
+            $processOne->wait();
+            $processTwo->wait();
+
+            $this->assertTrue($processOne->isSuccessful(), $processOne->getOutput().$processOne->getErrorOutput());
+            $this->assertTrue($processTwo->isSuccessful(), $processTwo->getOutput().$processTwo->getErrorOutput());
+
+            $outcomes = [
+                trim($processOne->getOutput()),
+                trim($processTwo->getOutput()),
+            ];
+            sort($outcomes);
+
+            $this->assertSame(['REJECTED', 'SUBMITTED'], $outcomes);
+        } catch (\Throwable $exception) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            throw $exception;
+        }
+
+        $this->assertSame(2, PaymentSubmission::query()->count());
+        $this->assertSame(2, PaymentReviewAttempt::query()->count());
+        $this->assertCount(1, File::files($this->tempProofRoot));
+    }
+
     /** @return array<string, string> */
     private function approvedChildEnv(): array
     {

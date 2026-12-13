@@ -183,4 +183,30 @@ class LegacyImportBatch extends Model
     {
         return $this->hasMany(LegacyReconciliationDiscrepancy::class, 'batch_id');
     }
+
+    /** @return HasMany<LegacyConversionRun, $this> */
+    public function conversionRuns(): HasMany
+    {
+        return $this->hasMany(LegacyConversionRun::class, 'batch_id')
+            ->orderByDesc('started_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return HasMany<LegacyMediaArtifact, $this> */
+    public function mediaArtifacts(): HasMany
+    {
+        return $this->hasMany(LegacyMediaArtifact::class, 'batch_id')
+            ->orderBy('media_category')
+            ->orderBy('manifest_entry_key')
+            ->orderBy('id');
+    }
+
+    /** @return HasMany<LegacyElectionArchive, $this> */
+    public function electionArchives(): HasMany
+    {
+        return $this->hasMany(LegacyElectionArchive::class, 'batch_id')
+            ->orderByDesc('election_year')
+            ->orderBy('stable_election_key')
+            ->orderBy('id');
+    }
 }

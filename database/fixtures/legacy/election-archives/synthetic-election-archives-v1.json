@@ -1,0 +1,259 @@
+{
+    "dataset_id": "synthetic-legacy-rehearsal-v1",
+    "source_label": "Synthetic Restricted Election Archive Inventory v1",
+    "source_version": "election-archives-v1",
+    "source_platform_label": "Legacy Offline Election Export (Independent of Live Voting Platform)",
+    "is_synthetic": true,
+    "elections": [
+        {
+            "stable_election_key": "acms-election-2022",
+            "source_election_ref": "legacy-election-2022",
+            "election_year": 2022,
+            "title": "ACMS 2022 Annual Board Election (Historical Archive)",
+            "roster_disposition": "preserved",
+            "roster_absent_reason": null,
+            "roster": [
+                {
+                    "legacy_roster_id": "101",
+                    "legacy_member_ref": "101",
+                    "historical_standing_label": "Eligible - Regular Member",
+                    "participated": true
+                },
+                {
+                    "legacy_roster_id": "102",
+                    "legacy_member_ref": "102",
+                    "historical_standing_label": "Eligible - Life Member",
+                    "participated": true
+                },
+                {
+                    "legacy_roster_id": "103",
+                    "legacy_member_ref": "103",
+                    "historical_standing_label": "Eligible - Regular Member",
+                    "participated": false
+                }
+            ],
+            "candidates": [
+                {
+                    "legacy_candidate_id": "1",
+                    "legacy_position_code": "BOARD",
+                    "legacy_position_title": "Board of Directors",
+                    "candidate_name": "Dr. Aurora Bautista",
+                    "matched_member_legacy_ref": "101"
+                },
+                {
+                    "legacy_candidate_id": "2",
+                    "legacy_position_code": "BOARD",
+                    "legacy_position_title": "Board of Directors",
+                    "candidate_name": "Dr. Ricardo Navarro",
+                    "matched_member_legacy_ref": "102"
+                },
+                {
+                    "legacy_candidate_id": "3",
+                    "legacy_position_code": "BOARD",
+                    "legacy_position_title": "Board of Directors",
+                    "candidate_name": "Dr. Corazon Pascual",
+                    "matched_member_legacy_ref": null
+                }
+            ],
+            "ballots": [
+                {
+                    "legacy_ballot_id": "B-001",
+                    "source_cast_at_raw": "2022-03-14 09:15 (legacy local)",
+                    "legacy_voter_ref": "SECRET-VOTER-2022-ALPHA",
+                    "selected_candidate_ids": ["1", "1", "2"]
+                },
+                {
+                    "legacy_ballot_id": "B-002",
+                    "source_cast_at_raw": "2022-03-14 10:02 (legacy local)",
+                    "legacy_voter_ref": "SECRET-VOTER-2022-BETA",
+                    "selected_candidate_ids": ["2", "3", "999"]
+                },
+                {
+                    "legacy_ballot_id": "B-003",
+                    "source_cast_at_raw": "2022-03-14 11:20 (legacy local)",
+                    "legacy_voter_ref": "SECRET-VOTER-2022-GAMMA",
+                    "selected_candidate_ids": ["1", "2", "2", "999"]
+                }
+            ],
+            "recorded_repeated_groups": [
+                {
+                    "group_key": "slate-repeat-2022-a",
+                    "group_label": "Repeated Legacy Slate Group (1, 1, 2)",
+                    "repeated_member_ids": ["1", "1", "2"],
+                    "recorded_count": 1,
+                    "ballot_occurrences_count": 1
+                }
+            ],
+            "recorded_results": [
+                {
+                    "result_key": "board-cand-1",
+                    "legacy_candidate_id": "1",
+                    "legacy_position_code": "BOARD",
+                    "label": "Legacy Tally Sheet: Candidate #1",
+                    "recorded_count": 3,
+                    "recorded_source_status": "recorded_legacy_tally_only"
+                },
+                {
+                    "result_key": "board-cand-2",
+                    "legacy_candidate_id": "2",
+                    "legacy_position_code": "BOARD",
+                    "label": "Legacy Tally Sheet: Candidate #2",
+                    "recorded_count": 4,
+                    "recorded_source_status": "recorded_legacy_tally_only"
+                },
+                {
+                    "result_key": "board-cand-999",
+                    "legacy_candidate_id": "999",
+                    "legacy_position_code": "BOARD",
+                    "label": "Legacy Tally Sheet: Unresolved Candidate #999",
+                    "recorded_count": 2,
+                    "recorded_source_status": "unresolved_candidate_reference"
+                }
+            ],
+            "recorded_result_summary": {
+                "sourceStatus": "legacy_tally_preserved_unverified",
+                "reportedTurnoutNote": "3 sealed ballots preserved against 3 historical roster entries (2 marked participated in source export).",
+                "custodyNote": "Individual ballot choices remain sealed under GATE-01 and GATE-06; no winner or certification is inferred."
+            }
+        },
+        {
+            "stable_election_key": "acms-election-2023",
+            "source_election_ref": "legacy-election-2023",
+            "election_year": 2023,
+            "title": "ACMS 2023 Annual Board Election (Historical Archive)",
+            "roster_disposition": "preserved",
+            "roster_absent_reason": null,
+            "roster": [
+                {
+                    "legacy_roster_id": "101",
+                    "legacy_member_ref": "101",
+                    "historical_standing_label": "Eligible - Regular Member",
+                    "participated": true
+                },
+                {
+                    "legacy_roster_id": "102",
+                    "legacy_member_ref": "102",
+                    "historical_standing_label": "Eligible - Life Member",
+                    "participated": false
+                }
+            ],
+            "candidates": [
+                {
+                    "legacy_candidate_id": "1",
+                    "legacy_position_code": "BOARD",
+                    "legacy_position_title": "Board of Directors",
+                    "candidate_name": "Dr. Clarissa Mendoza",
+                    "matched_member_legacy_ref": null
+                },
+                {
+                    "legacy_candidate_id": "2",
+                    "legacy_position_code": "BOARD",
+                    "legacy_position_title": "Board of Directors",
+                    "candidate_name": "Dr. Mateo Villanueva",
+                    "matched_member_legacy_ref": null
+                }
+            ],
+            "ballots": [
+                {
+                    "legacy_ballot_id": "B-001",
+                    "source_cast_at_raw": "2023-03-14 08:40 (legacy local)",
+                    "legacy_voter_ref": "SECRET-VOTER-2023-ALPHA",
+                    "selected_candidate_ids": ["1", "2"]
+                },
+                {
+                    "legacy_ballot_id": "B-002",
+                    "source_cast_at_raw": "2023-03-14 09:05 (legacy local)",
+                    "legacy_voter_ref": "SECRET-VOTER-2023-BETA",
+                    "selected_candidate_ids": ["2", "2"]
+                }
+            ],
+            "recorded_repeated_groups": [],
+            "recorded_results": [
+                {
+                    "result_key": "board-cand-1",
+                    "legacy_candidate_id": "1",
+                    "legacy_position_code": "BOARD",
+                    "label": "Legacy Tally Sheet: Candidate #1 (2023)",
+                    "recorded_count": 1,
+                    "recorded_source_status": "recorded_legacy_tally_only"
+                },
+                {
+                    "result_key": "board-cand-2",
+                    "legacy_candidate_id": "2",
+                    "legacy_position_code": "BOARD",
+                    "label": "Legacy Tally Sheet: Candidate #2 (2023)",
+                    "recorded_count": 3,
+                    "recorded_source_status": "recorded_legacy_tally_only"
+                }
+            ],
+            "recorded_result_summary": {
+                "sourceStatus": "legacy_tally_preserved_unverified",
+                "reportedTurnoutNote": "2 sealed ballots preserved against 2 historical roster entries.",
+                "custodyNote": "Same legacy IDs as 2022 remain isolated under stable Election identity acms-election-2023."
+            }
+        },
+        {
+            "stable_election_key": "acms-election-2024",
+            "source_election_ref": "legacy-election-2024",
+            "election_year": 2024,
+            "title": "ACMS 2024 Annual Board Election (Absent Roster Archive)",
+            "roster_disposition": "absent",
+            "roster_absent_reason": "Historical 2024 voter roster file was absent from the restricted legacy source inventory; present operational Member roster must not be substituted.",
+            "roster": null,
+            "candidates": [
+                {
+                    "legacy_candidate_id": "1",
+                    "legacy_position_code": "BOARD",
+                    "legacy_position_title": "Board of Directors",
+                    "candidate_name": "Dr. Gabriel Soriano",
+                    "matched_member_legacy_ref": null
+                },
+                {
+                    "legacy_candidate_id": "2",
+                    "legacy_position_code": "BOARD",
+                    "legacy_position_title": "Board of Directors",
+                    "candidate_name": "Dr. Patricia Ocampo",
+                    "matched_member_legacy_ref": null
+                }
+            ],
+            "ballots": [
+                {
+                    "legacy_ballot_id": "B-001",
+                    "source_cast_at_raw": "2024-03-14 (date-only legacy export)",
+                    "legacy_voter_ref": "SECRET-VOTER-2024-ALPHA",
+                    "selected_candidate_ids": ["1"]
+                },
+                {
+                    "legacy_ballot_id": "B-002",
+                    "source_cast_at_raw": "2024-03-14 (date-only legacy export)",
+                    "legacy_voter_ref": "SECRET-VOTER-2024-BETA",
+                    "selected_candidate_ids": ["2"]
+                }
+            ],
+            "recorded_repeated_groups": [],
+            "recorded_results": [
+                {
+                    "result_key": "board-cand-1",
+                    "legacy_candidate_id": "1",
+                    "legacy_position_code": "BOARD",
+                    "label": "Legacy Tally Sheet: Candidate #1 (2024)",
+                    "recorded_count": 1,
+                    "recorded_source_status": "absent_roster_tally_only"
+                },
+                {
+                    "result_key": "board-cand-2",
+                    "legacy_candidate_id": "2",
+                    "legacy_position_code": "BOARD",
+                    "label": "Legacy Tally Sheet: Candidate #2 (2024)",
+                    "recorded_count": 1,
+                    "recorded_source_status": "absent_roster_tally_only"
+                }
+            ],
+            "recorded_result_summary": {
+                "sourceStatus": "absent_roster_archive",
+                "reportedTurnoutNote": "Turnout denominator unavailable because the 2024 historical voter roster is absent.",
+                "custodyNote": "Present operational Member roster is not substituted; preserved under GATE-01 and GATE-06 custody."
+            }
+        }
+    ]
+}

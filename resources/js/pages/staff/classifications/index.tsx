@@ -41,6 +41,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useIsDesktopOrPrint } from '@/hooks/use-is-desktop-or-print';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import { formatManilaDateTime } from '@/lib/format';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { focusFirstError } from '@/lib/form-errors';
 import { deactivate, store, update } from '@/routes/staff/classifications';
@@ -542,6 +543,10 @@ export default function StaffClassificationsPage({
                                     </TableHead>
                                     <TableHead scope="col">Status</TableHead>
                                     <TableHead scope="col">Members</TableHead>
+                                    <TableHead scope="col">Created</TableHead>
+                                    <TableHead scope="col">
+                                        Last Updated
+                                    </TableHead>
                                     <TableHead scope="col">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -579,6 +584,40 @@ export default function StaffClassificationsPage({
                                         </TableCell>
                                         <TableCell className="align-top">
                                             {renderMemberCount(classification)}
+                                        </TableCell>
+                                        <TableCell className="align-top text-xs whitespace-normal text-muted-foreground tabular-nums">
+                                            <div>
+                                                {classification.createdAt
+                                                    ? formatManilaDateTime(
+                                                          classification.createdAt,
+                                                      )
+                                                    : '—'}
+                                            </div>
+                                            {classification.legacySourceCreatedAt ? (
+                                                <div className="mt-0.5 text-[11px]">
+                                                    Legacy:{' '}
+                                                    {
+                                                        classification.legacySourceCreatedAt
+                                                    }
+                                                </div>
+                                            ) : null}
+                                        </TableCell>
+                                        <TableCell className="align-top text-xs whitespace-normal text-muted-foreground tabular-nums">
+                                            <div>
+                                                {classification.updatedAt
+                                                    ? formatManilaDateTime(
+                                                          classification.updatedAt,
+                                                      )
+                                                    : '—'}
+                                            </div>
+                                            {classification.legacySourceUpdatedAt ? (
+                                                <div className="mt-0.5 text-[11px]">
+                                                    Legacy:{' '}
+                                                    {
+                                                        classification.legacySourceUpdatedAt
+                                                    }
+                                                </div>
+                                            ) : null}
                                         </TableCell>
                                         <TableCell className="align-top whitespace-normal">
                                             {renderRowActions(classification)}

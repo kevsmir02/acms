@@ -33,6 +33,7 @@ class StorePaymentSubmissionRequest extends FormRequest
             'obligation_ids.*' => ['required', 'integer', 'distinct'],
             'submitted_amount' => ['required', new ExactMoneyAmount(allowZero: false, allowNegative: false)],
             'transfer_date' => ['nullable', 'date_format:Y-m-d'],
+            'additional_transfer_for_submission_id' => ['nullable', 'integer', 'min:1'],
             'proof_file' => [
                 'required',
                 'file',
@@ -107,5 +108,12 @@ class StorePaymentSubmissionRequest extends FormRequest
         $file = $this->file('proof_file');
 
         return $file;
+    }
+
+    public function additionalTransferForSubmissionId(): ?int
+    {
+        $raw = $this->validated('additional_transfer_for_submission_id');
+
+        return $raw !== null && $raw !== '' ? (int) $raw : null;
     }
 }

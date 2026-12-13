@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MemberStanding;
 use App\Enums\ObligationProvenanceSource;
 use App\Enums\Permission;
 use App\Enums\SocietyDesignation;
+use App\Http\Presenters\AccountActivationPresenter;
+use App\Http\Presenters\AccountRecoveryPresenter;
+use App\Http\Presenters\AssistedAccountAccessPresenter;
 use App\Http\Presenters\BalanceDefinitionPresenter;
 use App\Http\Presenters\FeeSchedulePresenter;
 use App\Http\Presenters\MemberPresenter;
@@ -13,8 +17,10 @@ use App\Http\Presenters\ObligationPresenter;
 use App\Models\BalanceDefinition;
 use App\Models\FeeSchedule;
 use App\Models\Member;
+use App\Models\MemberAdminEvent;
 use App\Models\MembershipClassification;
 use App\Models\Obligation;
+use App\Support\Accounts\AccountActivationGateGuard;
 use App\Support\SyntheticFixtures\SyntheticAccountProvisioningGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -50,19 +56,44 @@ class StaffMemberRosterController
             ? mb_substr(trim($rawDesignation), 0, 128)
             : null;
 
+        $rawStanding = $request->query('standing');
+        $selectedStanding = is_string($rawStanding)
+            ? MemberStanding::tryFrom(trim($rawStanding))?->value
+            : null;
+
+        $rawView = $request->query('view');
+        $viewMode = is_string($rawView) && strtolower(trim($rawView)) === 'comparison'
+            ? 'comparison'
+            : 'summary';
+        $includeComparisonFields = $viewMode === 'comparison';
+
+        $selectColumns = [
+            'id',
+            'first_name',
+            'middle_name',
+            'last_name',
+            'pma_number',
+            'membership_classification_id',
+            'membership_classification',
+            'standing',
+            'designations',
+        ];
+
+        if ($includeComparisonFields) {
+            $selectColumns = array_merge($selectColumns, [
+                'prc_number',
+                'contact_email',
+                'phone',
+                'mailing_address',
+                'birth_date',
+                'field_of_practice',
+                'licence_expiry_date',
+            ]);
+        }
+
         $query = Member::query()
             ->with('classification:id,name')
-            ->select([
-                'id',
-                'first_name',
-                'middle_name',
-                'last_name',
-                'pma_number',
-                'membership_classification_id',
-                'membership_classification',
-                'standing',
-                'designations',
-            ]);
+            ->select($selectColumns);
 
         if ($search !== '') {
             $pattern = '%'.$this->escapeLikePattern($search).'%';
@@ -91,6 +122,10 @@ class StaffMemberRosterController
             );
         }
 
+        if ($selectedStanding !== null) {
+            $query->where('standing', $selectedStanding);
+        }
+
         $paginator = $query
             ->orderBy('last_name')
             ->orderBy('first_name')
@@ -100,7 +135,7 @@ class StaffMemberRosterController
             ->withQueryString();
 
         $members = $paginator->getCollection()
-            ->map(static fn (Member $member): array => MemberPresenter::rosterRow($member))
+            ->map(static fn (Member $member): array => MemberPresenter::rosterRow($member, $includeComparisonFields))
             ->values()
             ->all();
 
@@ -134,10 +169,13 @@ class StaffMemberRosterController
                 'search' => $search,
                 'classification' => $selectedClassificationId !== null ? (string) $selectedClassificationId : null,
                 'designation' => $designation,
+                'standing' => $selectedStanding,
+                'view' => $viewMode,
             ],
             'filterOptions' => [
                 'classifications' => $classificationOptions,
                 'designations' => SocietyDesignation::values(),
+                'standings' => MemberStanding::options(),
             ],
         ]);
     }
@@ -146,6 +184,7 @@ class StaffMemberRosterController
         Request $request,
         string $member,
         SyntheticAccountProvisioningGuard $accountProvisioningGuard,
+        AccountActivationGateGuard $accountActivationGateGuard,
     ): Response {
         $user = $request->user();
 
@@ -162,7 +201,7 @@ class StaffMemberRosterController
         }
 
         $record = Member::query()
-            ->with('classification:id,name')
+            ->with(['classification:id,name', 'closedBy:id,email'])
             ->select([
                 'id',
                 'first_name',
@@ -181,6 +220,10 @@ class StaffMemberRosterController
                 'historical_classification',
                 'designations',
                 'standing',
+                'closed_at',
+                'closed_by_user_id',
+                'closure_reason',
+                'closure_approval_reference',
             ])
             ->findOrFail($memberId);
 
@@ -188,9 +231,22 @@ class StaffMemberRosterController
 
         $accountProvisioning = $user->hasPermission(Permission::ProvisionAccounts)
             ? [
-                'enabled' => $accountProvisioningGuard->isAllowed(),
+                'enabled' => $accountProvisioningGuard->isAllowed() && ! $record->standing->isClosed(),
                 'hasSignInAccount' => $record->signInAccount()->exists(),
+                'isMemberClosed' => $record->standing->isClosed(),
             ]
+            : null;
+
+        $accountActivation = $user->hasPermission(Permission::ProvisionAccounts)
+            ? AccountActivationPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
+            : null;
+
+        $accountRecovery = $user->hasPermission(Permission::ProvisionAccounts)
+            ? AccountRecoveryPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
+            : null;
+
+        $assistedAccountAccess = $user->hasPermission(Permission::AssistAccountAccess)
+            ? AssistedAccountAccessPresenter::staffMemberState($record, $accountActivationGateGuard, $request)
             : null;
 
         $obligations = $record->obligations()
@@ -200,12 +256,15 @@ class StaffMemberRosterController
                 'balanceDefinition:id,title',
                 'assignedBy:id,email',
                 'events.actor:id,email',
+                'paymentAllocation.confirmedPayment',
+                'paymentSubmissions.currentAttempt.paymentSubmission:id,member_id',
+                'paymentSubmissions.currentAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
             ])
             ->orderByDesc('needs_review')
             ->orderByRaw('assigned_at DESC NULLS LAST')
             ->orderByDesc('id')
             ->get()
-            ->map(static fn (Obligation $obligation): array => ObligationPresenter::row($obligation))
+            ->map(static fn (Obligation $obligation): array => ObligationPresenter::row($obligation, $user))
             ->all();
 
         $obligationManagement = $user->hasPermission(Permission::ManageFinanceAssessments)
@@ -226,13 +285,26 @@ class StaffMemberRosterController
             ]
             : null;
 
+        $adminEvents = $record->adminEvents()
+            ->with('actor:id,email')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get()
+            ->map(static fn (MemberAdminEvent $event): array => MemberPresenter::adminEvent($event))
+            ->all();
+
         $rosterReturnQuery = $this->resolveRosterReturnQuery($request);
 
         return Inertia::render('staff/members/show', [
             'member' => MemberPresenter::staffDetail($record),
             'accountProvisioning' => $accountProvisioning,
+            'accountActivation' => $accountActivation,
+            'accountRecovery' => $accountRecovery,
+            'assistedAccountAccess' => $assistedAccountAccess,
             'obligations' => $obligations,
             'obligationManagement' => $obligationManagement,
+            'adminEvents' => $adminEvents,
             'rosterReturnQuery' => $rosterReturnQuery,
         ]);
     }
@@ -265,11 +337,26 @@ class StaffMemberRosterController
             $query['designation'] = mb_substr(trim($rawDesignation), 0, 128);
         }
 
+        $rawStanding = $request->query('standing');
+        $selectedStanding = is_string($rawStanding)
+            ? MemberStanding::tryFrom(trim($rawStanding))?->value
+            : null;
+
+        if ($selectedStanding !== null) {
+            $query['standing'] = $selectedStanding;
+        }
+
         $rawPage = $request->query('page');
         $page = is_string($rawPage) ? filter_var($rawPage, FILTER_VALIDATE_INT) : false;
 
         if ($page !== false && $page > 1) {
             $query['page'] = (string) $page;
+        }
+
+        $rawView = $request->query('view');
+
+        if (is_string($rawView) && strtolower(trim($rawView)) === 'comparison') {
+            $query['view'] = 'comparison';
         }
 
         return $query;

@@ -28,6 +28,9 @@ class ConfirmPaymentSubmissionRequest extends FormRequest
     {
         return [
             'payment_review_attempt_id' => ['required', 'integer', 'min:1'],
+            'additional_transfers' => ['sometimes', 'array', 'max:20'],
+            'additional_transfers.*.payment_submission_id' => ['required', 'integer', 'min:1', 'distinct'],
+            'additional_transfers.*.payment_review_attempt_id' => ['required', 'integer', 'min:1', 'distinct'],
             'allocations' => ['required', 'array', 'min:1', 'max:50'],
             'allocations.*.obligation_id' => ['required', 'integer', 'min:1', 'distinct'],
             'allocations.*.allocated_amount' => ['required', new ExactMoneyAmount(allowZero: false, allowNegative: false)],
@@ -40,6 +43,9 @@ class ConfirmPaymentSubmissionRequest extends FormRequest
     {
         return [
             'payment_review_attempt_id' => 'payment review attempt',
+            'additional_transfers' => 'related transfers',
+            'additional_transfers.*.payment_submission_id' => 'related transfer submission',
+            'additional_transfers.*.payment_review_attempt_id' => 'related transfer review attempt',
             'allocations' => 'confirmed obligations',
             'allocations.*.obligation_id' => 'confirmed obligation',
             'allocations.*.allocated_amount' => 'allocated amount',
@@ -50,6 +56,26 @@ class ConfirmPaymentSubmissionRequest extends FormRequest
     public function paymentReviewAttemptId(): int
     {
         return (int) $this->validated('payment_review_attempt_id');
+    }
+
+    /**
+     * @return list<array{payment_submission_id: int, payment_review_attempt_id: int}>
+     */
+    public function additionalTransfers(): array
+    {
+        /** @var list<array{payment_submission_id: int|string, payment_review_attempt_id: int|string}> $rawTransfers */
+        $rawTransfers = $this->validated('additional_transfers', []);
+
+        $transfers = [];
+
+        foreach ($rawTransfers as $item) {
+            $transfers[] = [
+                'payment_submission_id' => (int) $item['payment_submission_id'],
+                'payment_review_attempt_id' => (int) $item['payment_review_attempt_id'],
+            ];
+        }
+
+        return $transfers;
     }
 
     /**

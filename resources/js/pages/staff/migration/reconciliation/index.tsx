@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +31,8 @@ export default function StaffLegacyReconciliationIndexPage({
             width="wide"
         >
             <Head title="Legacy Migration Reconciliation" />
+
+            <MigrationReconciliationNav />
 
             <Alert>
                 <AlertTitle>Three-Stage Reconciliation Governance</AlertTitle>
@@ -145,6 +148,20 @@ export default function StaffLegacyReconciliationIndexPage({
                                     <p className="text-sm font-medium tabular-nums">
                                         {batch.stagingCompleteness.summaryLabel}
                                     </p>
+                                    <p className="text-xs text-muted-foreground tabular-nums">
+                                        Collections:{' '}
+                                        {
+                                            batch.sourceInventory
+                                                .presentCollectionCount
+                                        }
+                                        /
+                                        {
+                                            batch.sourceInventory
+                                                .expectedCollectionCount
+                                        }{' '}
+                                        · Missing rows:{' '}
+                                        {batch.sourceInventory.missingCount}
+                                    </p>
                                 </section>
 
                                 <section
@@ -169,15 +186,37 @@ export default function StaffLegacyReconciliationIndexPage({
                                         }
                                     </p>
                                     <p className="text-xs text-muted-foreground tabular-nums">
-                                        Unconverted:{' '}
+                                        Staged:{' '}
                                         {
                                             batch.conversionCompleteness
-                                                .unconvertedCount
+                                                .stagedCount
                                         }{' '}
-                                        · Blocked:{' '}
+                                        · Resolved:{' '}
                                         {
                                             batch.conversionCompleteness
-                                                .blockedByDiscrepancyCount
+                                                .resolvedCount
+                                        }{' '}
+                                        · Operational:{' '}
+                                        {
+                                            batch.conversionCompleteness
+                                                .operationalCount
+                                        }
+                                    </p>
+                                    <p className="text-xs text-muted-foreground tabular-nums">
+                                        Missing chronology:{' '}
+                                        {
+                                            batch.chronologySummary
+                                                .rowsWithMissingChronologyCount
+                                        }
+                                        /
+                                        {
+                                            batch.chronologySummary
+                                                .inspectedRowsCount
+                                        }{' '}
+                                        · Fabricated months:{' '}
+                                        {
+                                            batch.chronologySummary
+                                                .fabricatedMonthsCount
                                         }
                                     </p>
                                 </section>

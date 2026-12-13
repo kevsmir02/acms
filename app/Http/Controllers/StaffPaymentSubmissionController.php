@@ -71,6 +71,7 @@ class StaffPaymentSubmissionController
                 ->with([
                     'fiscalYear:id,label,starts_on,ends_on',
                     'balanceDefinition:id,title',
+                    'paymentAllocation.confirmedPayment',
                 ])
                 ->where('member_id', $selectedMember->id)
                 ->where('status', ObligationStatus::Active->value)
@@ -82,9 +83,19 @@ class StaffPaymentSubmissionController
                 ->with([
                     'currentAttempt.submittedBy:id,email',
                     'currentAttempt.decidedBy:id,email',
+                    'currentAttempt.paymentSubmission:id,member_id',
+                    'currentAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
                     'attempts.submittedBy:id,email',
                     'attempts.decidedBy:id,email',
+                    'attempts.paymentSubmission:id,member_id',
+                    'attempts.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
                     'obligationLinks:id,payment_submission_id,obligation_id',
+                    'confirmedPayment.allocations.obligation.fiscalYear:id,label',
+                    'confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+                    'confirmedPayment.allocationCorrections.actor:id,email',
+                    'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.fiscalYear:id,label',
+                    'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+                    'confirmedPaymentTransfer.confirmedPayment.allocationCorrections.actor:id,email',
                 ])
                 ->where('member_id', $selectedMember->id)
                 ->orderByDesc('id')
@@ -96,6 +107,7 @@ class StaffPaymentSubmissionController
                 $submissions,
                 $settlementGuard,
                 includeAttemptHistory: true,
+                viewer: $user,
             );
         }
 
@@ -140,11 +152,16 @@ class StaffPaymentSubmissionController
             $request->transferDate(),
             $request->obligationIds(),
             $request->proofFile(),
+            $request->additionalTransferForSubmissionId(),
         );
+
+        $statusMessage = $request->additionalTransferForSubmissionId() !== null
+            ? 'Additional transfer proof has been submitted on behalf of the member for review.'
+            : 'Payment proof has been submitted on behalf of the member for review.';
 
         return redirect()
             ->route('staff.finance.payment-submissions.index', ['member' => $record->id])
-            ->with('status', 'Payment proof has been submitted on behalf of the member for review.');
+            ->with('status', $statusMessage);
     }
 
     public function replace(

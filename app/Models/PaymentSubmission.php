@@ -91,4 +91,40 @@ class PaymentSubmission extends Model
     {
         return $this->hasOne(ConfirmedPayment::class, 'payment_submission_id');
     }
+
+    /** @return HasOne<ConfirmedPaymentTransfer, $this> */
+    public function confirmedPaymentTransfer(): HasOne
+    {
+        return $this->hasOne(ConfirmedPaymentTransfer::class, 'payment_submission_id');
+    }
+
+    public function resolveConfirmedPayment(): ?ConfirmedPayment
+    {
+        if ($this->confirmedPayment instanceof ConfirmedPayment) {
+            return $this->confirmedPayment;
+        }
+
+        $transfer = $this->confirmedPaymentTransfer;
+
+        if ($transfer instanceof ConfirmedPaymentTransfer && $transfer->confirmedPayment instanceof ConfirmedPayment) {
+            return $transfer->confirmedPayment;
+        }
+
+        return null;
+    }
+
+    public function hasReallocatedConfirmedPayment(): bool
+    {
+        $confirmedPayment = $this->resolveConfirmedPayment();
+
+        if (! $confirmedPayment instanceof ConfirmedPayment) {
+            return false;
+        }
+
+        if ($confirmedPayment->relationLoaded('allocationCorrections')) {
+            return $confirmedPayment->allocationCorrections->isNotEmpty();
+        }
+
+        return $confirmedPayment->allocationCorrections()->exists();
+    }
 }

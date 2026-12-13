@@ -2,8 +2,17 @@
 
 namespace App\Http\Presenters;
 
+use App\Enums\ObligationStatus;
+use App\Enums\PaymentSubmissionStatus;
+use App\Enums\Permission;
+use App\Models\ConfirmedPayment;
 use App\Models\Obligation;
 use App\Models\ObligationEvent;
+use App\Models\PaymentAllocation;
+use App\Models\PaymentReviewAttempt;
+use App\Models\PaymentSubmission;
+use App\Models\User;
+use App\Support\Finance\PaymentProofResolver;
 
 class ObligationPresenter
 {
@@ -36,6 +45,10 @@ class ObligationPresenter
      *         fiscalYearLabel: string|null,
      *         membershipClassificationId: string|null,
      *         membershipClassificationName: string|null,
+     *         targetDesignation?: string|null,
+     *         effectiveFrom?: string|null,
+     *         effectiveUntil?: string|null,
+     *         evidenceReference?: string|null,
      *         nominalTotal: string,
      *     }|null,
      *     originalMemberClassificationSnapshot: array{
@@ -74,7 +87,10 @@ class ObligationPresenter
      *     }>,
      * }
      */
-    public static function row(Obligation $obligation): array
+    /**
+     * @return array<string, mixed>
+     */
+    public static function row(Obligation $obligation, ?User $viewer = null): array
     {
         $member = $obligation->member;
         $fiscalYear = $obligation->fiscalYear;
@@ -94,6 +110,8 @@ class ObligationPresenter
         $fiscalYearLabel = $fiscalYear !== null
             ? $fiscalYear->label
             : ($obligation->original_schedule_snapshot['fiscalYearLabel'] ?? null);
+
+        $settlement = self::resolveSettlementDetail($obligation, $viewer);
 
         return [
             'id' => (string) $obligation->id,
@@ -129,7 +147,137 @@ class ObligationPresenter
             'provenanceSource' => $obligation->provenance_source?->value,
             'provenanceSourceLabel' => $obligation->provenance_source?->label(),
             'provenanceNotes' => $obligation->provenance_notes,
+            'settlementStatus' => $settlement['settlementStatus'],
+            'settlementStatusLabel' => $settlement['settlementStatusLabel'],
+            'confirmedAllocation' => $settlement['confirmedAllocation'],
+            'latestSubmission' => $settlement['latestSubmission'],
+            'canReviseOrVoid' => $settlement['canReviseOrVoid'],
             'events' => $events,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     settlementStatus: string,
+     *     settlementStatusLabel: string,
+     *     confirmedAllocation: array{
+     *         confirmedPaymentId: string,
+     *         allocatedAmount: string,
+     *         approvedAt: string|null,
+     *         approvalDateUnknown: bool,
+     *     }|null,
+     *     latestSubmission: array{
+     *         submissionId: string,
+     *         status: string,
+     *         statusLabel: string,
+     *         submittedAmount: string,
+     *         attemptNumber: int,
+     *         transferDate: string|null,
+     *         proofUrl: string|null,
+     *         proofDownloadUrl: string|null,
+     *         proofMimeType: string|null,
+     *         proofFileMissing: bool,
+     *         isRecoveredLegacyMedia: bool,
+     *         recoveredLegacyMediaVersion: int|null,
+     *         verificationUrl: string|null,
+     *     }|null,
+     *     canReviseOrVoid: bool,
+     * }
+     */
+    private static function resolveSettlementDetail(Obligation $obligation, ?User $viewer): array
+    {
+        $allocation = $obligation->relationLoaded('paymentAllocation')
+            ? $obligation->paymentAllocation
+            : null;
+        $confirmedPayment = $allocation instanceof PaymentAllocation ? $allocation->confirmedPayment : null;
+
+        $confirmedAllocation = $allocation instanceof PaymentAllocation && $confirmedPayment instanceof ConfirmedPayment
+            ? [
+                'confirmedPaymentId' => (string) $confirmedPayment->id,
+                'allocatedAmount' => $allocation->allocated_amount->toDecimalString(),
+                'approvedAt' => $confirmedPayment->approved_at?->utc()->toIso8601String(),
+                'approvalDateUnknown' => $confirmedPayment->approval_date_unknown,
+            ]
+            : null;
+
+        $submissions = $obligation->relationLoaded('paymentSubmissions')
+            ? $obligation->paymentSubmissions->sortByDesc('id')->values()
+            : collect();
+
+        $primarySubmission = $submissions->first(
+            static fn (PaymentSubmission $item): bool => $item->status === PaymentSubmissionStatus::Confirmed,
+        ) ?? $submissions->first(
+            static fn (PaymentSubmission $item): bool => $item->status === PaymentSubmissionStatus::AwaitingReview,
+        ) ?? $submissions->first();
+
+        if ($obligation->status === ObligationStatus::Voided) {
+            $settlementStatus = 'voided';
+            $settlementStatusLabel = 'Voided';
+        } elseif ($confirmedAllocation !== null) {
+            $settlementStatus = 'paid';
+            $settlementStatusLabel = 'Paid';
+        } elseif (! $obligation->amount_owed->isPositive()) {
+            $settlementStatus = 'no_payment_due';
+            $settlementStatusLabel = 'No Payment Due';
+        } elseif ($primarySubmission instanceof PaymentSubmission && $primarySubmission->status === PaymentSubmissionStatus::AwaitingReview) {
+            $settlementStatus = 'awaiting_review';
+            $settlementStatusLabel = 'Awaiting Review';
+        } elseif ($primarySubmission instanceof PaymentSubmission && $primarySubmission->status === PaymentSubmissionStatus::Declined) {
+            $settlementStatus = 'declined';
+            $settlementStatusLabel = 'Declined';
+        } else {
+            $settlementStatus = 'unpaid';
+            $settlementStatusLabel = 'Unpaid';
+        }
+
+        $canViewVerification = $viewer instanceof User && (
+            $viewer->hasPermission(Permission::VerifyPayments)
+            || $viewer->hasPermission(Permission::CorrectPaidAllocations)
+        );
+        $canViewProof = $canViewVerification
+            || ($viewer instanceof User && $viewer->hasPermission(Permission::SubmitPaymentsOnBehalf));
+
+        $latestSubmission = null;
+
+        if ($primarySubmission instanceof PaymentSubmission) {
+            $attempt = $primarySubmission->currentAttempt;
+            $proof = $canViewProof && $attempt instanceof PaymentReviewAttempt
+                ? PaymentProofResolver::resolve($attempt, $viewer, allowNonCurrent: true)
+                : null;
+
+            $latestSubmission = [
+                'submissionId' => (string) $primarySubmission->id,
+                'status' => $primarySubmission->status->value,
+                'statusLabel' => $primarySubmission->status->label(),
+                'submittedAmount' => ($attempt instanceof PaymentReviewAttempt
+                    ? $attempt->submitted_amount
+                    : $primarySubmission->submitted_amount)->toDecimalString(),
+                'attemptNumber' => $attempt instanceof PaymentReviewAttempt ? $attempt->attempt_number : 1,
+                'transferDate' => $attempt?->transfer_date?->toDateString()
+                    ?? $primarySubmission->transfer_date?->toDateString(),
+                'proofUrl' => $proof['proofUrl'] ?? null,
+                'proofDownloadUrl' => $proof['proofDownloadUrl'] ?? null,
+                'proofMimeType' => $proof['proofMimeType'] ?? null,
+                'proofFileMissing' => $proof !== null
+                    ? $proof['proofFileMissing']
+                    : ($attempt instanceof PaymentReviewAttempt ? ($attempt->proof_file_missing || $attempt->proof_storage_key === null) : true),
+                'isRecoveredLegacyMedia' => $proof['isRecoveredLegacyMedia'] ?? false,
+                'recoveredLegacyMediaVersion' => $proof['recoveredLegacyMediaVersion'] ?? null,
+                'verificationUrl' => $canViewVerification
+                    ? route('staff.finance.verifications.show', ['submission' => $primarySubmission->id])
+                    : null,
+            ];
+        }
+
+        $canReviseOrVoid = $obligation->status === ObligationStatus::Active
+            && $confirmedAllocation === null;
+
+        return [
+            'settlementStatus' => $settlementStatus,
+            'settlementStatusLabel' => $settlementStatusLabel,
+            'confirmedAllocation' => $confirmedAllocation,
+            'latestSubmission' => $latestSubmission,
+            'canReviseOrVoid' => $canReviseOrVoid,
         ];
     }
 

@@ -20,7 +20,11 @@ class UpdateFeeSchedule
      *     kind: FeeScheduleKind,
      *     fiscal_year_id: int|null,
      *     membership_classification_id: int|null,
+     *     target_designation?: string|null,
      *     exemption_metadata: array{ruleLabel: string|null, notes: string|null, exemptComponents: list<string>}|null,
+     *     effective_from?: string|null,
+     *     effective_until?: string|null,
+     *     evidence_reference?: string|null,
      *     components: list<array{component_type: FeeScheduleComponentType, label: string, amount: Money, is_exempt: bool}>,
      * } $attributes
      */
@@ -52,8 +56,20 @@ class UpdateFeeSchedule
                     'kind' => $attributes['kind'],
                     'fiscal_year_id' => $attributes['fiscal_year_id'],
                     'membership_classification_id' => $attributes['membership_classification_id'],
+                    'target_designation' => array_key_exists('target_designation', $attributes)
+                        ? $attributes['target_designation']
+                        : $locked->target_designation,
                     'nominal_total' => $nominalTotal,
                     'exemption_metadata' => $attributes['exemption_metadata'],
+                    'effective_from' => array_key_exists('effective_from', $attributes)
+                        ? $attributes['effective_from']
+                        : $locked->effective_from?->toDateString(),
+                    'effective_until' => array_key_exists('effective_until', $attributes)
+                        ? $attributes['effective_until']
+                        : $locked->effective_until?->toDateString(),
+                    'evidence_reference' => array_key_exists('evidence_reference', $attributes)
+                        ? $attributes['evidence_reference']
+                        : $locked->evidence_reference,
                 ]);
                 $locked->save();
 

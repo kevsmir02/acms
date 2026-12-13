@@ -100,5 +100,20 @@ class MemberPolicyTest extends TestCase
         $this->assertTrue($policy->submitPaymentOnBehalf($onBehalfStaff, $member));
         $this->assertFalse($policy->viewAny($onBehalfStaff));
         $this->assertFalse($policy->update($onBehalfStaff, $member));
+
+        $accountHelper = User::factory()->create(['member_id' => null]);
+        $accountHelper->grantPermission(Permission::AssistAccountAccess);
+
+        $this->assertFalse($policy->assistAccountAccess($memberAccount, $member));
+        $this->assertFalse($policy->assistAccountAccess($rosterOnly, $member));
+        $this->assertFalse($policy->assistAccountAccess($classificationsOnly, $member));
+        $this->assertFalse($policy->assistAccountAccess($membersManager, $member));
+        $this->assertFalse($policy->assistAccountAccess($accountProvisioner, $member));
+        $this->assertFalse($policy->assistAccountAccess($onBehalfStaff, $member));
+        $this->assertTrue($policy->assistAccountAccess($accountHelper, $member));
+        $this->assertFalse($policy->provisionSignInAccount($accountHelper, $member));
+        $this->assertFalse($policy->create($accountHelper));
+        $this->assertFalse($policy->update($accountHelper, $member));
+        $this->assertFalse($policy->viewAny($accountHelper));
     }
 }

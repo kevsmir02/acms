@@ -11,6 +11,7 @@ use App\Models\MembershipClassification;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class CreateMemberByStaff
@@ -41,6 +42,11 @@ class CreateMemberByStaff
         try {
             /** @var array{member: Member, changed_fields: list<string>} $result */
             $result = DB::transaction(function () use ($actor, $attributes, $approvalRef): array {
+                $this->assertNoConflictingOrClosedIdentifiers(
+                    $attributes['pma_number'] ?? null,
+                    $attributes['prc_number'] ?? null,
+                );
+
                 $classificationId = $attributes['membership_classification_id'] ?? null;
 
                 $classification = $classificationId !== null
@@ -88,6 +94,8 @@ class CreateMemberByStaff
                     'changed_fields' => $changedFields,
                 ];
             });
+        } catch (ValidationException $exception) {
+            throw $exception;
         } catch (Throwable) {
             Log::error('member.admin.create_failed', [
                 'actor_user_id' => $actor->id,
@@ -135,5 +143,46 @@ class CreateMemberByStaff
         sort($fields);
 
         return $fields;
+    }
+
+    private function assertNoConflictingOrClosedIdentifiers(?string $pmaNumber, ?string $prcNumber): void
+    {
+        $errors = [];
+
+        $trimmedPma = $pmaNumber !== null ? trim($pmaNumber) : '';
+
+        if ($trimmedPma !== '') {
+            $existingPmaMember = Member::query()
+                ->select(['id', 'standing'])
+                ->whereNotNull('pma_number')
+                ->whereRaw('LOWER(BTRIM(pma_number)) = LOWER(BTRIM(?))', [$trimmedPma])
+                ->first();
+
+            if ($existingPmaMember !== null) {
+                $errors['pma_number'] = $existingPmaMember->standing->isClosed()
+                    ? 'This PMA number belongs to a closed (deceased) membership record and cannot be used for re-entry under GATE-05 holds.'
+                    : 'This PMA number is already recorded on another member record. Resolve identity conflicts before enrolling.';
+            }
+        }
+
+        $trimmedPrc = $prcNumber !== null ? trim($prcNumber) : '';
+
+        if ($trimmedPrc !== '') {
+            $existingPrcMember = Member::query()
+                ->select(['id', 'standing'])
+                ->whereNotNull('prc_number')
+                ->whereRaw('LOWER(BTRIM(prc_number)) = LOWER(BTRIM(?))', [$trimmedPrc])
+                ->first();
+
+            if ($existingPrcMember !== null) {
+                $errors['prc_number'] = $existingPrcMember->standing->isClosed()
+                    ? 'This PRC number belongs to a closed (deceased) membership record and cannot be used for re-entry under GATE-05 holds.'
+                    : 'This PRC number is already recorded on another member record. Resolve identity conflicts before enrolling.';
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 }

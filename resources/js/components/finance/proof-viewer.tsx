@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -37,6 +38,9 @@ export interface ProofViewerProps {
     proofSizeBytes: number | null;
     proofSha256: string | null;
     proofFileMissing: boolean;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    recoveredLegacyMediaFilename?: string | null;
 }
 
 type ImageFitMode = 'fit' | 'actual';
@@ -251,6 +255,9 @@ export function ProofViewer({
     proofSizeBytes,
     proofSha256,
     proofFileMissing,
+    isRecoveredLegacyMedia = false,
+    recoveredLegacyMediaVersion = null,
+    recoveredLegacyMediaFilename = null,
 }: ProofViewerProps) {
     const [zoom, setZoom] = useState(1);
     const [rotation, setRotation] = useState(0);
@@ -414,11 +421,21 @@ export function ProofViewer({
         <Dialog open={expanded} onOpenChange={setExpanded}>
             <Card>
                 <CardHeader>
-                    <CardTitle>Private Payment Proof</CardTitle>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <CardTitle>Private Payment Proof</CardTitle>
+                        {isRecoveredLegacyMedia ? (
+                            <Badge variant="outline">
+                                Recovered Legacy Proof
+                                {recoveredLegacyMediaVersion !== null
+                                    ? ` · v${recoveredLegacyMediaVersion}`
+                                    : ''}
+                            </Badge>
+                        ) : null}
+                    </div>
                     <CardDescription>
-                        Streamed from authorized private storage for Attempt #
-                        {attemptNumber}. Viewing controls do not modify the
-                        stored file.
+                        {isRecoveredLegacyMedia
+                            ? `Verified recovered historical evidence streamed from private storage for Attempt #${attemptNumber}${recoveredLegacyMediaFilename ? ` (${recoveredLegacyMediaFilename})` : ''}.`
+                            : `Streamed from authorized private storage for Attempt #${attemptNumber}. Viewing controls do not modify the stored file.`}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">

@@ -50,6 +50,8 @@ interface MemberEditFormData {
     designations: string[];
     standing: string;
     external_approval_reference: string;
+    change_reason: string;
+    is_disputed: boolean;
 }
 
 const EDIT_FIELD_ORDER = [
@@ -68,6 +70,7 @@ const EDIT_FIELD_ORDER = [
     'field_of_practice',
     'licence_expiry_date',
     'external_approval_reference',
+    'change_reason',
 ] as const;
 
 function combineDescribedBy(
@@ -104,6 +107,8 @@ export default function StaffMemberEditPage({
         designations: member.designations,
         standing: member.standing,
         external_approval_reference: '',
+        change_reason: '',
+        is_disputed: false,
     });
 
     const { bypassNextNavigation } = useUnsavedChangesGuard(
@@ -139,6 +144,22 @@ export default function StaffMemberEditPage({
     const classificationChanged =
         form.data.membership_classification_id !==
         member.membershipClassificationId;
+    const isClosingToDeceased =
+        !member.isClosed && form.data.standing === 'deceased';
+    const sortedInitialDesignations = [...member.designations].sort().join('|');
+    const sortedCurrentDesignations = [...form.data.designations]
+        .sort()
+        .join('|');
+    const hasProtectedChanges =
+        form.data.first_name.trim() !== member.firstName ||
+        form.data.middle_name.trim() !== (member.middleName ?? '') ||
+        form.data.last_name.trim() !== member.lastName ||
+        form.data.pma_number.trim() !== (member.pmaNumber ?? '') ||
+        form.data.prc_number.trim() !== (member.prcNumber ?? '') ||
+        form.data.birth_date.trim() !== (member.birthDate ?? '') ||
+        classificationChanged ||
+        sortedCurrentDesignations !== sortedInitialDesignations ||
+        form.data.standing !== member.standing;
 
     return (
         <StaffWorkspaceLayout
@@ -191,6 +212,16 @@ export default function StaffMemberEditPage({
                         noValidate
                         className="space-y-6"
                     >
+                        {member.isClosed ? (
+                            <Alert role="note">
+                                <AlertDescription>
+                                    This membership record is closed (deceased).
+                                    Re-entry or reactivation to another standing
+                                    remains unavailable under GATE-05 holds.
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
+
                         {hasErrors ? (
                             <Alert variant="destructive" role="alert">
                                 <AlertDescription>
@@ -485,6 +516,10 @@ export default function StaffMemberEditPage({
                                             <option
                                                 key={option.value}
                                                 value={option.value}
+                                                disabled={
+                                                    member.isClosed &&
+                                                    option.value !== 'deceased'
+                                                }
                                             >
                                                 {option.label}
                                             </option>
@@ -496,9 +531,30 @@ export default function StaffMemberEditPage({
                                     >
                                         Inactive and resigned Members retain
                                         their Member record and existing Sign-in
-                                        account access. Member records are never
-                                        hard-deleted.
+                                        account access. Documented deceased
+                                        closure suspends Sign-in access,
+                                        excludes future dues assessments, flags
+                                        unsettled obligations for review, and
+                                        blocks re-entry under GATE-05 holds.
                                     </p>
+                                    {isClosingToDeceased ? (
+                                        <Alert
+                                            variant="destructive"
+                                            role="note"
+                                        >
+                                            <AlertDescription className="text-xs">
+                                                Closing this membership as
+                                                Deceased requires an external
+                                                approval reference and closure
+                                                reason. Linked Sign-in access
+                                                will be suspended, pending
+                                                activation tokens revoked,
+                                                active unsettled obligations
+                                                flagged for Finance review, and
+                                                financial history retained.
+                                            </AlertDescription>
+                                        </Alert>
+                                    ) : null}
                                     {errors.standing ? (
                                         <p
                                             id="standing-error"
@@ -813,18 +869,21 @@ export default function StaffMemberEditPage({
 
                         <section
                             aria-labelledby="edit-approval-heading"
-                            className="space-y-3"
+                            className="space-y-4"
                         >
                             <h3
                                 id="edit-approval-heading"
                                 className="text-sm font-semibold text-foreground"
                             >
-                                External Approval Provenance (Optional)
+                                Change Control and External Approval Provenance
                             </h3>
 
                             <div className="space-y-2">
                                 <Label htmlFor="external_approval_reference">
-                                    External approval reference (optional)
+                                    External approval reference
+                                    {hasProtectedChanges
+                                        ? ' (required for protected changes)'
+                                        : ' (optional for contact updates)'}
                                 </Label>
                                 <Input
                                     id="external_approval_reference"
@@ -839,6 +898,7 @@ export default function StaffMemberEditPage({
                                             event.target.value,
                                         )
                                     }
+                                    required={hasProtectedChanges}
                                     aria-describedby={combineDescribedBy(
                                         'external_approval_reference-hint',
                                         errors.external_approval_reference &&
@@ -852,10 +912,13 @@ export default function StaffMemberEditPage({
                                     id="external_approval_reference-hint"
                                     className="text-xs text-muted-foreground"
                                 >
-                                    Optional provenance reference only.
-                                    Recording an external approval reference
-                                    does not substitute for required external
-                                    authorization outside ACMS.
+                                    Required for protected changes (name,
+                                    PMA/PRC identifiers, birth date,
+                                    classification, designations, standing, or
+                                    deceased closure). Recording an external
+                                    approval reference does not substitute for
+                                    required external authorization outside
+                                    ACMS.
                                 </p>
                                 {errors.external_approval_reference ? (
                                     <p
@@ -867,6 +930,75 @@ export default function StaffMemberEditPage({
                                     </p>
                                 ) : null}
                             </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="change_reason">
+                                    Change reason
+                                    {hasProtectedChanges
+                                        ? ' (required for protected changes)'
+                                        : ' (optional for contact updates)'}
+                                </Label>
+                                <Textarea
+                                    id="change_reason"
+                                    name="change_reason"
+                                    rows={2}
+                                    placeholder="Explain the authorized basis for this correction or closure…"
+                                    value={form.data.change_reason}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'change_reason',
+                                            event.target.value,
+                                        )
+                                    }
+                                    required={hasProtectedChanges}
+                                    aria-describedby={combineDescribedBy(
+                                        'change_reason-hint',
+                                        errors.change_reason &&
+                                            'change_reason-error',
+                                    )}
+                                    aria-invalid={Boolean(errors.change_reason)}
+                                />
+                                <p
+                                    id="change_reason-hint"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    Retained alongside prior and updated values
+                                    in the member&apos;s administrative audit
+                                    history.
+                                </p>
+                                {errors.change_reason ? (
+                                    <p
+                                        id="change_reason-error"
+                                        aria-live="polite"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.change_reason}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            <label
+                                htmlFor="is_disputed"
+                                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-sm text-foreground hover:bg-muted/50 sm:min-h-0 sm:px-0 sm:hover:bg-transparent"
+                            >
+                                <input
+                                    id="is_disputed"
+                                    name="is_disputed"
+                                    type="checkbox"
+                                    className="size-4 rounded border-input accent-primary"
+                                    checked={form.data.is_disputed}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'is_disputed',
+                                            event.target.checked,
+                                        )
+                                    }
+                                />
+                                <span>
+                                    Mark as disputed (hold unresolved with no
+                                    changes saved)
+                                </span>
+                            </label>
                         </section>
 
                         <div className="flex flex-wrap items-center gap-3 pt-2">

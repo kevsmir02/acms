@@ -93,20 +93,35 @@ class LegacyStagingSchemaConstraintsTest extends TestCase
         ]);
     }
 
-    public function test_database_constraints_reject_conversion_defect_as_accepted_source_gap(): void
+    public function test_database_constraints_reject_conversion_defect_as_accepted_source_gap_or_explicitly_excluded(): void
     {
         $batch = LegacyImportBatch::factory()->create();
 
-        try {
-            LegacyReconciliationDiscrepancy::factory()->create([
-                'batch_id' => $batch->id,
-                'classification' => LegacyDiscrepancyClassification::ConversionDefect,
-                'disposition_status' => LegacyDiscrepancyDispositionStatus::AcceptedSourceGap,
-            ]);
-            $this->fail('Expected QueryException when marking conversion_defect as accepted_source_gap.');
-        } catch (QueryException $exception) {
-            $this->assertSame('23514', (string) $exception->getCode());
+        foreach ([
+            LegacyDiscrepancyDispositionStatus::AcceptedSourceGap,
+            LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded,
+        ] as $forbiddenStatus) {
+            try {
+                DB::transaction(static function () use ($batch, $forbiddenStatus): void {
+                    LegacyReconciliationDiscrepancy::factory()->create([
+                        'batch_id' => $batch->id,
+                        'classification' => LegacyDiscrepancyClassification::ConversionDefect,
+                        'disposition_status' => $forbiddenStatus,
+                    ]);
+                });
+                $this->fail(sprintf('Expected QueryException when marking conversion_defect as %s.', $forbiddenStatus->value));
+            } catch (QueryException $exception) {
+                $this->assertSame('23514', (string) $exception->getCode());
+            }
         }
+
+        $excludedSourceGap = LegacyReconciliationDiscrepancy::factory()->create([
+            'batch_id' => $batch->id,
+            'classification' => LegacyDiscrepancyClassification::SourceGap,
+            'disposition_status' => LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded,
+        ]);
+
+        $this->assertSame(LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded, $excludedSourceGap->fresh()?->disposition_status);
     }
 
     public function test_database_constraints_reject_unconverted_staged_record_with_conversion_target(): void
@@ -170,10 +185,10 @@ class LegacyStagingSchemaConstraintsTest extends TestCase
         }
     }
 
-    public function test_database_constraints_accept_all_18_discrepancy_codes_and_reject_unknown_codes(): void
+    public function test_database_constraints_accept_all_21_discrepancy_codes_and_reject_unknown_codes(): void
     {
         $batch = LegacyImportBatch::factory()->create();
-        $this->assertCount(18, LegacyDiscrepancyCode::cases());
+        $this->assertCount(21, LegacyDiscrepancyCode::cases());
 
         foreach (LegacyDiscrepancyCode::cases() as $index => $code) {
             $record = LegacyReconciliationDiscrepancy::factory()->create([

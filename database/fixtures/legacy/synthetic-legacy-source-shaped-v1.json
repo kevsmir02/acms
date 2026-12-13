@@ -1,0 +1,238 @@
+{
+    "schema_version": "legacy-staging-v1",
+    "dataset_id": "synthetic-legacy-source-shaped-v1",
+    "is_synthetic": true,
+    "source_label": "Synthetic source-shaped legacy SQL schema parity fixture v1",
+    "source_version": "2026.12.13-synthetic-source-shaped-v1",
+    "collections": {
+        "member_category": [
+            {
+                "id": 2,
+                "name": "Regular",
+                "description": "Regular society member category from legacy table",
+                "is_default": 1,
+                "is_active": 1,
+                "created_at": "2021-01-15 08:30:00",
+                "updated_at": "2024-06-02 14:45:00"
+            },
+            {
+                "id": 5,
+                "name": "Emeritus",
+                "description": "Emeritus legacy category",
+                "is_default": 0,
+                "is_active": 1,
+                "created_at": "2021-02-20 09:00:00",
+                "updated_at": "2023-08-11 16:10:00"
+            }
+        ],
+        "users": [
+            {
+                "id": 1,
+                "first_name": "System",
+                "middle_name": "",
+                "last_name": "Administrator",
+                "mailing_address": "Secretariat Office",
+                "contact_num": "09170000001",
+                "email": "legacy.admin@synthetic.acms.test",
+                "birthday": "0000-00-00",
+                "pma_number": "",
+                "prc_number": "",
+                "expiration_date": "0000-00-00",
+                "field_of_practice": "",
+                "member_category_id": 2,
+                "is_update": 0,
+                "level_access": "admin",
+                "profile_image": "img/default_profile.png"
+            },
+            {
+                "id": 501,
+                "first_name": "Elena",
+                "middle_name": "Cruz",
+                "last_name": "Bautista",
+                "mailing_address": "123 Santo Rosario St, Angeles City",
+                "contact_num": "+63-917-555-0501",
+                "email": "elena.bautista@synthetic.acms.test",
+                "birthday": "1981-04-19",
+                "pma_number": "PMA-SRC-501",
+                "prc_number": "PRC-SRC-501",
+                "expiration_date": "2028-04-19",
+                "field_of_practice": "Internal Medicine",
+                "member_category_id": 2,
+                "is_update": 1,
+                "level_access": "user",
+                "profile_image": "img/profile_501.jpg"
+            },
+            {
+                "id": 502,
+                "first_name": "Ramon",
+                "middle_name": "Diaz",
+                "last_name": "Mendoza",
+                "mailing_address": "456 McArthur Highway, Angeles City",
+                "contact_num": "+63-918-555-0502",
+                "email": "ramon.mendoza@synthetic.acms.test",
+                "birthday": "1960-09-08",
+                "pma_number": "PMA-SRC-502",
+                "prc_number": "PRC-SRC-502",
+                "expiration_date": "2027-09-08",
+                "field_of_practice": "Surgery",
+                "member_category_id": 5,
+                "is_update": 1,
+                "level_access": "user",
+                "profile_image": "img/default_profile.png"
+            }
+        ],
+        "payments": [
+            {
+                "id": 101,
+                "title": "FY 2025-2026 Annual Dues",
+                "category": "2",
+                "amount": "2500.00",
+                "auto_assign": 1,
+                "created_at": "2025-06-05 08:00:00",
+                "updated_at": "2025-06-05 08:00:00",
+                "deleted_at": null
+            }
+        ],
+        "payments_archive_2024": [
+            {
+                "id": 101,
+                "title": "FY 2023-2024 Annual Dues Archive",
+                "category": "2",
+                "amount": "2000.00",
+                "auto_assign": 1,
+                "created_at": "2023-06-05 08:00:00",
+                "updated_at": "2023-06-05 08:00:00",
+                "deleted_at": null
+            }
+        ],
+        "balance": [
+            {
+                "id": 301,
+                "title": "Prior Year Unpaid Dues Balance",
+                "category": "0",
+                "amount": "0.00",
+                "auto_assign": 0,
+                "created_at": "2024-06-01 08:00:00",
+                "updated_at": "2024-06-01 08:00:00",
+                "deleted_at": null
+            }
+        ],
+        "user_payments": [
+            {
+                "id": 1,
+                "user_id": 501,
+                "payment_id": 101,
+                "amount_paid": "2500.00",
+                "proof_of_payment": "uploads/source_fee_awaiting_1.jpg",
+                "date_of_payment": "2026-03-10",
+                "status": "AWAITING VERIFICATION",
+                "created_at": "2025-06-06 09:00:00",
+                "updated_at": "2026-03-10 10:15:00",
+                "deleted_at": null
+            },
+            {
+                "id": 2,
+                "user_id": 502,
+                "payment_id": 101,
+                "amount_paid": "2500.00",
+                "proof_of_payment": "uploads/source_fee_verified_2.gif",
+                "date_of_payment": "2026-02-14",
+                "status": "VERIFIED",
+                "created_at": "2025-06-06 09:05:00",
+                "updated_at": "2026-02-15 11:00:00",
+                "deleted_at": null
+            },
+            {
+                "id": 3,
+                "user_id": 501,
+                "payment_id": 101,
+                "amount_paid": "2500.00",
+                "proof_of_payment": null,
+                "date_of_payment": null,
+                "status": "PENDING",
+                "created_at": "2025-06-06 09:10:00",
+                "updated_at": "2025-06-06 09:10:00",
+                "deleted_at": null
+            },
+            {
+                "id": 4,
+                "user_id": 99999,
+                "payment_id": 101,
+                "amount_paid": "2500.00",
+                "proof_of_payment": "uploads/orphan_proof_4.jpg",
+                "date_of_payment": "2026-02-20",
+                "status": "VERIFIED",
+                "created_at": "2025-06-06 09:15:00",
+                "updated_at": "2026-02-20 12:00:00",
+                "deleted_at": null
+            }
+        ],
+        "user_payments_archive_2024": [
+            {
+                "id": 1,
+                "user_id": 501,
+                "payment_id": 101,
+                "amount_paid": "2000.00",
+                "proof_of_payment": "uploads/archive_fee_verified_1.png",
+                "date_of_payment": "2024-07-05",
+                "status": "VERIFIED",
+                "created_at": "2023-06-10 08:00:00",
+                "updated_at": "2024-07-06 09:00:00",
+                "deleted_at": null
+            },
+            {
+                "id": 2,
+                "user_id": 502,
+                "payment_id": 101,
+                "amount_paid": "-1500.00",
+                "proof_of_payment": null,
+                "date_of_payment": null,
+                "status": "AWAITING VERIFICATION",
+                "created_at": "2023-06-10 08:05:00",
+                "updated_at": "2024-07-10 09:00:00",
+                "deleted_at": null
+            }
+        ],
+        "user_balance": [
+            {
+                "id": 1,
+                "user_id": 501,
+                "balance_id": 301,
+                "amount_to_pay": "4200.00",
+                "amount_paid": "4200.00",
+                "proof_of_payment": "uploads/balance_verified_1.jpg",
+                "date_of_payment": "2025-11-20",
+                "status": "VERIFIED",
+                "created_at": "2024-06-02 08:00:00",
+                "updated_at": "2025-11-21 09:00:00",
+                "deleted_at": null
+            },
+            {
+                "id": 2,
+                "user_id": 501,
+                "balance_id": 301,
+                "amount_to_pay": "3100.00",
+                "amount_paid": "0.00",
+                "proof_of_payment": null,
+                "date_of_payment": null,
+                "status": "PENDING",
+                "created_at": "2024-06-02 08:05:00",
+                "updated_at": "2024-06-02 08:05:00",
+                "deleted_at": null
+            },
+            {
+                "id": 3,
+                "user_id": 502,
+                "balance_id": 301,
+                "amount_to_pay": "1800.00",
+                "amount_paid": "1800.00",
+                "proof_of_payment": "uploads/balance_awaiting_3.jpg",
+                "date_of_payment": "2026-04-02",
+                "status": "AWAITING VERIFICATION",
+                "created_at": "2024-06-02 08:10:00",
+                "updated_at": "2026-04-02 10:00:00",
+                "deleted_at": null
+            }
+        ]
+    }
+}

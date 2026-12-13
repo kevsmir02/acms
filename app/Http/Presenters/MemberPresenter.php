@@ -3,6 +3,7 @@
 namespace App\Http\Presenters;
 
 use App\Models\Member;
+use App\Models\MemberAdminEvent;
 
 class MemberPresenter
 {
@@ -65,6 +66,11 @@ class MemberPresenter
      *     historicalClassification: string|null,
      *     designations: list<string>,
      *     standing: string,
+     *     isClosed: bool,
+     *     closedAt: string|null,
+     *     closedByEmail: string|null,
+     *     closureReason: string|null,
+     *     closureApprovalReference: string|null,
      * }
      */
     public static function staffDetail(Member $member): array
@@ -73,6 +79,11 @@ class MemberPresenter
             ...self::profile($member),
             'historicalClassification' => $member->historical_classification,
             'standing' => self::standing($member),
+            'isClosed' => $member->standing->isClosed(),
+            'closedAt' => $member->closed_at?->utc()->toIso8601String(),
+            'closedByEmail' => $member->relationLoaded('closedBy') ? $member->closedBy?->email : null,
+            'closureReason' => $member->closure_reason,
+            'closureApprovalReference' => $member->closure_approval_reference,
         ];
     }
 
@@ -96,6 +107,11 @@ class MemberPresenter
      *     historicalClassification: string|null,
      *     designations: list<string>,
      *     standing: string,
+     *     isClosed: bool,
+     *     closedAt: string|null,
+     *     closedByEmail: string|null,
+     *     closureReason: string|null,
+     *     closureApprovalReference: string|null,
      * }
      */
     public static function staffEdit(Member $member): array
@@ -103,6 +119,38 @@ class MemberPresenter
         return [
             ...self::staffDetail($member),
             'membershipClassificationId' => (string) $member->membership_classification_id,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     id: string,
+     *     eventType: string,
+     *     eventTypeLabel: string,
+     *     occurredAt: string,
+     *     actorEmail: string|null,
+     *     changedFields: list<string>,
+     *     priorValues: array<string, mixed>|null,
+     *     newValues: array<string, mixed>|null,
+     *     externalApprovalReference: string|null,
+     *     changeReason: string|null,
+     *     isProtectedChange: bool,
+     * }
+     */
+    public static function adminEvent(MemberAdminEvent $event): array
+    {
+        return [
+            'id' => (string) $event->id,
+            'eventType' => $event->event_type->value,
+            'eventTypeLabel' => $event->event_type->label(),
+            'occurredAt' => $event->occurred_at->utc()->toIso8601String(),
+            'actorEmail' => $event->relationLoaded('actor') ? $event->actor?->email : null,
+            'changedFields' => $event->changed_fields,
+            'priorValues' => $event->prior_values,
+            'newValues' => $event->new_values,
+            'externalApprovalReference' => $event->external_approval_reference,
+            'changeReason' => $event->change_reason,
+            'isProtectedChange' => $event->is_protected_change,
         ];
     }
 
@@ -118,9 +166,12 @@ class MemberPresenter
      *     designations: list<string>,
      * }
      */
-    public static function rosterRow(Member $member): array
+    /**
+     * @return array<string, mixed>
+     */
+    public static function rosterRow(Member $member, bool $includeComparisonFields = false): array
     {
-        return [
+        $row = [
             'id' => (string) $member->id,
             'firstName' => $member->first_name,
             'middleName' => $member->middle_name,
@@ -130,6 +181,18 @@ class MemberPresenter
             'standing' => self::standing($member),
             'designations' => self::designations($member),
         ];
+
+        if ($includeComparisonFields) {
+            $row['prcNumber'] = $member->prc_number;
+            $row['contactEmail'] = $member->contact_email;
+            $row['phone'] = $member->phone;
+            $row['mailingAddress'] = $member->mailing_address;
+            $row['birthDate'] = $member->birth_date?->toDateString();
+            $row['fieldOfPractice'] = $member->field_of_practice;
+            $row['licenceExpiryDate'] = $member->licence_expiry_date?->toDateString();
+        }
+
+        return $row;
     }
 
     /**

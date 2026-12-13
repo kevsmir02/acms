@@ -28,6 +28,7 @@ class ConfirmedPayment extends Model
         'approved_by_user_id',
         'approved_at',
         'approval_date_unknown',
+        'allocation_version',
         'legacy_source_dataset',
         'legacy_source_collection',
         'legacy_source_record_ref',
@@ -37,6 +38,7 @@ class ConfirmedPayment extends Model
         'confirmed_amount' => MoneyCast::class,
         'approved_at' => 'immutable_datetime',
         'approval_date_unknown' => 'boolean',
+        'allocation_version' => 'integer',
     ];
 
     /** @return BelongsTo<PaymentSubmission, $this> */
@@ -68,5 +70,29 @@ class ConfirmedPayment extends Model
     {
         return $this->hasMany(PaymentAllocation::class, 'confirmed_payment_id')
             ->orderBy('obligation_id');
+    }
+
+    /** @return HasMany<ConfirmedPaymentTransfer, $this> */
+    public function transfers(): HasMany
+    {
+        return $this->hasMany(ConfirmedPaymentTransfer::class, 'confirmed_payment_id')
+            ->orderBy('transfer_date')
+            ->orderBy('payment_submission_id');
+    }
+
+    /** @return HasMany<PaidAllocationCorrection, $this> */
+    public function allocationCorrections(): HasMany
+    {
+        return $this->hasMany(PaidAllocationCorrection::class, 'confirmed_payment_id')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return HasMany<PmaRemittanceFilingCoverage, $this> */
+    public function pmaRemittanceCoverages(): HasMany
+    {
+        return $this->hasMany(PmaRemittanceFilingCoverage::class, 'confirmed_payment_id')
+            ->orderBy('recorded_at')
+            ->orderBy('id');
     }
 }

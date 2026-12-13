@@ -182,6 +182,8 @@ class StaffMemberRosterSearchTest extends TestCase
                     'search' => 'reyes',
                     'classification' => (string) $regular->id,
                     'designation' => 'Past President',
+                    'standing' => null,
+                    'view' => 'summary',
                 ])
                 ->has('members', 1)
                 ->where('members.0.id', (string) $marco->id)

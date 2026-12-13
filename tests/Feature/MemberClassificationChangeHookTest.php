@@ -107,6 +107,7 @@ class MemberClassificationChangeHookTest extends TestCase
                 'designations' => ['Past President'],
                 'standing' => MemberStanding::Active->value,
                 'external_approval_reference' => 'BOARD-Q17-01',
+                'change_reason' => 'Approved classification and designation update.',
             ])
             ->assertRedirect("/staff/members/{$member->id}/edit");
 
@@ -169,6 +170,8 @@ class MemberClassificationChangeHookTest extends TestCase
                 'membership_classification_id' => $regular->id,
                 'designations' => ['Officer', 'Past President'],
                 'standing' => MemberStanding::Resigned->value,
+                'external_approval_reference' => 'BOARD-RESIGN-01',
+                'change_reason' => 'Approved member resignation.',
             ])
             ->assertRedirect("/staff/members/{$member->id}/edit");
 
@@ -212,6 +215,8 @@ class MemberClassificationChangeHookTest extends TestCase
                 'membership_classification_id' => $lifeMember->id,
                 'designations' => ['Officer'],
                 'standing' => MemberStanding::Active->value,
+                'external_approval_reference' => 'BOARD-HOOK-ROLLBACK-01',
+                'change_reason' => 'Approved update testing atomic hook rollback.',
             ])
             ->assertRedirect("/staff/members/{$member->id}/edit")
             ->assertSessionHasErrors('member');

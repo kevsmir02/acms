@@ -8,6 +8,8 @@ enum ObligationEventType: string
     case ReviewDismissed = 'review_dismissed';
     case Revised = 'revised';
     case Voided = 'voided';
+    case AllocationReallocatedOut = 'allocation_reallocated_out';
+    case AllocationReallocatedIn = 'allocation_reallocated_in';
 
     public function label(): string
     {
@@ -16,6 +18,8 @@ enum ObligationEventType: string
             self::ReviewDismissed => 'Review Dismissed',
             self::Revised => 'Revised',
             self::Voided => 'Voided',
+            self::AllocationReallocatedOut => 'Paid Allocation Moved Out',
+            self::AllocationReallocatedIn => 'Paid Allocation Moved In',
         };
     }
 

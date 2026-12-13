@@ -31,6 +31,7 @@ import {
 } from '@/routes/staff/pma/remittance-filings';
 import type {
     PmaFilingEvidenceModeValue,
+    PmaFilingKindValue,
     PmaRemittanceFilingIndexProps,
 } from '@/types/pma';
 
@@ -40,11 +41,16 @@ function evidenceBadgeRole(
     return mode === 'private_artifact' ? 'information' : 'neutral';
 }
 
+function filingKindBadgeRole(kind: PmaFilingKindValue): 'warning' | 'neutral' {
+    return kind === 'external_adjustment' ? 'warning' : 'neutral';
+}
+
 export default function StaffPmaRemittanceFilingsIndexPage({
     filings,
     pagination,
     filters,
     evidenceModeOptions,
+    filingKindOptions,
 }: PmaRemittanceFilingIndexProps) {
     const { auth } = usePage().props;
     const canRecordFilings =
@@ -53,18 +59,32 @@ export default function StaffPmaRemittanceFilingsIndexPage({
 
     const [search, setSearch] = useState(filters.search);
     const [evidenceMode, setEvidenceMode] = useState(filters.evidenceMode);
+    const [filingKind, setFilingKind] = useState(filters.filingKind);
+    const [holdsOnly, setHoldsOnly] = useState(filters.holdsOnly);
 
     useEffect(() => {
         setSearch(filters.search);
         setEvidenceMode(filters.evidenceMode);
-    }, [filters.search, filters.evidenceMode]);
+        setFilingKind(filters.filingKind);
+        setHoldsOnly(filters.holdsOnly);
+    }, [
+        filters.search,
+        filters.evidenceMode,
+        filters.filingKind,
+        filters.holdsOnly,
+    ]);
 
     const hasActiveFilters =
-        filters.search !== '' || filters.evidenceMode !== 'all';
+        filters.search !== '' ||
+        filters.evidenceMode !== 'all' ||
+        filters.filingKind !== 'all' ||
+        filters.holdsOnly;
 
     function buildFilterQuery(next: {
         search: string;
         evidenceMode: string;
+        filingKind: string;
+        holdsOnly: boolean;
     }): Record<string, string> {
         const query: Record<string, string> = {};
         const trimmedSearch = next.search.trim();
@@ -77,6 +97,14 @@ export default function StaffPmaRemittanceFilingsIndexPage({
             query.evidence_mode = next.evidenceMode;
         }
 
+        if (next.filingKind !== '' && next.filingKind !== 'all') {
+            query.filing_kind = next.filingKind;
+        }
+
+        if (next.holdsOnly) {
+            query.holds_only = '1';
+        }
+
         return query;
     }
 
@@ -84,7 +112,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
         event.preventDefault();
         router.get(
             filingsIndex.url(),
-            buildFilterQuery({ search, evidenceMode }),
+            buildFilterQuery({ search, evidenceMode, filingKind, holdsOnly }),
             {
                 preserveState: true,
                 replace: true,
@@ -95,6 +123,8 @@ export default function StaffPmaRemittanceFilingsIndexPage({
     function handleClearFilters() {
         setSearch('');
         setEvidenceMode('all');
+        setFilingKind('all');
+        setHoldsOnly(false);
         router.get(filingsIndex.url(), {}, { replace: true });
     }
 
@@ -104,7 +134,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
     return (
         <StaffWorkspaceLayout
             title="PMA Remittance Filings"
-            description="Evidence ledger for Filed PMA remittance reports submitted to PMA National, separate from generated operational reports and financial ledger amounts."
+            description="Evidence ledger for Filed PMA remittance reports, separately attributable external adjustments, traced covered payments, and linked COGS control-number requests."
             width="wide"
             actions={
                 canRecordFilings ? (
@@ -117,13 +147,16 @@ export default function StaffPmaRemittanceFilingsIndexPage({
             <Head title="PMA Remittance Filings" />
 
             <Alert>
-                <AlertTitle>Filing Evidence Independence</AlertTitle>
+                <AlertTitle>
+                    Filing Evidence Independence &amp; GATE-04 Scope
+                </AlertTitle>
                 <AlertDescription>
-                    Recorded filings preserve evidence of submissions that have
-                    already occurred. Recording filing provenance does not alter
-                    member dues assessments, confirmed payments, or payment
-                    allocations, and generating monthly financial reports does
-                    not record a filing.
+                    Recorded filings preserve evidence of external submissions
+                    that have already occurred. Payment confirmation or monthly
+                    financial report preparation never implies a filing. ACMS
+                    does not generate official PMA reports or submit to PMA
+                    National; conflicting exemption or Life membership
+                    remittance rows remain held for PMA/Finance under GATE-04.
                 </AlertDescription>
             </Alert>
 
@@ -133,8 +166,9 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                         Recorded Filed Reports
                     </CardTitle>
                     <CardDescription>
-                        Search by report reference, stored filename, or external
-                        custody metadata, or filter by evidence mode.
+                        Search by report reference, stored filename, custody
+                        metadata, or adjustment authority reference, or filter
+                        by filing type, evidence mode, and PMA/Finance holds.
                     </CardDescription>
                 </CardHeader>
 
@@ -145,7 +179,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                         aria-label="Search and filter PMA remittance filings"
                         className="grid grid-cols-1 gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-12"
                     >
-                        <div className="space-y-1.5 sm:col-span-7">
+                        <div className="space-y-1.5 sm:col-span-5">
                             <Label htmlFor="filing-search">
                                 Search filings
                             </Label>
@@ -154,7 +188,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                 name="search"
                                 type="search"
                                 className="h-11 lg:h-9"
-                                placeholder="Report reference, filename, custody location, or attribution…"
+                                placeholder="Report reference, filename, custody location, or authority…"
                                 value={search}
                                 onChange={(event) =>
                                     setSearch(event.target.value)
@@ -162,7 +196,7 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                             />
                         </div>
 
-                        <div className="space-y-1.5 sm:col-span-5">
+                        <div className="space-y-1.5 sm:col-span-4">
                             <Label htmlFor="filing-evidence-mode">
                                 Evidence mode
                             </Label>
@@ -187,25 +221,71 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                             </NativeSelect>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 sm:col-span-12">
-                            <Button
-                                type="submit"
-                                size="sm"
-                                className="min-h-11 lg:min-h-8"
+                        <div className="space-y-1.5 sm:col-span-3">
+                            <Label htmlFor="filing-kind-filter">
+                                Filing type
+                            </Label>
+                            <NativeSelect
+                                id="filing-kind-filter"
+                                name="filing_kind"
+                                className="h-11 lg:h-9"
+                                value={filingKind}
+                                onChange={(event) =>
+                                    setFilingKind(event.target.value)
+                                }
                             >
-                                Apply filters
-                            </Button>
-                            {hasActiveFilters ? (
+                                <option value="all">All filing types</option>
+                                {filingKindOptions.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-12">
+                            <label
+                                htmlFor="filing-holds-only"
+                                className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-foreground lg:min-h-8"
+                            >
+                                <input
+                                    id="filing-holds-only"
+                                    name="holds_only"
+                                    type="checkbox"
+                                    className="size-4 rounded border-input accent-primary"
+                                    checked={holdsOnly}
+                                    onChange={(event) =>
+                                        setHoldsOnly(event.target.checked)
+                                    }
+                                />
+                                <span>
+                                    Only show filings with PMA/Finance holds
+                                </span>
+                            </label>
+
+                            <div className="flex flex-wrap items-center gap-2">
                                 <Button
-                                    type="button"
-                                    variant="outline"
+                                    type="submit"
                                     size="sm"
                                     className="min-h-11 lg:min-h-8"
-                                    onClick={handleClearFilters}
                                 >
-                                    Clear filters
+                                    Apply filters
                                 </Button>
-                            ) : null}
+                                {hasActiveFilters ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="min-h-11 lg:min-h-8"
+                                        onClick={handleClearFilters}
+                                    >
+                                        Clear filters
+                                    </Button>
+                                ) : null}
+                            </div>
                         </div>
                     </form>
 
@@ -318,6 +398,9 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                         Filing Date
                                     </TableHead>
                                     <TableHead scope="col">
+                                        Coverage &amp; Holds
+                                    </TableHead>
+                                    <TableHead scope="col">
                                         COGS Requests
                                     </TableHead>
                                     <TableHead scope="col">
@@ -328,14 +411,46 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                             <TableBody>
                                 {filings.map((filing) => (
                                     <TableRow key={filing.id}>
-                                        <TableCell className="font-medium">
-                                            <Link
-                                                href={showFiling.url(filing.id)}
-                                                translate="no"
-                                                className="inline-flex min-h-9 items-center rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                            >
-                                                {filing.reportReference}
-                                            </Link>
+                                        <TableCell className="space-y-1 font-medium">
+                                            <div>
+                                                <Link
+                                                    href={showFiling.url(
+                                                        filing.id,
+                                                    )}
+                                                    translate="no"
+                                                    className="inline-flex min-h-9 items-center rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                >
+                                                    {filing.reportReference}
+                                                </Link>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <StatusBadge
+                                                    role={filingKindBadgeRole(
+                                                        filing.filingKind,
+                                                    )}
+                                                >
+                                                    {filing.filingKindLabel}
+                                                </StatusBadge>
+                                                {filing.amendsReportReference ? (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Amends{' '}
+                                                        <span translate="no">
+                                                            {
+                                                                filing.amendsReportReference
+                                                            }
+                                                        </span>
+                                                    </span>
+                                                ) : null}
+                                                {(filing.adjustmentsCount ??
+                                                    0) > 0 ? (
+                                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                                        {filing.adjustmentsCount ===
+                                                        1
+                                                            ? '1 adjustment'
+                                                            : `${filing.adjustmentsCount} adjustments`}
+                                                    </span>
+                                                ) : null}
+                                            </div>
                                         </TableCell>
                                         <TableCell className="space-y-1">
                                             <StatusBadge
@@ -374,6 +489,23 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                 filing.filingDate,
                                                 filing.filingDateUnknown,
                                             )}
+                                        </TableCell>
+                                        <TableCell className="space-y-1 whitespace-nowrap tabular-nums">
+                                            <div className="text-xs text-foreground">
+                                                {(filing.reconciledCoveragesCount ??
+                                                    0) === 1
+                                                    ? '1 reconciled'
+                                                    : `${filing.reconciledCoveragesCount ?? 0} reconciled`}
+                                            </div>
+                                            {(filing.heldCoveragesCount ?? 0) >
+                                            0 ? (
+                                                <StatusBadge role="warning">
+                                                    {filing.heldCoveragesCount ===
+                                                    1
+                                                        ? '1 held'
+                                                        : `${filing.heldCoveragesCount} held`}
+                                                </StatusBadge>
+                                            ) : null}
                                         </TableCell>
                                         <TableCell className="whitespace-nowrap tabular-nums">
                                             {(filing.cogsRequestLinksCount ??
@@ -420,13 +552,22 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                 {filing.reportReference}
                                             </span>
                                         </Link>
-                                        <StatusBadge
-                                            role={evidenceBadgeRole(
-                                                filing.evidenceMode,
-                                            )}
-                                        >
-                                            {filing.evidenceModeLabel}
-                                        </StatusBadge>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            <StatusBadge
+                                                role={filingKindBadgeRole(
+                                                    filing.filingKind,
+                                                )}
+                                            >
+                                                {filing.filingKindLabel}
+                                            </StatusBadge>
+                                            <StatusBadge
+                                                role={evidenceBadgeRole(
+                                                    filing.evidenceMode,
+                                                )}
+                                            >
+                                                {filing.evidenceModeLabel}
+                                            </StatusBadge>
+                                        </div>
                                     </div>
 
                                     <dl className="mt-3 grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
@@ -452,7 +593,19 @@ export default function StaffPmaRemittanceFilingsIndexPage({
                                                 )}
                                             </dd>
                                         </div>
-                                        <div className="sm:col-span-2">
+                                        <div>
+                                            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                                Coverage &amp; Holds
+                                            </dt>
+                                            <dd className="mt-0.5 tabular-nums">
+                                                {`${filing.reconciledCoveragesCount ?? 0} reconciled`}
+                                                {(filing.heldCoveragesCount ??
+                                                    0) > 0
+                                                    ? ` · ${filing.heldCoveragesCount} held`
+                                                    : ''}
+                                            </dd>
+                                        </div>
+                                        <div>
                                             <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                                                 Linked COGS Requests
                                             </dt>

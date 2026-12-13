@@ -7,6 +7,7 @@ enum MemberStanding: string
     case Active = 'active';
     case Inactive = 'inactive';
     case Resigned = 'resigned';
+    case Deceased = 'deceased';
 
     /** @return list<string> */
     public static function values(): array
@@ -23,7 +24,23 @@ enum MemberStanding: string
             self::Active => 'Active',
             self::Inactive => 'Inactive',
             self::Resigned => 'Resigned',
+            self::Deceased => 'Deceased',
         };
+    }
+
+    public function isClosed(): bool
+    {
+        return $this === self::Deceased;
+    }
+
+    public function allowsSignIn(): bool
+    {
+        return $this !== self::Deceased;
+    }
+
+    public function allowsFutureAssessmentAssignment(): bool
+    {
+        return $this !== self::Deceased;
     }
 
     /** @return list<array{value: string, label: string}> */

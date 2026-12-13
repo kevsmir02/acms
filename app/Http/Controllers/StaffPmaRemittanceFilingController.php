@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Pma\RecordPmaRemittanceFiling;
+use App\Enums\ObligationStatus;
 use App\Enums\Permission;
 use App\Enums\PmaFilingEvidenceMode;
+use App\Enums\PmaFilingKind;
 use App\Http\Controllers\Concerns\ResolvesPmaRemittanceFiling;
 use App\Http\Presenters\PmaRemittanceFilingPresenter;
 use App\Http\Requests\StorePmaRemittanceFilingRequest;
+use App\Models\Obligation;
 use App\Models\PmaRemittanceFiling;
 use App\Support\Pma\PmaRemittanceFilingArtifactStorage;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,9 +47,28 @@ class StaffPmaRemittanceFilingController
             ? $rawEvidenceMode
             : 'all';
 
+        $rawFilingKind = $request->query('filing_kind');
+        $filingKindFilter = is_string($rawFilingKind)
+            && in_array($rawFilingKind, array_map(
+                static fn (PmaFilingKind $kind): string => $kind->value,
+                PmaFilingKind::cases(),
+            ), true)
+            ? $rawFilingKind
+            : 'all';
+
+        $holdsOnly = filter_var($request->query('holds_only', false), FILTER_VALIDATE_BOOLEAN);
+
         $query = PmaRemittanceFiling::query()
-            ->with('recordedBy:id,email')
-            ->withCount('cogsRequestLinks');
+            ->with([
+                'recordedBy:id,email',
+                'amendsFiling:id,report_reference',
+            ])
+            ->withCount([
+                'cogsRequestLinks',
+                'adjustments',
+                'reconciledCoverages',
+                'heldCoverages',
+            ]);
 
         if ($search !== '') {
             $pattern = '%'.$this->escapeLikePattern($search).'%';
@@ -57,12 +79,21 @@ class StaffPmaRemittanceFilingController
                     ->orWhereRaw("external_custody_location ILIKE ? ESCAPE '\\'", [$pattern])
                     ->orWhereRaw("external_evidence_reference ILIKE ? ESCAPE '\\'", [$pattern])
                     ->orWhereRaw("external_reference_attribution ILIKE ? ESCAPE '\\'", [$pattern])
-                    ->orWhereRaw("artifact_original_filename ILIKE ? ESCAPE '\\'", [$pattern]);
+                    ->orWhereRaw("artifact_original_filename ILIKE ? ESCAPE '\\'", [$pattern])
+                    ->orWhereRaw("adjustment_authority_reference ILIKE ? ESCAPE '\\'", [$pattern]);
             });
         }
 
         if ($evidenceModeFilter !== 'all') {
             $query->where('evidence_mode', $evidenceModeFilter);
+        }
+
+        if ($filingKindFilter !== 'all') {
+            $query->where('filing_kind', $filingKindFilter);
+        }
+
+        if ($holdsOnly) {
+            $query->whereHas('heldCoverages');
         }
 
         $paginator = $query
@@ -101,8 +132,11 @@ class StaffPmaRemittanceFilingController
             'filters' => [
                 'search' => $search,
                 'evidenceMode' => $evidenceModeFilter,
+                'filingKind' => $filingKindFilter,
+                'holdsOnly' => $holdsOnly,
             ],
             'evidenceModeOptions' => PmaRemittanceFilingPresenter::evidenceModeOptions(),
+            'filingKindOptions' => PmaRemittanceFilingPresenter::filingKindOptions(),
         ]);
     }
 
@@ -118,8 +152,37 @@ class StaffPmaRemittanceFilingController
 
         Gate::forUser($user)->authorize('create', PmaRemittanceFiling::class);
 
+        $rawAmendsId = $request->query('amends_filing_id');
+        $requestedAmendsId = is_string($rawAmendsId) && ctype_digit(trim($rawAmendsId))
+            ? (int) trim($rawAmendsId)
+            : null;
+
+        $amendableFilings = PmaRemittanceFiling::query()
+            ->select(['id', 'report_reference', 'filing_kind', 'filing_date', 'recorded_at'])
+            ->orderByDesc('recorded_at')
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get();
+
+        $preselectedAmendsFilingId = null;
+
+        if ($requestedAmendsId !== null && $amendableFilings->contains('id', $requestedAmendsId)) {
+            $preselectedAmendsFilingId = (string) $requestedAmendsId;
+        }
+
         return Inertia::render('staff/pma/remittance-filings/create', [
             'evidenceModeOptions' => PmaRemittanceFilingPresenter::evidenceModeOptions(),
+            'filingKindOptions' => PmaRemittanceFilingPresenter::filingKindOptions(),
+            'amendableFilings' => $amendableFilings
+                ->map(static fn (PmaRemittanceFiling $filing): array => [
+                    'id' => (string) $filing->id,
+                    'reportReference' => $filing->report_reference,
+                    'filingKind' => $filing->filing_kind->value,
+                    'filingKindLabel' => $filing->filing_kind->label(),
+                ])
+                ->values()
+                ->all(),
+            'preselectedAmendsFilingId' => $preselectedAmendsFilingId,
             'maxArtifactSizeBytes' => $artifactStorage->maxSizeBytes(),
         ]);
     }
@@ -148,11 +211,19 @@ class StaffPmaRemittanceFilingController
             externalReferenceAttribution: $request->externalReferenceAttribution(),
             provenanceNotes: $request->provenanceNotes(),
             idempotencyKey: $request->idempotencyKey(),
+            filingKind: $request->filingKind(),
+            amendsFilingId: $request->amendsFilingId(),
+            adjustmentReason: $request->adjustmentReason(),
+            adjustmentAuthorityReference: $request->adjustmentAuthorityReference(),
         );
 
-        $statusMessage = $result->wasReplay
-            ? 'Matching PMA remittance filing evidence was already recorded.'
-            : 'Filed PMA remittance report recorded.';
+        if ($result->wasReplay) {
+            $statusMessage = 'Matching PMA remittance filing evidence was already recorded.';
+        } elseif ($result->filing->filing_kind === PmaFilingKind::ExternalAdjustment) {
+            $statusMessage = 'External PMA remittance adjustment recorded.';
+        } else {
+            $statusMessage = 'Filed PMA remittance report recorded.';
+        }
 
         if (! $user->hasPermission(Permission::ViewPmaRemittanceFilings)) {
             return redirect()
@@ -181,15 +252,72 @@ class StaffPmaRemittanceFilingController
 
         $filingModel->load([
             'recordedBy:id,email',
+            'amendsFiling:id,report_reference,filing_kind',
+            'adjustments' => static function ($query): void {
+                $query->with('recordedBy:id,email')
+                    ->withCount(['reconciledCoverages', 'heldCoverages'])
+                    ->orderBy('recorded_at')
+                    ->orderBy('id');
+            },
+            'coverages' => static function ($query): void {
+                $query->with([
+                    'member:id,first_name,middle_name,last_name,pma_number,membership_classification',
+                    'fiscalYear:id,label,starts_on,ends_on',
+                    'confirmedPayment:id,confirmed_amount,approved_at',
+                    'adjustsCoverage.filing:id,report_reference',
+                    'recordedBy:id,email',
+                    'transfers',
+                ])
+                    ->orderBy('recorded_at')
+                    ->orderBy('id');
+            },
             'cogsRequestLinks' => static function ($query): void {
-                $query->with(['request', 'linkedBy:id,email'])
+                $query->with([
+                    'request.filingLinks' => static function ($linkQuery): void {
+                        $linkQuery->with([
+                            'filing:id,report_reference,filing_kind,evidence_mode',
+                            'linkedBy:id,email',
+                        ])
+                            ->orderBy('linked_at')
+                            ->orderBy('id');
+                    },
+                    'linkedBy:id,email',
+                ])
                     ->orderByDesc('linked_at')
                     ->orderByDesc('id');
             },
         ]);
 
+        $coverableObligations = [];
+
+        if ($user->hasPermission(Permission::RecordPmaRemittanceFilings)) {
+            $coverableObligations = Obligation::query()
+                ->where('status', ObligationStatus::Active->value)
+                ->with([
+                    'member:id,first_name,middle_name,last_name,pma_number,membership_classification',
+                    'fiscalYear:id,label,starts_on,ends_on',
+                    'paymentAllocation.confirmedPayment.transfers',
+                    'pmaRemittanceCoverages.filing:id,report_reference',
+                ])
+                ->orderByDesc('id')
+                ->limit(250)
+                ->get()
+                ->map(static fn (Obligation $obligation): array => PmaRemittanceFilingPresenter::coverableObligationOption($obligation))
+                ->values()
+                ->all();
+        }
+
         return Inertia::render('staff/pma/remittance-filings/show', [
             'filing' => PmaRemittanceFilingPresenter::detail($filingModel),
+            'adjustments' => $filingModel->adjustments
+                ->map(static fn (PmaRemittanceFiling $adjustment): array => PmaRemittanceFilingPresenter::adjustmentSummary($adjustment))
+                ->values()
+                ->all(),
+            'coverages' => $filingModel->coverages
+                ->map(static fn ($coverage): array => PmaRemittanceFilingPresenter::coverage($coverage))
+                ->values()
+                ->all(),
+            'coverableObligations' => $coverableObligations,
             'cogsRequestLinks' => $filingModel->cogsRequestLinks
                 ->map(static fn ($link): array => PmaRemittanceFilingPresenter::cogsRequestLink($link))
                 ->values()

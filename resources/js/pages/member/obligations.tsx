@@ -8,6 +8,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { AdditionalTransferForm } from '@/components/additional-transfer-form';
 import { ReplacementProofForm } from '@/components/replacement-proof-form';
 import {
     ObligationDisplayStatusBadge,
@@ -38,7 +39,11 @@ import {
     formatManilaDateTime,
     formatObligationPeriod,
 } from '@/lib/format';
-import { sumMoneyStrings } from '@/lib/money';
+import {
+    formatMinorUnitsToDecimal,
+    parseMoneyToMinorUnits,
+    sumMoneyStrings,
+} from '@/lib/money';
 import {
     replace as replacePaymentSubmission,
     store as storePaymentSubmission,
@@ -147,6 +152,10 @@ export default function MemberObligationsPage({
     );
     const [autoFocusReplacement, setAutoFocusReplacement] = useState(false);
     const [isReplacementDirty, setIsReplacementDirty] = useState(false);
+    const [additionalTransferSubmissionId, setAdditionalTransferSubmissionId] =
+        useState<string | null>(null);
+    const [isAdditionalTransferDirty, setIsAdditionalTransferDirty] =
+        useState(false);
 
     const selectableObligations: MemberObligationItem[] = useMemo(() => {
         const items: MemberObligationItem[] = [];
@@ -200,8 +209,25 @@ export default function MemberObligationsPage({
             form.data.proof_file !== null);
 
     const { confirmDiscard } = useUnsavedChangesGuard(
-        isSubmitFormDirty || isReplacementDirty,
+        isSubmitFormDirty || isReplacementDirty || isAdditionalTransferDirty,
     );
+
+    useEffect(() => {
+        if (additionalTransferSubmissionId === null) {
+            return;
+        }
+
+        const stillAllowed = submissions.some(
+            (submission) =>
+                submission.submissionId === additionalTransferSubmissionId &&
+                submission.canSubmitAdditionalTransfer,
+        );
+
+        if (!stillAllowed) {
+            setAdditionalTransferSubmissionId(null);
+            setIsAdditionalTransferDirty(false);
+        }
+    }, [additionalTransferSubmissionId, submissions]);
 
     useEffect(() => {
         if (replacingSubmissionId === null) {
@@ -223,6 +249,36 @@ export default function MemberObligationsPage({
     const handleDirtyChange = useCallback((dirty: boolean) => {
         setIsReplacementDirty(dirty);
     }, []);
+
+    const handleAdditionalTransferDirtyChange = useCallback(
+        (dirty: boolean) => {
+            setIsAdditionalTransferDirty(dirty);
+        },
+        [],
+    );
+
+    const openAdditionalTransferForm = (submissionId: string) => {
+        if (
+            additionalTransferSubmissionId !== null &&
+            additionalTransferSubmissionId !== submissionId &&
+            isAdditionalTransferDirty &&
+            !confirmDiscard()
+        ) {
+            return;
+        }
+
+        setAdditionalTransferSubmissionId(submissionId);
+        setIsAdditionalTransferDirty(false);
+    };
+
+    const closeAdditionalTransferForm = (confirmIfDirty: boolean) => {
+        if (confirmIfDirty && isAdditionalTransferDirty && !confirmDiscard()) {
+            return;
+        }
+
+        setAdditionalTransferSubmissionId(null);
+        setIsAdditionalTransferDirty(false);
+    };
 
     const focusReplacementContainer = useCallback((submissionId: string) => {
         if (typeof document === 'undefined') {
@@ -440,6 +496,37 @@ export default function MemberObligationsPage({
                             </dd>
                         </div>
                     </dl>
+
+                    {summary.provenanceSubtotals &&
+                    summary.provenanceSubtotals.some(
+                        (item) => item.count > 0,
+                    ) ? (
+                        <div
+                            data-testid="member-provenance-subtotals"
+                            className="mt-4 rounded-lg border bg-muted/30 p-3"
+                        >
+                            <p className="text-xs font-medium text-muted-foreground">
+                                Historical Obligations by Source
+                            </p>
+                            <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+                                {summary.provenanceSubtotals.map((item) => (
+                                    <div
+                                        key={item.source}
+                                        className="flex items-baseline justify-between gap-2 rounded border bg-background px-3 py-2 text-xs"
+                                    >
+                                        <dt className="text-muted-foreground">
+                                            {item.label} ({item.count})
+                                        </dt>
+                                        <dd className="font-semibold text-foreground tabular-nums">
+                                            {formatCurrencyNbsp(
+                                                item.totalAmount,
+                                            )}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </div>
+                    ) : null}
                 </CardContent>
             </Card>
 
@@ -699,6 +786,13 @@ export default function MemberObligationsPage({
                                                         <h4 className="text-sm font-semibold text-foreground">
                                                             {obligation.title}
                                                         </h4>
+                                                        <span
+                                                            translate="no"
+                                                            className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs font-medium text-foreground tabular-nums"
+                                                        >
+                                                            Obligation #
+                                                            {obligation.id}
+                                                        </span>
                                                         <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                                                             {
                                                                 obligation.obligationKindLabel
@@ -711,7 +805,29 @@ export default function MemberObligationsPage({
                                                             obligation.fiscalYearLabel,
                                                             obligation.coveredPeriodLabel,
                                                         )}
+                                                        {obligation.provenanceSourceLabel
+                                                            ? ` · Source: ${obligation.provenanceSourceLabel}`
+                                                            : ''}
+                                                        {obligation.assignedDateUnknown
+                                                            ? ' · Assignment date unknown'
+                                                            : ''}
                                                     </p>
+                                                    {obligation.exemptionBasis
+                                                        ?.ruleLabel ? (
+                                                        <p className="text-xs text-muted-foreground">
+                                                            Exemption:{' '}
+                                                            {
+                                                                obligation
+                                                                    .exemptionBasis
+                                                                    .ruleLabel
+                                                            }
+                                                            {obligation
+                                                                .exemptionBasis
+                                                                .notes
+                                                                ? ` — ${obligation.exemptionBasis.notes}`
+                                                                : ''}
+                                                        </p>
+                                                    ) : null}
                                                 </div>
 
                                                 <div className="flex flex-wrap items-center gap-2">
@@ -730,6 +846,34 @@ export default function MemberObligationsPage({
                                                     />
                                                 </div>
                                             </div>
+
+                                            {obligation.confirmedAllocation &&
+                                            !obligation.latestSubmission ? (
+                                                <div className="mt-3 border-t pt-3 text-xs text-muted-foreground tabular-nums">
+                                                    Settled by Confirmed Payment
+                                                    #
+                                                    {
+                                                        obligation
+                                                            .confirmedAllocation
+                                                            .confirmedPaymentId
+                                                    }{' '}
+                                                    (
+                                                    {formatCurrencyNbsp(
+                                                        obligation
+                                                            .confirmedAllocation
+                                                            .allocatedAmount,
+                                                    )}
+                                                    ) ·{' '}
+                                                    {formatManilaDateTime(
+                                                        obligation
+                                                            .confirmedAllocation
+                                                            .approvedAt,
+                                                        obligation
+                                                            .confirmedAllocation
+                                                            .approvalDateUnknown,
+                                                    )}
+                                                </div>
+                                            ) : null}
 
                                             {obligation.latestSubmission ? (
                                                 <div className="mt-3 space-y-1.5 border-t pt-3 text-xs text-muted-foreground">
@@ -919,7 +1063,18 @@ export default function MemberObligationsPage({
                                                                 <span className="block font-medium text-foreground">
                                                                     {
                                                                         obligation.title
-                                                                    }
+                                                                    }{' '}
+                                                                    <span
+                                                                        translate="no"
+                                                                        className="font-mono text-xs text-muted-foreground tabular-nums"
+                                                                    >
+                                                                        (Obligation
+                                                                        #
+                                                                        {
+                                                                            obligation.id
+                                                                        }
+                                                                        )
+                                                                    </span>
                                                                 </span>
                                                                 <span className="block text-xs text-muted-foreground">
                                                                     Covers{' '}
@@ -1143,6 +1298,10 @@ export default function MemberObligationsPage({
                                     replacingSubmissionId ===
                                         submission.submissionId &&
                                     replaceOrigin === 'history';
+                                const isAddingTransfer =
+                                    submission.canSubmitAdditionalTransfer &&
+                                    additionalTransferSubmissionId ===
+                                        submission.submissionId;
 
                                 return (
                                     <article
@@ -1184,7 +1343,12 @@ export default function MemberObligationsPage({
                                                     </span>
                                                 </div>
                                                 <p className="text-xs text-muted-foreground">
-                                                    Covers:{' '}
+                                                    {submission.allocationCorrections &&
+                                                    submission
+                                                        .allocationCorrections
+                                                        .length > 0
+                                                        ? 'Originally claimed: '
+                                                        : 'Covers: '}
                                                     {submission.claimedObligations
                                                         .map(
                                                             (item) =>
@@ -1192,6 +1356,23 @@ export default function MemberObligationsPage({
                                                         )
                                                         .join(', ')}
                                                 </p>
+                                                {submission.effectiveAllocations &&
+                                                submission.effectiveAllocations
+                                                    .length > 0 &&
+                                                submission.allocationCorrections &&
+                                                submission.allocationCorrections
+                                                    .length > 0 ? (
+                                                    <p className="text-xs font-medium text-foreground">
+                                                        Current effective
+                                                        allocation:{' '}
+                                                        {submission.effectiveAllocations
+                                                            .map(
+                                                                (item) =>
+                                                                    `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)}) — ${formatCurrencyNbsp(item.allocatedAmount)}`,
+                                                            )
+                                                            .join(', ')}
+                                                    </p>
+                                                ) : null}
                                                 <p
                                                     className="text-xs text-muted-foreground"
                                                     title={
@@ -1210,6 +1391,83 @@ export default function MemberObligationsPage({
                                                         ? ` · Transfer date: ${formatDateOnly(submission.transferDate)}`
                                                         : ''}
                                                 </p>
+                                                {submission.allocationCorrections &&
+                                                submission.allocationCorrections
+                                                    .length > 0 ? (
+                                                    <div
+                                                        data-testid={`member-submission-corrections-${submission.submissionId}`}
+                                                        className="mt-2 space-y-1.5 rounded-md border bg-muted/40 p-2.5 text-xs"
+                                                    >
+                                                        <p className="font-medium text-foreground">
+                                                            Paid Allocation
+                                                            Correction History (
+                                                            {
+                                                                submission
+                                                                    .allocationCorrections
+                                                                    .length
+                                                            }
+                                                            )
+                                                        </p>
+                                                        {submission.allocationCorrections.map(
+                                                            (correction) => (
+                                                                <div
+                                                                    key={
+                                                                        correction.id
+                                                                    }
+                                                                    className="space-y-0.5 text-muted-foreground"
+                                                                >
+                                                                    <p className="font-medium text-foreground">
+                                                                        {
+                                                                            correction.correctionScopeLabel
+                                                                        }{' '}
+                                                                        ·
+                                                                        Authority{' '}
+                                                                        <span translate="no">
+                                                                            {
+                                                                                correction.externalAuthorityReference
+                                                                            }
+                                                                        </span>{' '}
+                                                                        ·
+                                                                        Effective{' '}
+                                                                        {formatDateOnly(
+                                                                            correction.effectiveDateLocal,
+                                                                        )}
+                                                                    </p>
+                                                                    <p>
+                                                                        Before:{' '}
+                                                                        {correction.beforeAllocations
+                                                                            .map(
+                                                                                (
+                                                                                    item,
+                                                                                ) =>
+                                                                                    `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)})`,
+                                                                            )
+                                                                            .join(
+                                                                                ', ',
+                                                                            )}{' '}
+                                                                        → After:{' '}
+                                                                        {correction.afterAllocations
+                                                                            .map(
+                                                                                (
+                                                                                    item,
+                                                                                ) =>
+                                                                                    `${item.title} (${formatObligationPeriod(item.fiscalYearLabel, item.coveredPeriodLabel)})`,
+                                                                            )
+                                                                            .join(
+                                                                                ', ',
+                                                                            )}
+                                                                    </p>
+                                                                    <p>
+                                                                        Reason:{' '}
+                                                                        {
+                                                                            correction.reason
+                                                                        }
+                                                                    </p>
+                                                                </div>
+                                                            ),
+                                                        )}
+                                                    </div>
+                                                ) : null}
                                             </div>
 
                                             <div className="flex flex-wrap items-center gap-2">
@@ -1220,10 +1478,18 @@ export default function MemberObligationsPage({
                                                         }
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                                                        className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
                                                     >
-                                                        View proof
+                                                        <span>
+                                                            {submission.isRecoveredLegacyMedia
+                                                                ? `View recovered proof${submission.recoveredLegacyMediaVersion ? ` (v${submission.recoveredLegacyMediaVersion})` : ''}`
+                                                                : 'View proof'}
+                                                        </span>
                                                     </a>
+                                                ) : submission.proofFileMissing ? (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Proof file unavailable
+                                                    </span>
                                                 ) : null}
                                                 {submission.canReplace &&
                                                 !isReplacingHistory ? (
@@ -1247,8 +1513,140 @@ export default function MemberObligationsPage({
                                                         Replace proof
                                                     </Button>
                                                 ) : null}
+                                                {submission.canSubmitAdditionalTransfer &&
+                                                !isAddingTransfer ? (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        data-additional-transfer-trigger={
+                                                            submission.submissionId
+                                                        }
+                                                        aria-expanded={false}
+                                                        className="min-h-11 sm:min-h-8"
+                                                        onClick={() =>
+                                                            openAdditionalTransferForm(
+                                                                submission.submissionId,
+                                                            )
+                                                        }
+                                                    >
+                                                        Submit additional
+                                                        transfer
+                                                    </Button>
+                                                ) : null}
                                             </div>
                                         </div>
+
+                                        {submission.relatedTransfersSummary &&
+                                        (submission.relatedTransfersSummary
+                                            .aggregateVarianceState ===
+                                            'shortfall' ||
+                                            submission.relatedTransfersSummary
+                                                .aggregateVarianceState ===
+                                                'excess' ||
+                                            submission.relatedTransfersSummary
+                                                .pendingTransferCount > 1) ? (
+                                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                                                {submission
+                                                    .relatedTransfersSummary
+                                                    .aggregateVarianceState ===
+                                                'shortfall' ? (
+                                                    <StatusBadge role="warning">
+                                                        Residual remaining:{' '}
+                                                        {formatCurrencyNbsp(
+                                                            submission
+                                                                .relatedTransfersSummary
+                                                                .remainingResidualAmount,
+                                                        )}
+                                                    </StatusBadge>
+                                                ) : submission
+                                                      .relatedTransfersSummary
+                                                      .aggregateVarianceState ===
+                                                  'excess' ? (
+                                                    <StatusBadge role="warning">
+                                                        Excess variance:{' '}
+                                                        {formatCurrencyNbsp(
+                                                            formatMinorUnitsToDecimal(
+                                                                (parseMoneyToMinorUnits(
+                                                                    submission
+                                                                        .relatedTransfersSummary
+                                                                        .pendingAggregateAmount,
+                                                                ) ?? 0n) -
+                                                                    (parseMoneyToMinorUnits(
+                                                                        submission
+                                                                            .relatedTransfersSummary
+                                                                            .coveredObligationsTotal,
+                                                                    ) ?? 0n),
+                                                            ),
+                                                        )}
+                                                    </StatusBadge>
+                                                ) : submission
+                                                      .relatedTransfersSummary
+                                                      .pendingTransferCount >
+                                                  1 ? (
+                                                    <StatusBadge
+                                                        role={
+                                                            submission
+                                                                .relatedTransfersSummary
+                                                                .aggregateVarianceState ===
+                                                            'exact_match'
+                                                                ? 'neutral'
+                                                                : 'warning'
+                                                        }
+                                                    >
+                                                        {
+                                                            submission
+                                                                .relatedTransfersSummary
+                                                                .pendingTransferCount
+                                                        }{' '}
+                                                        transfers awaiting
+                                                        review · Combined{' '}
+                                                        {formatCurrencyNbsp(
+                                                            submission
+                                                                .relatedTransfersSummary
+                                                                .pendingAggregateAmount,
+                                                        )}
+                                                    </StatusBadge>
+                                                ) : null}
+                                                {submission
+                                                    .relatedTransfersSummary
+                                                    .aggregateVarianceState ===
+                                                'shortfall' ? (
+                                                    <span>
+                                                        Confirmation and
+                                                        clearance remain
+                                                        withheld while the
+                                                        payment is short of{' '}
+                                                        {formatCurrencyNbsp(
+                                                            submission
+                                                                .relatedTransfersSummary
+                                                                .coveredObligationsTotal,
+                                                        )}
+                                                        .
+                                                    </span>
+                                                ) : submission
+                                                      .relatedTransfersSummary
+                                                      .aggregateVarianceState ===
+                                                  'excess' ? (
+                                                    <span>
+                                                        Confirmation and
+                                                        clearance remain
+                                                        withheld while the
+                                                        submitted amount exceeds{' '}
+                                                        {formatCurrencyNbsp(
+                                                            submission
+                                                                .relatedTransfersSummary
+                                                                .coveredObligationsTotal,
+                                                        )}
+                                                        . No automatic credit or
+                                                        future-period allocation
+                                                        is applied; Finance must
+                                                        authorize any later
+                                                        application.
+                                                    </span>
+                                                ) : null}
+                                            </div>
+                                        ) : null}
 
                                         {submission.declineReasonLabel ? (
                                             <p className="mt-2 text-xs font-medium text-[var(--status-danger-text)]">
@@ -1258,6 +1656,32 @@ export default function MemberObligationsPage({
                                                     ? ` — ${submission.decisionNotes}`
                                                     : ''}
                                             </p>
+                                        ) : null}
+
+                                        {isAddingTransfer ? (
+                                            <AdditionalTransferForm
+                                                submission={submission}
+                                                uploadConstraints={
+                                                    uploadConstraints
+                                                }
+                                                actionUrl={storePaymentSubmission.url()}
+                                                submitLabel="Submit additional transfer"
+                                                headingLevel="h4"
+                                                autoFocus
+                                                onDirtyChange={
+                                                    handleAdditionalTransferDirtyChange
+                                                }
+                                                onCancel={() =>
+                                                    closeAdditionalTransferForm(
+                                                        true,
+                                                    )
+                                                }
+                                                onSuccess={() =>
+                                                    closeAdditionalTransferForm(
+                                                        false,
+                                                    )
+                                                }
+                                            />
                                         ) : null}
 
                                         {isReplacingHistory ? (

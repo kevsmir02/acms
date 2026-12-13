@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LegacyConversionState;
 use App\Enums\LegacyDiscrepancyClassification;
 use App\Enums\LegacyDiscrepancyCode;
 use App\Enums\LegacyDiscrepancyDispositionStatus;
@@ -112,8 +113,46 @@ class LegacyReconciliationDashboardTest extends TestCase
             );
             $this->assertGreaterThan(0, $props['conversionCompleteness']['blockedByDiscrepancyCount']);
             $this->assertGreaterThan(0, $props['conversionCompleteness']['unconvertedCount']);
-            $this->assertCount(18, $props['filterOptions']['codes']);
+            $this->assertCount(21, $props['filterOptions']['codes']);
             $this->assertSame(LegacyDiscrepancyCode::values(), $props['filterOptions']['codes']);
+
+            $this->assertSame(35, $props['conversionCompleteness']['stagedCount']);
+            $this->assertSame(0, $props['conversionCompleteness']['operationalCount']);
+            $this->assertSame(
+                $props['conversionCompleteness']['unconvertedCount'],
+                $props['conversionCompleteness']['resolvedCount'],
+            );
+            $this->assertSame(0, $props['conversionCompleteness']['dispositionOnlyNotConvertedCount']);
+            $this->assertSame(0, $props['conversionCompleteness']['operationalProvenance']['paymentSubmissionsCount']);
+
+            $this->assertSame(8, $props['sourceInventory']['expectedCollectionCount']);
+            $this->assertSame(8, $props['sourceInventory']['presentCollectionCount']);
+            $this->assertSame([], $props['sourceInventory']['missingCollections']);
+            $this->assertCount(8, $props['sourceInventory']['collections']);
+            $this->assertSame(35, $props['sourceInventory']['totals']['sourceCount']);
+            $this->assertSame(35, $props['sourceInventory']['totals']['stagedCount']);
+            $this->assertSame(0, $props['sourceInventory']['totals']['operationalCount']);
+            $this->assertSame(0, $props['sourceInventory']['totals']['mappedCount']);
+            $this->assertSame(0, $props['sourceInventory']['totals']['missingCount']);
+            $this->assertSame(0, $props['sourceInventory']['totals']['explicitlyExcludedCount']);
+            $this->assertSame(
+                35,
+                $props['sourceInventory']['totals']['mappedCount']
+                    + $props['sourceInventory']['totals']['unresolvedCount']
+                    + $props['sourceInventory']['totals']['preservedCount']
+                    + $props['sourceInventory']['totals']['missingCount']
+                    + $props['sourceInventory']['totals']['explicitlyExcludedCount'],
+            );
+            $this->assertSame(6, $props['sourceInventory']['identityCandidates']['totalCount']);
+            $this->assertSame(6, $props['sourceInventory']['identityCandidates']['unresolvedCount']);
+            $this->assertSame(0, $props['sourceInventory']['identityCandidates']['resolvedCount']);
+
+            $this->assertTrue($props['chronologySummary']['noFabricatedMonths']);
+            $this->assertSame(0, $props['chronologySummary']['fabricatedMonthsCount']);
+            $this->assertSame(13, $props['chronologySummary']['totals']['inspectedRowsCount']);
+            $this->assertSame(13, $props['chronologySummary']['totals']['rowsWithMissingChronologyCount']);
+            $this->assertSame(5, $props['chronologySummary']['totals']['submissionPaymentOnlyCount']);
+            $this->assertCount(3, $props['chronologySummary']['collections']);
 
             $collectionTotalsByName = [];
             foreach ($props['stagingCompleteness']['collectionTotals'] as $row) {
@@ -193,6 +232,7 @@ class LegacyReconciliationDashboardTest extends TestCase
             $this->assertContains('synthetic_dataset', $blockerCodes);
             $this->assertContains('conversion_not_executed', $blockerCodes);
             $this->assertContains('undispositioned_open_discrepancies', $blockerCodes);
+            $this->assertContains('missing_chronology_evidence', $blockerCodes);
             $this->assertContains('external_gates_unsigned', $blockerCodes);
 
             $gateCodes = array_column($props['productionMigrationReadiness']['externalGates'], 'code');
@@ -740,6 +780,420 @@ class LegacyReconciliationDashboardTest extends TestCase
                 $this->assertSame('19999999999.98', $props['stagingCompleteness']['collectionTotals'][0]['totalAmount']);
                 $this->assertTrue($props['stagingCompleteness']['collectionTotals'][0]['amountsMatch']);
                 $this->assertSame('19999999999.98', $props['conversionCompleteness']['unconvertedAmount']);
+            });
+    }
+
+    public function test_disposition_alone_never_counts_as_converted_target_and_reconciles_mapped_unresolved_preserved_missing_and_excluded_inventory(): void
+    {
+        $batch = LegacyImportBatch::factory()->create([
+            'dataset_id' => 'synthetic-inventory-reconciliation',
+            'is_synthetic' => true,
+            'status' => LegacyImportBatchStatus::Staged,
+            'source_record_count' => 7,
+            'staged_record_count' => 6,
+            'converted_record_count' => 1,
+            'source_collection_counts' => [
+                'users' => 2,
+                'user_payments' => 3,
+                'user_balance' => 1,
+                'payments_archive_2024' => 1,
+            ],
+            'source_control_totals' => [
+                [
+                    'collection' => 'payments_archive_2024',
+                    'recordedStatus' => 'ARCHIVED',
+                    'recordCount' => 1,
+                    'totalAmount' => '-100.00',
+                ],
+                [
+                    'collection' => 'user_balance',
+                    'recordedStatus' => 'UNPAID',
+                    'recordCount' => 1,
+                    'totalAmount' => '1500.00',
+                ],
+                [
+                    'collection' => 'user_payments',
+                    'recordedStatus' => 'PAID',
+                    'recordCount' => 3,
+                    'totalAmount' => '6000.00',
+                ],
+                [
+                    'collection' => 'users',
+                    'recordedStatus' => 'ACTIVE',
+                    'recordCount' => 2,
+                    'totalAmount' => null,
+                ],
+            ],
+        ]);
+
+        LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::Users,
+            'legacy_source_record_ref' => '101',
+            'recorded_status' => 'ACTIVE',
+            'recorded_amount' => null,
+        ]);
+
+        $resolvedDiscrepancyUser = LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::Users,
+            'legacy_source_record_ref' => '102',
+            'recorded_status' => 'ACTIVE',
+            'recorded_amount' => null,
+        ]);
+
+        LegacyReconciliationDiscrepancy::factory()->create([
+            'batch_id' => $batch->id,
+            'staged_record_id' => $resolvedDiscrepancyUser->id,
+            'legacy_source_collection' => LegacySourceCollection::Users,
+            'legacy_source_record_ref' => '102',
+            'discrepancy_code' => LegacyDiscrepancyCode::SentinelZeroDate,
+            'classification' => LegacyDiscrepancyClassification::SourceGap,
+            'disposition_status' => LegacyDiscrepancyDispositionStatus::Resolved,
+        ]);
+
+        $paymentMapped = LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::UserPayments,
+            'legacy_source_record_ref' => '5001',
+            'recorded_status' => 'PAID',
+            'recorded_amount' => Money::fromDecimalString('2000.00'),
+        ]);
+
+        $paymentTampered = LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::UserPayments,
+            'legacy_source_record_ref' => '5002',
+            'recorded_status' => 'PAID',
+            'recorded_amount' => Money::fromDecimalString('2000.00'),
+            'conversion_state' => LegacyConversionState::Converted,
+            'converted_target_type' => 'payment_submission',
+            'converted_target_id' => 999999,
+        ]);
+
+        $excludedArchive = LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::PaymentsArchive2024,
+            'legacy_source_record_ref' => '9001',
+            'recorded_status' => 'ARCHIVED',
+            'recorded_amount' => Money::fromDecimalString('-100.00'),
+        ]);
+
+        LegacyReconciliationDiscrepancy::factory()->create([
+            'batch_id' => $batch->id,
+            'staged_record_id' => $excludedArchive->id,
+            'legacy_source_collection' => LegacySourceCollection::PaymentsArchive2024,
+            'legacy_source_record_ref' => '9001',
+            'discrepancy_code' => LegacyDiscrepancyCode::NegativeOrZeroArchiveAmount,
+            'classification' => LegacyDiscrepancyClassification::SourceGap,
+            'disposition_status' => LegacyDiscrepancyDispositionStatus::ExplicitlyExcluded,
+        ]);
+
+        $openBalance = LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::UserBalance,
+            'legacy_source_record_ref' => '8001',
+            'recorded_status' => 'UNPAID',
+            'recorded_amount' => Money::fromDecimalString('1500.00'),
+        ]);
+
+        LegacyReconciliationDiscrepancy::factory()->create([
+            'batch_id' => $batch->id,
+            'staged_record_id' => $openBalance->id,
+            'legacy_source_collection' => LegacySourceCollection::UserBalance,
+            'legacy_source_record_ref' => '8001',
+            'discrepancy_code' => LegacyDiscrepancyCode::MissingAssignmentTimestamp,
+            'classification' => LegacyDiscrepancyClassification::Unclassified,
+            'disposition_status' => LegacyDiscrepancyDispositionStatus::Open,
+        ]);
+
+        $member = Member::factory()->create([
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::Users->value,
+            'legacy_source_record_ref' => '101',
+        ]);
+
+        $submitter = User::factory()->create();
+        PaymentSubmission::factory()->create([
+            'member_id' => $member->id,
+            'created_by_user_id' => $submitter->id,
+            'submitted_amount' => Money::fromDecimalString('2000.00'),
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::UserPayments->value,
+            'legacy_source_record_ref' => $paymentMapped->legacy_source_record_ref,
+        ]);
+
+        $viewer = User::factory()->create();
+        $viewer->grantPermission(Permission::ViewMigrationReconciliation);
+
+        $this->actingAs($viewer)
+            ->get('/staff/migration/reconciliation/'.$batch->id)
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use ($paymentTampered): void {
+                $props = $page->toArray()['props'];
+
+                $this->assertSame(6, $props['conversionCompleteness']['stagedCount']);
+                $this->assertSame(4, $props['conversionCompleteness']['resolvedCount']);
+                $this->assertSame(2, $props['conversionCompleteness']['operationalCount']);
+                $this->assertSame(2, $props['conversionCompleteness']['convertedCount']);
+                $this->assertSame(2, $props['conversionCompleteness']['dispositionOnlyNotConvertedCount']);
+                $this->assertTrue($props['conversionCompleteness']['hasProvenanceMismatch']);
+                $this->assertSame(1, $props['conversionCompleteness']['operationalProvenance']['membersCount']);
+                $this->assertSame(1, $props['conversionCompleteness']['operationalProvenance']['paymentSubmissionsCount']);
+                $this->assertSame(2, $props['conversionCompleteness']['operationalProvenance']['totalMatchedOperationalRows']);
+
+                $this->assertSame(8, $props['sourceInventory']['expectedCollectionCount']);
+                $this->assertSame(4, $props['sourceInventory']['presentCollectionCount']);
+                $this->assertSame(
+                    ['member_category', 'payments', 'user_payments_archive_2024', 'balance'],
+                    $props['sourceInventory']['missingCollections'],
+                );
+
+                $totals = $props['sourceInventory']['totals'];
+                $this->assertSame(7, $totals['sourceCount']);
+                $this->assertSame(6, $totals['stagedCount']);
+                $this->assertSame(4, $totals['resolvedCount']);
+                $this->assertSame(2, $totals['operationalCount']);
+                $this->assertSame(2, $totals['mappedCount']);
+                $this->assertSame(2, $totals['unresolvedCount']);
+                $this->assertSame(1, $totals['preservedCount']);
+                $this->assertSame(1, $totals['missingCount']);
+                $this->assertSame(1, $totals['explicitlyExcludedCount']);
+                $this->assertSame(
+                    7,
+                    $totals['mappedCount']
+                        + $totals['unresolvedCount']
+                        + $totals['preservedCount']
+                        + $totals['missingCount']
+                        + $totals['explicitlyExcludedCount'],
+                );
+
+                $byCollection = [];
+                foreach ($props['sourceInventory']['collections'] as $row) {
+                    $byCollection[$row['collection']] = $row;
+                }
+
+                $this->assertSame(2, $byCollection['users']['stagedCount']);
+                $this->assertSame(2, $byCollection['users']['resolvedCount']);
+                $this->assertSame(1, $byCollection['users']['operationalCount']);
+                $this->assertSame(1, $byCollection['users']['mappedCount']);
+                $this->assertSame(1, $byCollection['users']['preservedCount']);
+
+                $this->assertSame(3, $byCollection['user_payments']['sourceCount']);
+                $this->assertSame(2, $byCollection['user_payments']['stagedCount']);
+                $this->assertSame(1, $byCollection['user_payments']['mappedCount']);
+                $this->assertSame(1, $byCollection['user_payments']['unresolvedCount']);
+                $this->assertSame(1, $byCollection['user_payments']['missingCount']);
+                $this->assertNotNull($paymentTampered->id);
+
+                $this->assertSame(1, $byCollection['payments_archive_2024']['explicitlyExcludedCount']);
+                $this->assertSame(0, $byCollection['payments_archive_2024']['operationalCount']);
+
+                $this->assertSame(1, $byCollection['user_balance']['unresolvedCount']);
+                $this->assertSame(0, $byCollection['user_balance']['resolvedCount']);
+                $this->assertSame(0, $byCollection['user_balance']['operationalCount']);
+
+                $this->assertSame('missing_from_source', $byCollection['member_category']['coverageStatus']);
+                $this->assertSame(1, $props['productionMigrationReadiness']['discrepancySummary']['explicitlyExcluded']);
+                $this->assertSame('not_ready', $props['productionMigrationReadiness']['status']);
+            });
+    }
+
+    public function test_dashboard_exposes_missing_chronology_for_payment_only_sentinels_staff_dates_and_balances_with_zero_fabricated_months(): void
+    {
+        $batch = LegacyImportBatch::factory()->create([
+            'dataset_id' => 'synthetic-dashboard-chronology',
+            'is_synthetic' => true,
+            'status' => LegacyImportBatchStatus::Staged,
+            'source_record_count' => 4,
+            'staged_record_count' => 4,
+            'converted_record_count' => 0,
+            'source_collection_counts' => [
+                'payments' => 1,
+                'user_payments' => 1,
+                'user_payments_archive_2024' => 1,
+                'user_balance' => 1,
+            ],
+            'source_control_totals' => [
+                [
+                    'collection' => 'payments',
+                    'recordedStatus' => 'ACTIVE',
+                    'recordCount' => 1,
+                    'totalAmount' => '2500.00',
+                ],
+                [
+                    'collection' => 'user_balance',
+                    'recordedStatus' => 'PAID',
+                    'recordCount' => 1,
+                    'totalAmount' => '1200.00',
+                ],
+                [
+                    'collection' => 'user_payments',
+                    'recordedStatus' => 'PAID',
+                    'recordCount' => 1,
+                    'totalAmount' => '2500.00',
+                ],
+                [
+                    'collection' => 'user_payments_archive_2024',
+                    'recordedStatus' => 'VERIFIED',
+                    'recordCount' => 1,
+                    'totalAmount' => '1800.00',
+                ],
+            ],
+        ]);
+
+        LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::Payments,
+            'legacy_source_record_ref' => '1001',
+            'recorded_status' => 'ACTIVE',
+            'recorded_amount' => Money::fromDecimalString('2500.00'),
+            'raw_payload' => [
+                'id' => 1001,
+                'title' => 'FY 2025-2026 Annual Dues',
+                'is_bundled' => false,
+                'components' => [['type' => 'pma_dues', 'amount' => '2500.00']],
+            ],
+        ]);
+
+        LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::UserPayments,
+            'legacy_source_record_ref' => '5001',
+            'recorded_status' => 'PAID',
+            'recorded_amount' => Money::fromDecimalString('2500.00'),
+            'raw_payload' => [
+                'id' => 5001,
+                'user_id' => 1,
+                'payment_id' => 1001,
+                'paid_at' => '2025-07-10',
+                'approved_at' => '2025-07-11 08:00:00',
+                'proof_binary_present' => true,
+            ],
+        ]);
+
+        LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::UserPaymentsArchive2024,
+            'legacy_source_record_ref' => '5002',
+            'recorded_status' => 'VERIFIED',
+            'recorded_amount' => Money::fromDecimalString('1800.00'),
+            'raw_payload' => [
+                'id' => 5002,
+                'user_id' => 1,
+                'submitted_at' => '0000-00-00 00:00:00',
+                'paid_at' => '0000-00-00',
+                'approved_at' => '0000-00-00',
+                'assigned_at' => '0000-00-00',
+                'proof_binary_present' => true,
+            ],
+        ]);
+
+        LegacyStagedRecord::factory()->create([
+            'batch_id' => $batch->id,
+            'legacy_source_dataset' => $batch->dataset_id,
+            'legacy_source_collection' => LegacySourceCollection::UserBalance,
+            'legacy_source_record_ref' => '8001',
+            'recorded_status' => 'PAID',
+            'recorded_amount' => Money::fromDecimalString('1200.00'),
+            'raw_payload' => [
+                'id' => 8001,
+                'user_id' => 1,
+                'period_start' => '2023-06-01',
+                'period_end' => '2024-05-31',
+                'encoded_at' => '2024-06-15 09:00:00',
+                'proof_file' => 'synthetic/bal-8001.png',
+                'proof_binary_present' => true,
+            ],
+        ]);
+
+        $viewer = User::factory()->create();
+        $viewer->grantPermission(Permission::ViewMigrationReconciliation);
+
+        $this->actingAs($viewer)
+            ->get('/staff/migration/reconciliation/'.$batch->id)
+            ->assertOk()
+            ->assertInertia(function (Assert $page): void {
+                $props = $page->toArray()['props'];
+                $summary = $props['chronologySummary'];
+
+                $this->assertTrue($summary['noFabricatedMonths']);
+                $this->assertSame(0, $summary['fabricatedMonthsCount']);
+                $this->assertSame(3, $summary['totals']['inspectedRowsCount']);
+                $this->assertSame(3, $summary['totals']['rowsWithMissingChronologyCount']);
+                $this->assertSame(1, $summary['totals']['transferPresentCount']);
+                $this->assertSame(1, $summary['totals']['transferMissingCount']);
+                $this->assertSame(1, $summary['totals']['transferSentinelCount']);
+                $this->assertSame(0, $summary['totals']['submissionPresentCount']);
+                $this->assertSame(2, $summary['totals']['submissionMissingCount']);
+                $this->assertSame(1, $summary['totals']['submissionSentinelCount']);
+                $this->assertSame(1, $summary['totals']['submissionPaymentOnlyCount']);
+                $this->assertSame(1, $summary['totals']['submissionStaffDateOnlyCount']);
+                $this->assertSame(1, $summary['totals']['approvalPresentCount']);
+                $this->assertSame(1, $summary['totals']['approvalMissingCount']);
+                $this->assertSame(1, $summary['totals']['approvalSentinelCount']);
+                $this->assertSame(0, $summary['totals']['assignmentPresentCount']);
+                $this->assertSame(2, $summary['totals']['assignmentMissingCount']);
+                $this->assertSame(1, $summary['totals']['assignmentSentinelCount']);
+                $this->assertSame(2, $summary['totals']['coveragePresentCount']);
+                $this->assertSame(1, $summary['totals']['coverageMissingCount']);
+            });
+    }
+
+    public function test_dashboard_surfaces_conversion_runs_linked_member_targets_and_keeps_production_readiness_not_ready_after_synthetic_member_conversion(): void
+    {
+        $operator = User::factory()->create(['email' => 'operator.dashboard@synthetic.acms.test']);
+        $operator->grantPermission(Permission::ViewMigrationReconciliation);
+        $operator->grantPermission(Permission::RecordMigrationDispositions);
+        $operator->grantPermission(Permission::BrowseRoster);
+
+        $this->artisan('acms:stage-legacy-dataset', ['--synthetic' => true])
+            ->assertSuccessful();
+        $batch = LegacyImportBatch::query()->sole();
+
+        $this->artisan('acms:convert-legacy-members', [
+            '--batch' => (string) $batch->id,
+            '--synthetic' => true,
+            '--operator' => $operator->email,
+            '--authorization-ref' => 'SYN-H2-DASH-01',
+        ])->assertSuccessful();
+
+        $this->actingAs($operator)
+            ->get('/staff/migration/reconciliation/'.$batch->id)
+            ->assertOk()
+            ->assertInertia(function (Assert $page): void {
+                $page
+                    ->component('staff/migration/reconciliation/show')
+                    ->where('canBrowseRoster', true)
+                    ->where('conversionCompleteness.isStageOnly', false)
+                    ->where('conversionCompleteness.hasProvenanceMismatch', false)
+                    ->where('conversionCompleteness.convertedCount', 3)
+                    ->where('conversionCompleteness.operationalProvenance.membersCount', 3)
+                    ->where('productionMigrationReadiness.status', 'not_ready')
+                    ->where('productionMigrationReadiness.isSynthetic', true)
+                    ->where('conversionRuns.totalRunCount', 1)
+                    ->where('conversionRuns.latestRunStatus', 'completed')
+                    ->where('conversionRuns.runs.0.scope', 'members')
+                    ->where('conversionRuns.runs.0.mappingVersion', 'members-v1')
+                    ->where('conversionRuns.runs.0.authorizationReference', 'SYN-H2-DASH-01')
+                    ->where('conversionRuns.runs.0.convertedUnitsCount', 3)
+                    ->where('conversionRuns.runs.0.heldUnitsCount', 6)
+                    ->has('conversionRuns.runs.0.units', 9);
+
+                $props = $page->toArray()['props'];
+                $blockerCodes = array_column($props['productionMigrationReadiness']['blockingReasons'], 'code');
+                $this->assertContains('synthetic_dataset', $blockerCodes);
+                $this->assertContains('external_gates_unsigned', $blockerCodes);
+                $this->assertContains('conversion_incomplete', $blockerCodes);
             });
     }
 }

@@ -17,22 +17,34 @@ class DatabaseObligationSettlementGuard implements ObligationSettlementGuard
             ->where('obligation_id', $obligation->id)
             ->exists();
 
-        $statuses = PaymentSubmissionObligation::query()
+        $hasActiveAwaitingReviewSubmissions = PaymentSubmissionObligation::query()
             ->join('payment_submissions', 'payment_submissions.id', '=', 'payment_submission_obligations.payment_submission_id')
             ->where('payment_submission_obligations.obligation_id', $obligation->id)
-            ->whereIn('payment_submissions.status', [
-                PaymentSubmissionStatus::Confirmed->value,
-                PaymentSubmissionStatus::AwaitingReview->value,
-            ])
-            ->distinct()
-            ->pluck('payment_submissions.status')
-            ->all();
+            ->where('payment_submissions.status', PaymentSubmissionStatus::AwaitingReview->value)
+            ->exists();
 
-        $hasConfirmedSubmission = in_array(PaymentSubmissionStatus::Confirmed->value, $statuses, true);
-        $hasActiveAwaitingReviewSubmissions = in_array(PaymentSubmissionStatus::AwaitingReview->value, $statuses, true);
+        $hasUnreallocatedConfirmedSubmission = PaymentSubmissionObligation::query()
+            ->join('payment_submissions', 'payment_submissions.id', '=', 'payment_submission_obligations.payment_submission_id')
+            ->where('payment_submission_obligations.obligation_id', $obligation->id)
+            ->where('payment_submissions.status', PaymentSubmissionStatus::Confirmed->value)
+            ->whereRaw(<<<'SQL'
+                NOT EXISTS (
+                    SELECT 1
+                    FROM confirmed_payments cp
+                    INNER JOIN paid_allocation_corrections pac ON pac.confirmed_payment_id = cp.id
+                    WHERE cp.payment_submission_id = payment_submissions.id
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM confirmed_payment_transfers cpt
+                    INNER JOIN paid_allocation_corrections pac ON pac.confirmed_payment_id = cpt.confirmed_payment_id
+                    WHERE cpt.payment_submission_id = payment_submissions.id
+                )
+            SQL)
+            ->exists();
 
         return new ObligationSettlementStatus(
-            hasConfirmedPayments: $hasPaymentAllocations || $hasConfirmedSubmission,
+            hasConfirmedPayments: $hasPaymentAllocations || $hasUnreallocatedConfirmedSubmission,
             hasPaymentAllocations: $hasPaymentAllocations,
             hasActiveAwaitingReviewSubmissions: $hasActiveAwaitingReviewSubmissions,
         );

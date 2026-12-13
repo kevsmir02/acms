@@ -62,6 +62,11 @@ interface StaffFinanceAssessmentsPageProps {
         kind: string | null;
         needsReview: boolean;
     };
+    assignPrefill?: {
+        feeScheduleId: string | null;
+        targetMode: 'individual' | 'batch' | 'cohort' | null;
+        openAssign: boolean;
+    };
 }
 
 interface DuesAssessmentFormData {
@@ -97,9 +102,20 @@ export default function StaffFinanceAssessmentsPage({
     memberOptions,
     provenanceSources,
     filters,
+    assignPrefill,
 }: StaffFinanceAssessmentsPageProps) {
-    const [activeDialog, setActiveDialog] =
-        useState<ActiveCreationDialog>(null);
+    const prefilledSchedule =
+        assignPrefill?.feeScheduleId !== null &&
+        assignPrefill?.feeScheduleId !== undefined
+            ? (feeScheduleOptions.find(
+                  (item) => item.id === assignPrefill.feeScheduleId,
+              ) ?? null)
+            : null;
+    const [activeDialog, setActiveDialog] = useState<ActiveCreationDialog>(
+        assignPrefill?.openAssign && prefilledSchedule !== null
+            ? 'assign'
+            : null,
+    );
     const [preview, setPreview] = useState<DuesAssessmentPreview | null>(null);
     const [batchSearch, setBatchSearch] = useState('');
 
@@ -135,11 +151,13 @@ export default function StaffFinanceAssessmentsPage({
     });
 
     const initialAssessmentData = (): DuesAssessmentFormData => ({
-        fee_schedule_id: feeScheduleOptions[0]?.id ?? '',
-        target_mode: 'individual',
+        fee_schedule_id:
+            prefilledSchedule?.id ?? feeScheduleOptions[0]?.id ?? '',
+        target_mode: assignPrefill?.targetMode ?? 'individual',
         member_id: memberOptions[0]?.id ?? '',
         member_ids: [],
         membership_classification_id:
+            prefilledSchedule?.membershipClassificationId ??
             feeScheduleOptions[0]?.membershipClassificationId ??
             classificationOptions[0]?.id ??
             '',
@@ -862,7 +880,10 @@ export default function StaffFinanceAssessmentsPage({
                                                         'No fiscal year'}{' '}
                                                     ·{' '}
                                                     {schedule.membershipClassificationName ??
-                                                        'All classifications'}{' '}
+                                                        'All classifications'}
+                                                    {schedule.targetDesignation
+                                                        ? ` · ${schedule.targetDesignation}`
+                                                        : ''}{' '}
                                                     (
                                                     {formatCurrencyNbsp(
                                                         schedule.nominalTotal,
@@ -910,6 +931,39 @@ export default function StaffFinanceAssessmentsPage({
                                                 'All classifications'}
                                         </span>
                                     </span>
+                                    {selectedSchedule.targetDesignation ? (
+                                        <span>
+                                            Target designation:{' '}
+                                            <span className="font-medium text-foreground">
+                                                {
+                                                    selectedSchedule.targetDesignation
+                                                }
+                                            </span>
+                                        </span>
+                                    ) : null}
+                                    {selectedSchedule.effectiveFrom ||
+                                    selectedSchedule.effectiveUntil ? (
+                                        <span>
+                                            Effective window:{' '}
+                                            <span className="font-medium text-foreground">
+                                                {selectedSchedule.effectiveFrom ??
+                                                    'Open'}{' '}
+                                                to{' '}
+                                                {selectedSchedule.effectiveUntil ??
+                                                    'Open'}
+                                            </span>
+                                        </span>
+                                    ) : null}
+                                    {selectedSchedule.evidenceReference ? (
+                                        <span>
+                                            Evidence ref:{' '}
+                                            <span className="font-medium text-foreground">
+                                                {
+                                                    selectedSchedule.evidenceReference
+                                                }
+                                            </span>
+                                        </span>
+                                    ) : null}
                                 </div>
                                 <ul className="mt-1.5 space-y-0.5 text-muted-foreground">
                                     {selectedSchedule.components.map(
@@ -1233,6 +1287,16 @@ export default function StaffFinanceAssessmentsPage({
                                             </dd>
                                         </div>
                                     ) : null}
+                                    {preview.heldByGate04Count > 0 ? (
+                                        <div>
+                                            <dt className="text-muted-foreground">
+                                                Held under GATE-04
+                                            </dt>
+                                            <dd className="font-medium text-foreground tabular-nums">
+                                                {preview.heldByGate04Count}
+                                            </dd>
+                                        </div>
+                                    ) : null}
                                     {preview.duplicateCount > 0 ? (
                                         <div>
                                             <dt className="text-muted-foreground">
@@ -1301,6 +1365,36 @@ export default function StaffFinanceAssessmentsPage({
                                         {preview.duplicateMemberNames.join(
                                             ', ',
                                         )}
+                                    </p>
+                                ) : null}
+
+                                {preview.heldByGate04Members.length > 0 ? (
+                                    <div className="space-y-1 rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-muted-foreground">
+                                        <p className="font-medium text-foreground">
+                                            Held from automatic assignment
+                                            (GATE-04):
+                                        </p>
+                                        <ul className="list-disc space-y-0.5 pl-4">
+                                            {preview.heldByGate04Members.map(
+                                                (hold) => (
+                                                    <li
+                                                        key={`${hold.memberId}-${hold.reasonCode}`}
+                                                    >
+                                                        {hold.reason}
+                                                    </li>
+                                                ),
+                                            )}
+                                        </ul>
+                                    </div>
+                                ) : null}
+
+                                {preview.isZeroOutcome ? (
+                                    <p className="text-muted-foreground">
+                                        Documented zero-amount exemption outcome
+                                        (PHP 0.00):{' '}
+                                        {preview.exemptionBasis?.ruleLabel ??
+                                            preview.exemptionBasis?.notes ??
+                                            'Documented exemption basis preserved.'}
                                     </p>
                                 ) : null}
 

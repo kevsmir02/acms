@@ -1,22 +1,29 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import {
+    Archive,
+    Award,
     CheckCircle2,
     ChevronRight,
+    ClipboardCheck,
     Database,
     FileBarChart2,
     FileCheck2,
     FilePlus2,
     FileText,
+    Hash,
+    Layers,
     Loader2,
     Menu,
     PanelLeftClose,
     PanelLeftOpen,
     Receipt,
     Settings2,
+    ShieldCheck,
     Tags,
     User,
     UserPlus,
     Users,
+    Vote,
     Wallet,
 } from 'lucide-react';
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
@@ -31,9 +38,19 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { logout } from '@/routes';
+import { show as showMemberCogsStatus } from '@/routes/member/cogs-status';
+import { index as memberElectionsIndex } from '@/routes/member/elections';
 import { index as memberObligationsIndex } from '@/routes/member/obligations';
 import { show as showProfile } from '@/routes/member/profile';
 import { index as staffClassificationsIndex } from '@/routes/staff/classifications';
+import {
+    create as createStaffCogsCertificate,
+    index as staffCogsCertificatesIndex,
+} from '@/routes/staff/cogs/certificates';
+import { index as staffHistoricalCogsIndex } from '@/routes/staff/cogs/historical';
+import { index as staffCogsEligibilityIndex } from '@/routes/staff/cogs/eligibility';
+import { index as staffElectionsIndex } from '@/routes/staff/elections';
+import { index as staffElectionArchivesIndex } from '@/routes/staff/elections/archives';
 import { index as staffAssessmentsIndex } from '@/routes/staff/finance/assessments';
 import { index as staffBalanceDefinitionsIndex } from '@/routes/staff/finance/balance-definitions';
 import { index as staffFeeSchedulesIndex } from '@/routes/staff/finance/fee-schedules';
@@ -53,6 +70,14 @@ import {
     create as createStaffPmaFiling,
     index as staffPmaFilingsIndex,
 } from '@/routes/staff/pma/remittance-filings';
+import {
+    create as createStaffReturnedControlBatch,
+    index as staffReturnedControlBatchesIndex,
+} from '@/routes/staff/pma/returned-control-batches';
+import {
+    create as createStaffReturnedControl,
+    index as staffReturnedControlsIndex,
+} from '@/routes/staff/pma/returned-controls';
 
 export type StaffWorkspaceWidth = 'focused' | 'standard' | 'wide';
 
@@ -107,6 +132,12 @@ function SidebarNavContent({
     const isProfileActive = currentPath === showProfile.url();
     const isObligationsActive = currentPath.startsWith(
         memberObligationsIndex.url(),
+    );
+    const isCogsStatusActive = currentPath.startsWith(
+        showMemberCogsStatus.url(),
+    );
+    const isMemberElectionsActive = currentPath.startsWith(
+        memberElectionsIndex.url(),
     );
 
     return (
@@ -245,6 +276,58 @@ function SidebarNavContent({
                                 My Obligations
                             </span>
                         </Link>
+                        <Link
+                            href={showMemberCogsStatus.url()}
+                            aria-current={
+                                isCogsStatusActive ? 'page' : undefined
+                            }
+                            aria-label="COGS Status"
+                            title={collapsed ? 'COGS Status' : undefined}
+                            onClick={onNavigate}
+                            className={`flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9 ${
+                                collapsed ? 'justify-center px-2' : ''
+                            } ${
+                                isCogsStatusActive
+                                    ? 'bg-accent text-accent-foreground'
+                                    : 'text-foreground/85 hover:bg-muted hover:text-foreground'
+                            }`}
+                        >
+                            <ShieldCheck
+                                className="size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span
+                                className={collapsed ? 'sr-only' : 'truncate'}
+                            >
+                                COGS Status
+                            </span>
+                        </Link>
+                        <Link
+                            href={memberElectionsIndex.url()}
+                            aria-current={
+                                isMemberElectionsActive ? 'page' : undefined
+                            }
+                            aria-label="Elections"
+                            title={collapsed ? 'Elections' : undefined}
+                            onClick={onNavigate}
+                            className={`flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9 ${
+                                collapsed ? 'justify-center px-2' : ''
+                            } ${
+                                isMemberElectionsActive
+                                    ? 'bg-accent text-accent-foreground'
+                                    : 'text-foreground/85 hover:bg-muted hover:text-foreground'
+                            }`}
+                        >
+                            <Vote
+                                className="size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span
+                                className={collapsed ? 'sr-only' : 'truncate'}
+                            >
+                                Elections
+                            </span>
+                        </Link>
                     </nav>
                 </div>
             ) : null}
@@ -321,7 +404,7 @@ export default function StaffWorkspaceLayout({
     }
 
     const financeItems: SidebarNavItem[] = [];
-    if (account?.canVerifyPayments) {
+    if (account?.canVerifyPayments || account?.canCorrectPaidAllocations) {
         financeItems.push({
             label: 'Payment Verification',
             href: staffVerificationsIndex.url(),
@@ -355,6 +438,35 @@ export default function StaffWorkspaceLayout({
     }
 
     const certificatesItems: SidebarNavItem[] = [];
+    if (account?.canViewCogsCertificates) {
+        certificatesItems.push({
+            label: 'COGS Certificates',
+            href: staffCogsCertificatesIndex.url(),
+            active: currentPath.startsWith(staffCogsCertificatesIndex.url()),
+            icon: Award,
+        });
+        certificatesItems.push({
+            label: 'Historical COGS',
+            href: staffHistoricalCogsIndex.url(),
+            active: currentPath.startsWith(staffHistoricalCogsIndex.url()),
+            icon: Archive,
+        });
+    } else if (account?.canIssueCogsCertificates) {
+        certificatesItems.push({
+            label: 'Issue COGS',
+            href: createStaffCogsCertificate.url(),
+            active: currentPath === createStaffCogsCertificate.url(),
+            icon: Award,
+        });
+    }
+    if (account?.canViewCogsEligibility) {
+        certificatesItems.push({
+            label: 'COGS Eligibility',
+            href: staffCogsEligibilityIndex.url(),
+            active: currentPath.startsWith(staffCogsEligibilityIndex.url()),
+            icon: ShieldCheck,
+        });
+    }
     if (account?.canViewPmaRemittanceFilings) {
         certificatesItems.push({
             label: 'PMA Filings',
@@ -368,6 +480,64 @@ export default function StaffWorkspaceLayout({
             href: createStaffPmaFiling.url(),
             active: currentPath === createStaffPmaFiling.url(),
             icon: FilePlus2,
+        });
+    }
+    if (account?.canViewReturnedControlNumbers) {
+        certificatesItems.push({
+            label: 'Returned Controls',
+            href: staffReturnedControlsIndex.url(),
+            active: currentPath.startsWith(staffReturnedControlsIndex.url()),
+            icon: ClipboardCheck,
+        });
+        certificatesItems.push({
+            label: 'Control Batches',
+            href: staffReturnedControlBatchesIndex.url(),
+            active: currentPath.startsWith(
+                staffReturnedControlBatchesIndex.url(),
+            ),
+            icon: Layers,
+        });
+    } else if (account?.canRecordReturnedControlNumbers) {
+        certificatesItems.push({
+            label: 'Record Returned Control',
+            href: createStaffReturnedControl.url(),
+            active: currentPath === createStaffReturnedControl.url(),
+            icon: Hash,
+        });
+        certificatesItems.push({
+            label: 'Stage Control Batch',
+            href: createStaffReturnedControlBatch.url(),
+            active: currentPath === createStaffReturnedControlBatch.url(),
+            icon: Layers,
+        });
+    }
+
+    const electionsItems: SidebarNavItem[] = [];
+    const electionArchivesUrl = staffElectionArchivesIndex.url();
+    if (
+        account?.canViewElections ||
+        account?.canManageElectionSetup ||
+        account?.canManageElectionVoterRoll ||
+        account?.canViewElectionParticipation ||
+        account?.canViewElectionCounts ||
+        account?.canViewElectionInterimCounts ||
+        account?.canCertifyElectionResults
+    ) {
+        electionsItems.push({
+            label: 'Elections',
+            href: staffElectionsIndex.url(),
+            active:
+                currentPath.startsWith(staffElectionsIndex.url()) &&
+                !currentPath.startsWith(electionArchivesUrl),
+            icon: ClipboardCheck,
+        });
+    }
+    if (account?.canViewElectionArchives) {
+        electionsItems.push({
+            label: 'Election Archives',
+            href: electionArchivesUrl,
+            active: currentPath.startsWith(electionArchivesUrl),
+            icon: Archive,
         });
     }
 
@@ -398,6 +568,7 @@ export default function StaffWorkspaceLayout({
         { label: 'Membership', items: membershipItems },
         { label: 'Finance', items: financeItems },
         { label: 'Certificates', items: certificatesItems },
+        { label: 'Elections', items: electionsItems },
         { label: 'Administration', items: administrationItems },
     ].filter((group) => group.items.length > 0);
 

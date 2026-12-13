@@ -34,6 +34,7 @@ class MemberObligationController
             ->with([
                 'fiscalYear:id,label,starts_on,ends_on',
                 'balanceDefinition:id,title',
+                'paymentAllocation.confirmedPayment',
             ])
             ->where('member_id', $member->id)
             ->where('status', ObligationStatus::Active->value)
@@ -43,8 +44,15 @@ class MemberObligationController
 
         $submissions = PaymentSubmission::query()
             ->with([
-                'currentAttempt',
+                'currentAttempt.paymentSubmission:id,member_id',
+                'currentAttempt.recoveredLegacyMediaArtifacts.ownerMember:id,standing',
                 'obligationLinks:id,payment_submission_id,obligation_id',
+                'confirmedPayment.allocations.obligation.fiscalYear:id,label',
+                'confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+                'confirmedPayment.allocationCorrections.actor:id,email',
+                'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.fiscalYear:id,label',
+                'confirmedPaymentTransfer.confirmedPayment.allocations.obligation.balanceDefinition:id,title',
+                'confirmedPaymentTransfer.confirmedPayment.allocationCorrections.actor:id,email',
             ])
             ->where('member_id', $member->id)
             ->orderByDesc('id')
@@ -57,6 +65,7 @@ class MemberObligationController
                 $activeObligations,
                 $submissions,
                 $settlementGuard,
+                viewer: $user,
             ),
         );
     }

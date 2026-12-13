@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
@@ -23,16 +24,26 @@ import {
     store as storeFiling,
 } from '@/routes/staff/pma/remittance-filings';
 import type {
+    PmaAmendableFilingOption,
     PmaEvidenceModeOption,
     PmaFilingEvidenceModeValue,
+    PmaFilingKindOption,
+    PmaFilingKindValue,
 } from '@/types/pma';
 
 interface CreatePmaFilingPageProps {
     evidenceModeOptions: PmaEvidenceModeOption[];
+    filingKindOptions: PmaFilingKindOption[];
+    amendableFilings: PmaAmendableFilingOption[];
+    preselectedAmendsFilingId: string | null;
     maxArtifactSizeBytes: number;
 }
 
 interface PmaFilingCreateFormData {
+    filing_kind: PmaFilingKindValue;
+    amends_filing_id: string;
+    adjustment_authority_reference: string;
+    adjustment_reason: string;
     report_reference: string;
     evidence_mode: PmaFilingEvidenceModeValue;
     remittance_date: string;
@@ -47,8 +58,17 @@ interface PmaFilingCreateFormData {
     idempotency_key: string;
 }
 
-function createInitialFormData(): PmaFilingCreateFormData {
+function createInitialFormData(
+    preselectedAmendsFilingId: string | null = null,
+): PmaFilingCreateFormData {
     return {
+        filing_kind:
+            preselectedAmendsFilingId !== null
+                ? 'external_adjustment'
+                : 'original',
+        amends_filing_id: preselectedAmendsFilingId ?? '',
+        adjustment_authority_reference: '',
+        adjustment_reason: '',
         report_reference: '',
         evidence_mode: 'private_artifact',
         remittance_date: '',
@@ -66,11 +86,19 @@ function createInitialFormData(): PmaFilingCreateFormData {
 
 export default function StaffPmaRemittanceFilingCreatePage({
     evidenceModeOptions,
+    filingKindOptions,
+    amendableFilings,
+    preselectedAmendsFilingId,
     maxArtifactSizeBytes,
 }: CreatePmaFilingPageProps) {
     const { auth } = usePage().props;
     const canViewFilings = auth.account?.canViewPmaRemittanceFilings ?? false;
     const reportReferenceInputRef = useRef<HTMLInputElement | null>(null);
+    const amendsFilingSelectRef = useRef<HTMLSelectElement | null>(null);
+    const adjustmentAuthorityInputRef = useRef<HTMLInputElement | null>(null);
+    const adjustmentReasonTextareaRef = useRef<HTMLTextAreaElement | null>(
+        null,
+    );
     const remittanceDateInputRef = useRef<HTMLInputElement | null>(null);
     const remittanceDateUnknownCheckboxRef = useRef<HTMLInputElement | null>(
         null,
@@ -88,7 +116,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
         useRef<HTMLInputElement | null>(null);
     const provenanceNotesTextareaRef = useRef<HTMLTextAreaElement | null>(null);
     const [initialData] = useState<PmaFilingCreateFormData>(() =>
-        createInitialFormData(),
+        createInitialFormData(preselectedAmendsFilingId),
     );
 
     const form = useForm<PmaFilingCreateFormData>(initialData);
@@ -105,6 +133,18 @@ export default function StaffPmaRemittanceFilingCreatePage({
             {
                 key: 'report_reference',
                 resolveElement: () => reportReferenceInputRef.current,
+            },
+            {
+                key: 'amends_filing_id',
+                resolveElement: () => amendsFilingSelectRef.current,
+            },
+            {
+                key: 'adjustment_authority_reference',
+                resolveElement: () => adjustmentAuthorityInputRef.current,
+            },
+            {
+                key: 'adjustment_reason',
+                resolveElement: () => adjustmentReasonTextareaRef.current,
             },
             {
                 key: 'remittance_date',
@@ -158,6 +198,23 @@ export default function StaffPmaRemittanceFilingCreatePage({
         }
     }
 
+    function handleFilingKindChange(kind: PmaFilingKindValue) {
+        if (kind === 'original') {
+            form.setData((previous) => ({
+                ...previous,
+                filing_kind: kind,
+                amends_filing_id: '',
+                adjustment_authority_reference: '',
+                adjustment_reason: '',
+            }));
+        } else {
+            form.setData((previous) => ({
+                ...previous,
+                filing_kind: kind,
+            }));
+        }
+    }
+
     function handleEvidenceModeChange(mode: PmaFilingEvidenceModeValue) {
         if (mode === 'private_artifact') {
             form.setData((previous) => ({
@@ -190,7 +247,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                 if (fileInputRef.current) {
                     fileInputRef.current.value = '';
                 }
-                const nextDefaults = createInitialFormData();
+                const nextDefaults = createInitialFormData(null);
                 form.setData(nextDefaults);
                 form.setDefaults(nextDefaults);
                 form.clearErrors();
@@ -214,7 +271,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
     return (
         <StaffWorkspaceLayout
             title="Record PMA Filing"
-            description="Register an already submitted Filed PMA remittance report with its supporting private artifact or external custody reference."
+            description="Register an already submitted Filed PMA remittance report or a separately attributable external adjustment with supporting evidence."
             width="focused"
             breadcrumbs={
                 canViewFilings
@@ -254,8 +311,9 @@ export default function StaffPmaRemittanceFilingCreatePage({
                     <CardDescription>
                         Supply the report identifier as evidenced along with
                         either the actual filed file or an attributable
-                        reference to approved external custody. Unknown business
-                        dates stay explicitly unknown.
+                        reference to approved external custody. External
+                        adjustments stay linked to their parent filing without
+                        overwriting the original record.
                     </CardDescription>
                 </CardHeader>
 
@@ -269,6 +327,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                             <Alert variant="destructive" role="alert">
                                 <AlertDescription>
                                     {errors.idempotency_key ??
+                                        errors.filing_kind ??
                                         errors.evidence_mode ??
                                         'Please review and correct the highlighted filing evidence fields.'}
                                 </AlertDescription>
@@ -285,6 +344,47 @@ export default function StaffPmaRemittanceFilingCreatePage({
                             >
                                 Report Identification and Business Dates
                             </h2>
+
+                            <fieldset className="space-y-2">
+                                <legend className="text-sm font-medium text-foreground">
+                                    Filing type
+                                </legend>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    {filingKindOptions.map((option) => {
+                                        const radioId = `filing-kind-${option.value}`;
+                                        const selected =
+                                            form.data.filing_kind ===
+                                            option.value;
+
+                                        return (
+                                            <label
+                                                key={option.value}
+                                                htmlFor={radioId}
+                                                className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${
+                                                    selected
+                                                        ? 'border-primary bg-accent/50 text-foreground'
+                                                        : 'border-input bg-background text-foreground hover:bg-muted/40'
+                                                }`}
+                                            >
+                                                <input
+                                                    id={radioId}
+                                                    type="radio"
+                                                    name="filing_kind"
+                                                    value={option.value}
+                                                    checked={selected}
+                                                    onChange={() =>
+                                                        handleFilingKindChange(
+                                                            option.value,
+                                                        )
+                                                    }
+                                                    className="size-4 accent-primary"
+                                                />
+                                                <span>{option.label}</span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </fieldset>
 
                             <div className="space-y-2">
                                 <Label htmlFor="report_reference">
@@ -333,6 +433,147 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                     </p>
                                 ) : null}
                             </div>
+
+                            {form.data.filing_kind === 'external_adjustment' ? (
+                                <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                                    <p className="text-xs text-muted-foreground">
+                                        External adjustments preserve the
+                                        original filing untouched. Unproven
+                                        amendments without external evidence and
+                                        an identifiable authority reference are
+                                        rejected.
+                                    </p>
+
+                                    <div className="space-y-2">
+                                        <Label htmlFor="amends_filing_id">
+                                            Amends filed report
+                                        </Label>
+                                        <NativeSelect
+                                            ref={amendsFilingSelectRef}
+                                            id="amends_filing_id"
+                                            name="amends_filing_id"
+                                            className="h-11 lg:h-9"
+                                            value={form.data.amends_filing_id}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'amends_filing_id',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.amends_filing_id,
+                                            )}
+                                            aria-describedby={
+                                                errors.amends_filing_id
+                                                    ? 'amends_filing_id-error'
+                                                    : undefined
+                                            }
+                                        >
+                                            <option value="">
+                                                Select the original or prior
+                                                filing…
+                                            </option>
+                                            {amendableFilings.map((option) => (
+                                                <option
+                                                    key={option.id}
+                                                    value={option.id}
+                                                >
+                                                    {`${option.reportReference} (${option.filingKindLabel})`}
+                                                </option>
+                                            ))}
+                                        </NativeSelect>
+                                        {errors.amends_filing_id ? (
+                                            <p
+                                                id="amends_filing_id-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {errors.amends_filing_id}
+                                            </p>
+                                        ) : null}
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label htmlFor="adjustment_authority_reference">
+                                            Adjustment authority reference
+                                        </Label>
+                                        <Input
+                                            ref={adjustmentAuthorityInputRef}
+                                            id="adjustment_authority_reference"
+                                            name="adjustment_authority_reference"
+                                            className="h-11 lg:h-9"
+                                            spellCheck={false}
+                                            placeholder="e.g., PMA National Audit Notice #2026-08-A…"
+                                            value={
+                                                form.data
+                                                    .adjustment_authority_reference
+                                            }
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'adjustment_authority_reference',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.adjustment_authority_reference,
+                                            )}
+                                            aria-describedby={
+                                                errors.adjustment_authority_reference
+                                                    ? 'adjustment_authority_reference-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        {errors.adjustment_authority_reference ? (
+                                            <p
+                                                id="adjustment_authority_reference-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {
+                                                    errors.adjustment_authority_reference
+                                                }
+                                            </p>
+                                        ) : null}
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label htmlFor="adjustment_reason">
+                                            Adjustment reason
+                                        </Label>
+                                        <Textarea
+                                            ref={adjustmentReasonTextareaRef}
+                                            id="adjustment_reason"
+                                            name="adjustment_reason"
+                                            rows={3}
+                                            placeholder="Describe what PMA National or ACMS Finance amended and why…"
+                                            value={form.data.adjustment_reason}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'adjustment_reason',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.adjustment_reason,
+                                            )}
+                                            aria-describedby={
+                                                errors.adjustment_reason
+                                                    ? 'adjustment_reason-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        {errors.adjustment_reason ? (
+                                            <p
+                                                id="adjustment_reason-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {errors.adjustment_reason}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            ) : null}
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">

@@ -58,10 +58,14 @@ export interface FeeScheduleItem {
     membershipClassificationId: string | null;
     membershipClassificationName: string | null;
     membershipClassificationActive: boolean | null;
+    targetDesignation: string | null;
     nominalTotal: string;
     isActive: boolean;
     deactivatedAt: string | null;
     exemptionMetadata: FeeScheduleExemptionMetadata | null;
+    effectiveFrom: string | null;
+    effectiveUntil: string | null;
+    evidenceReference: string | null;
     components: FeeScheduleComponentItem[];
 }
 
@@ -95,6 +99,10 @@ export interface ObligationScheduleSnapshot {
     fiscalYearLabel: string | null;
     membershipClassificationId: string | null;
     membershipClassificationName: string | null;
+    targetDesignation?: string | null;
+    effectiveFrom?: string | null;
+    effectiveUntil?: string | null;
+    evidenceReference?: string | null;
     nominalTotal: string;
 }
 
@@ -107,7 +115,13 @@ export interface ObligationMemberClassificationSnapshot {
 
 export interface ObligationEventItem {
     id: string;
-    eventType: 'review_flagged' | 'review_dismissed' | 'revised' | 'voided';
+    eventType:
+        | 'review_flagged'
+        | 'review_dismissed'
+        | 'revised'
+        | 'voided'
+        | 'allocation_reallocated_out'
+        | 'allocation_reallocated_in';
     eventTypeLabel: string;
     actorEmail: string | null;
     occurredAt: string;
@@ -119,6 +133,29 @@ export interface ObligationEventItem {
     afterStatus: ObligationStatusValue;
     reason: string;
     externalApprovalReference: string | null;
+}
+
+export interface ObligationConfirmedAllocationSummary {
+    confirmedPaymentId: string;
+    allocatedAmount: string;
+    approvedAt: string | null;
+    approvalDateUnknown: boolean;
+}
+
+export interface ObligationLatestSubmissionSummary {
+    submissionId: string;
+    status: PaymentSubmissionStatusValue;
+    statusLabel: string;
+    submittedAmount: string;
+    attemptNumber: number;
+    transferDate: string | null;
+    proofUrl: string | null;
+    proofDownloadUrl?: string | null;
+    proofMimeType: string | null;
+    proofFileMissing: boolean;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    verificationUrl: string | null;
 }
 
 export interface ObligationItem {
@@ -155,6 +192,17 @@ export interface ObligationItem {
     provenanceSource: ObligationProvenanceSourceValue | null;
     provenanceSourceLabel: string | null;
     provenanceNotes: string | null;
+    settlementStatus?:
+        | 'voided'
+        | 'paid'
+        | 'awaiting_review'
+        | 'declined'
+        | 'no_payment_due'
+        | 'unpaid';
+    settlementStatusLabel?: string;
+    confirmedAllocation?: ObligationConfirmedAllocationSummary | null;
+    latestSubmission?: ObligationLatestSubmissionSummary | null;
+    canReviseOrVoid?: boolean;
     events: ObligationEventItem[];
 }
 
@@ -168,11 +216,33 @@ export interface AssessmentMemberOption {
     standing: string;
 }
 
+export interface ObligationProvenanceSubtotal {
+    source: ObligationProvenanceSourceValue;
+    label: string;
+    count: number;
+    totalAmount: string;
+}
+
+export interface OutstandingProvenanceSubtotal {
+    source: ObligationProvenanceSourceValue;
+    label: string;
+    count: number;
+    amountTotal: string;
+}
+
 export interface AssessmentRegisterSummary {
     totalCount: number;
     activeCount: number;
     needsReviewCount: number;
     totalActiveAmountOwed: string;
+    provenanceSubtotals?: ObligationProvenanceSubtotal[];
+}
+
+export interface DuesAssessmentGate04Hold {
+    memberId: string;
+    memberName: string;
+    reasonCode: string;
+    reason: string;
 }
 
 export interface DuesAssessmentPreview {
@@ -187,6 +257,10 @@ export interface DuesAssessmentPreview {
         fiscalYearLabel: string | null;
         membershipClassificationId: string | null;
         membershipClassificationName: string | null;
+        targetDesignation: string | null;
+        effectiveFrom: string | null;
+        effectiveUntil: string | null;
+        evidenceReference: string | null;
     };
     targetClassification: {
         id: string;
@@ -200,6 +274,8 @@ export interface DuesAssessmentPreview {
     excludedByDesignationNames: string[];
     designatedEligibleCount: number;
     designatedEligibleNames: string[];
+    heldByGate04Count: number;
+    heldByGate04Members: DuesAssessmentGate04Hold[];
     mismatchedMemberNames: string[];
     duplicateCount: number;
     duplicateMemberIds: string[];
@@ -208,6 +284,8 @@ export interface DuesAssessmentPreview {
     eligibleMemberIds: string[];
     perMemberAmount: string;
     totalNewAmount: string;
+    isZeroOutcome: boolean;
+    exemptionBasis: FeeScheduleExemptionMetadata | null;
     canExecute: boolean;
     blockingReasons: string[];
 }
@@ -252,7 +330,12 @@ export interface MemberObligationSubmissionSummary {
     declineReasonLabel: string | null;
     decisionNotes: string | null;
     proofUrl: string | null;
+    proofDownloadUrl?: string | null;
     proofMimeType: string | null;
+    proofFileMissing?: boolean;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    recoveredLegacyMediaFilename?: string | null;
     coveredObligationIds: string[];
 }
 
@@ -264,9 +347,20 @@ export interface MemberObligationItem {
     fiscalYearLabel: string | null;
     coveredPeriodLabel: string | null;
     amountOwed: string;
+    provenanceSource?: ObligationProvenanceSourceValue | null;
+    provenanceSourceLabel?: string | null;
+    assignedAt?: string | null;
+    assignedDateUnknown?: boolean;
+    exemptionBasis?: FeeScheduleExemptionMetadata | null;
     displayStatus: MemberObligationDisplayStatusValue;
     displayStatusLabel: string;
     canSelectForSubmission: boolean;
+    confirmedAllocation?: {
+        confirmedPaymentId: string;
+        allocatedAmount: string;
+        approvedAt: string | null;
+        approvalDateUnknown: boolean;
+    } | null;
     latestSubmission: MemberObligationSubmissionSummary | null;
 }
 
@@ -309,11 +403,21 @@ export interface PaymentSubmissionAttemptSummary {
     proofMimeType: string | null;
 }
 
+export interface MemberSubmissionRelatedTransfersSummary {
+    coveredObligationsTotal: string;
+    pendingAggregateAmount: string;
+    remainingResidualAmount: string;
+    pendingTransferCount: number;
+    aggregateVarianceState: PaymentVarianceStateValue;
+}
+
 export interface MemberPaymentSubmissionItem {
     submissionId: string;
     status: PaymentSubmissionStatusValue;
     statusLabel: string;
     canReplace: boolean;
+    canSubmitAdditionalTransfer: boolean;
+    relatedTransfersSummary: MemberSubmissionRelatedTransfersSummary | null;
     submittedByRole: 'member' | 'staff_on_behalf';
     submittedByRoleLabel: string;
     submittedByEmail: string | null;
@@ -328,9 +432,36 @@ export interface MemberPaymentSubmissionItem {
     declineReasonLabel: string | null;
     decisionNotes: string | null;
     proofUrl: string | null;
+    proofDownloadUrl?: string | null;
     proofMimeType: string | null;
+    proofFileMissing?: boolean;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    recoveredLegacyMediaFilename?: string | null;
     coveredObligationIds: string[];
     claimedObligations: ClaimedObligationSnapshotItem[];
+    effectiveAllocations?: Array<{
+        allocationId: string;
+        obligationId: string;
+        title: string;
+        fiscalYearLabel: string | null;
+        coveredPeriodLabel: string | null;
+        allocatedAmount: string;
+    }>;
+    allocationCorrections?: Array<{
+        id: string;
+        correctionDisposition: PaidAllocationCorrectionDispositionValue;
+        correctionDispositionLabel: string;
+        correctionScope: PaidAllocationCorrectionScopeValue;
+        correctionScopeLabel: string;
+        externalAuthorityReference: string;
+        reason: string;
+        effectiveDateLocal: string;
+        occurredAt: string;
+        actorEmail: string | null;
+        beforeAllocations: PaidAllocationCorrectionSnapshotItem[];
+        afterAllocations: PaidAllocationCorrectionSnapshotItem[];
+    }>;
     attempts: PaymentSubmissionAttemptSummary[];
 }
 
@@ -353,6 +484,7 @@ export interface MemberObligationsSummary {
     declinedCount: number;
     paidCount: number;
     totalUnpaidAmount: string;
+    provenanceSubtotals?: ObligationProvenanceSubtotal[];
 }
 
 export interface PaymentProofUploadConstraints {
@@ -439,6 +571,10 @@ export interface PaymentVerificationQueueItem {
     referencedObligationsSummary: PaymentVerificationQueueReferencedObligation[];
     isSingleYearSettlementAcrossMultiYearArrears: boolean;
     otherUnpaidObligationsCount: number;
+    relatedAwaitingTransfersCount: number;
+    relatedAggregateAmount: string;
+    relatedResidualAmount: string;
+    relatedAggregateState: PaymentVarianceStateValue;
 }
 
 export interface PaymentVerificationAttemptDetail {
@@ -466,6 +602,10 @@ export interface PaymentVerificationAttemptDetail {
     proofSizeBytes: number | null;
     proofSha256: string | null;
     proofFileMissing: boolean;
+    proofDownloadUrl?: string | null;
+    isRecoveredLegacyMedia?: boolean;
+    recoveredLegacyMediaVersion?: number | null;
+    recoveredLegacyMediaFilename?: string | null;
     claimedObligationsSnapshot: ClaimedObligationSnapshotItem[];
 }
 
@@ -484,7 +624,79 @@ export interface PaymentVerificationReferencedObligation {
     isEligibleForConfirmation: boolean;
 }
 
+export type PaidAllocationCorrectionDispositionValue =
+    'reallocate_wrong_year_obligation';
+
+export type PaidAllocationCorrectionScopeValue =
+    | 'member_allocation_error'
+    | 'pma_remittance_adjustment';
+
+export interface PaidAllocationCorrectionSnapshotItem {
+    obligationId: string;
+    title: string;
+    obligationKind: string;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    allocatedAmount: string;
+}
+
+export interface PaidAllocationCorrectionDetail {
+    id: string;
+    correctionDisposition: PaidAllocationCorrectionDispositionValue;
+    correctionDispositionLabel: string;
+    correctionScope: PaidAllocationCorrectionScopeValue;
+    correctionScopeLabel: string;
+    externalAuthorityReference: string;
+    reason: string;
+    effectiveDateLocal: string;
+    occurredAt: string;
+    actorEmail: string | null;
+    expectedAllocationVersion: number;
+    resultingAllocationVersion: number;
+    beforeAllocatedTotal: string;
+    afterAllocatedTotal: string;
+    beforeAllocations: PaidAllocationCorrectionSnapshotItem[];
+    afterAllocations: PaidAllocationCorrectionSnapshotItem[];
+}
+
+export interface PaidAllocationCorrectionTargetOption {
+    id: string;
+    title: string;
+    obligationKindLabel: string;
+    fiscalYearId: string | null;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    amountOwed: string;
+}
+
+export interface PaidAllocationCorrectionOptions {
+    dispositions: Array<{
+        value: PaidAllocationCorrectionDispositionValue;
+        label: string;
+    }>;
+    scopes: Array<{
+        value: PaidAllocationCorrectionScopeValue;
+        label: string;
+        description: string;
+    }>;
+    defaultEffectiveDateLocal: string;
+    openMonthStartLocal: string;
+    openMonthEndLocal: string;
+    openMonthLabel: string;
+    eligibleTargetObligations: PaidAllocationCorrectionTargetOption[];
+}
+
 export interface ConfirmedPaymentAllocationDetail {
+    id: string;
+    obligationId: string;
+    title: string;
+    fiscalYearId?: string | null;
+    fiscalYearLabel: string | null;
+    coveredPeriodLabel: string | null;
+    allocatedAmount: string;
+}
+
+export interface ConfirmedPaymentTransferAllocationDetail {
     id: string;
     obligationId: string;
     title: string;
@@ -493,13 +705,63 @@ export interface ConfirmedPaymentAllocationDetail {
     allocatedAmount: string;
 }
 
+export interface ConfirmedPaymentTransferDetail {
+    id: string;
+    submissionId: string;
+    attemptId: string;
+    attemptNumber: number;
+    transferAmount: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    proofUrl: string | null;
+    proofMimeType: string | null;
+    allocations: ConfirmedPaymentTransferAllocationDetail[];
+}
+
 export interface ConfirmedPaymentDetail {
     id: string;
     confirmedAmount: string;
     approvedByEmail: string | null;
     approvedAt: string | null;
     approvalDateUnknown: boolean;
+    allocationVersion: number;
+    isClosedPeriod: boolean;
+    closedPeriodReason: string | null;
     allocations: ConfirmedPaymentAllocationDetail[];
+    transfers: ConfirmedPaymentTransferDetail[];
+    corrections: PaidAllocationCorrectionDetail[];
+}
+
+export interface RelatedAwaitingTransferItem {
+    submissionId: string;
+    attemptId: string;
+    attemptNumber: number;
+    isCurrentSubmission: boolean;
+    submittedByRole: 'member' | 'staff_on_behalf';
+    submittedByRoleLabel: string;
+    submittedByEmail: string | null;
+    submittedAmount: string;
+    transferDate: string | null;
+    submittedAt: string | null;
+    submittedDateUnknown: boolean;
+    proofUrl: string | null;
+    proofMimeType: string | null;
+    proofSha256: string | null;
+    proofFileMissing: boolean;
+}
+
+export interface RelatedTransfersDetail {
+    coveredObligationsTotal: string;
+    awaitingTransfersTotal: string;
+    remainingResidualAmount: string;
+    aggregateVarianceAmount: string;
+    aggregateVarianceState: PaymentVarianceStateValue;
+    aggregateVarianceLabel: string;
+    canConfirmAggregate: boolean;
+    hasDuplicateProofHash: boolean;
+    awaitingTransfers: RelatedAwaitingTransferItem[];
+    companionAwaitingTransfers: RelatedAwaitingTransferItem[];
 }
 
 export interface PaymentVerificationSubmissionDetail {
@@ -507,6 +769,7 @@ export interface PaymentVerificationSubmissionDetail {
     status: PaymentSubmissionStatusValue;
     statusLabel: string;
     canDecide: boolean;
+    canCorrectPaidAllocation: boolean;
     submittedByRole: 'member' | 'staff_on_behalf';
     submittedByRoleLabel: string;
     submittedAmount: string;
@@ -605,6 +868,7 @@ export interface UndatedRecordsReconciliation {
     dateFieldLabel: string;
     recordKindLabel: string;
     summaryMessage: string;
+    provenanceSubtotals?: OutstandingProvenanceSubtotal[];
 }
 
 export interface FinancialReportMemberSummary {
@@ -685,6 +949,14 @@ export interface VerifiedCollectionAllocationRow {
     allocatedAmount: string;
 }
 
+export interface VerifiedCollectionTransferRow {
+    transferId: string;
+    submissionId: string;
+    attemptId: string;
+    transferAmount: string;
+    transferDate: string | null;
+}
+
 export interface VerifiedCollectionRow {
     confirmedPaymentId: string;
     paymentSubmissionId: string | null;
@@ -695,7 +967,21 @@ export interface VerifiedCollectionRow {
     confirmedAmount: string;
     allocatedTotal: string;
     assessedTotal: string;
+    transfers?: VerifiedCollectionTransferRow[];
     allocations: VerifiedCollectionAllocationRow[];
+    correctionsCount?: number;
+    latestCorrection?: {
+        id: string;
+        correctionDisposition: PaidAllocationCorrectionDispositionValue;
+        correctionDispositionLabel: string;
+        correctionScope: PaidAllocationCorrectionScopeValue;
+        correctionScopeLabel: string;
+        externalAuthorityReference: string;
+        effectiveDateLocal: string;
+        occurredAt: string;
+        occurredAtManila: string;
+        actorEmail: string | null;
+    } | null;
 }
 
 export interface VerifiedCollectionsSummary {
@@ -767,6 +1053,8 @@ export interface OutstandingObligationRow {
     settlementState: OutstandingSettlementStateValue;
     settlementStateLabel: string;
     isAwaitingReview: boolean;
+    awaitingTransfersCount?: number;
+    awaitingTransfersAmountTotal?: string | null;
     latestSubmission: OutstandingObligationSubmissionSummary | null;
 }
 
@@ -783,6 +1071,7 @@ export interface OutstandingObligationsSummary {
     duesAssessmentsAmountTotal: string;
     historicalBalancesCount: number;
     historicalBalancesAmountTotal: string;
+    provenanceSubtotals?: OutstandingProvenanceSubtotal[];
     monthFilterCounts: {
         allUnsettled: number;
         unpaidOrDeclined: number;

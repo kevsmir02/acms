@@ -6,6 +6,7 @@ use App\Enums\ObligationKind;
 use App\Enums\ObligationStatus;
 use App\Models\ConfirmedPayment;
 use App\Models\Obligation;
+use App\Models\PaidAllocationCorrection;
 use App\Support\Finance\ManilaReportMonth;
 use App\Support\Finance\MultiYearReviewAid;
 use App\Support\Money\Money;
@@ -51,6 +52,13 @@ class MonthlyVerifiedCollectionsQuery
      *         confirmedAmount: string,
      *         allocatedTotal: string,
      *         assessedTotal: string,
+     *         transfers: list<array{
+     *             transferId: string,
+     *             submissionId: string,
+     *             attemptId: string,
+     *             transferAmount: string,
+     *             transferDate: string|null,
+     *         }>,
      *         allocations: list<array{
      *             allocationId: string,
      *             obligationId: string,
@@ -67,6 +75,19 @@ class MonthlyVerifiedCollectionsQuery
      *             amountOwed: string,
      *             allocatedAmount: string,
      *         }>,
+     *         correctionsCount: int,
+     *         latestCorrection: array{
+     *             id: string,
+     *             correctionDisposition: string,
+     *             correctionDispositionLabel: string,
+     *             correctionScope: string,
+     *             correctionScopeLabel: string,
+     *             externalAuthorityReference: string,
+     *             effectiveDateLocal: string,
+     *             occurredAt: string,
+     *             occurredAtManila: string,
+     *             actorEmail: string|null,
+     *         }|null,
      *     }>,
      *     summary: array{
      *         confirmedPaymentsCount: int,
@@ -97,6 +118,8 @@ class MonthlyVerifiedCollectionsQuery
                 'approvedBy:id,email',
                 'allocations.obligation.fiscalYear:id,label',
                 'allocations.obligation.balanceDefinition:id,title',
+                'transfers',
+                'allocationCorrections.actor:id,email',
             ])
             ->where('approval_date_unknown', false)
             ->whereNotNull('approved_at')
@@ -199,6 +222,36 @@ class MonthlyVerifiedCollectionsQuery
 
             $confirmedAmounts[] = $effectiveConfirmedAmount;
 
+            $presentedTransfers = [];
+
+            foreach ($payment->transfers as $transfer) {
+                $presentedTransfers[] = [
+                    'transferId' => (string) $transfer->id,
+                    'submissionId' => (string) $transfer->payment_submission_id,
+                    'attemptId' => (string) $transfer->payment_review_attempt_id,
+                    'transferAmount' => $transfer->transfer_amount->toDecimalString(),
+                    'transferDate' => $transfer->transfer_date?->toDateString(),
+                ];
+            }
+
+            $latestCorrection = $payment->allocationCorrections->first();
+            $presentedLatestCorrection = null;
+
+            if ($latestCorrection instanceof PaidAllocationCorrection) {
+                $presentedLatestCorrection = [
+                    'id' => (string) $latestCorrection->id,
+                    'correctionDisposition' => $latestCorrection->correction_disposition->value,
+                    'correctionDispositionLabel' => $latestCorrection->correction_disposition->label(),
+                    'correctionScope' => $latestCorrection->correction_scope->value,
+                    'correctionScopeLabel' => $latestCorrection->correction_scope->label(),
+                    'externalAuthorityReference' => $latestCorrection->external_authority_reference,
+                    'effectiveDateLocal' => $latestCorrection->effective_date_local->toDateString(),
+                    'occurredAt' => $latestCorrection->occurred_at->utc()->toIso8601String(),
+                    'occurredAtManila' => (string) ManilaReportMonth::formatManilaTimestamp($latestCorrection->occurred_at),
+                    'actorEmail' => $latestCorrection->actor?->email,
+                ];
+            }
+
             $rows[] = [
                 'confirmedPaymentId' => (string) $payment->id,
                 'paymentSubmissionId' => $payment->payment_submission_id !== null ? (string) $payment->payment_submission_id : null,
@@ -215,7 +268,10 @@ class MonthlyVerifiedCollectionsQuery
                 'confirmedAmount' => $effectiveConfirmedAmount->toDecimalString(),
                 'allocatedTotal' => $rowAllocatedTotal->toDecimalString(),
                 'assessedTotal' => $rowAssessedTotal->toDecimalString(),
+                'transfers' => $presentedTransfers,
                 'allocations' => $presentedAllocations,
+                'correctionsCount' => $payment->allocationCorrections->count(),
+                'latestCorrection' => $presentedLatestCorrection,
             ];
         }
 

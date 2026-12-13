@@ -32,6 +32,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  *     fiscalYearLabel: string|null,
  *     membershipClassificationId: string|null,
  *     membershipClassificationName: string|null,
+ *     targetDesignation?: string|null,
+ *     effectiveFrom?: string|null,
+ *     effectiveUntil?: string|null,
+ *     evidenceReference?: string|null,
  *     nominalTotal: string,
  * }|null $original_schedule_snapshot
  * @property array{
@@ -154,6 +158,14 @@ class Obligation extends Model
     public function paymentAllocation(): HasOne
     {
         return $this->hasOne(PaymentAllocation::class, 'obligation_id');
+    }
+
+    /** @return HasMany<PmaRemittanceFilingCoverage, $this> */
+    public function pmaRemittanceCoverages(): HasMany
+    {
+        return $this->hasMany(PmaRemittanceFilingCoverage::class, 'obligation_id')
+            ->orderBy('recorded_at')
+            ->orderBy('id');
     }
 
     public function containsAnnualDuesComponents(): bool

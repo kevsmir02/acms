@@ -127,6 +127,7 @@ class ObligationQ17ReviewFlaggingTest extends TestCase
                 'designations' => ['Past President'],
                 'standing' => MemberStanding::Active->value,
                 'external_approval_reference' => 'BOARD-Q17-2026',
+                'change_reason' => 'Approved synthetic classification and Past President update.',
             ])
             ->assertRedirect("/staff/members/{$member->id}/edit")
             ->assertSessionHasNoErrors();
@@ -228,6 +229,8 @@ class ObligationQ17ReviewFlaggingTest extends TestCase
                 'membership_classification_id' => $life->id,
                 'designations' => [],
                 'standing' => MemberStanding::Active->value,
+                'external_approval_reference' => 'BOARD-Q17-SKIP-01',
+                'change_reason' => 'Approved synthetic classification transition to Life Member.',
             ])
             ->assertRedirect("/staff/members/{$member->id}/edit");
 

@@ -4,15 +4,22 @@ namespace App\Http\Presenters;
 
 use App\Enums\MemberObligationDisplayStatus;
 use App\Enums\ObligationStatus;
+use App\Enums\PaidAllocationCorrectionDisposition;
+use App\Enums\PaidAllocationCorrectionScope;
 use App\Enums\PaymentDeclineReason;
 use App\Enums\PaymentSubmissionStatus;
 use App\Models\ConfirmedPayment;
 use App\Models\Obligation;
 use App\Models\PaymentReviewAttempt;
 use App\Models\PaymentSubmission;
+use App\Models\User;
+use App\Support\Finance\ManilaReportMonth;
 use App\Support\Finance\MultiYearReviewAid;
+use App\Support\Finance\PaymentProofResolver;
+use App\Support\Finance\RelatedTransferSummary;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyTotal;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 class PaymentVerificationPresenter
@@ -54,6 +61,10 @@ class PaymentVerificationPresenter
      *     }>,
      *     isSingleYearSettlementAcrossMultiYearArrears: bool,
      *     otherUnpaidObligationsCount: int,
+     *     relatedAwaitingTransfersCount: int,
+     *     relatedAggregateAmount: string,
+     *     relatedResidualAmount: string,
+     *     relatedAggregateState: string,
      * }|null
      */
     public static function queueRow(
@@ -89,6 +100,12 @@ class PaymentVerificationPresenter
             $memberActiveObligations,
             $memberSubmissions,
             $referencedIds,
+        );
+
+        $relatedQueueSummary = RelatedTransferSummary::forVerificationQueue(
+            $submission,
+            $referencedObligations,
+            $memberSubmissions,
         );
 
         $referencedSummary = [];
@@ -135,6 +152,10 @@ class PaymentVerificationPresenter
             'referencedObligationsSummary' => $referencedSummary,
             'isSingleYearSettlementAcrossMultiYearArrears' => $reviewAid['summary']['isSingleYearSettlementAcrossMultiYearArrears'],
             'otherUnpaidObligationsCount' => $reviewAid['summary']['otherUnpaidObligationsCount'],
+            'relatedAwaitingTransfersCount' => $relatedQueueSummary['relatedAwaitingTransfersCount'],
+            'relatedAggregateAmount' => $relatedQueueSummary['relatedAggregateAmount'],
+            'relatedResidualAmount' => $relatedQueueSummary['relatedResidualAmount'],
+            'relatedAggregateState' => $relatedQueueSummary['relatedAggregateState'],
         ];
     }
 
@@ -160,6 +181,9 @@ class PaymentVerificationPresenter
         Collection $memberActiveObligations,
         Collection $memberSubmissions,
         array $queueContext,
+        bool $canVerify = true,
+        bool $canCorrectPaidAllocations = false,
+        ?User $viewer = null,
     ): array {
         $member = $submission->member;
         $currentAttempt = $submission->currentAttempt;
@@ -243,11 +267,13 @@ class PaymentVerificationPresenter
         $attempts = [];
 
         foreach ($submission->attempts as $attempt) {
-            $attempts[] = self::attemptRow($attempt, $attemptNumbersById);
+            $attempts[] = self::attemptRow($attempt, $attemptNumbersById, $viewer);
         }
 
-        $confirmedPayment = $submission->confirmedPayment;
+        $confirmedPayment = $submission->resolveConfirmedPayment();
         $presentedConfirmedPayment = null;
+        $nowManila = CarbonImmutable::now(ManilaReportMonth::TIMEZONE);
+        $currentMonthStartManila = $nowManila->startOfMonth()->toDateString();
 
         if ($confirmedPayment instanceof ConfirmedPayment) {
             $allocations = [];
@@ -265,10 +291,100 @@ class PaymentVerificationPresenter
                     'title' => $allocatedObligation !== null
                         ? MultiYearReviewAid::resolveTitle($allocatedObligation)
                         : 'Obligation #'.$allocation->obligation_id,
+                    'fiscalYearId' => $allocatedObligation?->fiscal_year_id !== null
+                        ? (string) $allocatedObligation->fiscal_year_id
+                        : null,
                     'fiscalYearLabel' => $fiscalYearLabel,
                     'coveredPeriodLabel' => $allocatedObligation?->covered_period_label,
                     'allocatedAmount' => $allocation->allocated_amount->toDecimalString(),
                 ];
+            }
+
+            $confirmedTransfers = [];
+
+            foreach ($confirmedPayment->transfers as $transfer) {
+                $transferAttempt = $transfer->paymentReviewAttempt;
+                $transferProof = $transferAttempt instanceof PaymentReviewAttempt
+                    ? PaymentProofResolver::resolve($transferAttempt, $viewer, allowNonCurrent: true)
+                    : null;
+
+                $transferAllocations = [];
+
+                foreach ($transfer->allocations as $transferAllocation) {
+                    $targetObligation = $transferAllocation->obligation;
+                    $targetFiscalYear = $targetObligation?->fiscalYear;
+                    $targetFiscalYearLabel = $targetFiscalYear !== null
+                        ? $targetFiscalYear->label
+                        : ($targetObligation?->original_schedule_snapshot['fiscalYearLabel'] ?? null);
+
+                    $transferAllocations[] = [
+                        'id' => (string) $transferAllocation->id,
+                        'obligationId' => (string) $transferAllocation->obligation_id,
+                        'title' => $targetObligation !== null
+                            ? MultiYearReviewAid::resolveTitle($targetObligation)
+                            : 'Obligation #'.$transferAllocation->obligation_id,
+                        'fiscalYearLabel' => $targetFiscalYearLabel,
+                        'coveredPeriodLabel' => $targetObligation?->covered_period_label,
+                        'allocatedAmount' => $transferAllocation->allocated_amount->toDecimalString(),
+                    ];
+                }
+
+                $confirmedTransfers[] = [
+                    'id' => (string) $transfer->id,
+                    'submissionId' => (string) $transfer->payment_submission_id,
+                    'attemptId' => (string) $transfer->payment_review_attempt_id,
+                    'attemptNumber' => $transferAttempt instanceof PaymentReviewAttempt
+                        ? $transferAttempt->attempt_number
+                        : 1,
+                    'transferAmount' => $transfer->transfer_amount->toDecimalString(),
+                    'transferDate' => $transfer->transfer_date?->toDateString(),
+                    'submittedAt' => $transferAttempt?->submitted_at?->utc()->toIso8601String(),
+                    'submittedDateUnknown' => $transferAttempt instanceof PaymentReviewAttempt
+                        ? $transferAttempt->submitted_date_unknown
+                        : true,
+                    'proofUrl' => $transferProof['proofUrl'] ?? null,
+                    'proofDownloadUrl' => $transferProof['proofDownloadUrl'] ?? null,
+                    'proofMimeType' => $transferProof['proofMimeType'] ?? $transferAttempt?->proof_mime_type,
+                    'proofFileMissing' => $transferProof['proofFileMissing'] ?? true,
+                    'isRecoveredLegacyMedia' => $transferProof['isRecoveredLegacyMedia'] ?? false,
+                    'recoveredLegacyMediaVersion' => $transferProof['recoveredLegacyMediaVersion'] ?? null,
+                    'allocations' => $transferAllocations,
+                ];
+            }
+
+            $presentedCorrections = [];
+
+            foreach ($confirmedPayment->allocationCorrections as $correction) {
+                $presentedCorrections[] = [
+                    'id' => (string) $correction->id,
+                    'correctionDisposition' => $correction->correction_disposition->value,
+                    'correctionDispositionLabel' => $correction->correction_disposition->label(),
+                    'correctionScope' => $correction->correction_scope->value,
+                    'correctionScopeLabel' => $correction->correction_scope->label(),
+                    'externalAuthorityReference' => $correction->external_authority_reference,
+                    'reason' => $correction->reason,
+                    'effectiveDateLocal' => $correction->effective_date_local->toDateString(),
+                    'occurredAt' => $correction->occurred_at->utc()->toIso8601String(),
+                    'actorEmail' => $correction->actor?->email,
+                    'expectedAllocationVersion' => $correction->expected_allocation_version,
+                    'resultingAllocationVersion' => $correction->resulting_allocation_version,
+                    'beforeAllocatedTotal' => $correction->before_allocated_total->toDecimalString(),
+                    'afterAllocatedTotal' => $correction->after_allocated_total->toDecimalString(),
+                    'beforeAllocations' => $correction->before_allocations_snapshot,
+                    'afterAllocations' => $correction->after_allocations_snapshot,
+                ];
+            }
+
+            $isClosedPeriod = $confirmedPayment->approval_date_unknown
+                || $confirmedPayment->approved_at === null
+                || $confirmedPayment->approved_at->setTimezone(ManilaReportMonth::TIMEZONE)->toDateString() < $currentMonthStartManila;
+
+            $closedPeriodReason = null;
+
+            if ($confirmedPayment->approval_date_unknown || $confirmedPayment->approved_at === null) {
+                $closedPeriodReason = 'Undated historical confirmed payments cannot be reallocated under closed-period guardrails pending GATE-04.';
+            } elseif ($isClosedPeriod) {
+                $closedPeriodReason = 'This payment was approved in a prior closed reporting month. Closed-period reallocations remain blocked pending GATE-04.';
             }
 
             $presentedConfirmedPayment = [
@@ -277,19 +393,76 @@ class PaymentVerificationPresenter
                 'approvedByEmail' => $confirmedPayment->approvedBy?->email,
                 'approvedAt' => $confirmedPayment->approved_at?->utc()->toIso8601String(),
                 'approvalDateUnknown' => $confirmedPayment->approval_date_unknown,
+                'allocationVersion' => $confirmedPayment->allocation_version,
+                'isClosedPeriod' => $isClosedPeriod,
+                'closedPeriodReason' => $closedPeriodReason,
                 'allocations' => $allocations,
+                'transfers' => $confirmedTransfers,
+                'corrections' => $presentedCorrections,
             ];
         }
+
+        $eligibleTargetObligations = [];
+
+        if ($confirmedPayment instanceof ConfirmedPayment && $canCorrectPaidAllocations) {
+            foreach ($memberActiveObligations as $candidateObligation) {
+                if (
+                    $candidateObligation->status !== ObligationStatus::Active
+                    || ! $candidateObligation->amount_owed->isPositive()
+                    || $candidateObligation->paymentAllocation !== null
+                ) {
+                    continue;
+                }
+
+                [$candidateState] = MultiYearReviewAid::derivePaymentState(
+                    $candidateObligation,
+                    $submissionsByObligation[$candidateObligation->id] ?? [],
+                );
+
+                if (
+                    $candidateState !== MemberObligationDisplayStatus::Unpaid
+                    && $candidateState !== MemberObligationDisplayStatus::Declined
+                ) {
+                    continue;
+                }
+
+                $candidateFiscalYear = $candidateObligation->fiscalYear;
+                $candidateFiscalYearLabel = $candidateFiscalYear !== null
+                    ? $candidateFiscalYear->label
+                    : ($candidateObligation->original_schedule_snapshot['fiscalYearLabel'] ?? null);
+
+                $eligibleTargetObligations[] = [
+                    'id' => (string) $candidateObligation->id,
+                    'title' => MultiYearReviewAid::resolveTitle($candidateObligation),
+                    'obligationKindLabel' => $candidateObligation->obligation_kind->label(),
+                    'fiscalYearId' => $candidateObligation->fiscal_year_id !== null
+                        ? (string) $candidateObligation->fiscal_year_id
+                        : null,
+                    'fiscalYearLabel' => $candidateFiscalYearLabel,
+                    'coveredPeriodLabel' => $candidateObligation->covered_period_label,
+                    'amountOwed' => $candidateObligation->amount_owed->toDecimalString(),
+                ];
+            }
+        }
+
+        $relatedTransfers = RelatedTransferSummary::forVerificationDetail(
+            $submission,
+            $referencedObligations,
+            $memberSubmissions,
+        );
 
         return [
             'submission' => [
                 'id' => (string) $submission->id,
                 'status' => $submission->status->value,
                 'statusLabel' => $submission->status->label(),
-                'canDecide' => $submission->status === PaymentSubmissionStatus::AwaitingReview
+                'canDecide' => $canVerify
+                    && $submission->status === PaymentSubmissionStatus::AwaitingReview
                     && $currentAttempt instanceof PaymentReviewAttempt
                     && $currentAttempt->is_current
                     && $currentAttempt->decision->value === 'pending',
+                'canCorrectPaidAllocation' => $canCorrectPaidAllocations
+                    && $confirmedPayment instanceof ConfirmedPayment,
                 'submittedByRole' => $currentAttempt instanceof PaymentReviewAttempt
                     ? $currentAttempt->submitted_by_role->value
                     : $submission->submitted_by_role->value,
@@ -309,13 +482,14 @@ class PaymentVerificationPresenter
                     'standingLabel' => $member->standing->label(),
                 ] : null,
                 'currentAttempt' => $currentAttempt instanceof PaymentReviewAttempt
-                    ? self::attemptRow($currentAttempt, $attemptNumbersById)
+                    ? self::attemptRow($currentAttempt, $attemptNumbersById, $viewer)
                     : null,
                 'referencedObligations' => $presentedReferencedObligations,
                 'variance' => $variance,
                 'confirmedPayment' => $presentedConfirmedPayment,
                 'attempts' => $attempts,
             ],
+            'relatedTransfers' => $relatedTransfers,
             'reviewAid' => $reviewAid,
             'queueContext' => $queueContext,
             'declineReasons' => array_map(
@@ -325,6 +499,15 @@ class PaymentVerificationPresenter
                 ],
                 PaymentDeclineReason::cases(),
             ),
+            'paidAllocationCorrectionOptions' => [
+                'dispositions' => PaidAllocationCorrectionDisposition::options(),
+                'scopes' => PaidAllocationCorrectionScope::options(),
+                'defaultEffectiveDateLocal' => $nowManila->toDateString(),
+                'openMonthStartLocal' => $currentMonthStartManila,
+                'openMonthEndLocal' => $nowManila->endOfMonth()->toDateString(),
+                'openMonthLabel' => $nowManila->format('F Y'),
+                'eligibleTargetObligations' => $eligibleTargetObligations,
+            ],
         ];
     }
 
@@ -365,11 +548,16 @@ class PaymentVerificationPresenter
      *     }>,
      * }
      */
-    private static function attemptRow(PaymentReviewAttempt $attempt, array $attemptNumbersById = []): array
-    {
-        $proofUrl = (! $attempt->proof_file_missing && $attempt->proof_storage_key !== null)
-            ? route('payment-proofs.show', ['attempt' => $attempt->id])
-            : null;
+    /**
+     * @param  array<int, int>  $attemptNumbersById
+     * @return array<string, mixed>
+     */
+    private static function attemptRow(
+        PaymentReviewAttempt $attempt,
+        array $attemptNumbersById = [],
+        ?User $viewer = null,
+    ): array {
+        $proof = PaymentProofResolver::resolve($attempt, $viewer, allowNonCurrent: true);
 
         $previousAttemptId = $attempt->previous_attempt_id;
 
@@ -395,11 +583,15 @@ class PaymentVerificationPresenter
             'declineReason' => $attempt->decline_reason?->value,
             'declineReasonLabel' => $attempt->decline_reason?->label(),
             'decisionNotes' => $attempt->decision_notes,
-            'proofUrl' => $proofUrl,
-            'proofMimeType' => $attempt->proof_mime_type,
-            'proofSizeBytes' => $attempt->proof_size_bytes,
-            'proofSha256' => $attempt->proof_sha256,
-            'proofFileMissing' => $attempt->proof_file_missing,
+            'proofUrl' => $proof['proofUrl'],
+            'proofDownloadUrl' => $proof['proofDownloadUrl'],
+            'proofMimeType' => $proof['proofMimeType'],
+            'proofSizeBytes' => $proof['proofSizeBytes'],
+            'proofSha256' => $proof['proofSha256'],
+            'proofFileMissing' => $proof['proofFileMissing'],
+            'isRecoveredLegacyMedia' => $proof['isRecoveredLegacyMedia'],
+            'recoveredLegacyMediaVersion' => $proof['recoveredLegacyMediaVersion'],
+            'recoveredLegacyMediaFilename' => $proof['recoveredLegacyMediaFilename'],
             'claimedObligationsSnapshot' => $attempt->claimed_obligations_snapshot,
         ];
     }

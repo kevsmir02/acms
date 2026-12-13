@@ -36,10 +36,26 @@ class MemberFactory extends Factory
             'historical_classification' => null,
             'designations' => [],
             'standing' => MemberStanding::Active->value,
+            'closed_at' => null,
+            'closed_by_user_id' => null,
+            'closure_reason' => null,
+            'closure_approval_reference' => null,
             'legacy_source_dataset' => null,
             'legacy_source_collection' => null,
             'legacy_source_record_ref' => null,
         ];
+    }
+
+    public function deceased(
+        ?string $reason = 'Documented synthetic membership closure.',
+        ?string $approvalReference = 'SYN-CLOSURE-2026-001',
+    ): static {
+        return $this->state(fn (): array => [
+            'standing' => MemberStanding::Deceased->value,
+            'closed_at' => now()->utc(),
+            'closure_reason' => $reason,
+            'closure_approval_reference' => $approvalReference,
+        ]);
     }
 
     public function forClassification(MembershipClassification $classification): static

@@ -509,6 +509,11 @@ class StaffMemberRosterTest extends TestCase
                     'historicalClassification' => 'Regular Member - Past President',
                     'designations' => ['Past President', 'Officer'],
                     'standing' => 'active',
+                    'isClosed' => false,
+                    'closedAt' => null,
+                    'closedByEmail' => null,
+                    'closureReason' => null,
+                    'closureApprovalReference' => null,
                 ])
                 ->where('accountProvisioning', null)
                 ->missing('member.signInAccount')

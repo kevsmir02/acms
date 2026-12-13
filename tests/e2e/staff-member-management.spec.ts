@@ -94,8 +94,13 @@ test.describe('Staff member enrolment, editing, standing continuity, and synthet
         await page.getByLabel('Officer').check();
         await page.getByLabel('Member standing').selectOption('resigned');
         await page
-            .getByLabel('External approval reference (optional)')
+            .getByLabel(/External approval reference/)
             .fill('BOARD-RES-2026-92');
+        await page
+            .getByLabel(/Change reason/)
+            .fill(
+                'Approved synthetic resignation and officer designation update.',
+            );
         await page.getByRole('button', { name: 'Save changes' }).click();
 
         await expect(page).toHaveURL(/\/staff\/members\/\d+$/);
@@ -104,7 +109,9 @@ test.describe('Staff member enrolment, editing, standing continuity, and synthet
         );
         await expect(page.getByText('Resigned').first()).toBeVisible();
         await expect(
-            page.getByText('carmen.updated.contact@synthetic.acms.test'),
+            page
+                .getByText('carmen.updated.contact@synthetic.acms.test')
+                .first(),
         ).toBeVisible();
         await expect(
             page.getByText('Officer', { exact: true }).first(),
@@ -145,7 +152,9 @@ test.describe('Staff member enrolment, editing, standing continuity, and synthet
         await expect(page.getByRole('status')).toContainText(
             'Synthetic Sign-in account has been linked to this member.',
         );
-        await expect(page.getByText('Sign-in account linked')).toBeVisible();
+        await expect(
+            page.getByText('Sign-in account linked').first(),
+        ).toBeVisible();
 
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect(page).toHaveURL(/\/login$/);

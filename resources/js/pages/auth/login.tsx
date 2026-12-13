@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -13,6 +13,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
+import { request as requestAccountRecovery } from '@/routes/account/recovery';
 import { store } from '@/routes/login';
 
 interface LoginProps {
@@ -185,6 +186,15 @@ export default function Login({ status }: LoginProps) {
                                         ) : null}
                                         Sign in
                                     </Button>
+
+                                    <div className="pt-1 text-center">
+                                        <Link
+                                            href={requestAccountRecovery.url()}
+                                            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-6"
+                                        >
+                                            Need to recover account access?
+                                        </Link>
+                                    </div>
                                 </>
                             );
                         }}

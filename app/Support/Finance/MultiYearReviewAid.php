@@ -355,9 +355,15 @@ class MultiYearReviewAid
      */
     public static function derivePaymentState(Obligation $obligation, array $relatedSubmissions): array
     {
-        $confirmedSubmission = self::firstByStatus($relatedSubmissions, PaymentSubmissionStatus::Confirmed);
+        if ($obligation->paymentAllocation !== null) {
+            $confirmedSubmission = self::firstByStatus($relatedSubmissions, PaymentSubmissionStatus::Confirmed);
 
-        if ($obligation->paymentAllocation !== null || $confirmedSubmission !== null) {
+            return [MemberObligationDisplayStatus::Paid, $confirmedSubmission];
+        }
+
+        $confirmedSubmission = self::firstUnreallocatedConfirmedSubmission($relatedSubmissions);
+
+        if ($confirmedSubmission !== null) {
             return [MemberObligationDisplayStatus::Paid, $confirmedSubmission];
         }
 
@@ -378,6 +384,23 @@ class MultiYearReviewAid
         }
 
         return [MemberObligationDisplayStatus::Unpaid, null];
+    }
+
+    /**
+     * @param  list<PaymentSubmission>  $submissions
+     */
+    private static function firstUnreallocatedConfirmedSubmission(array $submissions): ?PaymentSubmission
+    {
+        foreach ($submissions as $submission) {
+            if (
+                $submission->status === PaymentSubmissionStatus::Confirmed
+                && ! $submission->hasReallocatedConfirmedPayment()
+            ) {
+                return $submission;
+            }
+        }
+
+        return null;
     }
 
     public static function resolveTitle(Obligation $obligation): string

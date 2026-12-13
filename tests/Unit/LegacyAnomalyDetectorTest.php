@@ -201,44 +201,182 @@ class LegacyAnomalyDetectorTest extends TestCase
         $this->assertFalse($matches[0]->details['duplicate_intent_inferred']);
     }
 
-    public function test_detects_missing_submission_timestamp_for_proof_bearing_pending_and_respects_uploaded_at_or_date_of_payment(): void
+    public function test_never_infers_submission_from_payment_only_or_staff_dates_and_separates_chronology_across_current_archive_and_balance_rows(): void
     {
         $detector = new LegacyAnomalyDetector;
 
         $records = new Collection([
+            $this->makeRecord(LegacySourceCollection::Payments, '100', 'ACTIVE', [
+                'id' => 100,
+                'title' => 'FY 2025-2026 Annual Dues',
+                'is_bundled' => false,
+                'components' => [['type' => 'pma_dues', 'amount' => '1500.00']],
+            ]),
+            $this->makeRecord(LegacySourceCollection::PaymentsArchive2024, '200', 'ARCHIVED', [
+                'id' => 200,
+                'title' => 'Archived Miscellaneous Fee',
+                'is_bundled' => false,
+                'components' => [['type' => 'pma_dues', 'amount' => '1500.00']],
+            ]),
+            $this->makeRecord(LegacySourceCollection::Balance, '300', 'ACTIVE', [
+                'id' => 300,
+                'label' => 'FY 2023-2024 Arrears',
+                'period_start' => '2023-06-01',
+                'period_end' => '2024-05-31',
+                'fiscal_boundary_ambiguous' => false,
+            ]),
             $this->makeRecord(LegacySourceCollection::UserPayments, '601', 'PENDING', [
                 'id' => 601,
                 'user_id' => 70,
+                'payment_id' => 100,
                 'proof_file' => 'uploads/601.png',
                 'proof_binary_present' => true,
             ]),
             $this->makeRecord(LegacySourceCollection::UserPayments, '602', 'SUBMITTED', [
                 'id' => 602,
                 'user_id' => 70,
+                'payment_id' => 100,
                 'uploaded_at' => '2025-07-10 08:00:00',
+                'transfer_date' => '2025-07-09',
+                'assigned_at' => '2025-06-02 09:00:00',
                 'proof_binary_present' => true,
             ]),
             $this->makeRecord(LegacySourceCollection::UserPayments, '603', 'PAID', [
                 'id' => 603,
                 'user_id' => 70,
+                'payment_id' => 100,
                 'date_of_payment' => '2025-07-11',
-                'approved_at' => '2025-07-12',
+                'approved_at' => '2025-07-12 10:00:00',
+                'encoded_at' => '2025-07-12 11:00:00',
                 'proof_binary_present' => true,
             ]),
             $this->makeRecord(LegacySourceCollection::UserPayments, '604', 'PENDING', [
                 'id' => 604,
                 'user_id' => 70,
+                'payment_id' => 100,
+                'assigned_at' => '2025-06-02 09:00:00',
                 'proof_file' => null,
                 'proof_binary_present' => false,
+            ]),
+            $this->makeRecord(LegacySourceCollection::UserPaymentsArchive2024, '605', 'VERIFIED', [
+                'id' => 605,
+                'user_id' => 70,
+                'payment_id' => 200,
+                'paid_at' => '2024-07-01',
+                'submitted_at' => '0000-00-00 00:00:00',
+                'approved_at' => '0000-00-00 00:00:00',
+                'assigned_at' => '0000-00-00',
+                'updated_at' => '2024-07-05 12:00:00',
+                'proof_binary_present' => true,
+            ]),
+            $this->makeRecord(LegacySourceCollection::UserBalance, '606', 'PAID', [
+                'id' => 606,
+                'user_id' => 70,
+                'balance_id' => 300,
+                'period_start' => '2023-06-01',
+                'period_end' => '2024-05-31',
+                'payment_date' => '2024-08-01',
+                'recorded_at' => '2024-08-02 08:00:00',
+                'proof_file' => 'uploads/bal-606.png',
+                'proof_binary_present' => true,
+            ]),
+            $this->makeRecord(LegacySourceCollection::UserBalance, '607', 'UNPAID', [
+                'id' => 607,
+                'user_id' => 70,
+                'balance_id' => 300,
+                'period_start' => '2023-06-01',
+                'period_end' => '2024-05-31',
+                'encoded_at' => '2024-06-01 08:00:00',
+            ]),
+            $this->makeRecord(LegacySourceCollection::UserBalance, '608', 'PAID', [
+                'id' => 608,
+                'user_id' => 70,
+                'balance_id' => 300,
+                'period_start' => '2023-06-01',
+                'period_end' => '2024-05-31',
+                'transfer_date' => '2024-08-10',
+                'submitted_at' => '2024-08-10 09:00:00',
+                'approved_at' => '2024-08-11 10:00:00',
+                'assigned_at' => '2023-06-05 08:00:00',
+                'proof_binary_present' => true,
             ]),
         ]);
 
         $report = $detector->detect('synthetic-unit', $records);
-        $matches = $this->filterByCode($report->discrepancies, LegacyDiscrepancyCode::MissingSubmissionTimestamp);
 
-        $this->assertCount(1, $matches);
-        $this->assertSame('601', $matches[0]->recordRef);
-        $this->assertFalse($matches[0]->details['chronology_inferred']);
+        $missingSubmission = $this->filterByCode($report->discrepancies, LegacyDiscrepancyCode::MissingSubmissionTimestamp);
+        $missingSubmissionKeys = array_map(
+            static fn (DetectedDiscrepancy $item): string => $item->collection->value.':'.($item->recordRef ?? 'NULL'),
+            $missingSubmission,
+        );
+        sort($missingSubmissionKeys);
+
+        $this->assertSame([
+            'user_balance:606',
+            'user_payments:601',
+            'user_payments:603',
+            'user_payments_archive_2024:605',
+        ], $missingSubmissionKeys);
+
+        $paymentOnlyDiscrepancy = array_values(array_filter(
+            $missingSubmission,
+            static fn (DetectedDiscrepancy $item): bool => $item->recordRef === '603',
+        ))[0];
+        $this->assertFalse($paymentOnlyDiscrepancy->details['chronology_inferred']);
+        $this->assertFalse($paymentOnlyDiscrepancy->details['inferred_from_payment_date']);
+        $this->assertFalse($paymentOnlyDiscrepancy->details['inferred_from_staff_date']);
+        $this->assertNull($paymentOnlyDiscrepancy->details['fabricated_month']);
+        $this->assertSame('2025-07-11', $paymentOnlyDiscrepancy->details['raw_paid_at']);
+        $this->assertNull($paymentOnlyDiscrepancy->details['raw_submitted_at']);
+
+        $missingApproval = $this->filterByCode($report->discrepancies, LegacyDiscrepancyCode::MissingApprovalTimestamp);
+        $missingApprovalKeys = array_map(
+            static fn (DetectedDiscrepancy $item): string => $item->collection->value.':'.($item->recordRef ?? 'NULL'),
+            $missingApproval,
+        );
+        sort($missingApprovalKeys);
+
+        $this->assertSame([
+            'user_balance:606',
+            'user_payments_archive_2024:605',
+        ], $missingApprovalKeys);
+
+        $missingAssignment = $this->filterByCode($report->discrepancies, LegacyDiscrepancyCode::MissingAssignmentTimestamp);
+        $missingAssignmentKeys = array_map(
+            static fn (DetectedDiscrepancy $item): string => $item->collection->value.':'.($item->recordRef ?? 'NULL'),
+            $missingAssignment,
+        );
+        sort($missingAssignmentKeys);
+
+        $this->assertSame([
+            'user_balance:606',
+            'user_balance:607',
+            'user_payments:601',
+            'user_payments:603',
+            'user_payments_archive_2024:605',
+        ], $missingAssignmentKeys);
+
+        $missingTransfer = $this->filterByCode($report->discrepancies, LegacyDiscrepancyCode::MissingTransferDate);
+        $missingTransferKeys = array_map(
+            static fn (DetectedDiscrepancy $item): string => $item->collection->value.':'.($item->recordRef ?? 'NULL'),
+            $missingTransfer,
+        );
+        sort($missingTransferKeys);
+
+        $this->assertSame([
+            'user_payments:601',
+        ], $missingTransferKeys);
+
+        $missingCoverage = $this->filterByCode($report->discrepancies, LegacyDiscrepancyCode::MissingCoverageEvidence);
+        $missingCoverageKeys = array_map(
+            static fn (DetectedDiscrepancy $item): string => $item->collection->value.':'.($item->recordRef ?? 'NULL'),
+            $missingCoverage,
+        );
+        sort($missingCoverageKeys);
+
+        $this->assertSame([
+            'user_payments_archive_2024:605',
+        ], $missingCoverageKeys);
     }
 
     /**

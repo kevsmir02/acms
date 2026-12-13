@@ -342,6 +342,7 @@ class StaffMemberManagementTest extends TestCase
             'designations' => ['Officer', 'Past President'],
             'standing' => MemberStanding::Inactive->value,
             'external_approval_reference' => 'MEMO-2026-88',
+            'change_reason' => 'Approved synthetic member record correction.',
             'historical_classification' => 'Attempted Overwrite',
             'legacy_source_dataset' => 'tampered-dataset',
             'legacy_source_collection' => 'tampered-collection',
@@ -443,6 +444,8 @@ class StaffMemberManagementTest extends TestCase
                     'membership_classification_id' => $member->membership_classification_id,
                     'designations' => $member->designations,
                     'standing' => $standing->value,
+                    'external_approval_reference' => 'SYN-STANDING-'.strtoupper($standing->value),
+                    'change_reason' => 'Approved synthetic standing transition to '.$standing->label().'.',
                 ])
                 ->assertRedirect("/staff/members/{$member->id}/edit");
 

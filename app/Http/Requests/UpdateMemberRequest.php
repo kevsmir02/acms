@@ -39,6 +39,7 @@ class UpdateMemberRequest extends FormRequest
             'field_of_practice',
             'licence_expiry_date',
             'external_approval_reference',
+            'change_reason',
         ];
 
         $normalized = [];
@@ -114,6 +115,8 @@ class UpdateMemberRequest extends FormRequest
             'designations.*' => ['string', Rule::in(SocietyDesignation::values())],
             'standing' => ['required', 'string', Rule::in(MemberStanding::values())],
             'external_approval_reference' => ['nullable', 'string', 'max:255'],
+            'change_reason' => ['nullable', 'string', 'max:500'],
+            'is_disputed' => ['nullable', 'boolean'],
         ];
     }
 
@@ -222,5 +225,22 @@ class UpdateMemberRequest extends FormRequest
         $reference = $validated['external_approval_reference'] ?? null;
 
         return is_string($reference) && $reference !== '' ? $reference : null;
+    }
+
+    public function changeReason(): ?string
+    {
+        /** @var array<string, mixed> $validated */
+        $validated = $this->validated();
+        $reason = $validated['change_reason'] ?? null;
+
+        return is_string($reason) && $reason !== '' ? $reason : null;
+    }
+
+    public function isDisputed(): bool
+    {
+        /** @var array<string, mixed> $validated */
+        $validated = $this->validated();
+
+        return (bool) ($validated['is_disputed'] ?? false);
     }
 }
