@@ -135,7 +135,7 @@ export function FileUploadField({
                             Choose file…
                         </Button>
                         <p className="text-xs/[18px] text-muted-foreground">
-                            {acceptedFormatsLabel} · up to{' '}
+                            No file selected · {acceptedFormatsLabel} · up to{' '}
                             {formatFileSizeNbsp(maxSizeBytes)}
                         </p>
                     </>

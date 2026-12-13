@@ -340,107 +340,111 @@ export default function MemberProfilePage({ member }: MemberProfilePageProps) {
                                     ) : null}
                                 </div>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="birth_date">
-                                        Birth date
-                                    </Label>
-                                    <Input
-                                        id="birth_date"
-                                        name="birth_date"
-                                        type="date"
-                                        autoComplete="bday"
-                                        value={form.data.birth_date}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'birth_date',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-invalid={Boolean(
-                                            errors.birth_date,
-                                        )}
-                                        aria-describedby={combineDescribedBy(
-                                            errors.birth_date &&
-                                                'birth_date-error',
-                                        )}
-                                    />
-                                    {errors.birth_date ? (
-                                        <p
-                                            id="birth_date-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.birth_date}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-3">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="birth_date">
+                                            Birth date
+                                        </Label>
+                                        <Input
+                                            id="birth_date"
+                                            name="birth_date"
+                                            type="date"
+                                            autoComplete="bday"
+                                            value={form.data.birth_date}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'birth_date',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.birth_date,
+                                            )}
+                                            aria-describedby={combineDescribedBy(
+                                                errors.birth_date &&
+                                                    'birth_date-error',
+                                            )}
+                                        />
+                                        {errors.birth_date ? (
+                                            <p
+                                                id="birth_date-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {errors.birth_date}
+                                            </p>
+                                        ) : null}
+                                    </div>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="field_of_practice">
-                                        Field of practice
-                                    </Label>
-                                    <Input
-                                        id="field_of_practice"
-                                        name="field_of_practice"
-                                        type="text"
-                                        value={form.data.field_of_practice}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'field_of_practice',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-invalid={Boolean(
-                                            errors.field_of_practice,
-                                        )}
-                                        aria-describedby={combineDescribedBy(
-                                            errors.field_of_practice &&
-                                                'field_of_practice-error',
-                                        )}
-                                    />
-                                    {errors.field_of_practice ? (
-                                        <p
-                                            id="field_of_practice-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.field_of_practice}
-                                        </p>
-                                    ) : null}
-                                </div>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="field_of_practice">
+                                            Field of practice
+                                        </Label>
+                                        <Input
+                                            id="field_of_practice"
+                                            name="field_of_practice"
+                                            type="text"
+                                            value={form.data.field_of_practice}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'field_of_practice',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.field_of_practice,
+                                            )}
+                                            aria-describedby={combineDescribedBy(
+                                                errors.field_of_practice &&
+                                                    'field_of_practice-error',
+                                            )}
+                                        />
+                                        {errors.field_of_practice ? (
+                                            <p
+                                                id="field_of_practice-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {errors.field_of_practice}
+                                            </p>
+                                        ) : null}
+                                    </div>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="licence_expiry_date">
-                                        Licence expiry date
-                                    </Label>
-                                    <Input
-                                        id="licence_expiry_date"
-                                        name="licence_expiry_date"
-                                        type="date"
-                                        value={form.data.licence_expiry_date}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'licence_expiry_date',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-invalid={Boolean(
-                                            errors.licence_expiry_date,
-                                        )}
-                                        aria-describedby={combineDescribedBy(
-                                            errors.licence_expiry_date &&
-                                                'licence_expiry_date-error',
-                                        )}
-                                    />
-                                    {errors.licence_expiry_date ? (
-                                        <p
-                                            id="licence_expiry_date-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.licence_expiry_date}
-                                        </p>
-                                    ) : null}
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="licence_expiry_date">
+                                            Licence expiry date
+                                        </Label>
+                                        <Input
+                                            id="licence_expiry_date"
+                                            name="licence_expiry_date"
+                                            type="date"
+                                            value={
+                                                form.data.licence_expiry_date
+                                            }
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'licence_expiry_date',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                errors.licence_expiry_date,
+                                            )}
+                                            aria-describedby={combineDescribedBy(
+                                                errors.licence_expiry_date &&
+                                                    'licence_expiry_date-error',
+                                            )}
+                                        />
+                                        {errors.licence_expiry_date ? (
+                                            <p
+                                                id="licence_expiry_date-error"
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {errors.licence_expiry_date}
+                                            </p>
+                                        ) : null}
+                                    </div>
                                 </div>
                             </div>
 
