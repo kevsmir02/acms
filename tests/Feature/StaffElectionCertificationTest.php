@@ -86,6 +86,67 @@ class StaffElectionCertificationTest extends TestCase
         $this->actingAs($certifier)->get(route('staff.elections.counts.filing', ['election' => $election->id]))->assertForbidden();
     }
 
+    public function test_certification_endpoints_return_403_for_unauthorized_actors_on_nonexistent_ids_while_certifiers_receive_404(): void
+    {
+        $setupOperator = $this->createUserWithPermissions([Permission::ViewElections, Permission::ManageElectionSetup]);
+        $countsOfficer = $this->createUserWithPermissions([Permission::ViewElectionCounts]);
+        $certifier = $this->createUserWithPermissions([Permission::CertifyElectionResults]);
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+        $outsider = User::factory()->create(['member_id' => null]);
+
+        $showUrl = route('staff.elections.certification.show', ['election' => 999999]);
+        $certifyUrl = route('staff.elections.certification.store', ['election' => 999999]);
+        $openHoldUrl = route('staff.elections.certification.holds.store', ['election' => 999999]);
+        $resolveHoldUrl = route('staff.elections.certification.holds.resolve', ['election' => 999999, 'hold' => 999999]);
+        $supersedeUrl = route('staff.elections.certification.supersede', ['election' => 999999, 'certifiedResult' => 999999]);
+        $handoffUrl = route('staff.elections.certification.handoff', ['election' => 999999, 'certifiedResult' => 999999]);
+
+        foreach ([$setupOperator, $countsOfficer, $memberUser, $outsider] as $denied) {
+            $this->actingAs($denied)->get($showUrl)->assertForbidden();
+            $this->actingAs($denied)->post($certifyUrl, [
+                'authority_reference' => 'SYN-UNAUTH-403',
+            ])->assertForbidden();
+            $this->actingAs($denied)->post($openHoldUrl, [
+                'hold_type' => ElectionCertificationHoldType::Protest->value,
+                'title' => 'Unauthorized hold',
+                'summary' => 'Should be forbidden before lookup.',
+                'authority_reference' => 'SYN-UNAUTH-HOLD-403',
+            ])->assertForbidden();
+            $this->actingAs($denied)->post($resolveHoldUrl, [
+                'adjudication_authority_reference' => 'SYN-UNAUTH-RESOLVE-403',
+                'adjudication_disposition' => 'Should be forbidden before lookup.',
+            ])->assertForbidden();
+            $this->actingAs($denied)->post($supersedeUrl, [
+                'authority_reference' => 'SYN-UNAUTH-SUP-403',
+                'supersession_authority_reference' => 'SYN-UNAUTH-SUP-REF',
+                'supersession_reason' => 'Should be forbidden before lookup.',
+            ])->assertForbidden();
+            $this->actingAs($denied)->get($handoffUrl)->assertForbidden();
+        }
+
+        $this->actingAs($certifier)->get($showUrl)->assertNotFound();
+        $this->actingAs($certifier)->post($certifyUrl, [
+            'authority_reference' => 'SYN-CERT-404',
+        ])->assertNotFound();
+        $this->actingAs($certifier)->post($openHoldUrl, [
+            'hold_type' => ElectionCertificationHoldType::Protest->value,
+            'title' => 'Hold for nonexistent election',
+            'summary' => 'Authorized certifier receives 404.',
+            'authority_reference' => 'SYN-HOLD-404',
+        ])->assertNotFound();
+        $this->actingAs($certifier)->post($resolveHoldUrl, [
+            'adjudication_authority_reference' => 'SYN-RESOLVE-404',
+            'adjudication_disposition' => 'Authorized certifier receives 404.',
+        ])->assertNotFound();
+        $this->actingAs($certifier)->post($supersedeUrl, [
+            'authority_reference' => 'SYN-SUP-404',
+            'supersession_authority_reference' => 'SYN-SUP-REF-404',
+            'supersession_reason' => 'Authorized certifier receives 404.',
+        ])->assertNotFound();
+        $this->actingAs($certifier)->get($handoffUrl)->assertNotFound();
+    }
+
     public function test_premature_certification_is_denied_before_close_in_draft_or_without_frozen_roll_and_suppresses_live_tallies(): void
     {
         $setupOperator = $this->createUserWithPermissions([Permission::ViewElections, Permission::ManageElectionSetup]);

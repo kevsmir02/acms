@@ -46,12 +46,12 @@ class ElectionPolicy
         return $user->hasPermission(Permission::ManageElectionVoterRoll);
     }
 
-    public function viewParticipation(User $user, Election $election): bool
+    public function viewParticipation(User $user, ?Election $election = null): bool
     {
         return $user->hasPermission(Permission::ViewElectionParticipation);
     }
 
-    public function viewCounts(User $user, Election $election): bool
+    public function viewCounts(User $user, ?Election $election = null): bool
     {
         return $user->hasPermission(Permission::ViewElectionCounts);
     }
@@ -63,7 +63,7 @@ class ElectionPolicy
             && $election->interim_counts_authorized;
     }
 
-    public function certifyResults(User $user, Election $election): bool
+    public function certifyResults(User $user, ?Election $election = null): bool
     {
         return $user->hasPermission(Permission::CertifyElectionResults);
     }

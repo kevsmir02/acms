@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesElection;
+use App\Models\Election;
 use App\Queries\Elections\ElectionAggregateCountQuery;
 use App\Queries\Elections\ElectionParticipationReportQuery;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,8 @@ class StaffElectionReportController
             abort(403);
         }
 
+        Gate::forUser($user)->authorize('viewParticipation', Election::class);
+
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('viewParticipation', $electionModel);
 
@@ -45,6 +48,8 @@ class StaffElectionReportController
         if ($user === null) {
             abort(403);
         }
+
+        Gate::forUser($user)->authorize('viewCounts', Election::class);
 
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('viewCounts', $electionModel);
@@ -71,6 +76,8 @@ class StaffElectionReportController
         if ($user === null) {
             abort(403);
         }
+
+        Gate::forUser($user)->authorize('viewCounts', Election::class);
 
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('viewCounts', $electionModel);

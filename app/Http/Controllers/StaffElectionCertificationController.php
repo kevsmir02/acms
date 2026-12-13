@@ -37,6 +37,8 @@ class StaffElectionCertificationController
             abort(403);
         }
 
+        Gate::forUser($user)->authorize('certifyResults', Election::class);
+
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('certifyResults', $electionModel);
 
@@ -56,6 +58,8 @@ class StaffElectionCertificationController
         if ($user === null) {
             abort(403);
         }
+
+        Gate::forUser($user)->authorize('certifyResults', Election::class);
 
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('certifyResults', $electionModel);
@@ -94,6 +98,8 @@ class StaffElectionCertificationController
             abort(403);
         }
 
+        Gate::forUser($user)->authorize('certifyResults', Election::class);
+
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('certifyResults', $electionModel);
 
@@ -124,6 +130,8 @@ class StaffElectionCertificationController
             abort(403);
         }
 
+        Gate::forUser($user)->authorize('certifyResults', Election::class);
+
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('certifyResults', $electionModel);
 
@@ -153,6 +161,8 @@ class StaffElectionCertificationController
         if ($user === null) {
             abort(403);
         }
+
+        Gate::forUser($user)->authorize('certifyResults', Election::class);
 
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('certifyResults', $electionModel);
@@ -199,6 +209,8 @@ class StaffElectionCertificationController
         if ($user === null) {
             abort(403);
         }
+
+        Gate::forUser($user)->authorize('certifyResults', Election::class);
 
         $electionModel = $this->findElectionOrFail($election);
         Gate::forUser($user)->authorize('certifyResults', $electionModel);

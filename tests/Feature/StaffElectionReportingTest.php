@@ -849,6 +849,34 @@ class StaffElectionReportingTest extends TestCase
             );
     }
 
+    public function test_report_endpoints_return_403_for_unauthorized_actors_on_nonexistent_election_ids_while_authorized_actors_receive_404(): void
+    {
+        $setupOperator = $this->createUserWithPermissions([Permission::ViewElections, Permission::ManageElectionSetup]);
+        $participationOfficer = $this->createUserWithPermissions([Permission::ViewElectionParticipation]);
+        $countsOfficer = $this->createUserWithPermissions([Permission::ViewElectionCounts]);
+        $certifier = $this->createUserWithPermissions([Permission::CertifyElectionResults]);
+        $member = Member::factory()->create();
+        $memberUser = User::factory()->forMember($member)->create();
+        $outsider = User::factory()->create(['member_id' => null]);
+
+        $participationUrl = route('staff.elections.participation.show', ['election' => 999999]);
+        $countsUrl = route('staff.elections.counts.show', ['election' => 999999]);
+        $filingUrl = route('staff.elections.counts.filing', ['election' => 999999]);
+
+        foreach ([$setupOperator, $countsOfficer, $certifier, $memberUser, $outsider] as $deniedParticipation) {
+            $this->actingAs($deniedParticipation)->get($participationUrl)->assertForbidden();
+        }
+
+        foreach ([$setupOperator, $participationOfficer, $certifier, $memberUser, $outsider] as $deniedCounts) {
+            $this->actingAs($deniedCounts)->get($countsUrl)->assertForbidden();
+            $this->actingAs($deniedCounts)->get($filingUrl)->assertForbidden();
+        }
+
+        $this->actingAs($participationOfficer)->get($participationUrl)->assertNotFound();
+        $this->actingAs($countsOfficer)->get($countsUrl)->assertNotFound();
+        $this->actingAs($countsOfficer)->get($filingUrl)->assertNotFound();
+    }
+
     /**
      * @param  list<Permission>  $permissions
      */

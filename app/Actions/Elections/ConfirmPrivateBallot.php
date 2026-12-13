@@ -237,7 +237,7 @@ class ConfirmPrivateBallot
             $this->ballotStore->persistAnonymousBallot(
                 election: $lockedElection,
                 candidates: $resolvedCandidates->values(),
-                submittedAt: $confirmedAt,
+                submittedAt: $confirmedAt->utc()->startOfHour(),
             );
 
             return new BallotConfirmationResult(

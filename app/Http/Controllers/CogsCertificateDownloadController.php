@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Permission;
 use App\Models\CogsCertificate;
 use App\Support\Certificates\CogsCertificateArtifactStorage;
 use Illuminate\Http\Request;
@@ -21,15 +22,25 @@ class CogsCertificateDownloadController
             abort(403);
         }
 
+        $isAuthorizedStaff = $user->hasPermission(Permission::ViewCogsCertificates);
+
+        if (! $isAuthorizedStaff && $user->member_id === null) {
+            abort(403);
+        }
+
         $certificateId = filter_var($certificate, FILTER_VALIDATE_INT);
 
         if ($certificateId === false || $certificateId <= 0) {
-            abort(404);
+            abort($isAuthorizedStaff ? 404 : 403);
         }
 
         $record = CogsCertificate::query()
             ->with(['release', 'disposition'])
-            ->findOrFail($certificateId);
+            ->find($certificateId);
+
+        if (! $record instanceof CogsCertificate) {
+            abort($isAuthorizedStaff ? 404 : 403);
+        }
 
         Gate::forUser($user)->authorize('download', $record);
 

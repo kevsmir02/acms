@@ -482,6 +482,86 @@ class CogsCertificateIssuanceAndReleaseTest extends TestCase
         $this->assertSame([], Storage::disk('cogs_certificates')->allFiles());
     }
 
+    public function test_issuing_with_release_on_later_date_sets_release_date_local_to_actual_manila_release_date_not_encoding_date(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-07-25 10:30:00', 'Asia/Manila')->utc());
+
+        try {
+            [$issuer, , , , $returnedControl] = $this->seedEligibleFixture(
+                encodedAtUtc: CarbonImmutable::parse('2026-07-19 18:30:00', 'UTC'),
+            );
+            $issuer->grantPermission(Permission::ReleaseCogsCertificates);
+
+            $this->actingAs($issuer)
+                ->post(route('staff.cogs.certificates.store'), [
+                    'returned_control_number_id' => $returnedControl->id,
+                    'authorize_release' => true,
+                    'release_reason' => 'Released five days after control encoding.',
+                    'release_authority_reference' => 'SYN-REL-LATER-DATE-01',
+                    'idempotency_key' => 'cogs-issue-release-later-date-01',
+                ])
+                ->assertRedirect()
+                ->assertSessionHasNoErrors();
+
+            $certificate = CogsCertificate::query()->with('release')->firstOrFail();
+
+            $this->assertSame('2026-07-20', $certificate->certificate_date->toDateString());
+            $this->assertNotNull($certificate->release);
+            $this->assertSame('2026-07-25', $certificate->release->release_date_local->toDateString());
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_initial_issuance_rejects_backdated_certificate_date_earlier_than_control_encoding_date_with_zero_rows_and_pdfs(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-07-25 10:30:00', 'Asia/Manila')->utc());
+
+        try {
+            [$issuer, , , , $returnedControl] = $this->seedEligibleFixture(
+                encodedAtUtc: CarbonImmutable::parse('2026-07-19 18:30:00', 'UTC'),
+            );
+            $issuer->grantPermission(Permission::ReleaseCogsCertificates);
+
+            $this->actingAs($issuer)
+                ->postJson(route('staff.cogs.certificates.store'), [
+                    'returned_control_number_id' => $returnedControl->id,
+                    'certificate_date' => '2026-07-19',
+                    'authorize_release' => true,
+                    'release_reason' => 'Attempted backdated initial issuance.',
+                    'release_authority_reference' => 'SYN-BACKDATE-INITIAL-01',
+                    'idempotency_key' => 'cogs-initial-backdate-blocked-01',
+                ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('certificate_date');
+
+            $this->assertSame(0, CogsCertificate::query()->count());
+            $this->assertSame(0, CogsCertificateRelease::query()->count());
+            $this->assertSame([], Storage::disk('cogs_certificates')->allFiles());
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_download_endpoint_returns_403_for_unauthorized_actors_and_non_staff_members_on_nonexistent_ids_while_authorized_staff_receive_404(): void
+    {
+        [$issuer, , $memberUser] = $this->seedEligibleFixture();
+
+        $unauthorizedStaff = User::factory()->create(['email' => 'unauth.cogs.dl@synthetic.acms.test']);
+        $unauthorizedStaff->grantPermission(Permission::BrowseRoster);
+        $unauthorizedStaff->grantPermission(Permission::ViewCogsEligibility);
+
+        $outsider = User::factory()->create(['email' => 'outsider.cogs.dl@synthetic.acms.test']);
+
+        $nonexistentUrl = route('cogs-certificates.download', ['certificate' => 999999]);
+
+        foreach ([$unauthorizedStaff, $outsider, $memberUser] as $actor) {
+            $this->actingAs($actor)->get($nonexistentUrl)->assertForbidden();
+        }
+
+        $this->actingAs($issuer)->get($nonexistentUrl)->assertNotFound();
+    }
+
     /**
      * @return array{0: User, 1: Member, 2: User, 3: FiscalYear, 4: ReturnedControlNumber, 5: PrcLicenceVerification}
      */

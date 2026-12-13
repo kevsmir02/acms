@@ -385,7 +385,7 @@ class IssueCogsCertificate
                         'release_status' => CogsCertificateReleaseStatus::Released,
                         'released_by_user_id' => $actor->id,
                         'released_at' => $commitNowUtc,
-                        'release_date_local' => $resolvedCertificateDate,
+                        'release_date_local' => $commitNowUtc->setTimezone(ManilaReportMonth::TIMEZONE)->toDateString(),
                         'released_with_issuance' => true,
                         'release_reason' => (string) $normalizedReleaseReason,
                         'release_authority_reference' => $normalizedReleaseAuthorityReference,
@@ -478,12 +478,17 @@ class IssueCogsCertificate
             ]);
         }
 
-        if ($isReplacement && $parsed->toDateString() < $encodedDateManila) {
+        if ($parsed->toDateString() < $encodedDateManila) {
             throw ValidationException::withMessages([
-                'certificate_date' => sprintf(
-                    'Backdating is not permitted on replacement certificates without approved GATE-03 policy; certificate date cannot precede the replacement control encoding date (%s, Asia/Manila).',
-                    $encodedDateManila,
-                ),
+                'certificate_date' => $isReplacement
+                    ? sprintf(
+                        'Backdating is not permitted on replacement certificates without approved GATE-03 policy; certificate date cannot precede the replacement control encoding date (%s, Asia/Manila).',
+                        $encodedDateManila,
+                    )
+                    : sprintf(
+                        'Backdating is not permitted without approved GATE-03 policy; certificate date cannot precede the control encoding date (%s, Asia/Manila).',
+                        $encodedDateManila,
+                    ),
             ]);
         }
 

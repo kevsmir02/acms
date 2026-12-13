@@ -724,6 +724,91 @@ class MemberPrivateBallotConfirmationTest extends TestCase
         }
     }
 
+    public function test_confirmed_ballots_coarsen_submitted_and_created_timestamps_to_prevent_participation_timing_correlation(): void
+    {
+        $opensAt = CarbonImmutable::parse('2026-08-01 09:00:00', 'UTC');
+        $closesAt = CarbonImmutable::parse('2026-08-01 12:00:00', 'UTC');
+
+        [$actor, $election, , $candidates] = $this->seedPreparedRehearsalElection(
+            isSyntheticRehearsal: true,
+            positionSpecs: [
+                ['title' => 'Synthetic President', 'seat_count' => 1, 'candidate_count' => 2],
+            ],
+            opensAt: $opensAt,
+            closesAt: $closesAt,
+        );
+        [$voterOneUser, $voterOneMember] = $this->createLinkedActiveMemberUser();
+        [$voterTwoUser, $voterTwoMember] = $this->createLinkedActiveMemberUser();
+
+        $this->freezeRollWithEntries($election, $actor, [
+            ['member' => $voterOneMember, 'status' => ElectionVoterRollEntryStatus::Admitted],
+            ['member' => $voterTwoMember, 'status' => ElectionVoterRollEntryStatus::Admitted],
+        ]);
+
+        try {
+            $this->travelTo(CarbonImmutable::parse('2026-08-01 10:17:42.654321', 'UTC'));
+
+            $this->actingAs($voterOneUser)
+                ->post(route('member.elections.ballot.confirm', ['election' => $election->id]), [
+                    'candidate_ids' => [$candidates[0]->id],
+                    'idempotency_key' => 'idem-coarsen-voter-1',
+                ])
+                ->assertRedirect()
+                ->assertSessionHasNoErrors();
+
+            $this->travelTo(CarbonImmutable::parse('2026-08-01 10:42:19.123456', 'UTC'));
+
+            $this->actingAs($voterTwoUser)
+                ->post(route('member.elections.ballot.confirm', ['election' => $election->id]), [
+                    'candidate_ids' => [$candidates[1]->id],
+                    'idempotency_key' => 'idem-coarsen-voter-2',
+                ])
+                ->assertRedirect()
+                ->assertSessionHasNoErrors();
+        } finally {
+            $this->travelBack();
+        }
+
+        $participationOne = ElectionVoterParticipation::query()
+            ->where('election_id', $election->id)
+            ->where('member_id', $voterOneMember->id)
+            ->sole();
+        $participationTwo = ElectionVoterParticipation::query()
+            ->where('election_id', $election->id)
+            ->where('member_id', $voterTwoMember->id)
+            ->sole();
+
+        $this->assertSame('2026-08-01T10:17:42+00:00', $participationOne->confirmed_at->utc()->toIso8601String());
+        $this->assertSame('2026-08-01T10:42:19+00:00', $participationTwo->confirmed_at->utc()->toIso8601String());
+
+        $ballots = ElectionBallot::query()
+            ->with('selections')
+            ->where('election_id', $election->id)
+            ->get();
+
+        $this->assertCount(2, $ballots);
+
+        foreach ($ballots as $ballot) {
+            $this->assertSame('2026-08-01T10:00:00+00:00', $ballot->submitted_at->utc()->toIso8601String());
+            $this->assertSame(0, $ballot->submitted_at->utc()->minute);
+            $this->assertSame(0, $ballot->submitted_at->utc()->second);
+            $this->assertSame(0, $ballot->submitted_at->utc()->microsecond);
+            $this->assertSame('2026-08-01T10:00:00+00:00', $ballot->created_at->utc()->toIso8601String());
+            $this->assertNotSame(
+                $participationOne->confirmed_at->utc()->format('Y-m-d H:i:s.u'),
+                $ballot->submitted_at->utc()->format('Y-m-d H:i:s.u'),
+            );
+            $this->assertNotSame(
+                $participationTwo->confirmed_at->utc()->format('Y-m-d H:i:s.u'),
+                $ballot->submitted_at->utc()->format('Y-m-d H:i:s.u'),
+            );
+
+            foreach ($ballot->selections as $selection) {
+                $this->assertSame('2026-08-01T10:00:00+00:00', $selection->created_at->utc()->toIso8601String());
+            }
+        }
+    }
+
     /**
      * @param  list<array{title: string, seat_count: int, candidate_count: int}>  $positionSpecs
      * @return array{0: User, 1: Election, 2: Collection<int, ElectionPosition>, 3: Collection<int, ElectionCandidate>}

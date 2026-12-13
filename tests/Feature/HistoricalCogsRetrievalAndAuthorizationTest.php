@@ -247,6 +247,38 @@ class HistoricalCogsRetrievalAndAuthorizationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_download_endpoint_returns_403_for_unauthorized_actors_and_non_staff_members_on_nonexistent_ids_while_custodians_receive_404(): void
+    {
+        $custodian = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_COGS_AUTHORITY_EMAIL)
+            ->firstOrFail();
+        $unauthorizedStaff = User::query()
+            ->where('email', SyntheticFixtureSeeder::STAFF_COGS_ELIGIBILITY_VIEWER_EMAIL)
+            ->firstOrFail();
+        $outsider = User::query()
+            ->where('email', SyntheticFixtureSeeder::OUTSIDER_EMAIL)
+            ->firstOrFail();
+        $memberUser = User::query()
+            ->where('email', SyntheticFixtureSeeder::PRIMARY_MEMBER_EMAIL)
+            ->firstOrFail();
+
+        $nonexistentUrl = route('historical-cogs.download', ['historicalRecord' => 999999]);
+
+        foreach ([$unauthorizedStaff, $outsider, $memberUser] as $actor) {
+            $this->actingAs($actor)->get($nonexistentUrl)->assertForbidden();
+        }
+
+        $this->actingAs($custodian)->get($nonexistentUrl)->assertNotFound();
+
+        config()->set('acms.historical_cogs.member_portal_visibility_gate_06_approved', true);
+
+        foreach ([$unauthorizedStaff, $outsider, $memberUser] as $actor) {
+            $this->actingAs($actor)->get($nonexistentUrl)->assertForbidden();
+        }
+
+        $this->actingAs($custodian)->get($nonexistentUrl)->assertNotFound();
+    }
+
     private function seedAndImportSyntheticHistory(): void
     {
         config()->set('acms.synthetic_fixtures.enabled', true);

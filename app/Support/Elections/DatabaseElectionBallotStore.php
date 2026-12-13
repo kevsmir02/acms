@@ -21,11 +21,13 @@ class DatabaseElectionBallotStore implements ElectionBallotStore
         Collection $candidates,
         CarbonImmutable $submittedAt,
     ): ElectionBallot {
+        $coarsenedSubmittedAt = $submittedAt->utc()->startOfHour();
+
         $ballot = ElectionBallot::query()->create([
             'election_id' => $election->id,
             'ballot_uuid' => Str::uuid()->toString(),
-            'submitted_at' => $submittedAt,
-            'created_at' => $submittedAt,
+            'submitted_at' => $coarsenedSubmittedAt,
+            'created_at' => $coarsenedSubmittedAt,
         ]);
 
         $orderedCandidates = $candidates
@@ -41,7 +43,7 @@ class DatabaseElectionBallotStore implements ElectionBallotStore
                 'election_ballot_id' => $ballot->id,
                 'election_position_id' => $candidate->election_position_id,
                 'election_candidate_id' => $candidate->id,
-                'created_at' => $submittedAt,
+                'created_at' => $coarsenedSubmittedAt,
             ]);
         }
 
