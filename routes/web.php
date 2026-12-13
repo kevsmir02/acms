@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountActivationController;
 use App\Http\Controllers\AccountRecoveryController;
 use App\Http\Controllers\CogsCertificateDownloadController;
+use App\Http\Controllers\ElectionCandidatePhotoController;
 use App\Http\Controllers\HistoricalCogsDownloadController;
 use App\Http\Controllers\LegacyMediaDownloadController;
 use App\Http\Controllers\MemberCogsStatusController;
@@ -105,6 +106,11 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/elections/{election}/ballot/confirm', [MemberElectionBallotController::class, 'confirm'])
         ->whereNumber('election')
         ->name('member.elections.ballot.confirm');
+
+    Route::get('/elections/{election}/candidates/{candidate}/photo', [ElectionCandidatePhotoController::class, 'show'])
+        ->whereNumber('election')
+        ->whereNumber('candidate')
+        ->name('elections.candidates.photo.show');
 
     Route::post('/obligations/submissions', [MemberPaymentSubmissionController::class, 'store'])
         ->name('member.payment-submissions.store');
@@ -454,6 +460,10 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/staff/elections/{election}/return-to-draft', [StaffElectionController::class, 'returnToDraft'])
         ->whereNumber('election')
         ->name('staff.elections.return-to-draft');
+
+    Route::post('/staff/elections/{election}/interim-counts-authorization', [StaffElectionController::class, 'updateInterimCountsAuthorization'])
+        ->whereNumber('election')
+        ->name('staff.elections.interim-counts-authorization.update');
 
     Route::post('/staff/elections/{election}/positions', [StaffElectionPositionController::class, 'store'])
         ->whereNumber('election')

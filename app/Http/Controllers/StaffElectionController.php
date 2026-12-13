@@ -6,6 +6,7 @@ use App\Actions\Elections\CreateElection;
 use App\Actions\Elections\PrepareElection;
 use App\Actions\Elections\ReturnElectionToDraft;
 use App\Actions\Elections\UpdateElection;
+use App\Actions\Elections\UpdateElectionInterimCountsAuthorization;
 use App\Enums\ElectionCandidateStatus;
 use App\Enums\ElectionPreparationStatus;
 use App\Enums\Permission;
@@ -14,10 +15,12 @@ use App\Http\Presenters\ElectionPresenter;
 use App\Http\Presenters\ElectionVoterRollPresenter;
 use App\Http\Requests\ReturnElectionToDraftRequest;
 use App\Http\Requests\StoreElectionRequest;
+use App\Http\Requests\UpdateElectionInterimCountsAuthorizationRequest;
 use App\Http\Requests\UpdateElectionRequest;
 use App\Models\Election;
 use App\Models\Member;
 use App\Support\Elections\ElectionLiveVotingGuard;
+use App\Support\Elections\ElectionSyntheticBallotRehearsalGuard;
 use App\Support\Elections\ElectionWindowParser;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -132,6 +135,7 @@ class StaffElectionController
     public function create(
         Request $request,
         ElectionLiveVotingGuard $liveVotingGuard,
+        ElectionSyntheticBallotRehearsalGuard $rehearsalGuard,
     ): Response {
         $user = $request->user();
 
@@ -143,6 +147,7 @@ class StaffElectionController
 
         return Inertia::render('staff/elections/create', [
             'liveVotingClearance' => $liveVotingGuard->statusSummary(),
+            'canConfigureSyntheticRehearsal' => $rehearsalGuard->isEnvironmentRehearsalEnabled(),
         ]);
     }
 
@@ -166,6 +171,9 @@ class StaffElectionController
             votingOpensAt: $request->votingOpensAt(),
             votingClosesAt: $request->votingClosesAt(),
             setupNotes: $request->setupNotes(),
+            ballotMinSelections: $request->ballotMinSelections(),
+            ballotMaxSelections: $request->ballotMaxSelections(),
+            isSyntheticRehearsal: $request->isSyntheticRehearsal(),
         );
 
         return redirect()
@@ -385,6 +393,38 @@ class StaffElectionController
         return redirect()
             ->route('staff.elections.show', ['election' => $electionModel->id])
             ->with('status', 'Election returned to draft for authorized setup revisions.');
+    }
+
+    public function updateInterimCountsAuthorization(
+        UpdateElectionInterimCountsAuthorizationRequest $request,
+        string $election,
+        UpdateElectionInterimCountsAuthorization $updateInterimAuthorization,
+    ): RedirectResponse {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $electionModel = $this->findElectionOrFail($election);
+        Gate::forUser($user)->authorize('manageSetup', $electionModel);
+
+        $updated = $updateInterimAuthorization->execute(
+            actor: $user,
+            election: $electionModel,
+            authorized: $request->isAuthorized(),
+            authorityReference: $request->authorityReference(),
+            changeReason: $request->changeReason(),
+        );
+
+        return redirect()
+            ->route('staff.elections.show', ['election' => $updated->id])
+            ->with(
+                'status',
+                $updated->interim_counts_authorized
+                    ? 'Interim aggregate counts authorization recorded with authority reference.'
+                    : 'Interim aggregate counts authorization revoked.',
+            );
     }
 
     private function escapeLikePattern(string $value): string

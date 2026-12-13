@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\Permission;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Validator;
 
 class StoreElectionCandidateRequest extends FormRequest
@@ -25,6 +26,8 @@ class StoreElectionCandidateRequest extends FormRequest
             'member_id' => ['nullable', 'integer', 'min:1'],
             'display_name' => ['nullable', 'string', 'max:180'],
             'candidate_code' => ['nullable', 'string', 'max:64'],
+            'biography' => ['nullable', 'string', 'max:2000'],
+            'photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'approval_source' => ['required', 'string', 'max:255'],
             'approval_reference' => ['required', 'string', 'max:255'],
@@ -122,5 +125,23 @@ class StoreElectionCandidateRequest extends FormRequest
     public function approvalReference(): string
     {
         return trim((string) $this->string('approval_reference'));
+    }
+
+    public function biography(): ?string
+    {
+        $raw = $this->input('biography');
+
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        return trim($raw);
+    }
+
+    public function photoFile(): ?UploadedFile
+    {
+        $file = $this->file('photo');
+
+        return $file instanceof UploadedFile ? $file : null;
     }
 }

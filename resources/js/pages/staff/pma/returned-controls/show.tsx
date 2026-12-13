@@ -156,9 +156,7 @@ export default function StaffReturnedControlNumberShowPage({
                             issuance and duplicate-conflict holds.
                         </p>
                         {returnedControl.retirementReason ? (
-                            <p>
-                                Reason: {returnedControl.retirementReason}
-                            </p>
+                            <p>Reason: {returnedControl.retirementReason}</p>
                         ) : null}
                         {returnedControl.retiredAt ? (
                             <p className="text-xs text-muted-foreground tabular-nums">

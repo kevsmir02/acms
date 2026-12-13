@@ -95,6 +95,7 @@ export interface StaffElectionsIndexProps {
 
 export interface StaffElectionCreateProps {
     liveVotingClearance: ElectionLiveVotingClearance;
+    canConfigureSyntheticRehearsal?: boolean;
 }
 
 export interface ElectionReadiness {
@@ -125,6 +126,9 @@ export interface ElectionDetail {
     preparationStatusLabel: string;
     votingStatus: ElectionVotingStatusValue;
     votingStatusLabel: string;
+    isSyntheticRehearsal?: boolean;
+    ballotMinSelections?: number;
+    ballotMaxSelections?: number;
     interimCountsAuthorized: boolean;
     interimCountsAuthorityReference: string | null;
     preparedAt: string | null;
@@ -157,6 +161,8 @@ export interface ElectionCandidateDetail {
     memberPmaNumber: string | null;
     displayName: string;
     candidateCode: string | null;
+    biography?: string | null;
+    photoUrl?: string | null;
     status: ElectionCandidateStatusValue;
     statusLabel: string;
     replacedByCandidateId: string | null;
@@ -407,6 +413,8 @@ export interface MemberBallotCandidateOption {
     id: string;
     displayName: string;
     candidateCode: string | null;
+    biography?: string | null;
+    photoUrl?: string | null;
 }
 
 export interface MemberBallotPositionGroup {
@@ -580,6 +588,8 @@ export interface ElectionCandidateTallyRow {
     candidateId: string;
     displayName: string;
     candidateCode: string | null;
+    biography?: string | null;
+    photoUrl?: string | null;
     status: ElectionCandidateStatusValue;
     statusLabel: string;
     voteCount: number;

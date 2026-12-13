@@ -35,6 +35,9 @@ class StoreElectionRequest extends FormRequest
             'voting_opens_at' => ['required', 'string', 'max:64'],
             'voting_closes_at' => ['required', 'string', 'max:64'],
             'setup_notes' => ['nullable', 'string', 'max:2000'],
+            'ballot_min_selections' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'ballot_max_selections' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'is_synthetic_rehearsal' => ['nullable', 'boolean'],
         ];
     }
 
@@ -84,6 +87,13 @@ class StoreElectionRequest extends FormRequest
 
             $this->parsedOpensAt = $opensAt;
             $this->parsedClosesAt = $closesAt;
+
+            $minSelections = $this->ballotMinSelections();
+            $maxSelections = $this->ballotMaxSelections();
+
+            if ($minSelections > $maxSelections) {
+                $validator->errors()->add('ballot_min_selections', 'Minimum ballot selections cannot exceed maximum ballot selections.');
+            }
         });
     }
 
@@ -141,5 +151,24 @@ class StoreElectionRequest extends FormRequest
         return $this->parsedClosesAt
             ?? app(ElectionWindowParser::class)->parseToUtc((string) $this->string('voting_closes_at'))
             ?? CarbonImmutable::now('UTC');
+    }
+
+    public function ballotMinSelections(): int
+    {
+        $raw = $this->input('ballot_min_selections');
+
+        return ($raw === null || $raw === '') ? 1 : (int) $this->integer('ballot_min_selections');
+    }
+
+    public function ballotMaxSelections(): int
+    {
+        $raw = $this->input('ballot_max_selections');
+
+        return ($raw === null || $raw === '') ? 15 : (int) $this->integer('ballot_max_selections');
+    }
+
+    public function isSyntheticRehearsal(): bool
+    {
+        return $this->boolean('is_synthetic_rehearsal');
     }
 }

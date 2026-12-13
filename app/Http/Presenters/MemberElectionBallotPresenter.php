@@ -134,6 +134,13 @@ class MemberElectionBallotPresenter
                                     'id' => (string) $candidate->id,
                                     'displayName' => $candidate->display_name,
                                     'candidateCode' => $candidate->candidate_code,
+                                    'biography' => $candidate->biography,
+                                    'photoUrl' => $candidate->hasPhoto()
+                                        ? route('elections.candidates.photo.show', [
+                                            'election' => $candidate->election_id,
+                                            'candidate' => $candidate->id,
+                                        ])
+                                        : null,
                                 ])
                                 ->all(),
                         ),

@@ -28,6 +28,13 @@ class ElectionCandidate extends Model
         'member_id',
         'display_name',
         'candidate_code',
+        'biography',
+        'photo_disk',
+        'photo_storage_key',
+        'photo_original_filename',
+        'photo_mime_type',
+        'photo_size_bytes',
+        'photo_sha256',
         'status',
         'replaced_by_candidate_id',
         'sort_order',
@@ -45,6 +52,7 @@ class ElectionCandidate extends Model
         return [
             'status' => ElectionCandidateStatus::class,
             'sort_order' => 'integer',
+            'photo_size_bytes' => 'integer',
             'status_changed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
@@ -96,5 +104,12 @@ class ElectionCandidate extends Model
     public function isActive(): bool
     {
         return $this->status === ElectionCandidateStatus::Active;
+    }
+
+    public function hasPhoto(): bool
+    {
+        return $this->photo_disk !== null
+            && $this->photo_storage_key !== null
+            && $this->photo_mime_type !== null;
     }
 }

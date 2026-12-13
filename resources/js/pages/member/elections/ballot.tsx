@@ -610,7 +610,7 @@ export default function MemberElectionBallotPage({
                                                     return (
                                                         <label
                                                             key={candidate.id}
-                                                            className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 transition-[background-color,border-color] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
+                                                            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-[background-color,border-color] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
                                                                 checked
                                                                     ? 'border-primary bg-accent/60'
                                                                     : disabled
@@ -636,9 +636,20 @@ export default function MemberElectionBallotPage({
                                                                         candidate.id,
                                                                     )
                                                                 }
-                                                                className="size-4 shrink-0 accent-primary"
+                                                                className="mt-1 size-4 shrink-0 accent-primary"
                                                             />
-                                                            <div className="min-w-0 flex-1">
+                                                            {candidate.photoUrl ? (
+                                                                <img
+                                                                    src={
+                                                                        candidate.photoUrl
+                                                                    }
+                                                                    alt={`${candidate.displayName} portrait`}
+                                                                    width={48}
+                                                                    height={48}
+                                                                    className="size-12 shrink-0 rounded-full border object-cover"
+                                                                />
+                                                            ) : null}
+                                                            <div className="min-w-0 flex-1 space-y-0.5">
                                                                 <span className="block text-sm font-medium text-foreground">
                                                                     {
                                                                         candidate.displayName
@@ -651,6 +662,13 @@ export default function MemberElectionBallotPage({
                                                                     >
                                                                         {
                                                                             candidate.candidateCode
+                                                                        }
+                                                                    </span>
+                                                                ) : null}
+                                                                {candidate.biography ? (
+                                                                    <span className="block pt-1 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+                                                                        {
+                                                                            candidate.biography
                                                                         }
                                                                     </span>
                                                                 ) : null}

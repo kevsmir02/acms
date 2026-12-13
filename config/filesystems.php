@@ -68,6 +68,13 @@ return [
             'throw' => true,
             'report' => false,
         ],
+        'election_candidate_photos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/election-candidate-photos'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
     ],
 
     'links' => [

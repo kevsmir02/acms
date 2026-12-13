@@ -40,6 +40,8 @@ class StaffElectionCandidateController
             sortOrder: $request->sortOrder(),
             approvalSource: $request->approvalSource(),
             approvalReference: $request->approvalReference(),
+            biography: $request->biography(),
+            photo: $request->photoFile(),
         );
 
         return redirect()

@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, CircleAlert, Loader2 } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import {
     DeactivatePositionDialog,
@@ -36,9 +36,10 @@ import {
 import { store as storeCandidate } from '@/routes/staff/elections/candidates';
 import { show as showCertification } from '@/routes/staff/elections/certification';
 import {
-    filing as showCountsFiling,
     show as showCounts,
+    filing as showCountsFiling,
 } from '@/routes/staff/elections/counts';
+import { update as updateInterimCountsAuthorization } from '@/routes/staff/elections/interim-counts-authorization';
 import { show as showParticipation } from '@/routes/staff/elections/participation';
 import { store as storePosition } from '@/routes/staff/elections/positions';
 import { show as showVoterRoll } from '@/routes/staff/elections/voter-roll';
@@ -125,14 +126,34 @@ export default function StaffElectionShowPage({
         authority_reference: election.authorityReference,
     });
 
-    const addCandidateForm = useForm({
+    const candidatePhotoInputRef = useRef<HTMLInputElement | null>(null);
+
+    const addCandidateForm = useForm<{
+        election_position_id: string;
+        member_id: string;
+        display_name: string;
+        candidate_code: string;
+        biography: string;
+        photo: File | null;
+        sort_order: string;
+        approval_source: string;
+        approval_reference: string;
+    }>({
         election_position_id: activePositions[0]?.id ?? '',
         member_id: '',
         display_name: '',
         candidate_code: '',
+        biography: '',
+        photo: null,
         sort_order: '1',
         approval_source: election.authoritySource,
         approval_reference: election.authorityReference,
+    });
+
+    const interimAuthorizationForm = useForm({
+        interim_counts_authorized: election.interimCountsAuthorized,
+        authority_reference: election.interimCountsAuthorityReference ?? '',
+        change_reason: '',
     });
 
     useEffect(() => {
@@ -155,7 +176,9 @@ export default function StaffElectionShowPage({
             editElectionForm.isDirty &&
             !editElectionForm.processing) ||
         (addPositionForm.isDirty && !addPositionForm.processing) ||
-        (addCandidateForm.isDirty && !addCandidateForm.processing);
+        (addCandidateForm.isDirty && !addCandidateForm.processing) ||
+        (interimAuthorizationForm.isDirty &&
+            !interimAuthorizationForm.processing);
 
     const { bypassNextNavigation, resetBypass } =
         useUnsavedChangesGuard(hasDirtyForm);
@@ -211,6 +234,7 @@ export default function StaffElectionShowPage({
     function handleAddCandidate(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         addCandidateForm.post(storeCandidate.url(election.id), {
+            forceFormData: true,
             preserveScroll: true,
             onBefore: () => bypassNextNavigation(),
             onSuccess: () => {
@@ -221,6 +245,8 @@ export default function StaffElectionShowPage({
                     member_id: '',
                     display_name: '',
                     candidate_code: '',
+                    biography: '',
+                    photo: null,
                     sort_order: String(candidates.length + 2),
                     approval_source: election.authoritySource,
                     approval_reference: election.authorityReference,
@@ -228,9 +254,30 @@ export default function StaffElectionShowPage({
                 addCandidateForm.setData(nextDefaults);
                 addCandidateForm.setDefaults(nextDefaults);
                 addCandidateForm.clearErrors();
+                if (candidatePhotoInputRef.current) {
+                    candidatePhotoInputRef.current.value = '';
+                }
             },
             onFinish: () => resetBypass(),
         });
+    }
+
+    function handleUpdateInterimAuthorization(
+        event: FormEvent<HTMLFormElement>,
+    ) {
+        event.preventDefault();
+        interimAuthorizationForm.post(
+            updateInterimCountsAuthorization.url(election.id),
+            {
+                preserveScroll: true,
+                onBefore: () => bypassNextNavigation(),
+                onSuccess: () => {
+                    interimAuthorizationForm.setData('change_reason', '');
+                    interimAuthorizationForm.clearErrors();
+                },
+                onFinish: () => resetBypass(),
+            },
+        );
     }
 
     function handleMarkPrepared() {
@@ -254,6 +301,10 @@ export default function StaffElectionShowPage({
         string | undefined
     >;
     const candErrors = addCandidateForm.errors as Record<
+        string,
+        string | undefined
+    >;
+    const interimErrors = interimAuthorizationForm.errors as Record<
         string,
         string | undefined
     >;
@@ -356,6 +407,11 @@ export default function StaffElectionShowPage({
                     </span>
                     )
                 </StatusBadge>
+                {election.isSyntheticRehearsal ? (
+                    <StatusBadge role="information">
+                        Synthetic Rehearsal
+                    </StatusBadge>
+                ) : null}
                 <span
                     translate="no"
                     className="rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground"
@@ -675,7 +731,7 @@ export default function StaffElectionShowPage({
                         </div>
                     </div>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-5">
                     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div className="rounded-lg border p-3">
                             <dt className="text-xs text-muted-foreground">
@@ -715,6 +771,151 @@ export default function StaffElectionShowPage({
                             </dd>
                         </div>
                     </dl>
+
+                    {canManageSetup ? (
+                        <>
+                            <Separator />
+                            <form
+                                onSubmit={handleUpdateInterimAuthorization}
+                                noValidate
+                                className="space-y-4"
+                            >
+                                <div className="space-y-1">
+                                    <h3 className="text-sm font-semibold text-foreground">
+                                        Interim Aggregate Counts Authorization
+                                    </h3>
+                                    <p className="text-xs text-muted-foreground">
+                                        Interim aggregate counts remain
+                                        suppressed before voting closes unless
+                                        explicitly authorized here with an
+                                        attributable authority reference and
+                                        audit reason. Separate interim viewing
+                                        privilege is still enforced.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                                    <div className="space-y-2 sm:col-span-4">
+                                        <Label htmlFor="interim_counts_authorized">
+                                            Interim disclosure status
+                                        </Label>
+                                        <NativeSelect
+                                            id="interim_counts_authorized"
+                                            name="interim_counts_authorized"
+                                            className="h-11 lg:h-9"
+                                            value={
+                                                interimAuthorizationForm.data
+                                                    .interim_counts_authorized
+                                                    ? '1'
+                                                    : '0'
+                                            }
+                                            onChange={(event) =>
+                                                interimAuthorizationForm.setData(
+                                                    'interim_counts_authorized',
+                                                    event.target.value === '1',
+                                                )
+                                            }
+                                        >
+                                            <option value="0">
+                                                Suppressed before close
+                                                (default)
+                                            </option>
+                                            <option value="1">
+                                                Authorized for interim viewing
+                                            </option>
+                                        </NativeSelect>
+                                    </div>
+
+                                    <div className="space-y-2 sm:col-span-4">
+                                        <Label htmlFor="interim_authority_reference">
+                                            Authority reference
+                                        </Label>
+                                        <Input
+                                            id="interim_authority_reference"
+                                            name="authority_reference"
+                                            className="h-11 lg:h-9"
+                                            spellCheck={false}
+                                            placeholder="e.g., COMELEC-RES-2027-INTERIM…"
+                                            value={
+                                                interimAuthorizationForm.data
+                                                    .authority_reference
+                                            }
+                                            onChange={(event) =>
+                                                interimAuthorizationForm.setData(
+                                                    'authority_reference',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                interimErrors.authority_reference,
+                                            )}
+                                        />
+                                        {interimErrors.authority_reference ? (
+                                            <p
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {
+                                                    interimErrors.authority_reference
+                                                }
+                                            </p>
+                                        ) : null}
+                                    </div>
+
+                                    <div className="space-y-2 sm:col-span-4">
+                                        <Label htmlFor="interim_change_reason">
+                                            Audit reason
+                                        </Label>
+                                        <Input
+                                            id="interim_change_reason"
+                                            name="change_reason"
+                                            className="h-11 lg:h-9"
+                                            placeholder="Explain authorization or revocation…"
+                                            value={
+                                                interimAuthorizationForm.data
+                                                    .change_reason
+                                            }
+                                            onChange={(event) =>
+                                                interimAuthorizationForm.setData(
+                                                    'change_reason',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                interimErrors.change_reason,
+                                            )}
+                                        />
+                                        {interimErrors.change_reason ? (
+                                            <p
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {interimErrors.change_reason}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </div>
+
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    variant="outline"
+                                    className="min-h-11 lg:min-h-9"
+                                    disabled={
+                                        interimAuthorizationForm.processing
+                                    }
+                                >
+                                    {interimAuthorizationForm.processing ? (
+                                        <Loader2
+                                            className="size-4 animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : null}
+                                    Save interim counts authorization
+                                </Button>
+                            </form>
+                        </>
+                    ) : null}
                 </CardContent>
             </Card>
 
@@ -844,6 +1045,18 @@ export default function StaffElectionShowPage({
                                 </span>
                             }
                         />
+                        {election.ballotMinSelections !== undefined &&
+                        election.ballotMaxSelections !== undefined ? (
+                            <DetailField
+                                label="Ballot Selection Rules"
+                                value={
+                                    <span className="tabular-nums">
+                                        Min {election.ballotMinSelections} · Max{' '}
+                                        {election.ballotMaxSelections}
+                                    </span>
+                                }
+                            />
+                        ) : null}
                     </dl>
 
                     {election.setupNotes ? (
@@ -1450,72 +1663,96 @@ export default function StaffElectionShowPage({
                                                         className="space-y-2 rounded-lg border bg-card p-4"
                                                     >
                                                         <div className="flex flex-wrap items-start justify-between gap-2">
-                                                            <div className="min-w-0 space-y-1">
-                                                                <div className="flex flex-wrap items-center gap-2">
-                                                                    <span className="font-medium text-foreground">
-                                                                        {
-                                                                            candidate.displayName
+                                                            <div className="flex min-w-0 items-start gap-3">
+                                                                {candidate.photoUrl ? (
+                                                                    <img
+                                                                        src={
+                                                                            candidate.photoUrl
                                                                         }
-                                                                    </span>
-                                                                    <StatusBadge
-                                                                        role={candidateBadgeRole(
-                                                                            candidate.status,
-                                                                        )}
-                                                                    >
-                                                                        {
-                                                                            candidate.statusLabel
+                                                                        alt={`${candidate.displayName} portrait`}
+                                                                        width={
+                                                                            44
                                                                         }
-                                                                    </StatusBadge>
-                                                                    {candidate.candidateCode ? (
-                                                                        <span
-                                                                            translate="no"
-                                                                            className="font-mono text-xs text-muted-foreground"
-                                                                        >
+                                                                        height={
+                                                                            44
+                                                                        }
+                                                                        className="size-11 shrink-0 rounded-full border object-cover"
+                                                                    />
+                                                                ) : null}
+                                                                <div className="min-w-0 space-y-1">
+                                                                    <div className="flex flex-wrap items-center gap-2">
+                                                                        <span className="font-medium text-foreground">
                                                                             {
-                                                                                candidate.candidateCode
+                                                                                candidate.displayName
                                                                             }
                                                                         </span>
+                                                                        <StatusBadge
+                                                                            role={candidateBadgeRole(
+                                                                                candidate.status,
+                                                                            )}
+                                                                        >
+                                                                            {
+                                                                                candidate.statusLabel
+                                                                            }
+                                                                        </StatusBadge>
+                                                                        {candidate.candidateCode ? (
+                                                                            <span
+                                                                                translate="no"
+                                                                                className="font-mono text-xs text-muted-foreground"
+                                                                            >
+                                                                                {
+                                                                                    candidate.candidateCode
+                                                                                }
+                                                                            </span>
+                                                                        ) : null}
+                                                                    </div>
+                                                                    <p className="text-xs text-muted-foreground">
+                                                                        {candidate.memberFullName ? (
+                                                                            <>
+                                                                                Linked
+                                                                                member:{' '}
+                                                                                {
+                                                                                    candidate.memberFullName
+                                                                                }
+                                                                                {candidate.memberPmaNumber ? (
+                                                                                    <>
+                                                                                        {' '}
+                                                                                        (
+                                                                                        <span translate="no">
+                                                                                            {
+                                                                                                candidate.memberPmaNumber
+                                                                                            }
+                                                                                        </span>
+                                                                                        )
+                                                                                    </>
+                                                                                ) : null}
+                                                                                {
+                                                                                    ' · '
+                                                                                }
+                                                                            </>
+                                                                        ) : (
+                                                                            'External / unlinked slate entry · '
+                                                                        )}
+                                                                        Source:{' '}
+                                                                        {
+                                                                            candidate.approvalSource
+                                                                        }{' '}
+                                                                        (
+                                                                        <span translate="no">
+                                                                            {
+                                                                                candidate.approvalReference
+                                                                            }
+                                                                        </span>
+                                                                        )
+                                                                    </p>
+                                                                    {candidate.biography ? (
+                                                                        <p className="pt-1 text-xs leading-relaxed break-words whitespace-pre-wrap text-foreground/90">
+                                                                            {
+                                                                                candidate.biography
+                                                                            }
+                                                                        </p>
                                                                     ) : null}
                                                                 </div>
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {candidate.memberFullName ? (
-                                                                        <>
-                                                                            Linked
-                                                                            member:{' '}
-                                                                            {
-                                                                                candidate.memberFullName
-                                                                            }
-                                                                            {candidate.memberPmaNumber ? (
-                                                                                <>
-                                                                                    {' '}
-                                                                                    (
-                                                                                    <span translate="no">
-                                                                                        {
-                                                                                            candidate.memberPmaNumber
-                                                                                        }
-                                                                                    </span>
-                                                                                    )
-                                                                                </>
-                                                                            ) : null}
-                                                                            {
-                                                                                ' · '
-                                                                            }
-                                                                        </>
-                                                                    ) : (
-                                                                        'External / unlinked slate entry · '
-                                                                    )}
-                                                                    Source:{' '}
-                                                                    {
-                                                                        candidate.approvalSource
-                                                                    }{' '}
-                                                                    (
-                                                                    <span translate="no">
-                                                                        {
-                                                                            candidate.approvalReference
-                                                                        }
-                                                                    </span>
-                                                                    )
-                                                                </p>
                                                             </div>
 
                                                             {canEditDraft &&
@@ -1832,6 +2069,79 @@ export default function StaffElectionShowPage({
                                                 className="text-xs text-destructive"
                                             >
                                                 {candErrors.approval_reference}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="candidate_biography">
+                                            Candidate biography / credentials
+                                            (optional)
+                                        </Label>
+                                        <Textarea
+                                            id="candidate_biography"
+                                            name="biography"
+                                            rows={3}
+                                            placeholder="Brief approved candidate bio or society service summary…"
+                                            value={
+                                                addCandidateForm.data.biography
+                                            }
+                                            onChange={(event) =>
+                                                addCandidateForm.setData(
+                                                    'biography',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                candErrors.biography,
+                                            )}
+                                        />
+                                        {candErrors.biography ? (
+                                            <p
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {candErrors.biography}
+                                            </p>
+                                        ) : null}
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label htmlFor="candidate_photo">
+                                            Candidate portrait photo (optional,
+                                            JPEG/PNG/WebP max 5 MB)
+                                        </Label>
+                                        <Input
+                                            ref={candidatePhotoInputRef}
+                                            id="candidate_photo"
+                                            name="photo"
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            className="h-11 lg:h-9"
+                                            onChange={(event) =>
+                                                addCandidateForm.setData(
+                                                    'photo',
+                                                    event.target.files?.[0] ??
+                                                        null,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                candErrors.photo,
+                                            )}
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            Stored privately and served only to
+                                            authorized election staff and
+                                            eligible voters.
+                                        </p>
+                                        {candErrors.photo ? (
+                                            <p
+                                                aria-live="polite"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {candErrors.photo}
                                             </p>
                                         ) : null}
                                     </div>

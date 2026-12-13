@@ -8,7 +8,9 @@ use App\Enums\ElectionVotingStatus;
 use App\Models\Election;
 use App\Models\User;
 use App\Support\Elections\ElectionAuditRecorder;
+use App\Support\Elections\ElectionSyntheticBallotRehearsalGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,6 +18,7 @@ class CreateElection
 {
     public function __construct(
         private readonly ElectionAuditRecorder $auditRecorder,
+        private readonly ElectionSyntheticBallotRehearsalGuard $rehearsalGuard,
     ) {}
 
     public function execute(
@@ -28,7 +31,21 @@ class CreateElection
         CarbonImmutable $votingOpensAt,
         CarbonImmutable $votingClosesAt,
         ?string $setupNotes = null,
+        int $ballotMinSelections = 1,
+        int $ballotMaxSelections = 15,
+        bool $isSyntheticRehearsal = false,
     ): Election {
+        if ($isSyntheticRehearsal && ! $this->rehearsalGuard->isEnvironmentRehearsalEnabled()) {
+            throw new AuthorizationException(
+                'Isolated synthetic ballot rehearsal cannot be enabled outside a permitted non-production rehearsal environment.',
+            );
+        }
+
+        if ($ballotMaxSelections < 1 || $ballotMaxSelections > 100 || $ballotMinSelections < 0 || $ballotMinSelections > $ballotMaxSelections) {
+            throw ValidationException::withMessages([
+                'ballot_min_selections' => 'Ballot selection limits must satisfy 0 <= minimum <= maximum <= 100.',
+            ]);
+        }
         $normalizedCode = trim($electionCode);
         $normalizedTitle = trim($title);
         $normalizedScope = $scopeLabel !== null && trim($scopeLabel) !== '' ? trim($scopeLabel) : null;
@@ -52,6 +69,9 @@ class CreateElection
             $normalizedNotes,
             $votingOpensAt,
             $votingClosesAt,
+            $ballotMinSelections,
+            $ballotMaxSelections,
+            $isSyntheticRehearsal,
         ): Election {
             if (Election::existsWithCanonicalCode($normalizedCode)) {
                 throw ValidationException::withMessages([
@@ -72,6 +92,9 @@ class CreateElection
                 'voting_closes_at' => $votingClosesAt->utc(),
                 'preparation_status' => ElectionPreparationStatus::Draft,
                 'voting_status' => ElectionVotingStatus::Disabled,
+                'is_synthetic_rehearsal' => $isSyntheticRehearsal,
+                'ballot_min_selections' => $ballotMinSelections,
+                'ballot_max_selections' => $ballotMaxSelections,
                 'prepared_at' => null,
                 'prepared_by_user_id' => null,
                 'created_by_user_id' => $actor->id,

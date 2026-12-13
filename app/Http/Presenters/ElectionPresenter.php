@@ -110,6 +110,9 @@ class ElectionPresenter
             'preparationStatusLabel' => $election->preparation_status->label(),
             'votingStatus' => $election->voting_status->value,
             'votingStatusLabel' => $election->voting_status->label(),
+            'isSyntheticRehearsal' => $election->is_synthetic_rehearsal,
+            'ballotMinSelections' => $election->ballot_min_selections,
+            'ballotMaxSelections' => $election->ballot_max_selections,
             'interimCountsAuthorized' => $election->interim_counts_authorized,
             'interimCountsAuthorityReference' => $election->interim_counts_authority_reference,
             'preparedAt' => $election->prepared_at?->utc()->toIso8601String(),
@@ -170,6 +173,13 @@ class ElectionPresenter
             'memberPmaNumber' => $candidate->member?->pma_number,
             'displayName' => $candidate->display_name,
             'candidateCode' => $candidate->candidate_code,
+            'biography' => $candidate->biography,
+            'photoUrl' => $candidate->hasPhoto()
+                ? route('elections.candidates.photo.show', [
+                    'election' => $candidate->election_id,
+                    'candidate' => $candidate->id,
+                ])
+                : null,
             'status' => $candidate->status->value,
             'statusLabel' => $candidate->status->label(),
             'replacedByCandidateId' => $candidate->replaced_by_candidate_id !== null

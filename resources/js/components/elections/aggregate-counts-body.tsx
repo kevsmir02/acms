@@ -260,9 +260,43 @@ export default function AggregateCountsBody({
                                                             }
                                                         </TableCell>
                                                         <TableCell className="text-right text-xs tabular-nums">
-                                                            {
-                                                                candidate.shareOfAcceptedBallotsDisplay
-                                                            }
+                                                            <div className="flex flex-col items-end gap-1">
+                                                                <span>
+                                                                    {
+                                                                        candidate.shareOfAcceptedBallotsDisplay
+                                                                    }
+                                                                </span>
+                                                                {candidate.shareOfAcceptedBallotsPercent !==
+                                                                null ? (
+                                                                    <div
+                                                                        role="progressbar"
+                                                                        aria-label={`${candidate.displayName} share of accepted ballots`}
+                                                                        aria-valuemin={
+                                                                            0
+                                                                        }
+                                                                        aria-valuemax={
+                                                                            100
+                                                                        }
+                                                                        aria-valuenow={Math.min(
+                                                                            100,
+                                                                            Math.max(
+                                                                                0,
+                                                                                Math.round(
+                                                                                    candidate.shareOfAcceptedBallotsPercent,
+                                                                                ),
+                                                                            ),
+                                                                        )}
+                                                                        className="h-2 w-28 overflow-hidden rounded-full bg-muted print:border print:border-black/20"
+                                                                    >
+                                                                        <div
+                                                                            className="h-full rounded-full bg-primary transition-[width] print:bg-black"
+                                                                            style={{
+                                                                                width: `${Math.min(100, Math.max(0, candidate.shareOfAcceptedBallotsPercent))}%`,
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                ) : null}
+                                                            </div>
                                                         </TableCell>
                                                     </TableRow>
                                                 ),
