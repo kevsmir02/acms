@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +31,8 @@ export default function StaffLegacyReconciliationIndexPage({
             width="wide"
         >
             <Head title="Legacy Migration Reconciliation" />
+
+            <MigrationReconciliationNav />
 
             <Alert>
                 <AlertTitle>Three-Stage Reconciliation Governance</AlertTitle>

@@ -369,3 +369,188 @@ export interface LegacyConversionRunsReport {
     latestMappingVersion: string | null;
     runs: LegacyConversionRunSummary[];
 }
+
+export interface MemberIdentityDecisionSummary {
+    id: string;
+    decisionSequence: number;
+    identityClassification: string;
+    decisionOutcome: string;
+    decisionOutcomeLabel: string;
+    reviewStatus: string;
+    reviewStatusLabel: string;
+    actorEmail: string;
+    decidedAt: string;
+    evidenceReference: string | null;
+    appliedAt: string | null;
+    isActiveApplication: boolean;
+}
+
+export interface MemberIdentityDecisionDetail {
+    id: string;
+    decisionSequence: number;
+    supersedesDecisionId: string | null;
+    identityClassification: string;
+    identityClassificationLabel: string;
+    decisionOutcome: string;
+    decisionOutcomeLabel: string;
+    targetMember: {
+        id: string;
+        fullName: string;
+        pmaNumber: string | null;
+        prcNumber: string | null;
+    } | null;
+    correctedPmaNumber: string | null;
+    correctedPrcNumber: string | null;
+    actorEmail: string;
+    decidedAt: string;
+    rationale: string;
+    evidenceReference: string | null;
+    sourceReferences: Record<string, unknown>;
+    requiresReview: boolean;
+    reviewStatus: string;
+    reviewStatusLabel: string;
+    reviewedByEmail: string | null;
+    reviewedAt: string | null;
+    reviewNotes: string | null;
+    reviewAuthorityReference: string | null;
+    appliedAt: string | null;
+    appliedByEmail: string | null;
+    isActiveApplication: boolean;
+    applicationSnapshot: Record<string, unknown> | null;
+}
+
+export interface MemberIdentityCollidingMember {
+    id: string;
+    fullName: string;
+    pmaNumber: string | null;
+    prcNumber: string | null;
+    standing: string;
+    hasSignInAccount: boolean;
+    signInEmail: string | null;
+    isDualRole: boolean;
+    staffPermissions: string[];
+    obligationsCount: number;
+    paymentSubmissionsCount: number;
+    legacySourceDataset: string | null;
+    legacySourceCollection: string | null;
+    legacySourceRecordRef: string | null;
+    matchedFields: string[];
+    sameProvenance: boolean;
+}
+
+export interface MemberIdentityCollidingCandidate {
+    id: string;
+    fullName: string;
+    dataset: string;
+    collection: string;
+    recordRef: string;
+    pmaNumber: string | null;
+    prcNumber: string | null;
+    resolutionStatus: string;
+    matchedFields: string[];
+}
+
+export interface MemberIdentityLinkedDiscrepancy {
+    id: string;
+    batchId: string;
+    code: string;
+    classification: string;
+    dispositionStatus: string;
+    summary: string;
+}
+
+export interface MemberIdentityCandidateRow {
+    id: string;
+    fullName: string;
+    firstName: string;
+    middleName: string | null;
+    lastName: string;
+    pmaNumber: string | null;
+    prcNumber: string | null;
+    recordedClassification: string | null;
+    dataset: string;
+    collection: string;
+    recordRef: string;
+    identityClassification: string;
+    identityClassificationLabel: string;
+    resolutionStatus: string;
+    resolutionStatusLabel: string;
+    resolvedMemberId: string | null;
+    resolvedMemberName: string | null;
+    hasPendingReview: boolean;
+    activeDecision: MemberIdentityDecisionSummary | null;
+    pendingReviewDecision: MemberIdentityDecisionSummary | null;
+    assessment: {
+        suggestedClassification: string;
+        suggestedClassificationLabel: string;
+        signals: string[];
+        isPlaceholder: boolean;
+        hasDualRoleReference: boolean;
+        mergeBlockedByGate05: boolean;
+        gate05Reason: string | null;
+        collidingMembersCount: number;
+        collidingCandidatesCount: number;
+        linkedDiscrepanciesCount: number;
+    };
+}
+
+export interface MemberIdentityDualRoleAccount {
+    userId: string;
+    signInEmail: string;
+    memberId: string;
+    memberFullName: string;
+    pmaNumber: string | null;
+    prcNumber: string | null;
+    standing: string;
+    classification: string;
+    staffPermissions: string[];
+    staffPermissionCount: number;
+    statusNote: string;
+}
+
+export interface MemberIdentityOperationalOverlap {
+    identifierField: string;
+    identifierLabel: string;
+    displayValue: string;
+    normalizedValue: string;
+    gate05HoldNotice: string;
+    members: MemberIdentityCollidingMember[];
+}
+
+export interface MemberIdentitySummaryCounts {
+    total: number;
+    heldForReview: number;
+    pendingDecisionReview: number;
+    confirmedPlaceholder: number;
+    confirmedDualRole: number;
+    keptSeparate: number;
+    mappingAuthorized: number;
+    mappingApplied: number;
+    mergeHeldGate05: number;
+}
+
+export interface MemberIdentitySelectableMember {
+    id: string;
+    fullName: string;
+    pmaNumber: string | null;
+    prcNumber: string | null;
+    standing: string;
+    isClosed: boolean;
+    hasSignInAccount: boolean;
+    signInEmail: string | null;
+    isDualRole: boolean;
+}
+
+export interface MemberIdentityOutcomeOption {
+    value: string;
+    label: string;
+    requiresTargetMember: boolean;
+    requiresEvidenceReference: boolean;
+    compatibleClassifications: string[];
+}
+
+export interface MemberIdentityGate05Notice {
+    code: string;
+    title: string;
+    description: string;
+}

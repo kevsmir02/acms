@@ -27,6 +27,7 @@ use App\Http\Controllers\StaffLegacyReconciliationController;
 use App\Http\Controllers\StaffMemberAccountActivationController;
 use App\Http\Controllers\StaffMemberAccountRecoveryController;
 use App\Http\Controllers\StaffMemberAssistedAccountAccessController;
+use App\Http\Controllers\StaffMemberIdentityResolutionController;
 use App\Http\Controllers\StaffMemberManagementController;
 use App\Http\Controllers\StaffMemberRosterController;
 use App\Http\Controllers\StaffMembershipClassificationController;
@@ -258,6 +259,29 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/migration/reconciliation', [StaffLegacyReconciliationController::class, 'index'])
         ->name('staff.migration.reconciliation.index');
+
+    Route::get('/staff/migration/reconciliation/identities', [StaffMemberIdentityResolutionController::class, 'index'])
+        ->name('staff.migration.reconciliation.identities.index');
+
+    Route::post('/staff/migration/reconciliation/identities/merge-existing-accounts', [StaffMemberIdentityResolutionController::class, 'attemptExistingAccountMerge'])
+        ->name('staff.migration.reconciliation.identities.merge-existing-accounts');
+
+    Route::get('/staff/migration/reconciliation/identities/{candidate}', [StaffMemberIdentityResolutionController::class, 'show'])
+        ->whereNumber('candidate')
+        ->name('staff.migration.reconciliation.identities.show');
+
+    Route::post('/staff/migration/reconciliation/identities/{candidate}/decisions', [StaffMemberIdentityResolutionController::class, 'recordDecision'])
+        ->whereNumber('candidate')
+        ->name('staff.migration.reconciliation.identities.decisions.store');
+
+    Route::post('/staff/migration/reconciliation/identities/{candidate}/decisions/{decision}/review', [StaffMemberIdentityResolutionController::class, 'reviewDecision'])
+        ->whereNumber('candidate')
+        ->whereNumber('decision')
+        ->name('staff.migration.reconciliation.identities.decisions.review');
+
+    Route::post('/staff/migration/reconciliation/identities/{candidate}/apply', [StaffMemberIdentityResolutionController::class, 'applyMapping'])
+        ->whereNumber('candidate')
+        ->name('staff.migration.reconciliation.identities.apply');
 
     Route::get('/staff/migration/reconciliation/{batch}', [StaffLegacyReconciliationController::class, 'show'])
         ->whereNumber('batch')

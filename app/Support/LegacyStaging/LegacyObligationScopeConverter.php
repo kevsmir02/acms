@@ -547,7 +547,11 @@ class LegacyObligationScopeConverter implements LegacyScopeConverter
 
         $candidate = $context->identityCandidatesByRecordKey[LegacySourceCollection::Users->value.'::'.$userRef] ?? null;
 
-        if ($candidate instanceof LegacyIdentityCandidate && $candidate->resolved_member_id !== null) {
+        if (
+            $candidate instanceof LegacyIdentityCandidate
+            && $candidate->resolved_member_id !== null
+            && $candidate->pending_review_decision_id === null
+        ) {
             return Member::on($context->connectionName)->find($candidate->resolved_member_id);
         }
 
