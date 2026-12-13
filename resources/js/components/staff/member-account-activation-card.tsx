@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Check, Copy, Loader2 } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { StatusBadge } from '@/components/status-badge';
@@ -192,7 +192,12 @@ export function MemberAccountActivationCard({
 
             <CardContent className="space-y-5">
                 {accountActivation.issuedHandoff ? (
-                    <Alert role="note" className="space-y-3">
+                    <Alert
+                        variant="success"
+                        showIcon
+                        role="note"
+                        className="space-y-3"
+                    >
                         <AlertDescription className="space-y-2.5">
                             <div className="space-y-1">
                                 <p className="font-medium text-foreground">
@@ -268,7 +273,7 @@ export function MemberAccountActivationCard({
                 ) : null}
 
                 {accountActivation.isMemberClosed ? (
-                    <Alert role="note">
+                    <Alert variant="danger" showIcon role="note">
                         <AlertDescription>
                             This membership record is closed (deceased). Sign-in
                             access is suspended and account activation handoffs
@@ -288,7 +293,7 @@ export function MemberAccountActivationCard({
                         activation.
                     </p>
                 ) : !accountActivation.canIssue ? (
-                    <Alert role="note">
+                    <Alert variant="authority" showIcon role="note">
                         <AlertDescription>
                             Verified account activation issuance is currently
                             unavailable. Live proof standards and delivery
@@ -298,7 +303,7 @@ export function MemberAccountActivationCard({
                 ) : (
                     <>
                         {accountActivation.activeDecision ? (
-                            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+                            <div className="space-y-3 rounded-lg border border-border bg-sunken p-4">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <h3 className="text-sm font-semibold text-foreground">
                                         Active Verification Binding
@@ -431,7 +436,7 @@ export function MemberAccountActivationCard({
                             className="space-y-4"
                         >
                             {hasErrors ? (
-                                <Alert variant="destructive" role="alert">
+                                <Alert variant="danger" showIcon role="alert">
                                     <AlertDescription>
                                         {errors.activation ??
                                             'Please review and correct the highlighted account activation fields.'}
@@ -592,15 +597,8 @@ export function MemberAccountActivationCard({
                             <Button
                                 type="submit"
                                 size="sm"
-                                className="min-h-11 sm:min-h-9"
-                                disabled={authorizeForm.processing}
+                                loading={authorizeForm.processing}
                             >
-                                {authorizeForm.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
                                 Issue activation handoff
                             </Button>
                         </form>

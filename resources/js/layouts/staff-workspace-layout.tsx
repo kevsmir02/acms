@@ -42,6 +42,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useIsDesktopOrPrint } from '@/hooks/use-is-desktop-or-print';
 import { logout } from '@/routes';
 import { show as showMemberCogsStatus } from '@/routes/member/cogs-status';
 import { index as memberElectionsIndex } from '@/routes/member/elections';
@@ -333,6 +334,7 @@ export default function StaffWorkspaceLayout({
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
     const [dismissedFlash, setDismissedFlash] = useState<string | null>(null);
+    const isDesktopOrPrint = useIsDesktopOrPrint(1024);
 
     useEffect(() => {
         try {
@@ -707,24 +709,26 @@ export default function StaffWorkspaceLayout({
                                 </SheetContent>
                             </Sheet>
 
-                            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-white p-px lg:hidden">
-                                <img
-                                    src="/images/brand/acms-seal.png"
-                                    alt=""
-                                    width={28}
-                                    height={28}
-                                    className="size-full rounded-full object-contain"
-                                />
-                            </span>
+                            {!isDesktopOrPrint ? (
+                                <>
+                                    <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-white p-px lg:hidden">
+                                        <img
+                                            src="/images/brand/acms-seal.png"
+                                            alt=""
+                                            width={28}
+                                            height={28}
+                                            className="size-full rounded-full object-contain"
+                                        />
+                                    </span>
 
-                            <span
-                                translate={titleTranslate}
-                                className="truncate text-[15px] font-semibold text-white lg:hidden"
-                            >
-                                {title}
-                            </span>
-
-                            {breadcrumbs && breadcrumbs.length > 0 ? (
+                                    <span
+                                        translate={titleTranslate}
+                                        className="truncate text-[15px] font-semibold text-white lg:hidden"
+                                    >
+                                        {title}
+                                    </span>
+                                </>
+                            ) : breadcrumbs && breadcrumbs.length > 0 ? (
                                 <nav
                                     aria-label="Breadcrumb"
                                     className="hidden min-w-0 flex-1 items-center gap-1.5 text-[13px] text-muted-foreground lg:flex"
@@ -805,7 +809,9 @@ export default function StaffWorkspaceLayout({
                         id="main-content"
                         className={`mx-auto w-full ${widthClass} flex-1 space-y-5 px-4 pt-5 pb-10 sm:px-6 sm:pt-7 print:max-w-none print:space-y-4 print:px-0 print:py-0`}
                     >
-                        {breadcrumbs && breadcrumbs.length > 0 ? (
+                        {!isDesktopOrPrint &&
+                        breadcrumbs &&
+                        breadcrumbs.length > 0 ? (
                             <nav
                                 aria-label="Breadcrumb"
                                 className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground lg:hidden print:hidden"

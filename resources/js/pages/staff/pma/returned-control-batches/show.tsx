@@ -1,7 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
+import { ChevronLeft, Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
+import { MetricStrip } from '@/components/metric-strip';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -524,20 +525,17 @@ export default function StaffReturnedControlBatchShowPage({
             ]}
             actions={
                 <>
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
-                        <Link href={batchesIndex.url()}>All batches</Link>
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={batchesIndex.url()}>
+                            <ChevronLeft
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                            All batches
+                        </Link>
                     </Button>
                     {canRecordControls ? (
-                        <Button
-                            asChild
-                            size="sm"
-                            className="min-h-11 lg:min-h-8"
-                        >
+                        <Button asChild size="sm">
                             <Link href={createBatch.url()}>
                                 Stage another batch
                             </Link>
@@ -549,7 +547,7 @@ export default function StaffReturnedControlBatchShowPage({
             <Head title={`${batch.batchLabel} — Returned Control Batch`} />
 
             {canApplyBatchRows ? (
-                <Alert>
+                <Alert variant="authority" showIcon>
                     <AlertTitle>
                         GATE-03 / GATE-04 / Q14/22 — Reviewed Batch Issuance
                         (Separate Release Milestone)
@@ -569,7 +567,7 @@ export default function StaffReturnedControlBatchShowPage({
                     </AlertDescription>
                 </Alert>
             ) : (
-                <Alert>
+                <Alert variant="authority" showIcon>
                     <AlertTitle>
                         GATE-04 Authority Hold — Inspection Only (No Apply or
                         Assignment)
@@ -586,61 +584,41 @@ export default function StaffReturnedControlBatchShowPage({
                 </Alert>
             )}
 
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Total Rows</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {batch.totalRowCount}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Ready for Review</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {batch.readyForReviewCount}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Held for Resolution</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {batch.heldCount}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Unsupported Rows</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {batch.unsupportedCount}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Multi-Report Rows</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {batch.multiReportRowCount}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Repeated Controls</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {batch.repeatedControlRowCount}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-            </div>
+            <MetricStrip
+                items={[
+                    {
+                        label: 'Total Rows',
+                        value: batch.totalRowCount,
+                    },
+                    {
+                        label: 'Ready for Review',
+                        value: batch.readyForReviewCount,
+                    },
+                    {
+                        label: 'Held for Resolution',
+                        value: batch.heldCount,
+                        tone: batch.heldCount > 0 ? 'warning' : 'default',
+                    },
+                    {
+                        label: 'Unsupported Rows',
+                        value: batch.unsupportedCount,
+                        tone: batch.unsupportedCount > 0 ? 'danger' : 'default',
+                    },
+                    {
+                        label: 'Multi-Report Rows',
+                        value: batch.multiReportRowCount,
+                    },
+                    {
+                        label: 'Repeated Controls',
+                        value: batch.repeatedControlRowCount,
+                    },
+                ]}
+            />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
-                        <CardTitle className="text-base">
+                        <CardTitle>
                             Breakdown by Source Tab ({batch.tabCount})
                         </CardTitle>
                         <CardDescription>
@@ -648,79 +626,75 @@ export default function StaffReturnedControlBatchShowPage({
                             never infer fiscal periods or requests.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <div className="overflow-x-auto rounded-md border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Source Tab</TableHead>
-                                        <TableHead className="text-right">
-                                            Total
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Ready
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Held
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Unsupported
-                                        </TableHead>
+                    <CardContent className="p-0">
+                        <Table compact>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Source Tab</TableHead>
+                                    <TableHead className="text-right">
+                                        Total
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        Ready
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        Held
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        Unsupported
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {batch.tabSummaries.map((tab) => (
+                                    <TableRow key={tab.tabName}>
+                                        <TableCell>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    navigateWithFilters({
+                                                        search,
+                                                        sourceTab: tab.tabName,
+                                                        reviewEligibility,
+                                                        fiscalYearId,
+                                                        multiReportOnly,
+                                                        repeatedOnly,
+                                                    })
+                                                }
+                                                className="text-left font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            >
+                                                {tab.tabName}
+                                            </button>
+                                            {tab.fiscalPeriods.length > 0 ? (
+                                                <p className="text-xs text-muted-foreground">
+                                                    {tab.fiscalPeriods.join(
+                                                        ', ',
+                                                    )}
+                                                </p>
+                                            ) : null}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {tab.totalRows}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {tab.readyForReview}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {tab.held}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {tab.unsupported}
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {batch.tabSummaries.map((tab) => (
-                                        <TableRow key={tab.tabName}>
-                                            <TableCell>
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        navigateWithFilters({
-                                                            search,
-                                                            sourceTab:
-                                                                tab.tabName,
-                                                            reviewEligibility,
-                                                            fiscalYearId,
-                                                            multiReportOnly,
-                                                            repeatedOnly,
-                                                        })
-                                                    }
-                                                    className="text-left font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                                >
-                                                    {tab.tabName}
-                                                </button>
-                                                {tab.fiscalPeriods.length >
-                                                0 ? (
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {tab.fiscalPeriods.join(
-                                                            ', ',
-                                                        )}
-                                                    </p>
-                                                ) : null}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {tab.totalRows}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {tab.readyForReview}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {tab.held}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {tab.unsupported}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                                ))}
+                            </TableBody>
+                        </Table>
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
-                        <CardTitle className="text-base">
+                        <CardTitle>
                             Breakdown by Canonical Fiscal Period
                         </CardTitle>
                         <CardDescription>
@@ -728,70 +702,66 @@ export default function StaffReturnedControlBatchShowPage({
                             values; missing periods stay uninferred.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <div className="overflow-x-auto rounded-md border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Fiscal Period</TableHead>
-                                        <TableHead className="text-right">
-                                            Total
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Ready
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Held
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Unsupported
-                                        </TableHead>
+                    <CardContent className="p-0">
+                        <Table compact>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fiscal Period</TableHead>
+                                    <TableHead className="text-right">
+                                        Total
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        Ready
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        Held
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        Unsupported
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {batch.periodSummaries.map((period) => (
+                                    <TableRow
+                                        key={period.fiscalYearId ?? 'missing'}
+                                    >
+                                        <TableCell>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    navigateWithFilters({
+                                                        search,
+                                                        sourceTab,
+                                                        reviewEligibility,
+                                                        fiscalYearId:
+                                                            period.fiscalYearId ??
+                                                            'missing',
+                                                        multiReportOnly,
+                                                        repeatedOnly,
+                                                    })
+                                                }
+                                                className="text-left font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            >
+                                                {period.fiscalPeriodLabel}
+                                            </button>
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {period.totalRows}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {period.readyForReview}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {period.held}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {period.unsupported}
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {batch.periodSummaries.map((period) => (
-                                        <TableRow
-                                            key={
-                                                period.fiscalYearId ?? 'missing'
-                                            }
-                                        >
-                                            <TableCell>
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        navigateWithFilters({
-                                                            search,
-                                                            sourceTab,
-                                                            reviewEligibility,
-                                                            fiscalYearId:
-                                                                period.fiscalYearId ??
-                                                                'missing',
-                                                            multiReportOnly,
-                                                            repeatedOnly,
-                                                        })
-                                                    }
-                                                    className="text-left font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                                >
-                                                    {period.fiscalPeriodLabel}
-                                                </button>
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {period.totalRows}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {period.readyForReview}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {period.held}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {period.unsupported}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                                ))}
+                            </TableBody>
+                        </Table>
                     </CardContent>
                 </Card>
             </div>

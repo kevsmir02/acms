@@ -1,9 +1,10 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { PaidAllocationCorrectionPanel } from '@/components/finance/paid-allocation-correction-panel';
 import { ProofViewer } from '@/components/finance/proof-viewer';
+import { MetricStrip } from '@/components/metric-strip';
 import {
     ObligationDisplayStatusBadge,
     PaymentSubmissionStatusBadge,
@@ -372,9 +373,12 @@ function VerificationDetailWorkbench({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={backToQueueUrl}>
-                            <ArrowLeft className="size-4" aria-hidden="true" />
+                            <ChevronLeft
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                             Back to Verification Queue
                         </Link>
                     </Button>
@@ -419,7 +423,7 @@ function VerificationDetailWorkbench({
             </div>
 
             {reviewAid.summary.isSingleYearSettlementAcrossMultiYearArrears ? (
-                <Alert role="note">
+                <Alert variant="warning" showIcon role="note">
                     <AlertTitle>
                         Multi-Year Arrears Notice — Single-Period Settlement
                     </AlertTitle>
@@ -442,8 +446,8 @@ function VerificationDetailWorkbench({
                 </Alert>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-                <div className="min-w-0 lg:sticky lg:top-20 lg:col-span-5">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+                <div className="min-w-0 lg:sticky lg:top-16 lg:col-span-6 xl:col-span-7">
                     <ProofViewer
                         submissionId={submission.id}
                         attemptNumber={currentAttempt?.attemptNumber ?? 1}
@@ -467,7 +471,7 @@ function VerificationDetailWorkbench({
                     />
                 </div>
 
-                <div className="min-w-0 space-y-6 lg:col-span-7">
+                <div className="min-w-0 space-y-5 lg:col-span-6 xl:col-span-5">
                     <Card>
                         <CardHeader>
                             <CardTitle>Submission Summary</CardTitle>
@@ -623,7 +627,7 @@ function VerificationDetailWorkbench({
                                             .confirmedAmount,
                                     )}
                                 </div>
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>
@@ -670,7 +674,7 @@ function VerificationDetailWorkbench({
                                             </span>
                                             )
                                         </div>
-                                        <Table>
+                                        <Table compact>
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead>
@@ -806,45 +810,35 @@ function VerificationDetailWorkbench({
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <div className="rounded-md border p-3">
-                                        <dt className="text-xs text-muted-foreground">
-                                            Obligations Total Due
-                                        </dt>
-                                        <dd className="mt-1 text-base font-semibold tabular-nums">
-                                            {formatCurrencyNbsp(
+                                <MetricStrip
+                                    items={[
+                                        {
+                                            label: 'Obligations Total Due',
+                                            value: formatCurrencyNbsp(
                                                 relatedTransfers.coveredObligationsTotal,
-                                            )}
-                                        </dd>
-                                    </div>
-                                    <div className="rounded-md border p-3">
-                                        <dt className="text-xs text-muted-foreground">
-                                            Awaiting Transfers Total (
-                                            {
-                                                relatedTransfers
-                                                    .awaitingTransfers.length
-                                            }
-                                            )
-                                        </dt>
-                                        <dd className="mt-1 text-base font-semibold tabular-nums">
-                                            {formatCurrencyNbsp(
+                                            ),
+                                        },
+                                        {
+                                            label: `Awaiting Transfers Total (${relatedTransfers.awaitingTransfers.length})`,
+                                            value: formatCurrencyNbsp(
                                                 relatedTransfers.awaitingTransfersTotal,
-                                            )}
-                                        </dd>
-                                    </div>
-                                    <div className="rounded-md border p-3">
-                                        <dt className="text-xs text-muted-foreground">
-                                            Remaining Residual
-                                        </dt>
-                                        <dd className="mt-1 text-base font-semibold tabular-nums">
-                                            {formatCurrencyNbsp(
+                                            ),
+                                        },
+                                        {
+                                            label: 'Remaining Residual',
+                                            value: formatCurrencyNbsp(
                                                 relatedTransfers.remainingResidualAmount,
-                                            )}
-                                        </dd>
-                                    </div>
-                                </dl>
+                                            ),
+                                            tone:
+                                                relatedTransfers.aggregateVarianceState ===
+                                                'shortfall'
+                                                    ? 'warning'
+                                                    : 'default',
+                                        },
+                                    ]}
+                                />
 
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>Submission</TableHead>
@@ -934,7 +928,11 @@ function VerificationDetailWorkbench({
                                 </Table>
 
                                 {relatedTransfers.hasDuplicateProofHash ? (
-                                    <Alert variant="destructive" role="alert">
+                                    <Alert
+                                        variant="danger"
+                                        showIcon
+                                        role="alert"
+                                    >
                                         <AlertTitle>
                                             Duplicate Proof File Detected
                                         </AlertTitle>
@@ -948,7 +946,11 @@ function VerificationDetailWorkbench({
                                     </Alert>
                                 ) : relatedTransfers.aggregateVarianceState ===
                                   'shortfall' ? (
-                                    <Alert role="note">
+                                    <Alert
+                                        variant="warning"
+                                        showIcon
+                                        role="note"
+                                    >
                                         <AlertTitle>
                                             Short Payment — Confirmation &amp;
                                             Clearance Withheld
@@ -969,7 +971,11 @@ function VerificationDetailWorkbench({
                                     </Alert>
                                 ) : relatedTransfers.aggregateVarianceState ===
                                   'excess' ? (
-                                    <Alert role="note">
+                                    <Alert
+                                        variant="warning"
+                                        showIcon
+                                        role="note"
+                                    >
                                         <AlertTitle>
                                             Aggregate Excess — Manual Variance
                                             Hold
@@ -988,7 +994,7 @@ function VerificationDetailWorkbench({
                                         </AlertDescription>
                                     </Alert>
                                 ) : (
-                                    <Alert role="note">
+                                    <Alert variant="info" showIcon role="note">
                                         <AlertTitle>
                                             Exact Aggregate Available for
                                             Synthetic Review
@@ -1026,49 +1032,45 @@ function VerificationDetailWorkbench({
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-5">
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                <div className="rounded-md border p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Paid
-                                    </div>
-                                    <div className="text-lg font-semibold tabular-nums">
-                                        {reviewAid.summary.paidCount}
-                                    </div>
-                                </div>
-                                <div className="rounded-md border p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Awaiting Review
-                                    </div>
-                                    <div className="text-lg font-semibold tabular-nums">
-                                        {reviewAid.summary.awaitingReviewCount}
-                                    </div>
-                                </div>
-                                <div className="rounded-md border p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Declined
-                                    </div>
-                                    <div className="text-lg font-semibold tabular-nums">
-                                        {reviewAid.summary.declinedCount}
-                                    </div>
-                                </div>
-                                <div className="rounded-md border p-3">
-                                    <div className="text-xs text-muted-foreground">
-                                        Unpaid
-                                    </div>
-                                    <div className="text-lg font-semibold tabular-nums">
-                                        {reviewAid.summary.unpaidCount}
-                                    </div>
-                                </div>
-                            </div>
+                            <MetricStrip
+                                items={[
+                                    {
+                                        label: 'Paid',
+                                        value: reviewAid.summary.paidCount,
+                                        tone: 'success',
+                                    },
+                                    {
+                                        label: 'Awaiting Review',
+                                        value: reviewAid.summary
+                                            .awaitingReviewCount,
+                                    },
+                                    {
+                                        label: 'Declined',
+                                        value: reviewAid.summary.declinedCount,
+                                        tone:
+                                            reviewAid.summary.declinedCount > 0
+                                                ? 'danger'
+                                                : 'default',
+                                    },
+                                    {
+                                        label: 'Unpaid',
+                                        value: reviewAid.summary.unpaidCount,
+                                        tone:
+                                            reviewAid.summary.unpaidCount > 0
+                                                ? 'warning'
+                                                : 'default',
+                                    },
+                                ]}
+                            />
 
                             <div className="space-y-4">
                                 {reviewAid.groups.map((group) => (
                                     <div
                                         key={group.groupKey}
-                                        className="rounded-md border"
+                                        className="overflow-hidden rounded-lg border border-border"
                                     >
-                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2.5">
-                                            <div className="font-medium">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-sunken px-4 py-2.5">
+                                            <div className="text-sm font-semibold text-foreground">
                                                 {group.groupLabel}
                                             </div>
                                             <div className="text-xs text-muted-foreground tabular-nums">
@@ -1082,7 +1084,7 @@ function VerificationDetailWorkbench({
                                                 )}
                                             </div>
                                         </div>
-                                        <Table>
+                                        <Table compact>
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead className="min-w-[180px]">
@@ -1237,7 +1239,11 @@ function VerificationDetailWorkbench({
                                 <CardContent className="space-y-4">
                                     {submission.variance.varianceState !==
                                     'exact_match' ? (
-                                        <Alert role="note">
+                                        <Alert
+                                            variant="warning"
+                                            showIcon
+                                            role="note"
+                                        >
                                             <AlertTitle>
                                                 {submission.variance
                                                     .varianceState ===
@@ -1332,7 +1338,8 @@ function VerificationDetailWorkbench({
                                     >
                                         {confirmErrors.length > 0 ? (
                                             <Alert
-                                                variant="destructive"
+                                                variant="danger"
+                                                showIcon
                                                 role="alert"
                                             >
                                                 <AlertDescription>
@@ -1379,7 +1386,11 @@ function VerificationDetailWorkbench({
                                                                 htmlFor={
                                                                     checkboxId
                                                                 }
-                                                                className="flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-3 transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+                                                                className={`flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
+                                                                    checked
+                                                                        ? 'bg-brand-green-50 border-primary'
+                                                                        : 'border-border bg-card hover:bg-sunken'
+                                                                }`}
                                                             >
                                                                 <span className="flex min-w-0 flex-1 items-start gap-3">
                                                                     <input
@@ -1481,7 +1492,11 @@ function VerificationDetailWorkbench({
                                                                     htmlFor={
                                                                         checkboxId
                                                                     }
-                                                                    className="flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-3 transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+                                                                    className={`flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
+                                                                        checked
+                                                                            ? 'bg-brand-green-50 border-primary'
+                                                                            : 'border-border bg-card hover:bg-sunken'
+                                                                    }`}
                                                                 >
                                                                     <span className="flex min-w-0 flex-1 items-start gap-3">
                                                                         <input
@@ -1557,7 +1572,7 @@ function VerificationDetailWorkbench({
 
                                         <div
                                             aria-live="polite"
-                                            className="space-y-1 rounded-md bg-muted/50 p-3 text-sm tabular-nums"
+                                            className="space-y-1 rounded-md border border-border bg-sunken p-3 text-sm tabular-nums"
                                         >
                                             <div className="flex justify-between gap-2">
                                                 <span className="text-muted-foreground">
@@ -1647,15 +1662,9 @@ function VerificationDetailWorkbench({
 
                                         <Button
                                             type="submit"
-                                            disabled={confirmForm.processing}
+                                            loading={confirmForm.processing}
                                             className="w-full"
                                         >
-                                            {confirmForm.processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Confirm payment
                                         </Button>
                                     </form>
@@ -1680,7 +1689,8 @@ function VerificationDetailWorkbench({
                                     >
                                         {declineErrors.length > 0 ? (
                                             <Alert
-                                                variant="destructive"
+                                                variant="danger"
+                                                showIcon
                                                 role="alert"
                                             >
                                                 <AlertDescription>
@@ -1824,15 +1834,9 @@ function VerificationDetailWorkbench({
                                         <Button
                                             type="submit"
                                             variant="destructive"
-                                            disabled={declineForm.processing}
+                                            loading={declineForm.processing}
                                             className="w-full"
                                         >
-                                            {declineForm.processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Decline submission
                                         </Button>
                                     </form>
@@ -1870,7 +1874,7 @@ function VerificationDetailWorkbench({
                                             </AlertDialogHeader>
                                             {declineForm.data.decision_notes.trim() !==
                                             '' ? (
-                                                <div className="rounded-md border bg-muted/40 p-3 text-sm text-foreground">
+                                                <div className="rounded-md border border-border bg-sunken p-3 text-sm text-foreground">
                                                     <div className="text-xs font-medium text-muted-foreground">
                                                         Decision notes
                                                     </div>
@@ -1897,13 +1901,9 @@ function VerificationDetailWorkbench({
                                                         executeDecline();
                                                     }}
                                                 >
-                                                    {declineForm.processing ? (
-                                                        <Loader2
-                                                            className="mr-1.5 size-4 animate-spin"
-                                                            aria-hidden="true"
-                                                        />
-                                                    ) : null}
-                                                    Confirm decline
+                                                    {declineForm.processing
+                                                        ? 'Declining…'
+                                                        : 'Confirm decline'}
                                                 </AlertDialogAction>
                                             </AlertDialogFooter>
                                         </AlertDialogContent>

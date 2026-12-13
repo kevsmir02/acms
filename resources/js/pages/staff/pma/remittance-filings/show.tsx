@@ -1,7 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
-    ArrowLeft,
+    ChevronLeft,
     Download,
     GitBranch,
     Link2,
@@ -363,14 +363,9 @@ export default function StaffPmaRemittanceFilingShowPage({
             <Head title={`PMA Filing — ${filing.reportReference}`} />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-8"
-                >
+                <Button asChild variant="ghost" size="sm">
                     <Link href={filingsIndex.url()}>
-                        <ArrowLeft aria-hidden="true" className="size-4" />
+                        <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to PMA Filings
                     </Link>
                 </Button>
@@ -720,7 +715,7 @@ export default function StaffPmaRemittanceFilingShowPage({
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <Alert>
+                        <Alert variant="info" showIcon>
                             <AlertTitle>Plain-Text Metadata Only</AlertTitle>
                             <AlertDescription>
                                 ACMS treats external evidence references

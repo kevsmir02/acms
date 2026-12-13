@@ -1,17 +1,19 @@
 import { Head, Link } from '@inertiajs/react';
 import {
-    AlertTriangle,
-    ArrowLeft,
+    Archive,
     CheckCircle2,
+    ChevronLeft,
     Download,
     FileQuestion,
-    Lock,
-    Mail,
     ShieldAlert,
 } from 'lucide-react';
 import { DetailField } from '@/components/detail-field';
-import { StatusBadge, type StatusRole } from '@/components/status-badge';
+import {
+    HistoricalCogsEvidenceBadge,
+    StatusBadge,
+} from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -24,28 +26,7 @@ import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatDateOnly } from '@/lib/format';
 import { index as cogsCertificatesIndex } from '@/routes/staff/cogs/certificates';
 import { index as historicalCogsIndex } from '@/routes/staff/cogs/historical';
-import type {
-    HistoricalCogsClassificationValue,
-    StaffHistoricalCogsShowProps,
-} from '@/types/cogs';
-
-function classificationRole(
-    classification: HistoricalCogsClassificationValue,
-): StatusRole {
-    if (classification === 'issued_original') {
-        return 'success';
-    }
-
-    if (classification === 'missing_document') {
-        return 'warning';
-    }
-
-    if (classification === 'conflicting_number') {
-        return 'danger';
-    }
-
-    return 'information';
-}
+import type { StaffHistoricalCogsShowProps } from '@/types/cogs';
 
 export default function StaffHistoricalCogsShowPage({
     record,
@@ -73,14 +54,9 @@ export default function StaffHistoricalCogsShowPage({
                 { label: pageTitle },
             ]}
             actions={
-                <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 lg:min-h-9"
-                >
+                <Button asChild variant="ghost" size="sm">
                     <Link href={historicalCogsIndex.url()}>
-                        <ArrowLeft className="size-4" aria-hidden="true" />
+                        <ChevronLeft className="size-4" aria-hidden="true" />
                         Back to Historical COGS
                     </Link>
                 </Button>
@@ -88,8 +64,7 @@ export default function StaffHistoricalCogsShowPage({
         >
             <Head title={`Historical COGS — ${pageTitle}`} />
 
-            <Alert>
-                <Lock className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Member Portal Historical Visibility Hold (GATE-06)
                 </AlertTitle>
@@ -99,16 +74,13 @@ export default function StaffHistoricalCogsShowPage({
             <Card>
                 <CardHeader className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle className="text-lg">
+                        <CardTitle>
                             Evidence Classification &amp; Preservation Status
                         </CardTitle>
-                        <StatusBadge
-                            role={classificationRole(
-                                record.evidenceClassification,
-                            )}
-                        >
-                            {record.evidenceClassificationLabel}
-                        </StatusBadge>
+                        <HistoricalCogsEvidenceBadge
+                            status={record.evidenceClassification}
+                            label={record.evidenceClassificationLabel}
+                        />
                     </div>
                     <CardDescription>
                         {record.evidenceClassificationDescription}
@@ -117,12 +89,12 @@ export default function StaffHistoricalCogsShowPage({
                 <CardContent className="space-y-4">
                     {record.evidenceClassification === 'issued_original' &&
                     record.artifact ? (
-                        <div className="space-y-4 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/25 p-4">
+                        <div className="space-y-4 rounded-lg border border-status-success-border bg-status-success-bg/50 p-4">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0 space-y-1">
                                     <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                                         <CheckCircle2
-                                            className="size-4 shrink-0 text-[var(--status-success-text)]"
+                                            className="size-4 shrink-0 text-status-success-text"
                                             aria-hidden="true"
                                         />
                                         Verified Preserved Original PDF
@@ -140,7 +112,7 @@ export default function StaffHistoricalCogsShowPage({
                                     <Button
                                         asChild
                                         size="sm"
-                                        className="min-h-11 shrink-0 lg:min-h-9"
+                                        className="shrink-0"
                                     >
                                         <a href={record.artifact.downloadUrl}>
                                             <Download
@@ -168,7 +140,7 @@ export default function StaffHistoricalCogsShowPage({
                                 <DetailField
                                     label="Preserved Filename"
                                     value={record.artifact.filename}
-                                    valueClassName="font-mono text-xs"
+                                    valueClassName="font-mono text-xs break-all"
                                 />
                                 <DetailField
                                     label="File Size"
@@ -182,12 +154,12 @@ export default function StaffHistoricalCogsShowPage({
                                 <DetailField
                                     label="Preserved SHA-256 Checksum"
                                     value={
-                                        <span translate="no">
+                                        <span translate="no" data-identifier>
                                             {record.artifact.sha256}
                                         </span>
                                     }
                                     className="sm:col-span-2"
-                                    valueClassName="font-mono text-xs"
+                                    valueClassName="font-mono text-xs break-all"
                                 />
                                 <DetailField
                                     label="Verified At (Asia/Manila)"
@@ -207,29 +179,34 @@ export default function StaffHistoricalCogsShowPage({
                     ) : null}
 
                     {record.evidenceClassification === 'missing_document' ? (
-                        <Alert>
-                            <FileQuestion
-                                className="size-4"
-                                aria-hidden="true"
-                            />
-                            <AlertTitle>
-                                Original Certificate PDF Missing
-                            </AlertTitle>
-                            <AlertDescription>
+                        <div
+                            role="note"
+                            className="flex flex-col items-start gap-2 rounded-lg border-2 border-dashed border-seal-bronze-border bg-seal-bronze-surface p-4"
+                        >
+                            <div className="flex flex-wrap items-center gap-2">
+                                <FileQuestion
+                                    className="size-4 shrink-0 text-seal-bronze"
+                                    aria-hidden="true"
+                                />
+                                <p className="text-sm font-semibold text-seal-bronze">
+                                    Original Certificate PDF Missing
+                                </p>
+                                <Badge variant="provenance">
+                                    <Archive aria-hidden="true" />
+                                    No Fabricated PDF
+                                </Badge>
+                            </div>
+                            <p className="text-[13px]/5 text-foreground">
                                 Historical control and return metadata were
                                 preserved for this period, but no original PDF
                                 artifact exists in the archive. ACMS does not
                                 fabricate or re-render missing historical PDFs.
-                            </AlertDescription>
-                        </Alert>
+                            </p>
+                        </div>
                     ) : null}
 
                     {record.evidenceClassification === 'conflicting_number' ? (
-                        <Alert variant="destructive">
-                            <AlertTriangle
-                                className="size-4"
-                                aria-hidden="true"
-                            />
+                        <Alert variant="danger" showIcon>
                             <AlertTitle>
                                 Held Conflicting Control:{' '}
                                 {record.conflictReasonLabel ??
@@ -245,7 +222,7 @@ export default function StaffHistoricalCogsShowPage({
                                 0 ? (
                                     <pre
                                         translate="no"
-                                        className="mt-2 overflow-x-auto rounded bg-background/80 p-2 font-mono text-xs text-foreground"
+                                        className="mt-2 overflow-x-auto rounded bg-card p-2 font-mono text-xs text-foreground"
                                     >
                                         {JSON.stringify(
                                             record.conflictDetails,
@@ -259,8 +236,7 @@ export default function StaffHistoricalCogsShowPage({
                     ) : null}
 
                     {record.evidenceClassification === 'communication_only' ? (
-                        <Alert>
-                            <Mail className="size-4" aria-hidden="true" />
+                        <Alert variant="info" showIcon>
                             <AlertTitle>
                                 Communication-Only Evidence (No Fabricated PDF)
                             </AlertTitle>
@@ -467,7 +443,7 @@ export default function StaffHistoricalCogsShowPage({
                                 </span>
                             }
                             className="sm:col-span-2"
-                            valueClassName="font-mono text-xs"
+                            valueClassName="font-mono text-xs break-all"
                         />
                         <DetailField
                             label="Provenance Notes"
