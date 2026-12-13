@@ -160,6 +160,14 @@ class Obligation extends Model
         return $this->hasOne(PaymentAllocation::class, 'obligation_id');
     }
 
+    /** @return HasMany<PmaRemittanceFilingCoverage, $this> */
+    public function pmaRemittanceCoverages(): HasMany
+    {
+        return $this->hasMany(PmaRemittanceFilingCoverage::class, 'obligation_id')
+            ->orderBy('recorded_at')
+            ->orderBy('id');
+    }
+
     public function containsAnnualDuesComponents(): bool
     {
         if (! is_array($this->component_breakdown)) {

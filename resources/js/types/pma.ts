@@ -4,14 +4,47 @@ export type PmaFilingEvidenceModeValue =
     | 'private_artifact'
     | 'external_reference';
 
+export type PmaFilingKindValue = 'original' | 'external_adjustment';
+
+export type PmaRemittanceCoverageRoleValue =
+    | 'initial_coverage'
+    | 'adjustment_coverage';
+
+export type PmaRemittanceCoverageStatusValue =
+    | 'reconciled'
+    | 'held_for_pma_finance';
+
+export type PmaRemittanceCoverageHoldReasonValue =
+    | 'conflicting_life_remittance'
+    | 'conflicting_exemption_remittance'
+    | 'duplicate_coverage_conflict'
+    | 'amount_mismatch_conflict';
+
 export interface PmaEvidenceModeOption {
     value: PmaFilingEvidenceModeValue;
     label: string;
 }
 
+export interface PmaFilingKindOption {
+    value: PmaFilingKindValue;
+    label: string;
+}
+
+export interface PmaAmendableFilingOption {
+    id: string;
+    reportReference: string;
+    filingKind: PmaFilingKindValue;
+    filingKindLabel: string;
+}
+
 export interface PmaRemittanceFilingSummary {
     id: string;
     reportReference: string;
+    filingKind: PmaFilingKindValue;
+    filingKindLabel: string;
+    amendsFilingId: string | null;
+    amendsReportReference: string | null;
+    adjustmentAuthorityReference: string | null;
     evidenceMode: PmaFilingEvidenceModeValue;
     evidenceModeLabel: string;
     remittanceDate: string | null;
@@ -24,6 +57,23 @@ export interface PmaRemittanceFilingSummary {
     externalCustodyLocation: string | null;
     externalReferenceAttribution: string | null;
     cogsRequestLinksCount?: number;
+    adjustmentsCount?: number;
+    reconciledCoveragesCount?: number;
+    heldCoveragesCount?: number;
+}
+
+export interface CogsRequestLinkedFilingSummary {
+    filingId: string;
+    reportReference: string;
+    filingKind: PmaFilingKindValue;
+    filingKindLabel: string;
+    evidenceModeLabel: string;
+    relationshipEvidenceSource: string;
+    linkedAt: string;
+    linkedByEmail: string | null;
+    isCurrentFiling: boolean;
+    filingDetailUrl: string;
+    requestLinkDetailUrl: string;
 }
 
 export interface CogsControlNumberRequestLinkDetail {
@@ -37,12 +87,118 @@ export interface CogsControlNumberRequestLinkDetail {
     relationshipConfirmed: boolean;
     linkedAt: string;
     linkedByEmail: string | null;
+    linkedFilingsCount: number;
+    linkedFilings: CogsRequestLinkedFilingSummary[];
     detailUrl: string;
+}
+
+export interface PmaRemittanceAdjustmentSummary {
+    id: string;
+    reportReference: string;
+    filingKind: PmaFilingKindValue;
+    filingKindLabel: string;
+    evidenceMode: PmaFilingEvidenceModeValue;
+    evidenceModeLabel: string;
+    adjustmentAuthorityReference: string | null;
+    adjustmentReason: string | null;
+    remittanceDate: string | null;
+    remittanceDateUnknown: boolean;
+    filingDate: string | null;
+    filingDateUnknown: boolean;
+    recordedAt: string;
+    recordedByEmail: string | null;
+    reconciledCoveragesCount: number;
+    heldCoveragesCount: number;
+    detailUrl: string;
+}
+
+export interface PmaRemittanceCoverageTransferDetail {
+    id: string;
+    confirmedPaymentTransferId: string;
+    paymentSubmissionId: string;
+    paymentReviewAttemptId: string;
+    transferAmount: string;
+    allocatedToObligationAmount: string;
+    transferDate: string | null;
+    isAfterSeptember30Cutoff: boolean;
+    proofSha256: string | null;
+}
+
+export interface PmaRemittanceCoverageDetail {
+    id: string;
+    filingId: string;
+    memberId: string;
+    memberFullName: string;
+    memberPmaNumber: string | null;
+    memberClassificationSnapshot: string;
+    obligationId: string;
+    coveredPeriodLabel: string;
+    confirmedPaymentId: string | null;
+    confirmedPaymentAmount: string | null;
+    confirmedPaymentApprovedAt: string | null;
+    coverageRole: PmaRemittanceCoverageRoleValue;
+    coverageRoleLabel: string;
+    adjustsCoverage: {
+        id: string;
+        filingId: string;
+        filingReportReference: string;
+        reportedLineReference: string;
+        reportedRemittanceAmount: string;
+        filingDetailUrl: string;
+    } | null;
+    reportedLineReference: string;
+    reportedRemittanceAmount: string;
+    expectedPmaDuesAmount: string | null;
+    settledObligationAmount: string;
+    postCutoffConsolidatedTransfers: boolean;
+    hasPostSeptember30Transfer: boolean;
+    reconciliationStatus: PmaRemittanceCoverageStatusValue;
+    reconciliationStatusLabel: string;
+    holdReason: PmaRemittanceCoverageHoldReasonValue | null;
+    holdReasonLabel: string | null;
+    holdDetails: string | null;
+    coverageNotes: string | null;
+    recordedAt: string;
+    recordedByEmail: string | null;
+    transfers: PmaRemittanceCoverageTransferDetail[];
+}
+
+export interface PmaCoverableObligationOption {
+    obligationId: string;
+    memberId: string;
+    memberFullName: string;
+    memberPmaNumber: string | null;
+    memberClassification: string;
+    coveredPeriodLabel: string;
+    amountOwed: string;
+    expectedPmaDuesAmount: string | null;
+    isPmaDuesExempt: boolean;
+    confirmedPaymentId: string | null;
+    confirmedPaymentAmount: string | null;
+    transferCount: number;
+    transfers: Array<{
+        id: string;
+        transferAmount: string;
+        transferDate: string | null;
+    }>;
+    existingReconciledFilingReference: string | null;
+    existingReconciledCoverageId: string | null;
 }
 
 export interface PmaRemittanceFilingDetail {
     id: string;
     reportReference: string;
+    filingKind: PmaFilingKindValue;
+    filingKindLabel: string;
+    amendsFiling: {
+        id: string;
+        reportReference: string;
+        filingKind: PmaFilingKindValue;
+        filingKindLabel: string;
+        detailUrl: string;
+    } | null;
+    adjustmentReason: string | null;
+    adjustmentAuthorityReference: string | null;
     evidenceMode: PmaFilingEvidenceModeValue;
     evidenceModeLabel: string;
     remittanceDate: string | null;
@@ -72,8 +228,11 @@ export interface PmaRemittanceFilingIndexProps {
     filters: {
         search: string;
         evidenceMode: string;
+        filingKind: string;
+        holdsOnly: boolean;
     };
     evidenceModeOptions: PmaEvidenceModeOption[];
+    filingKindOptions: PmaFilingKindOption[];
 }
 
 export type ReturnedControlStagingStatusValue = 'staged_for_review' | 'held';

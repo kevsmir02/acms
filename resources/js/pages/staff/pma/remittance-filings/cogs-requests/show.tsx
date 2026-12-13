@@ -24,17 +24,20 @@ import {
 } from '@/routes/staff/pma/remittance-filings';
 import type {
     CogsControlNumberRequestLinkDetail,
+    CogsRequestLinkedFilingSummary,
     PmaRemittanceFilingDetail,
 } from '@/types/pma';
 
 interface StaffCogsControlNumberRequestLinkShowPageProps {
     filing: PmaRemittanceFilingDetail;
     requestLink: CogsControlNumberRequestLinkDetail;
+    allLinkedFilings: CogsRequestLinkedFilingSummary[];
 }
 
 export default function StaffCogsControlNumberRequestLinkShowPage({
     filing,
     requestLink,
+    allLinkedFilings,
 }: StaffCogsControlNumberRequestLinkShowPageProps) {
     const remittanceDateDisplay = formatFilingDateDisplay(
         filing.remittanceDate,
@@ -78,7 +81,18 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                     </Link>
                 </Button>
 
-                <StatusBadge role="success">Relationship confirmed</StatusBadge>
+                <div className="flex flex-wrap items-center gap-2">
+                    {allLinkedFilings.length > 1 ? (
+                        <StatusBadge role="information">
+                            <span className="tabular-nums">
+                                {`Spans ${allLinkedFilings.length} filings`}
+                            </span>
+                        </StatusBadge>
+                    ) : null}
+                    <StatusBadge role="success">
+                        Relationship confirmed
+                    </StatusBadge>
+                </div>
             </div>
 
             <Alert>
@@ -216,6 +230,10 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                             }
                         />
                         <DetailField
+                            label="Filing Type"
+                            value={filing.filingKindLabel}
+                        />
+                        <DetailField
                             label="Evidence Mode"
                             value={filing.evidenceModeLabel}
                         />
@@ -297,6 +315,75 @@ export default function StaffCogsControlNumberRequestLinkShowPage({
                             </div>
                         </div>
                     ) : null}
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-lg">
+                        All Filed Reports Linked to This Request
+                    </CardTitle>
+                    <CardDescription>
+                        Many-to-many traceability across original and adjustment
+                        filings linked to canonical request{' '}
+                        <span
+                            translate="no"
+                            className="font-mono [overflow-wrap:anywhere]"
+                        >
+                            {requestLink.requestReference}
+                        </span>
+                        .
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ul
+                        aria-label="All filings linked to this COGS request"
+                        className="space-y-2.5"
+                    >
+                        {allLinkedFilings.map((linked) => (
+                            <li
+                                key={linked.filingId}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3"
+                            >
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Link
+                                            href={showFiling.url(
+                                                linked.filingId,
+                                            )}
+                                            translate="no"
+                                            className="inline-flex min-h-11 max-w-full min-w-0 items-center font-mono text-sm font-semibold text-foreground underline-offset-4 hover:underline lg:min-h-0"
+                                        >
+                                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                                                {linked.reportReference}
+                                            </span>
+                                        </Link>
+                                        <StatusBadge
+                                            role={
+                                                linked.filingKind ===
+                                                'external_adjustment'
+                                                    ? 'warning'
+                                                    : 'neutral'
+                                            }
+                                        >
+                                            {linked.filingKindLabel}
+                                        </StatusBadge>
+                                        {linked.isCurrentFiling ? (
+                                            <StatusBadge role="information">
+                                                Current filing
+                                            </StatusBadge>
+                                        ) : null}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">
+                                        {linked.evidenceModeLabel}
+                                    </p>
+                                </div>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                    {formatManilaDateTime(linked.linkedAt)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
                 </CardContent>
             </Card>
         </StaffWorkspaceLayout>
