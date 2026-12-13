@@ -10,6 +10,7 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     strictMode: true,
     progress: {
-        color: '#1e3a5f',
+        delay: 250,
+        color: 'var(--brand-green-600)',
     },
 });
