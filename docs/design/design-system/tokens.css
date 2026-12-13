@@ -1,0 +1,280 @@
+/*
+ * ACMS design system tokens ("Seal & Ledger")
+ * Normative source for colors, type families, radii and elevation.
+ *
+ * How to apply (implementation slice 1, see 08-implementation-map.md):
+ *   1. In resources/css/app.css replace the existing `:root { ... }` block with BLOCK A.
+ *   2. Append the declarations in BLOCK B inside the existing `@theme { ... }` block
+ *      (keep every existing alias there; BLOCK B only adds).
+ *   3. Add BLOCK C after the existing `@layer base` block.
+ *   4. Add the declarations in BLOCK D inside the existing `@media print { ... }` block.
+ * Keep `html { color-scheme: light; }`. There is no dark theme.
+ * Hex values in comments are the sRGB conversion of each OKLCH value and are for reference only.
+ */
+
+/* ---------------------------------------------------------------- BLOCK A */
+:root {
+    /* Brand (derived from the ACMS and PMA seal artwork) */
+    --brand-primary: oklch(0.405 0.098 150);            /* #15572b  seal green, primary action */
+    --brand-primary-hover: oklch(0.34 0.08 152);        /* #0d4322  hover */
+    --brand-primary-pressed: oklch(0.275 0.058 155);    /* #0a301b  pressed */
+    --brand-primary-foreground: oklch(1 0 0);           /* #ffffff */
+    --brand-accent: oklch(0.972 0.018 140);             /* #f0f9ee  selected fill */
+    --brand-accent-foreground: oklch(0.34 0.08 152);    /* #0d4322 */
+    --brand-ring: oklch(0.55 0.17 245);                 /* #0076cc  focus ring */
+    --seal-lime: oklch(0.84 0.175 123);                 /* #b5dc4a  eyebrow text on green only */
+    --seal-bronze: oklch(0.45 0.085 64);                /* #764a1b  provenance / specimen text */
+    --seal-bronze-frame: oklch(0.53 0.095 68);          /* #906027  specimen frame */
+    --seal-bronze-surface: oklch(0.975 0.015 80);       /* #fcf6ec */
+    --seal-bronze-border: oklch(0.80 0.07 74);          /* #d9b88c */
+    --brand-green-100: oklch(0.945 0.035 140);          /* #e1f3dd  avatar ground */
+    --brand-green-300: oklch(0.80 0.10 143);            /* #97cf94 */
+    --brand-green-600: oklch(0.48 0.115 148);           /* #246f36  progress bars, share bars */
+
+    /* Surfaces and text */
+    --background: oklch(0.983 0.005 120);               /* #f9faf6  page canvas */
+    --foreground: oklch(0.205 0.018 160);               /* #101a14 */
+    --card: oklch(1 0 0);                               /* #ffffff */
+    --card-foreground: var(--foreground);
+    --popover: oklch(1 0 0);
+    --popover-foreground: var(--foreground);
+    --primary: var(--brand-primary);
+    --primary-hover: var(--brand-primary-hover);
+    --primary-pressed: var(--brand-primary-pressed);
+    --primary-foreground: var(--brand-primary-foreground);
+    --secondary: oklch(0.955 0.007 140);                /* #eef1ed */
+    --secondary-foreground: oklch(0.36 0.017 158);      /* #36403a */
+    --muted: oklch(0.955 0.007 140);                    /* #eef1ed */
+    --muted-foreground: oklch(0.47 0.016 155);          /* #545e57  6.7:1 on card */
+    --subtle-foreground: oklch(0.56 0.014 155);         /* #6e7771  4.6:1, placeholders >= 13px only */
+    --ink-2: oklch(0.36 0.017 158);                     /* #36403a  10.8:1 */
+    --sunken: oklch(0.963 0.006 135);                   /* #f1f4f0  table heads, toolbars */
+    --accent: var(--brand-accent);
+    --accent-foreground: var(--brand-accent-foreground);
+    --destructive: oklch(0.52 0.19 27);                 /* #be2323 */
+    --destructive-hover: oklch(0.46 0.165 27);          /* #a01f1e */
+    --destructive-pressed: oklch(0.40 0.14 27);         /* #861a19 */
+    --destructive-foreground: oklch(1 0 0);
+    --border: oklch(0.905 0.009 145);                   /* #dce1dc */
+    --border-strong: oklch(0.83 0.013 150);             /* #c2cac3 */
+    --input: oklch(0.60 0.014 150);                     /* #7b837c  3.9:1, WCAG 1.4.11 */
+    --ring: var(--brand-ring);
+    --radius: 0.5rem;
+
+    /* Staff rail */
+    --sidebar: oklch(0.275 0.058 155);                  /* #0a301b */
+    --sidebar-foreground: oklch(0.945 0.035 140);       /* #e1f3dd  12.5:1 */
+    --sidebar-muted: oklch(0.80 0.10 143);              /* #97cf94  8.0:1, group labels */
+    --sidebar-border: oklch(1 0 0 / 0.08);
+    --sidebar-hover: oklch(1 0 0 / 0.06);
+    --sidebar-active: oklch(1 0 0 / 0.14);              /* active item fill; no marker line */
+    --sidebar-outline: oklch(1 0 0 / 0.14);             /* portal switch outline */
+
+    /* Status roles: bg / border / text / solid (solid = small marks only) */
+    --status-success-bg: oklch(0.962 0.03 165);         /* #e1f9ed */
+    --status-success-border: oklch(0.83 0.075 165);     /* #99d7bb */
+    --status-success-text: oklch(0.39 0.085 166);       /* #00533a  8.3:1 */
+    --status-success-solid: oklch(0.52 0.115 165);      /* #007d58 */
+
+    --status-info-bg: oklch(0.962 0.022 240);           /* #e6f5ff */
+    --status-info-border: oklch(0.84 0.055 240);        /* #abd0eb */
+    --status-info-text: oklch(0.41 0.10 248);           /* #104d7d  7.9:1 */
+    --status-info-solid: oklch(0.52 0.13 248);          /* #166daf */
+
+    --status-warning-bg: oklch(0.968 0.045 88);         /* #fff3d3 */
+    --status-warning-border: oklch(0.83 0.105 80);      /* #ebc076 */
+    --status-warning-text: oklch(0.43 0.09 62);         /* #724310  7.5:1 */
+    --status-warning-solid: oklch(0.70 0.15 70);        /* #d98b09  never under white text */
+
+    --status-danger-bg: oklch(0.962 0.028 22);          /* #ffecea */
+    --status-danger-border: oklch(0.84 0.075 22);       /* #f8b8b5 */
+    --status-danger-text: oklch(0.46 0.165 27);         /* #a01f1e  6.8:1 */
+    --status-danger-solid: oklch(0.52 0.19 27);         /* #be2323 */
+
+    --status-neutral-bg: oklch(0.955 0.006 150);        /* #edf1ee */
+    --status-neutral-border: oklch(0.87 0.01 150);      /* #d0d6d1 */
+    --status-neutral-text: oklch(0.40 0.016 155);       /* #414a44  8.1:1 */
+    --status-neutral-solid: oklch(0.47 0.016 155);      /* #545e57 */
+
+    --status-authority-bg: oklch(0.962 0.022 318);      /* #f9eefc */
+    --status-authority-border: oklch(0.85 0.05 318);    /* #dcc4e3 */
+    --status-authority-text: oklch(0.42 0.11 318);      /* #653773  8.0:1 */
+    --status-authority-solid: oklch(0.48 0.13 318);     /* #7b428c */
+
+    /* Elevation */
+    --shadow-e1: 0 1px 0 oklch(0.205 0.018 160 / 0.04);
+    --shadow-e2: 0 4px 12px -2px oklch(0.205 0.018 160 / 0.12), 0 2px 4px -2px oklch(0.205 0.018 160 / 0.08);
+    --shadow-e3: 0 16px 40px -8px oklch(0.205 0.018 160 / 0.24), 0 4px 8px -4px oklch(0.205 0.018 160 / 0.10);
+    --shadow-pressed: inset 0 1px 2px oklch(0 0 0 / 0.3);
+    --overlay: oklch(0.205 0.018 160 / 0.32);
+
+    /* Content widths (unchanged, approved D-04) */
+    --container-focused: 48rem;
+    --container-standard: 68rem;
+    --container-wide: 88rem;
+
+    /* Motion */
+    --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --duration-hover: 120ms;
+    --duration-popover-in: 160ms;
+    --duration-popover-out: 120ms;
+    --duration-sheet: 200ms;
+}
+
+/* ---------------------------------------------------------------- BLOCK B
+ * Append inside the existing @theme { } block. */
+/*
+    --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    --radius-xl: calc(var(--radius) + 4px);
+
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-pressed: var(--primary-pressed);
+    --color-destructive-hover: var(--destructive-hover);
+    --color-destructive-pressed: var(--destructive-pressed);
+    --color-sunken: var(--sunken);
+    --color-ink-2: var(--ink-2);
+    --color-subtle-foreground: var(--subtle-foreground);
+    --color-border-strong: var(--border-strong);
+    --color-overlay: var(--overlay);
+
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-muted: var(--sidebar-muted);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-hover: var(--sidebar-hover);
+    --color-sidebar-active: var(--sidebar-active);
+    --color-sidebar-outline: var(--sidebar-outline);
+
+    --color-seal-lime: var(--seal-lime);
+    --color-seal-bronze: var(--seal-bronze);
+    --color-seal-bronze-frame: var(--seal-bronze-frame);
+    --color-seal-bronze-surface: var(--seal-bronze-surface);
+    --color-seal-bronze-border: var(--seal-bronze-border);
+    --color-brand-green-100: var(--brand-green-100);
+    --color-brand-green-300: var(--brand-green-300);
+    --color-brand-green-600: var(--brand-green-600);
+
+    --color-status-success-bg: var(--status-success-bg);
+    --color-status-success-border: var(--status-success-border);
+    --color-status-success-text: var(--status-success-text);
+    --color-status-success-solid: var(--status-success-solid);
+    --color-status-info-bg: var(--status-info-bg);
+    --color-status-info-border: var(--status-info-border);
+    --color-status-info-text: var(--status-info-text);
+    --color-status-info-solid: var(--status-info-solid);
+    --color-status-warning-bg: var(--status-warning-bg);
+    --color-status-warning-border: var(--status-warning-border);
+    --color-status-warning-text: var(--status-warning-text);
+    --color-status-warning-solid: var(--status-warning-solid);
+    --color-status-danger-bg: var(--status-danger-bg);
+    --color-status-danger-border: var(--status-danger-border);
+    --color-status-danger-text: var(--status-danger-text);
+    --color-status-danger-solid: var(--status-danger-solid);
+    --color-status-neutral-bg: var(--status-neutral-bg);
+    --color-status-neutral-border: var(--status-neutral-border);
+    --color-status-neutral-text: var(--status-neutral-text);
+    --color-status-neutral-solid: var(--status-neutral-solid);
+    --color-status-authority-bg: var(--status-authority-bg);
+    --color-status-authority-border: var(--status-authority-border);
+    --color-status-authority-text: var(--status-authority-text);
+    --color-status-authority-solid: var(--status-authority-solid);
+
+    --shadow-e1: var(--shadow-e1);
+    --shadow-e2: var(--shadow-e2);
+    --shadow-e3: var(--shadow-e3);
+*/
+
+/* ---------------------------------------------------------------- BLOCK C
+ * Serif face (proposal P-02). Self-hosted like Inter; files to add under resources/fonts/:
+ *   source-serif-4-latin-500-normal.woff2, source-serif-4-latin-600-normal.woff2 (OFL 1.1).
+ * Until P-02 is approved, omit these two rules; --font-serif then falls back to Georgia. */
+@font-face {
+    font-family: 'Source Serif 4';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/source-serif-4-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Source Serif 4';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/source-serif-4-latin-600-normal.woff2') format('woff2');
+}
+
+@layer base {
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    [data-identifier] {
+        font-family: var(--font-mono);
+        font-size: 0.92em;
+        white-space: nowrap;
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+}
+
+/* ---------------------------------------------------------------- BLOCK D
+ * Add inside the existing @media print { } block (all existing print rules stay).
+ * The report shell sets the footer text on <html> while it is mounted, as a CSS string, e.g.
+ *   document.documentElement.style.setProperty('--acms-print-footer', '"FR-03 · Outstanding & Awaiting Review · as of Dec 31, 2026 · Generated by ACMS"')
+ * and removes it on unmount. Margin boxes need Chromium 131+; other browsers print without the footer. */
+/*
+    @page {
+        @bottom-left {
+            content: var(--acms-print-footer, "Generated by ACMS");
+            font: 400 8.25pt/1.3 'Inter', sans-serif;
+        }
+        @bottom-right {
+            content: "Page " counter(page) " of " counter(pages);
+            font: 400 8.25pt/1.3 'Inter', sans-serif;
+        }
+    }
+
+    [data-acms-report-print] {
+        font-size: 12px;
+        line-height: 16px;
+    }
+
+    [data-acms-report-print] table th {
+        background: #e6e6e6 !important;
+        border-top: 1px solid #000;
+        border-bottom: 1px solid #000;
+    }
+
+    [data-acms-report-print] table td {
+        border-bottom: 1px solid #b3b3b3;
+    }
+
+    [data-acms-report-print] tfoot td {
+        border-top: 1.5px solid #000;
+        border-bottom: 1.5px solid #000;
+        font-weight: 700;
+    }
+
+    [data-slot='status-badge'],
+    [data-slot='badge'] {
+        background: #fff !important;
+        border-color: #000 !important;
+        color: #000 !important;
+    }
+
+    [data-acms-print-masthead] {
+        border-bottom: 1px solid #000;
+    }
+
+    [data-acms-specimen] {
+        print-color-adjust: exact;
+    }
+*/
