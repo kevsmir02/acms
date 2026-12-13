@@ -1,4 +1,6 @@
-import { StatusBadge } from '@/components/status-badge';
+import { EmptyState } from '@/components/empty-state';
+import { MetricStrip } from '@/components/metric-strip';
+import { ElectionCandidateStatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
     Card,
@@ -43,17 +45,26 @@ export default function AggregateCountsBody({
     governance,
 }: AggregateCountsBodyProps) {
     return (
-        <div className="space-y-6 print:space-y-3">
+        <div className="space-y-5 print:space-y-3">
             {disclosure.isInterim ? (
-                <Alert data-print-avoid-break="">
-                    <AlertTitle>
+                <Alert
+                    variant="info"
+                    showIcon
+                    data-print-avoid-break=""
+                    className="print:border-black print:bg-white print:text-black"
+                >
+                    <AlertTitle className="print:text-black">
                         Authorized Interim Aggregate Counts — Voting Window Not
                         Closed
                     </AlertTitle>
-                    <AlertDescription>
+                    <AlertDescription className="print:text-black">
                         Interim counts are displayed under explicit authority
                         reference{' '}
-                        <span translate="no" className="font-mono font-medium">
+                        <span
+                            data-identifier=""
+                            translate="no"
+                            className="font-medium"
+                        >
                             {disclosure.interimAuthorityReference ??
                                 election.interimCountsAuthorityReference ??
                                 'Recorded'}
@@ -67,9 +78,16 @@ export default function AggregateCountsBody({
             ) : null}
 
             {denominator.isEmpty ? (
-                <Alert data-print-avoid-break="">
-                    <AlertTitle>Empty Turnout Denominator</AlertTitle>
-                    <AlertDescription>
+                <Alert
+                    variant="warning"
+                    showIcon
+                    data-print-avoid-break=""
+                    className="print:border-black print:bg-white print:text-black"
+                >
+                    <AlertTitle className="print:text-black">
+                        Empty Turnout Denominator
+                    </AlertTitle>
+                    <AlertDescription className="print:text-black">
                         {denominator.hasAuthoritativeRoll
                             ? `Authoritative frozen Eligible voter roll v${denominator.versionNumber} has 0 admitted voters. Turnout percentage is reported as N/A without division by zero.`
                             : 'No frozen current Eligible voter roll exists for this election. Turnout percentage is reported as N/A without division by zero.'}
@@ -77,81 +95,61 @@ export default function AggregateCountsBody({
                 </Alert>
             ) : null}
 
-            <div
-                data-print-avoid-break=""
-                className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
-            >
-                <Card className="print:shadow-none">
-                    <CardHeader className="pb-2">
-                        <CardDescription>Accepted Ballots</CardDescription>
-                        <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                            {tally.acceptedBallotsCount}
-                        </p>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
-                        {tally.ballotsWithSelectionsCount} with selections ·{' '}
-                        {tally.totalSelectionsCastCount} total candidate
-                        selections
-                    </CardContent>
-                </Card>
-
-                <Card className="print:shadow-none">
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Admitted Roll Denominator
-                        </CardDescription>
-                        <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                            {tally.admittedDenominatorCount}
-                        </p>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground print:text-black">
-                        {denominator.hasAuthoritativeRoll &&
-                        denominator.versionNumber !== null
-                            ? `Frozen roll v${denominator.versionNumber} (${denominator.listSource ?? 'Unattributed'})`
-                            : 'No frozen roll version'}
-                    </CardContent>
-                </Card>
-
-                <Card className="print:shadow-none">
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Provisional Turnout Ratio
-                        </CardDescription>
-                        <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                            {tally.turnoutPercentDisplay}
-                        </p>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground print:text-black">
-                        Official formula governed by{' '}
-                        <span translate="no">{governance.holdReference}</span>
-                    </CardContent>
-                </Card>
-
-                <Card className="print:shadow-none">
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Ballot Abstention Rule
-                        </CardDescription>
-                        <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                            {tally.abstentionAllowed &&
+            <MetricStrip
+                items={[
+                    {
+                        label: 'Accepted ballots',
+                        value: tally.acceptedBallotsCount,
+                        subline: (
+                            <span className="tabular-nums">
+                                {tally.ballotsWithSelectionsCount} with
+                                selections · {tally.totalSelectionsCastCount}{' '}
+                                total candidate selections
+                            </span>
+                        ),
+                    },
+                    {
+                        label: 'Admitted roll denominator',
+                        value: tally.admittedDenominatorCount,
+                        subline:
+                            denominator.hasAuthoritativeRoll &&
+                            denominator.versionNumber !== null
+                                ? `Frozen roll v${denominator.versionNumber} (${denominator.listSource ?? 'Unattributed'})`
+                                : 'No frozen roll version',
+                    },
+                    {
+                        label: 'Provisional turnout ratio',
+                        value: tally.turnoutPercentDisplay,
+                        subline: (
+                            <>
+                                Official formula governed by{' '}
+                                <span translate="no">
+                                    {governance.holdReference}
+                                </span>
+                            </>
+                        ),
+                    },
+                    {
+                        label: 'Ballot abstention rule',
+                        value:
+                            tally.abstentionAllowed &&
                             tally.abstentionBallotsCount !== null
                                 ? `${tally.abstentionBallotsCount} abstention`
-                                : 'Not permitted'}
-                        </p>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground print:text-black">
-                        {tally.abstentionAllowed
+                                : 'Not permitted',
+                        subline: tally.abstentionAllowed
                             ? 'Explicit blank-ballot abstention allowed (minimum selections: 0).'
-                            : `Abstention disabled by ballot rules (minimum selections: ${election.ballotMinSelections}).`}
-                    </CardContent>
-                </Card>
-            </div>
+                            : `Abstention disabled by ballot rules (minimum selections: ${election.ballotMinSelections}).`,
+                    },
+                ]}
+            />
 
             {positions.length === 0 ? (
                 <Card className="print:border-0 print:shadow-none">
-                    <CardContent className="py-6 text-center text-sm text-muted-foreground print:text-black">
-                        No approved positions or candidate tallies are recorded
-                        for this election.
+                    <CardContent className="p-0">
+                        <EmptyState
+                            title="No approved positions or candidate tallies"
+                            description="No approved positions or candidate tallies are recorded for this election."
+                        />
                     </CardContent>
                 </Card>
             ) : (
@@ -159,13 +157,11 @@ export default function AggregateCountsBody({
                     <Card
                         key={position.positionId}
                         data-print-avoid-break=""
-                        className="print:border-0 print:shadow-none"
+                        className="overflow-hidden print:border-0 print:shadow-none"
                     >
-                        <CardHeader className="print:px-0">
+                        <CardHeader className="border-b border-border print:border-0 print:px-0">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <CardTitle as="h3" className="text-base">
-                                    {position.title}
-                                </CardTitle>
+                                <CardTitle as="h3">{position.title}</CardTitle>
                                 <span className="text-xs text-muted-foreground tabular-nums print:text-black">
                                     Seats: {position.seatCount} · Ballots
                                     marking position:{' '}
@@ -182,151 +178,156 @@ export default function AggregateCountsBody({
                                 excluded under {governance.adrReference}.
                             </CardDescription>
                         </CardHeader>
-                        <CardContent className="print:px-0">
-                            <div className="overflow-x-auto print:overflow-visible">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead scope="col">
-                                                Approved Candidate
-                                            </TableHead>
-                                            <TableHead scope="col">
-                                                Candidate Code
-                                            </TableHead>
-                                            <TableHead scope="col">
-                                                Slate Status
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="text-right"
-                                            >
-                                                Aggregate Votes
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="text-right"
-                                            >
-                                                Share of Accepted Ballots
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {position.candidates.length === 0 ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={5}
-                                                    className="text-center text-sm text-muted-foreground print:text-black"
-                                                >
-                                                    No active candidates in this
-                                                    position.
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : (
-                                            position.candidates.map(
-                                                (candidate) => (
-                                                    <TableRow
-                                                        key={
-                                                            candidate.candidateId
-                                                        }
-                                                    >
-                                                        <TableCell className="font-medium text-foreground">
-                                                            {
-                                                                candidate.displayName
-                                                            }
-                                                        </TableCell>
-                                                        <TableCell className="font-mono text-xs">
-                                                            <span translate="no">
-                                                                {candidate.candidateCode ??
-                                                                    '—'}
-                                                            </span>
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            <StatusBadge
-                                                                role={
-                                                                    candidate.status ===
-                                                                    'active'
-                                                                        ? 'success'
-                                                                        : 'neutral'
-                                                                }
-                                                            >
-                                                                {
-                                                                    candidate.statusLabel
-                                                                }
-                                                            </StatusBadge>
-                                                        </TableCell>
-                                                        <TableCell className="text-right font-semibold tabular-nums">
-                                                            {
-                                                                candidate.voteCount
-                                                            }
-                                                        </TableCell>
-                                                        <TableCell className="text-right text-xs tabular-nums">
-                                                            <div className="flex flex-col items-end gap-1">
-                                                                <span>
-                                                                    {
-                                                                        candidate.shareOfAcceptedBallotsDisplay
-                                                                    }
-                                                                </span>
-                                                                {candidate.shareOfAcceptedBallotsPercent !==
-                                                                null ? (
-                                                                    <div
-                                                                        role="progressbar"
-                                                                        aria-label={`${candidate.displayName} share of accepted ballots`}
-                                                                        aria-valuemin={
-                                                                            0
-                                                                        }
-                                                                        aria-valuemax={
-                                                                            100
-                                                                        }
-                                                                        aria-valuenow={Math.min(
-                                                                            100,
-                                                                            Math.max(
-                                                                                0,
-                                                                                Math.round(
-                                                                                    candidate.shareOfAcceptedBallotsPercent,
-                                                                                ),
-                                                                            ),
-                                                                        )}
-                                                                        className="h-2 w-28 overflow-hidden rounded-full bg-muted print:border print:border-black/20"
-                                                                    >
-                                                                        <div
-                                                                            className="h-full rounded-full bg-primary transition-[width] print:bg-black"
-                                                                            style={{
-                                                                                width: `${Math.min(100, Math.max(0, candidate.shareOfAcceptedBallotsPercent))}%`,
-                                                                            }}
-                                                                        />
-                                                                    </div>
-                                                                ) : null}
-                                                            </div>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ),
-                                            )
-                                        )}
-                                    </TableBody>
-                                    <TableFooter>
+                        <CardContent className="p-0">
+                            <Table
+                                compact
+                                scrollableLabel={`${position.title} aggregate tally`}
+                            >
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">
+                                            Approved Candidate
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Candidate Code
+                                        </TableHead>
+                                        <TableHead scope="col">
+                                            Slate Status
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            data-numeric=""
+                                            className="text-right tabular-nums"
+                                        >
+                                            Aggregate Votes
+                                        </TableHead>
+                                        <TableHead
+                                            scope="col"
+                                            data-numeric=""
+                                            className="text-right tabular-nums"
+                                        >
+                                            Share of Accepted Ballots
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {position.candidates.length === 0 ? (
                                         <TableRow>
                                             <TableCell
-                                                colSpan={3}
-                                                className="font-semibold print:text-black"
+                                                colSpan={5}
+                                                className="py-6 text-center text-sm text-muted-foreground print:text-black"
                                             >
-                                                Position Selections Total (
-                                                {position.title})
-                                            </TableCell>
-                                            <TableCell className="text-right font-semibold tabular-nums">
-                                                {position.totalSelectionsCount}
-                                            </TableCell>
-                                            <TableCell className="text-right text-xs tabular-nums print:text-black">
-                                                {tally.acceptedBallotsCount}{' '}
-                                                accepted{' '}
-                                                {tally.acceptedBallotsCount ===
-                                                1
-                                                    ? 'ballot'
-                                                    : 'ballots'}
+                                                No active candidates in this
+                                                position.
                                             </TableCell>
                                         </TableRow>
-                                    </TableFooter>
-                                </Table>
-                            </div>
+                                    ) : (
+                                        position.candidates.map((candidate) => (
+                                            <TableRow
+                                                key={candidate.candidateId}
+                                            >
+                                                <TableCell className="font-medium text-foreground">
+                                                    {candidate.displayName}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <span
+                                                        data-identifier=""
+                                                        translate="no"
+                                                    >
+                                                        {candidate.candidateCode ??
+                                                            'Not assigned'}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <ElectionCandidateStatusBadge
+                                                        status={
+                                                            candidate.status
+                                                        }
+                                                        label={
+                                                            candidate.statusLabel
+                                                        }
+                                                    />
+                                                </TableCell>
+                                                <TableCell
+                                                    data-numeric=""
+                                                    className="text-right font-semibold whitespace-nowrap tabular-nums"
+                                                >
+                                                    {candidate.voteCount}
+                                                </TableCell>
+                                                <TableCell
+                                                    data-numeric=""
+                                                    className="text-right whitespace-nowrap tabular-nums"
+                                                >
+                                                    <div className="flex items-center justify-end gap-2">
+                                                        {candidate.shareOfAcceptedBallotsPercent !==
+                                                        null ? (
+                                                            <div
+                                                                role="progressbar"
+                                                                aria-label={`${candidate.displayName} share of accepted ballots`}
+                                                                aria-valuemin={
+                                                                    0
+                                                                }
+                                                                aria-valuemax={
+                                                                    100
+                                                                }
+                                                                aria-valuenow={Math.min(
+                                                                    100,
+                                                                    Math.max(
+                                                                        0,
+                                                                        Math.round(
+                                                                            candidate.shareOfAcceptedBallotsPercent,
+                                                                        ),
+                                                                    ),
+                                                                )}
+                                                                className="h-2 w-24 flex-none overflow-hidden rounded-sm bg-muted print:border print:border-black/20"
+                                                            >
+                                                                <div
+                                                                    className="h-full rounded-sm bg-brand-green-600 transition-[width] print:bg-black"
+                                                                    style={{
+                                                                        width: `${Math.min(100, Math.max(0, candidate.shareOfAcceptedBallotsPercent))}%`,
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                        ) : null}
+                                                        <span className="min-w-12 text-right text-xs tabular-nums">
+                                                            {
+                                                                candidate.shareOfAcceptedBallotsDisplay
+                                                            }
+                                                        </span>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                                <TableFooter>
+                                    <TableRow>
+                                        <TableCell
+                                            colSpan={3}
+                                            className="print:text-black"
+                                        >
+                                            Position Selections Total (
+                                            {position.title})
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric=""
+                                            className="text-right tabular-nums"
+                                        >
+                                            {position.totalSelectionsCount}
+                                        </TableCell>
+                                        <TableCell
+                                            data-numeric=""
+                                            className="text-right text-xs tabular-nums print:text-black"
+                                        >
+                                            {tally.acceptedBallotsCount}{' '}
+                                            accepted{' '}
+                                            {tally.acceptedBallotsCount === 1
+                                                ? 'ballot'
+                                                : 'ballots'}
+                                        </TableCell>
+                                    </TableRow>
+                                </TableFooter>
+                            </Table>
                         </CardContent>
                     </Card>
                 ))

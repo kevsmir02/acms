@@ -1,7 +1,11 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
-import { StatusBadge } from '@/components/status-badge';
+import {
+    ObligationDisplayStatusBadge,
+    ObligationStatusBadge,
+    StatusBadge,
+} from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     AlertDialog,
@@ -347,187 +351,147 @@ function ObligationCard({
     return (
         <article
             data-testid={`obligation-card-${obligation.id}`}
-            className="space-y-4 rounded-lg border bg-card p-4 text-card-foreground"
+            className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-e1"
         >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-semibold text-foreground">
-                            {obligation.title}
-                        </h3>
-                        <Badge variant="secondary">
-                            {obligation.obligationKindLabel}
-                        </Badge>
-                        <StatusBadge
-                            role={
-                                obligation.status === 'active'
-                                    ? 'information'
-                                    : 'neutral'
-                            }
-                        >
-                            {obligation.statusLabel}
-                        </StatusBadge>
-                        {obligation.settlementStatus &&
-                        obligation.settlementStatus !== 'voided' ? (
-                            <StatusBadge
-                                role={
-                                    obligation.settlementStatus === 'paid' ||
-                                    obligation.settlementStatus ===
-                                        'no_payment_due'
-                                        ? 'success'
-                                        : obligation.settlementStatus ===
-                                            'awaiting_review'
-                                          ? 'warning'
-                                          : obligation.settlementStatus ===
-                                              'declined'
-                                            ? 'danger'
-                                            : 'neutral'
+            <div className="space-y-4 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <h3 className="text-[15px]/[22px] font-semibold text-foreground">
+                                {obligation.title}
+                            </h3>
+                            <Badge variant="outline">
+                                {obligation.obligationKindLabel}
+                            </Badge>
+                            <ObligationStatusBadge
+                                status={obligation.status}
+                                label={obligation.statusLabel}
+                            />
+                            {obligation.settlementStatus &&
+                            obligation.settlementStatus !== 'voided' ? (
+                                <ObligationDisplayStatusBadge
+                                    status={obligation.settlementStatus}
+                                    label={
+                                        obligation.settlementStatusLabel ??
+                                        obligation.settlementStatus
+                                    }
+                                />
+                            ) : null}
+                            {obligation.needsReview ? (
+                                <StatusBadge role="warning">
+                                    Needs Review
+                                </StatusBadge>
+                            ) : null}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                            {showMemberLink ? (
+                                <span>
+                                    Member:{' '}
+                                    {canBrowseRoster ? (
+                                        <Link
+                                            href={showStaffMember.url(
+                                                obligation.memberId,
+                                            )}
+                                            className="font-medium text-primary underline-offset-[3px] hover:text-primary-hover hover:underline"
+                                        >
+                                            {obligation.memberName}
+                                        </Link>
+                                    ) : (
+                                        <span className="font-medium text-foreground">
+                                            {obligation.memberName}
+                                        </span>
+                                    )}{' '}
+                                    ({obligation.memberClassification})
+                                </span>
+                            ) : null}
+                            {obligation.fiscalYearLabel ? (
+                                <span>
+                                    Fiscal year: {obligation.fiscalYearLabel}
+                                </span>
+                            ) : null}
+                            {obligation.coveredPeriodLabel &&
+                            obligation.coveredPeriodLabel !==
+                                obligation.fiscalYearLabel ? (
+                                <span>
+                                    Covered period:{' '}
+                                    {obligation.coveredPeriodLabel}
+                                </span>
+                            ) : null}
+                            <span
+                                title={
+                                    !obligation.assignedDateUnknown &&
+                                    obligation.assignedAt
+                                        ? obligation.assignedAt
+                                        : undefined
                                 }
                             >
-                                {obligation.settlementStatusLabel ??
-                                    obligation.settlementStatus}
-                            </StatusBadge>
-                        ) : null}
-                        {obligation.needsReview ? (
-                            <StatusBadge role="warning">
-                                Needs Review
-                            </StatusBadge>
-                        ) : null}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        {showMemberLink ? (
-                            <span>
-                                Member:{' '}
-                                {canBrowseRoster ? (
-                                    <Link
-                                        href={showStaffMember.url(
-                                            obligation.memberId,
-                                        )}
-                                        className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
-                                    >
-                                        {obligation.memberName}
-                                    </Link>
-                                ) : (
-                                    <span className="font-medium text-foreground">
-                                        {obligation.memberName}
-                                    </span>
-                                )}{' '}
-                                ({obligation.memberClassification})
+                                Assigned:{' '}
+                                {obligation.assignedDateUnknown
+                                    ? 'Original assignment date unknown'
+                                    : obligation.assignedAt
+                                      ? formatManilaDateTime(
+                                            obligation.assignedAt,
+                                        )
+                                      : 'Date unknown'}
                             </span>
-                        ) : null}
-                        {obligation.fiscalYearLabel ? (
-                            <span>
-                                Fiscal year: {obligation.fiscalYearLabel}
-                            </span>
-                        ) : null}
-                        {obligation.coveredPeriodLabel &&
-                        obligation.coveredPeriodLabel !==
-                            obligation.fiscalYearLabel ? (
-                            <span>
-                                Covered period: {obligation.coveredPeriodLabel}
-                            </span>
-                        ) : null}
-                        <span
-                            title={
-                                !obligation.assignedDateUnknown &&
-                                obligation.assignedAt
-                                    ? obligation.assignedAt
-                                    : undefined
-                            }
-                        >
-                            Assigned:{' '}
-                            {obligation.assignedDateUnknown
-                                ? 'Original assignment date unknown'
-                                : obligation.assignedAt
-                                  ? formatManilaDateTime(obligation.assignedAt)
-                                  : '—'}
-                        </span>
-                    </div>
-                </div>
-
-                <div className="shrink-0 text-left sm:text-right">
-                    <div className="text-xs text-muted-foreground">
-                        Current Amount Owed
-                    </div>
-                    <div className="text-base font-semibold text-foreground tabular-nums">
-                        {formatCurrencyNbsp(obligation.amountOwed)}
-                    </div>
-                    <div className="text-xs text-muted-foreground tabular-nums">
-                        Original snapshot:{' '}
-                        {formatCurrencyNbsp(obligation.originalAmountOwed)}
-                        {amountChanged ? ' (revised)' : ''}
-                    </div>
-                </div>
-            </div>
-
-            {obligation.needsReview && obligation.reviewFlagReason ? (
-                <Alert variant="destructive" role="note">
-                    <AlertDescription>
-                        Review required: {obligation.reviewFlagReason}
-                        {obligation.reviewFlaggedAt
-                            ? ` (Flagged ${formatManilaDateTime(obligation.reviewFlaggedAt)})`
-                            : ''}
-                    </AlertDescription>
-                </Alert>
-            ) : null}
-
-            {obligation.provenanceSourceLabel ? (
-                <div className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                        Provenance:
-                    </span>{' '}
-                    {obligation.provenanceSourceLabel}
-                    {obligation.provenanceNotes
-                        ? ` — ${obligation.provenanceNotes}`
-                        : ''}
-                </div>
-            ) : null}
-
-            {obligation.componentBreakdown !== null ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                        <div className="text-xs font-medium text-muted-foreground">
-                            Current Component Breakdown
                         </div>
-                        <ul className="space-y-1 text-xs">
-                            {obligation.componentBreakdown.map(
-                                (component, index) => (
-                                    <li
-                                        key={`${component.componentType}-${index}`}
-                                        className="flex items-center justify-between gap-2"
-                                    >
-                                        <span>
-                                            {component.label}
-                                            {component.isExempt
-                                                ? ' (Exempt)'
-                                                : ''}
-                                            {component.componentType ===
-                                            'additional_fee'
-                                                ? ' · Additional fee'
-                                                : ''}
-                                        </span>
-                                        <span className="font-medium tabular-nums">
-                                            {formatCurrencyNbsp(
-                                                component.amount,
-                                            )}
-                                        </span>
-                                    </li>
-                                ),
-                            )}
-                        </ul>
                     </div>
 
-                    {obligation.originalComponentBreakdown !== null ? (
+                    <div className="shrink-0 text-left sm:text-right">
+                        <div className="text-xs text-muted-foreground">
+                            Current Amount Owed
+                        </div>
+                        <div
+                            className={`text-base font-semibold tabular-nums ${
+                                obligation.status === 'voided'
+                                    ? 'text-muted-foreground line-through'
+                                    : 'text-foreground'
+                            }`}
+                        >
+                            {formatCurrencyNbsp(obligation.amountOwed)}
+                        </div>
+                        <div className="text-xs text-muted-foreground tabular-nums">
+                            Original snapshot:{' '}
+                            {formatCurrencyNbsp(obligation.originalAmountOwed)}
+                            {amountChanged ? ' (revised)' : ''}
+                        </div>
+                    </div>
+                </div>
+
+                {obligation.needsReview && obligation.reviewFlagReason ? (
+                    <Alert variant="warning" showIcon role="note">
+                        <AlertDescription>
+                            Review required: {obligation.reviewFlagReason}
+                            {obligation.reviewFlaggedAt
+                                ? ` (Flagged ${formatManilaDateTime(obligation.reviewFlaggedAt)})`
+                                : ''}
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
+
+                {obligation.provenanceSourceLabel ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-sunken px-3 py-2 text-xs text-muted-foreground">
+                        <Badge variant="provenance">
+                            {obligation.provenanceSourceLabel}
+                        </Badge>
+                        {obligation.provenanceNotes ? (
+                            <span>{obligation.provenanceNotes}</span>
+                        ) : null}
+                    </div>
+                ) : null}
+
+                {obligation.componentBreakdown !== null ? (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
                             <div className="text-xs font-medium text-muted-foreground">
-                                Original Immutable Snapshot
+                                Current Component Breakdown
                             </div>
-                            <ul className="space-y-1 text-xs text-muted-foreground">
-                                {obligation.originalComponentBreakdown.map(
+                            <ul className="space-y-1 text-xs">
+                                {obligation.componentBreakdown.map(
                                     (component, index) => (
                                         <li
-                                            key={`orig-${component.componentType}-${index}`}
+                                            key={`${component.componentType}-${index}`}
                                             className="flex items-center justify-between gap-2"
                                         >
                                             <span>
@@ -535,8 +499,12 @@ function ObligationCard({
                                                 {component.isExempt
                                                     ? ' (Exempt)'
                                                     : ''}
+                                                {component.componentType ===
+                                                'additional_fee'
+                                                    ? ' · Additional fee'
+                                                    : ''}
                                             </span>
-                                            <span className="tabular-nums">
+                                            <span className="font-medium tabular-nums">
                                                 {formatCurrencyNbsp(
                                                     component.amount,
                                                 )}
@@ -546,148 +514,183 @@ function ObligationCard({
                                 )}
                             </ul>
                         </div>
-                    ) : null}
-                </div>
-            ) : null}
 
-            {obligation.exemptionBasis !== null ||
-            obligation.originalExemptionBasis !== null ? (
-                <div className="grid grid-cols-1 gap-4 rounded-md bg-muted/40 px-3 py-2 text-xs sm:grid-cols-2">
-                    <div className="space-y-0.5">
-                        <div className="font-medium text-foreground">
-                            Current Exemption Basis
+                        {obligation.originalComponentBreakdown !== null ? (
+                            <div className="space-y-1.5">
+                                <div className="text-xs font-medium text-muted-foreground">
+                                    Original Immutable Snapshot
+                                </div>
+                                <ul className="space-y-1 text-xs text-muted-foreground">
+                                    {obligation.originalComponentBreakdown.map(
+                                        (component, index) => (
+                                            <li
+                                                key={`orig-${component.componentType}-${index}`}
+                                                className="flex items-center justify-between gap-2"
+                                            >
+                                                <span>
+                                                    {component.label}
+                                                    {component.isExempt
+                                                        ? ' (Exempt)'
+                                                        : ''}
+                                                </span>
+                                                <span className="tabular-nums">
+                                                    {formatCurrencyNbsp(
+                                                        component.amount,
+                                                    )}
+                                                </span>
+                                            </li>
+                                        ),
+                                    )}
+                                </ul>
+                            </div>
+                        ) : null}
+                    </div>
+                ) : null}
+
+                {obligation.exemptionBasis !== null ||
+                obligation.originalExemptionBasis !== null ? (
+                    <div className="grid grid-cols-1 gap-4 rounded-md bg-muted/40 px-3 py-2 text-xs sm:grid-cols-2">
+                        <div className="space-y-0.5">
+                            <div className="font-medium text-foreground">
+                                Current Exemption Basis
+                            </div>
+                            <div className="text-muted-foreground">
+                                {formatExemptionSummary(
+                                    obligation.exemptionBasis,
+                                )}
+                            </div>
                         </div>
-                        <div className="text-muted-foreground">
-                            {formatExemptionSummary(obligation.exemptionBasis)}
+                        <div className="space-y-0.5">
+                            <div className="font-medium text-muted-foreground">
+                                Original Exemption Basis
+                            </div>
+                            <div className="text-muted-foreground">
+                                {formatExemptionSummary(
+                                    obligation.originalExemptionBasis,
+                                )}
+                            </div>
                         </div>
                     </div>
-                    <div className="space-y-0.5">
-                        <div className="font-medium text-muted-foreground">
-                            Original Exemption Basis
-                        </div>
-                        <div className="text-muted-foreground">
-                            {formatExemptionSummary(
-                                obligation.originalExemptionBasis,
-                            )}
-                        </div>
-                    </div>
-                </div>
-            ) : null}
+                ) : null}
 
-            {obligation.confirmedAllocation || obligation.latestSubmission ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
-                    <div className="space-y-0.5 text-muted-foreground">
-                        {obligation.confirmedAllocation ? (
-                            <p className="text-foreground">
-                                Confirmed Payment #
-                                {
-                                    obligation.confirmedAllocation
-                                        .confirmedPaymentId
-                                }{' '}
-                                · Allocated{' '}
-                                <span className="font-medium tabular-nums">
-                                    {formatCurrencyNbsp(
+                {obligation.confirmedAllocation ||
+                obligation.latestSubmission ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+                        <div className="space-y-0.5 text-muted-foreground">
+                            {obligation.confirmedAllocation ? (
+                                <p className="text-foreground">
+                                    Confirmed Payment #
+                                    {
                                         obligation.confirmedAllocation
-                                            .allocatedAmount,
-                                    )}
-                                </span>
-                                {obligation.confirmedAllocation.approvedAt &&
-                                !obligation.confirmedAllocation
-                                    .approvalDateUnknown
-                                    ? ` · Approved ${formatManilaDateTime(obligation.confirmedAllocation.approvedAt)}`
-                                    : ' · Approval date unknown'}
-                            </p>
-                        ) : null}
-                        {obligation.latestSubmission ? (
-                            <p>
-                                Submission #
-                                {obligation.latestSubmission.submissionId}{' '}
-                                (Attempt #
-                                {obligation.latestSubmission.attemptNumber}) ·{' '}
-                                {obligation.latestSubmission.statusLabel} ·
-                                Submitted{' '}
-                                <span className="font-medium tabular-nums">
-                                    {formatCurrencyNbsp(
-                                        obligation.latestSubmission
-                                            .submittedAmount,
-                                    )}
-                                </span>
-                                {obligation.latestSubmission.transferDate
-                                    ? ` · Transfer ${obligation.latestSubmission.transferDate}`
-                                    : ''}
-                                {!obligation.latestSubmission.proofUrl &&
-                                obligation.latestSubmission.proofFileMissing
-                                    ? ' · Proof file unavailable'
-                                    : ''}
-                            </p>
-                        ) : null}
-                    </div>
-                    {obligation.latestSubmission ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                            {obligation.latestSubmission.verificationUrl ? (
-                                <Link
-                                    href={
-                                        obligation.latestSubmission
-                                            .verificationUrl
-                                    }
-                                    className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                >
-                                    Review verification
-                                </Link>
+                                            .confirmedPaymentId
+                                    }{' '}
+                                    · Allocated{' '}
+                                    <span className="font-medium tabular-nums">
+                                        {formatCurrencyNbsp(
+                                            obligation.confirmedAllocation
+                                                .allocatedAmount,
+                                        )}
+                                    </span>
+                                    {obligation.confirmedAllocation
+                                        .approvedAt &&
+                                    !obligation.confirmedAllocation
+                                        .approvalDateUnknown
+                                        ? ` · Approved ${formatManilaDateTime(obligation.confirmedAllocation.approvedAt)}`
+                                        : ' · Approval date unknown'}
+                                </p>
                             ) : null}
-                            {obligation.latestSubmission.proofUrl ? (
-                                <a
-                                    href={obligation.latestSubmission.proofUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                >
-                                    {obligation.latestSubmission
-                                        .isRecoveredLegacyMedia
-                                        ? `View recovered proof${obligation.latestSubmission.recoveredLegacyMediaVersion ? ` (v${obligation.latestSubmission.recoveredLegacyMediaVersion})` : ''}`
-                                        : 'View proof'}
-                                </a>
+                            {obligation.latestSubmission ? (
+                                <p>
+                                    Submission #
+                                    {obligation.latestSubmission.submissionId}{' '}
+                                    (Attempt #
+                                    {obligation.latestSubmission.attemptNumber})
+                                    · {obligation.latestSubmission.statusLabel}{' '}
+                                    · Submitted{' '}
+                                    <span className="font-medium tabular-nums">
+                                        {formatCurrencyNbsp(
+                                            obligation.latestSubmission
+                                                .submittedAmount,
+                                        )}
+                                    </span>
+                                    {obligation.latestSubmission.transferDate
+                                        ? ` · Transfer ${obligation.latestSubmission.transferDate}`
+                                        : ''}
+                                    {!obligation.latestSubmission.proofUrl &&
+                                    obligation.latestSubmission.proofFileMissing
+                                        ? ' · Proof file unavailable'
+                                        : ''}
+                                </p>
                             ) : null}
                         </div>
-                    ) : null}
-                </div>
-            ) : null}
+                        {obligation.latestSubmission ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                                {obligation.latestSubmission.verificationUrl ? (
+                                    <Link
+                                        href={
+                                            obligation.latestSubmission
+                                                .verificationUrl
+                                        }
+                                        className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    >
+                                        Review verification
+                                    </Link>
+                                ) : null}
+                                {obligation.latestSubmission.proofUrl ? (
+                                    <a
+                                        href={
+                                            obligation.latestSubmission.proofUrl
+                                        }
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex min-h-8 items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    >
+                                        {obligation.latestSubmission
+                                            .isRecoveredLegacyMedia
+                                            ? `View recovered proof${obligation.latestSubmission.recoveredLegacyMediaVersion ? ` (v${obligation.latestSubmission.recoveredLegacyMediaVersion})` : ''}`
+                                            : 'View proof'}
+                                    </a>
+                                ) : null}
+                            </div>
+                        ) : null}
+                    </div>
+                ) : null}
 
-            {canManage && obligation.status === 'active' ? (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {obligation.needsReview ? (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openModal('dismiss')}
-                        >
-                            Dismiss review
-                        </Button>
-                    ) : null}
-                    {obligation.canReviseOrVoid !== false ? (
-                        <>
+                {canManage && obligation.status === 'active' ? (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {obligation.needsReview ? (
                             <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => openModal('revise')}
+                                onClick={() => openModal('dismiss')}
                             >
-                                Revise unpaid
+                                Dismiss review
                             </Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                onClick={() => openModal('void')}
-                            >
-                                Void unpaid
-                            </Button>
-                        </>
-                    ) : null}
-                </div>
-            ) : null}
+                        ) : null}
+                        {obligation.canReviseOrVoid !== false ? (
+                            <>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => openModal('revise')}
+                                >
+                                    Revise unpaid
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="destructive-outline"
+                                    onClick={() => openModal('void')}
+                                >
+                                    Void unpaid
+                                </Button>
+                            </>
+                        ) : null}
+                    </div>
+                ) : null}
+            </div>
 
             <AlertDialog
                 open={activeModal === 'dismiss'}

@@ -243,11 +243,6 @@ export default function RecoverAccount({
                                         <button
                                             type="button"
                                             aria-pressed={showPassword}
-                                            aria-label={
-                                                showPassword
-                                                    ? 'Hide password'
-                                                    : 'Show password'
-                                            }
                                             onClick={() =>
                                                 setShowPassword(
                                                     (current) => !current,
@@ -255,6 +250,11 @@ export default function RecoverAccount({
                                             }
                                             className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color] duration-[120ms] outline-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
+                                            <span className="sr-only">
+                                                {showPassword
+                                                    ? 'Hide password'
+                                                    : 'Show password'}
+                                            </span>
                                             {showPassword ? (
                                                 <EyeOff
                                                     className="size-4"
@@ -327,11 +327,6 @@ export default function RecoverAccount({
                                         <button
                                             type="button"
                                             aria-pressed={showConfirmation}
-                                            aria-label={
-                                                showConfirmation
-                                                    ? 'Hide password confirmation'
-                                                    : 'Show password confirmation'
-                                            }
                                             onClick={() =>
                                                 setShowConfirmation(
                                                     (current) => !current,
@@ -339,6 +334,11 @@ export default function RecoverAccount({
                                             }
                                             className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color] duration-[120ms] outline-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
+                                            <span className="sr-only">
+                                                {showConfirmation
+                                                    ? 'Hide password confirmation'
+                                                    : 'Show password confirmation'}
+                                            </span>
                                             {showConfirmation ? (
                                                 <EyeOff
                                                     className="size-4"

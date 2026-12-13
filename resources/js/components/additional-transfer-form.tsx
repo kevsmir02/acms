@@ -1,5 +1,4 @@
 import { useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -150,7 +149,7 @@ export function AdditionalTransferForm({
             id={`additional-transfer-form-${submission.submissionId}`}
             onSubmit={handleSubmit}
             noValidate
-            className="mt-4 space-y-4 rounded-lg border bg-muted/25 p-4"
+            className="mt-4 space-y-4 rounded-lg border border-border bg-sunken p-4"
         >
             <div className="space-y-1">
                 <HeadingTag className="text-sm font-semibold text-foreground">
@@ -193,7 +192,7 @@ export function AdditionalTransferForm({
             </div>
 
             {errorEntries.length > 0 ? (
-                <Alert variant="destructive" role="alert">
+                <Alert variant="danger" showIcon>
                     <AlertDescription>
                         <ul className="list-disc space-y-1 pl-4">
                             {errorEntries.map((message, index) => (
@@ -281,24 +280,14 @@ export function AdditionalTransferForm({
                             form.setData('proof_file', file)
                         }
                         error={form.errors.proof_file}
+                        uploadProgress={form.progress?.percentage ?? null}
                         disabled={form.processing}
                     />
                 </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button
-                    type="submit"
-                    size="sm"
-                    disabled={form.processing}
-                    className="min-h-11 sm:min-h-9"
-                >
-                    {form.processing ? (
-                        <Loader2
-                            className="size-4 animate-spin"
-                            aria-hidden="true"
-                        />
-                    ) : null}
+                <Button type="submit" size="sm" loading={form.processing}>
                     {submitLabel}
                 </Button>
                 <Button
@@ -306,7 +295,6 @@ export function AdditionalTransferForm({
                     variant="outline"
                     size="sm"
                     disabled={form.processing}
-                    className="min-h-11 sm:min-h-9"
                     onClick={onCancel}
                 >
                     Cancel

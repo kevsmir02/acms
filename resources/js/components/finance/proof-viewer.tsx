@@ -1,14 +1,16 @@
 import {
+    Archive,
     Download,
     ExternalLink,
+    FileX,
     Maximize2,
-    RotateCw,
     RotateCcw,
+    RotateCw,
     ZoomIn,
     ZoomOut,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -185,8 +187,10 @@ function ProofImageStage({
         <div
             ref={stageRef}
             data-testid={inDialog ? 'proof-stage-dialog' : 'proof-stage'}
-            className={`flex overflow-auto rounded-md border bg-muted/20 p-3 ${
-                inDialog ? 'min-h-64 flex-1' : 'h-[420px]'
+            className={`flex overflow-auto bg-[repeating-linear-gradient(45deg,var(--sunken)_0_10px,var(--muted)_10px_20px)] p-4 ${
+                inDialog
+                    ? 'min-h-64 flex-1 rounded-md border border-border'
+                    : 'h-[220px] md:h-[360px] lg:h-[430px]'
             }`}
         >
             <div
@@ -232,8 +236,8 @@ function ProofImageStage({
                     }
                     className={
                         imageBox !== null
-                            ? 'block shrink-0 rounded'
-                            : `rounded transition-transform duration-150 ${
+                            ? 'block shrink-0 rounded-sm bg-card shadow-e2'
+                            : `rounded-sm bg-card shadow-e2 transition-transform duration-150 ${
                                   fitMode === 'fit'
                                       ? inDialog
                                           ? 'max-h-[65vh] max-w-full object-contain'
@@ -313,12 +317,12 @@ export function ProofViewer({
         <div
             role="toolbar"
             aria-label="Proof image viewing controls"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 p-2"
+            className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-sunken px-2.5 py-1.5"
         >
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
                 <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onClick={handleZoomOut}
                     disabled={zoom <= MIN_ZOOM}
@@ -327,9 +331,16 @@ export function ProofViewer({
                     <ZoomOut className="size-4" aria-hidden="true" />
                     <span className="sr-only sm:not-sr-only">Zoom out</span>
                 </Button>
+                <span
+                    data-testid="proof-zoom-readout"
+                    aria-live="polite"
+                    className="min-w-11 text-center text-[13px] font-medium text-ink-2 tabular-nums"
+                >
+                    {zoomPercent}%
+                </span>
                 <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onClick={handleZoomIn}
                     disabled={zoom >= MAX_ZOOM}
@@ -340,7 +351,7 @@ export function ProofViewer({
                 </Button>
                 <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onClick={handleRotate}
                     aria-label="Rotate 90°"
@@ -350,7 +361,7 @@ export function ProofViewer({
                 </Button>
                 <Button
                     type="button"
-                    variant={fitMode === 'fit' ? 'secondary' : 'outline'}
+                    variant={fitMode === 'fit' ? 'secondary' : 'ghost'}
                     size="sm"
                     aria-pressed={fitMode === 'fit'}
                     onClick={() => setFitMode('fit')}
@@ -359,7 +370,7 @@ export function ProofViewer({
                 </Button>
                 <Button
                     type="button"
-                    variant={fitMode === 'actual' ? 'secondary' : 'outline'}
+                    variant={fitMode === 'actual' ? 'secondary' : 'ghost'}
                     size="sm"
                     aria-pressed={fitMode === 'actual'}
                     onClick={() => setFitMode('actual')}
@@ -368,7 +379,7 @@ export function ProofViewer({
                 </Button>
                 <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onClick={handleReset}
                     disabled={zoom === 1 && rotation === 0 && fitMode === 'fit'}
@@ -377,11 +388,21 @@ export function ProofViewer({
                     <RotateCcw className="size-4" aria-hidden="true" />
                     <span>Reset</span>
                 </Button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+                <span
+                    data-testid="proof-rotation-readout"
+                    aria-live="polite"
+                    className="px-1 text-xs font-medium text-muted-foreground tabular-nums"
+                >
+                    {rotation}°
+                </span>
                 {!inDialog ? (
                     <DialogTrigger asChild>
                         <Button
                             type="button"
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
                             aria-label="Expand"
                         >
@@ -390,15 +411,6 @@ export function ProofViewer({
                         </Button>
                     </DialogTrigger>
                 ) : null}
-            </div>
-
-            <div
-                aria-live="polite"
-                className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground tabular-nums"
-            >
-                <span data-testid="proof-zoom-readout">{zoomPercent}%</span>
-                <span aria-hidden="true">·</span>
-                <span data-testid="proof-rotation-readout">{rotation}°</span>
             </div>
         </div>
     );
@@ -419,18 +431,24 @@ export function ProofViewer({
 
     return (
         <Dialog open={expanded} onOpenChange={setExpanded}>
-            <Card>
-                <CardHeader>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border px-4 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <CardTitle>Private Payment Proof</CardTitle>
-                        {isRecoveredLegacyMedia ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="outline">
-                                Recovered Legacy Proof
-                                {recoveredLegacyMediaVersion !== null
-                                    ? ` · v${recoveredLegacyMediaVersion}`
-                                    : ''}
+                                Attempt #{attemptNumber}
                             </Badge>
-                        ) : null}
+                            {isRecoveredLegacyMedia ? (
+                                <Badge variant="provenance">
+                                    <Archive aria-hidden="true" />
+                                    Recovered Legacy Proof
+                                    {recoveredLegacyMediaVersion !== null
+                                        ? ` · v${recoveredLegacyMediaVersion}`
+                                        : ''}
+                                </Badge>
+                            ) : null}
+                        </div>
                     </div>
                     <CardDescription>
                         {isRecoveredLegacyMedia
@@ -438,41 +456,72 @@ export function ProofViewer({
                             : `Streamed from authorized private storage for Attempt #${attemptNumber}. Viewing controls do not modify the stored file.`}
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="p-0">
                     {isUnavailable ? (
-                        <Alert variant="destructive" role="note">
-                            <AlertTitle>Proof file unavailable</AlertTitle>
-                            <AlertDescription>
-                                Payment proof file is missing or unavailable for
-                                this attempt.
-                            </AlertDescription>
-                        </Alert>
+                        <div className="p-4">
+                            <div
+                                role="note"
+                                className="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-seal-bronze-border bg-seal-bronze-surface p-5 text-center"
+                            >
+                                <FileX
+                                    className="size-7 text-seal-bronze"
+                                    aria-hidden="true"
+                                />
+                                <p className="text-sm font-semibold text-seal-bronze">
+                                    Proof file unavailable
+                                </p>
+                                <p className="max-w-md text-[13px]/5 text-foreground">
+                                    No proof file was preserved for this
+                                    attempt. Payment proof file is missing or
+                                    unavailable.
+                                </p>
+                                <Badge variant="provenance">
+                                    <Archive aria-hidden="true" />
+                                    Missing preserved file
+                                </Badge>
+                            </div>
+                        </div>
                     ) : (
                         <>
                             {isImage ? (
-                                <div className="space-y-3">
+                                <div>
                                     {renderImageToolbar(false)}
                                     {renderImageStage(false)}
+                                    <div className="border-t border-border bg-card p-3 md:hidden">
+                                        <DialogTrigger asChild>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="lg"
+                                                className="w-full"
+                                            >
+                                                <Maximize2
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                Expand proof
+                                            </Button>
+                                        </DialogTrigger>
+                                    </div>
                                 </div>
                             ) : null}
 
                             {isPdf ? (
-                                <div className="overflow-hidden rounded-md border bg-muted/20 p-2">
+                                <div className="bg-[repeating-linear-gradient(45deg,var(--sunken)_0_10px,var(--muted)_10px_20px)] p-3">
                                     <object
                                         data={proofUrl}
                                         type="application/pdf"
                                         aria-label={`Payment proof PDF for submission #${submissionId} attempt #${attemptNumber}`}
-                                        className="h-[520px] w-full rounded border bg-background"
+                                        className="h-[460px] w-full rounded-sm border border-border bg-card shadow-e2 lg:h-[520px]"
                                     >
                                         <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
                                             <p>
-                                                Inline PDF preview is
-                                                unavailable in this browser.
+                                                Inline preview isn’t available
+                                                in this browser.
                                             </p>
                                             <p>
-                                                Use the Open proof file or
-                                                Download links below to inspect
-                                                the document.
+                                                Use Open proof file or Download
+                                                below to inspect the document.
                                             </p>
                                         </div>
                                     </object>
@@ -480,17 +529,19 @@ export function ProofViewer({
                             ) : null}
 
                             {!isImage && !isPdf ? (
-                                <Alert role="note">
-                                    <AlertDescription>
-                                        Inline preview is not supported for this
-                                        file type. Open or download the proof
-                                        file below to inspect it.
-                                    </AlertDescription>
-                                </Alert>
+                                <div className="p-4">
+                                    <Alert variant="info" showIcon role="note">
+                                        <AlertDescription>
+                                            Inline preview isn’t available for
+                                            this file type. Open or download the
+                                            proof file below to inspect it.
+                                        </AlertDescription>
+                                    </Alert>
+                                </div>
                             ) : null}
 
-                            <div className="space-y-3 rounded-md border bg-muted/30 p-3">
-                                <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-sunken px-4 py-3">
+                                <dl className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs">
                                     <div className="min-w-0">
                                         <dt className="text-muted-foreground">
                                             File type
@@ -513,7 +564,7 @@ export function ProofViewer({
                                             </dt>
                                             <dd
                                                 title={proofSha256}
-                                                className="truncate font-mono font-medium text-foreground"
+                                                className="font-mono font-medium text-foreground"
                                             >
                                                 {proofSha256.slice(0, 16)}…
                                             </dd>
@@ -553,7 +604,7 @@ export function ProofViewer({
                 {isImage && !isUnavailable ? (
                     <DialogContent
                         showCloseButton={false}
-                        className="flex max-h-[90svh] w-[calc(100%-2rem)] max-w-5xl flex-col"
+                        className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-5xl flex-col"
                     >
                         <DialogHeader>
                             <DialogTitle>
@@ -566,8 +617,10 @@ export function ProofViewer({
                             </DialogDescription>
                         </DialogHeader>
 
-                        {renderImageToolbar(true)}
-                        {renderImageStage(true)}
+                        <div className="overflow-hidden rounded-lg border border-border">
+                            {renderImageToolbar(true)}
+                            {renderImageStage(true)}
+                        </div>
 
                         <DialogFooter>
                             <DialogClose asChild>

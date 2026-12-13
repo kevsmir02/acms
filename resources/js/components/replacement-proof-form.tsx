@@ -1,5 +1,4 @@
 import { useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -217,7 +216,7 @@ export function ReplacementProofForm({
             tabIndex={-1}
             onSubmit={handleSubmit}
             noValidate
-            className="mt-4 space-y-4 rounded-lg border bg-muted/30 p-4 outline-none"
+            className="mt-4 space-y-4 rounded-lg border border-border bg-sunken p-4 outline-none"
         >
             <div className="space-y-1">
                 <HeadingTag className="text-sm font-semibold text-foreground">
@@ -236,7 +235,7 @@ export function ReplacementProofForm({
             </div>
 
             {errorEntries.length > 0 ? (
-                <Alert variant="destructive" role="alert">
+                <Alert variant="danger" showIcon>
                     <AlertDescription>
                         {errorsRecord.submission ??
                             'Please review and correct the highlighted replacement proof fields.'}
@@ -272,7 +271,11 @@ export function ReplacementProofForm({
                                 <label
                                     key={obligation.id}
                                     htmlFor={checkboxId}
-                                    className="flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-md border bg-background p-3 text-xs transition-colors hover:bg-accent/40 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 sm:min-h-9"
+                                    className={`flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 text-xs transition-[color,background-color,border-color,box-shadow] duration-[120ms] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
+                                        checked
+                                            ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
+                                            : 'border-border-strong bg-card hover:bg-sunken'
+                                    }`}
                                 >
                                     <span className="flex min-w-0 items-start gap-2.5">
                                         <input
@@ -450,31 +453,20 @@ export function ReplacementProofForm({
                         }
                         maxSizeBytes={uploadConstraints.maxSizeBytes}
                         error={errorsRecord.proof_file}
+                        uploadProgress={form.progress?.percentage ?? null}
                         disabled={form.processing}
                     />
                 </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-                <Button
-                    type="submit"
-                    size="sm"
-                    className="min-h-11 sm:min-h-9"
-                    disabled={form.processing}
-                >
-                    {form.processing ? (
-                        <Loader2
-                            className="size-4 animate-spin"
-                            aria-hidden="true"
-                        />
-                    ) : null}
+                <Button type="submit" size="sm" loading={form.processing}>
                     {submitLabel}
                 </Button>
                 <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="min-h-11 sm:min-h-9"
                     onClick={onCancel}
                     disabled={form.processing}
                 >
