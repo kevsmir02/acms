@@ -145,6 +145,7 @@ export default function StaffVerifiedCollectionsReport({
             title="Financial Reports"
             description="Monthly verified payments and collections evaluated by approval date in Asia/Manila."
             width="wide"
+            hidePageHeaderInPrint
         >
             <Head title={`${reportCode} ${reportTitle} — ${period.label}`} />
 

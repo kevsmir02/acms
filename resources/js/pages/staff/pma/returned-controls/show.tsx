@@ -116,13 +116,45 @@ export default function StaffReturnedControlNumberShowPage({
                     ) : null}
                 </div>
             }
+            mobilePrimaryAction={
+                returnedControl.issueActionUrl ? (
+                    <Button asChild size="lg">
+                        <Link href={returnedControl.issueActionUrl}>
+                            Issue COGS from this control
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                ...(returnedControl.issuedCertificate?.detailUrl
+                    ? [
+                          {
+                              label: 'View issued COGS',
+                              href: returnedControl.issuedCertificate.detailUrl,
+                          },
+                      ]
+                    : []),
+                ...(canRecordControls
+                    ? [
+                          {
+                              label: 'Record another returned control',
+                              href: createReturnedControl.url(),
+                          },
+                      ]
+                    : []),
+            ]}
         >
             <Head
                 title={`Returned Control — ${returnedControl.controlNumberLiteral}`}
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button asChild variant="ghost" size="sm">
+                <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="hidden lg:inline-flex"
+                >
                     <Link href={returnedControlsIndex.url()}>
                         <ChevronLeft aria-hidden="true" className="size-4" />
                         Back to Returned Controls
@@ -303,7 +335,7 @@ export default function StaffReturnedControlNumberShowPage({
 
                         {returnedControl.detectedCompoundTokens.length > 0 ? (
                             <div className="space-y-1.5">
-                                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                <p className="text-xs font-medium text-muted-foreground">
                                     Detected Compound Reference Components
                                     (Literal Value Preserved)
                                 </p>
@@ -325,7 +357,7 @@ export default function StaffReturnedControlNumberShowPage({
 
                         {returnedControl.candidateMembers.length > 0 ? (
                             <div className="space-y-2">
-                                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                <p className="text-xs font-medium text-muted-foreground">
                                     Candidate ACMS Members for Disambiguation
                                 </p>
                                 <ul
@@ -618,7 +650,7 @@ export default function StaffReturnedControlNumberShowPage({
 
                     {returnedControl.operationalContext ? (
                         <div className="space-y-3 rounded-lg border border-border bg-sunken p-4">
-                            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                            <p className="text-xs font-semibold text-muted-foreground">
                                 Operational Member Context (Read-Only
                                 Pre-Assignment Reference)
                             </p>

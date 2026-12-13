@@ -201,7 +201,7 @@ export default function StaffLegacyMediaShowPage({
                             />
                             {artifact.batch ? (
                                 <div className="space-y-1 sm:col-span-2">
-                                    <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                    <dt className="text-xs font-medium text-muted-foreground">
                                         Reconciliation batch
                                     </dt>
                                     <dd>
@@ -246,7 +246,7 @@ export default function StaffLegacyMediaShowPage({
                                 }
                             />
                             <div className="space-y-1">
-                                <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                <dt className="text-xs font-medium text-muted-foreground">
                                     Verified operational Member
                                 </dt>
                                 <dd>

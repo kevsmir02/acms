@@ -6,6 +6,7 @@ import {
     Box,
     ChartColumn,
     ChartNoAxesColumn,
+    ChevronLeft,
     ChevronRight,
     CircleCheck,
     CreditCard,
@@ -26,7 +27,10 @@ import {
 } from 'lucide-react';
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { NetworkErrorBanner } from '@/components/network-error-banner';
-import { PageHeader } from '@/components/page-header';
+import {
+    PageHeader,
+    type PageHeaderOverflowAction,
+} from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -101,6 +105,9 @@ export interface StaffWorkspaceLayoutProps {
     badges?: ReactNode;
     authority?: ReactNode;
     actions?: ReactNode;
+    mobilePrimaryAction?: ReactNode;
+    mobileOverflowActions?: PageHeaderOverflowAction[];
+    hidePageHeaderInPrint?: boolean;
     breadcrumbs?: StaffWorkspaceBreadcrumb[];
     width?: StaffWorkspaceWidth;
 }
@@ -324,6 +331,9 @@ export default function StaffWorkspaceLayout({
     badges,
     authority,
     actions,
+    mobilePrimaryAction,
+    mobileOverflowActions,
+    hidePageHeaderInPrint = false,
     breadcrumbs,
     width = 'standard',
 }: StaffWorkspaceLayoutProps) {
@@ -560,6 +570,17 @@ export default function StaffWorkspaceLayout({
     const hasMemberProfile = account?.hasMemberProfile ?? false;
     const widthClass = WIDTH_CLASS_MAP[width];
     const showFlash = Boolean(flash.status && flash.status !== dismissedFlash);
+    const detailBackCrumb =
+        breadcrumbs && breadcrumbs.length >= 2
+            ? [...breadcrumbs]
+                  .slice(0, -1)
+                  .reverse()
+                  .find((crumb): crumb is { label: string; href: string } =>
+                      Boolean(crumb.href),
+                  )
+            : undefined;
+    const isMobileDetailBar =
+        !isDesktopOrPrint && detailBackCrumb !== undefined;
 
     return (
         <TooltipProvider>
@@ -652,133 +673,170 @@ export default function StaffWorkspaceLayout({
                 <div className="flex min-w-0 flex-1 flex-col print:block">
                     <header
                         data-acms-shell-chrome="topbar"
-                        className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 bg-sidebar px-2 text-white lg:h-16 lg:gap-3 lg:border-b lg:border-border lg:bg-card lg:px-6 lg:text-foreground print:hidden"
+                        className={`sticky top-0 z-30 flex h-14 items-center justify-between gap-2 px-2 lg:h-16 lg:gap-3 lg:border-b lg:border-border lg:bg-card lg:px-6 lg:text-foreground print:hidden ${
+                            isMobileDetailBar
+                                ? 'border-b border-border bg-card text-foreground'
+                                : 'bg-sidebar text-white'
+                        }`}
                     >
                         <div className="flex min-w-0 flex-1 items-center gap-2 lg:gap-3">
-                            <Sheet
-                                open={mobileNavOpen}
-                                onOpenChange={setMobileNavOpen}
-                            >
-                                <SheetTrigger asChild>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="size-11 text-white hover:bg-sidebar-hover hover:text-white focus-visible:outline-white lg:hidden"
-                                        aria-label="Open navigation menu"
-                                        aria-expanded={mobileNavOpen}
+                            {isMobileDetailBar ? (
+                                <>
+                                    <Link
+                                        href={detailBackCrumb.href}
+                                        aria-label={`Back to ${detailBackCrumb.label}`}
+                                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-foreground transition-[color,background-color] duration-[120ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
                                     >
-                                        <Menu
+                                        <ChevronLeft
                                             className="size-5"
                                             aria-hidden="true"
                                         />
-                                    </Button>
-                                </SheetTrigger>
-                                <SheetContent
-                                    side="left"
-                                    className="flex h-full flex-col overflow-hidden border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
-                                    closeButtonClassName="text-sidebar-foreground hover:bg-sidebar-hover hover:text-white focus-visible:outline-white"
-                                >
-                                    <SheetHeader className="flex h-16 shrink-0 flex-row items-center gap-2.5 border-b border-sidebar-border px-4 py-0 text-left">
-                                        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white p-px">
-                                            <img
-                                                src="/images/brand/acms-seal.png"
-                                                alt=""
-                                                width={32}
-                                                height={32}
-                                                className="size-full rounded-full object-contain"
-                                            />
+                                    </Link>
+                                    <div className="min-w-0 flex-1 lg:hidden">
+                                        <span className="block truncate text-[11px]/[14px] text-muted-foreground">
+                                            {detailBackCrumb.label}
                                         </span>
-                                        <div className="min-w-0">
-                                            <SheetTitle className="text-sm/[18px] font-semibold text-white">
-                                                <span translate="no">ACMS</span>
-                                            </SheetTitle>
-                                            <SheetDescription className="text-xs text-sidebar-muted">
-                                                Staff Workspace
-                                            </SheetDescription>
-                                        </div>
-                                    </SheetHeader>
-                                    <SidebarNavContent
-                                        groups={navGroups}
-                                        hasMemberProfile={hasMemberProfile}
-                                        currentPath={currentPath}
-                                        collapsed={false}
-                                        onNavigate={() =>
-                                            setMobileNavOpen(false)
-                                        }
-                                    />
-                                </SheetContent>
-                            </Sheet>
-
-                            {!isDesktopOrPrint ? (
-                                <>
-                                    <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-white p-px lg:hidden">
-                                        <img
-                                            src="/images/brand/acms-seal.png"
-                                            alt=""
-                                            width={28}
-                                            height={28}
-                                            className="size-full rounded-full object-contain"
-                                        />
-                                    </span>
-
-                                    <span
-                                        translate={titleTranslate}
-                                        className="truncate text-[15px] font-semibold text-white lg:hidden"
-                                    >
-                                        {title}
-                                    </span>
-                                </>
-                            ) : breadcrumbs && breadcrumbs.length > 0 ? (
-                                <nav
-                                    aria-label="Breadcrumb"
-                                    className="hidden min-w-0 flex-1 items-center gap-1.5 text-[13px] text-muted-foreground lg:flex"
-                                >
-                                    {breadcrumbs.map((crumb, index) => (
                                         <span
-                                            key={`${crumb.label}-${index}`}
-                                            className="inline-flex min-w-0 items-center gap-1.5"
+                                            translate={titleTranslate}
+                                            className="block truncate text-[15px]/5 font-semibold text-foreground"
                                         >
-                                            {index > 0 ? (
-                                                <ChevronRight
-                                                    className="size-3.5 shrink-0 text-muted-foreground"
+                                            {title}
+                                        </span>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <Sheet
+                                        open={mobileNavOpen}
+                                        onOpenChange={setMobileNavOpen}
+                                    >
+                                        <SheetTrigger asChild>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="size-11 text-white hover:bg-sidebar-hover hover:text-white focus-visible:outline-white lg:hidden"
+                                                aria-label="Open navigation menu"
+                                                aria-expanded={mobileNavOpen}
+                                            >
+                                                <Menu
+                                                    className="size-5"
                                                     aria-hidden="true"
                                                 />
-                                            ) : null}
-                                            {crumb.href ? (
-                                                <Link
-                                                    href={crumb.href}
-                                                    className="truncate rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                                >
-                                                    {crumb.label}
-                                                </Link>
-                                            ) : (
-                                                <span
-                                                    aria-current="page"
-                                                    className="truncate font-medium text-foreground"
-                                                >
-                                                    {crumb.label}
+                                            </Button>
+                                        </SheetTrigger>
+                                        <SheetContent
+                                            side="left"
+                                            className="flex h-full flex-col overflow-hidden border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
+                                            closeButtonClassName="text-sidebar-foreground hover:bg-sidebar-hover hover:text-white focus-visible:outline-white"
+                                        >
+                                            <SheetHeader className="flex h-16 shrink-0 flex-row items-center gap-2.5 border-b border-sidebar-border px-4 py-0 text-left">
+                                                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white p-px">
+                                                    <img
+                                                        src="/images/brand/acms-seal.png"
+                                                        alt=""
+                                                        width={32}
+                                                        height={32}
+                                                        className="size-full rounded-full object-contain"
+                                                    />
                                                 </span>
-                                            )}
+                                                <div className="min-w-0">
+                                                    <SheetTitle className="text-sm/[18px] font-semibold text-white">
+                                                        <span translate="no">
+                                                            ACMS
+                                                        </span>
+                                                    </SheetTitle>
+                                                    <SheetDescription className="text-xs text-sidebar-muted">
+                                                        Staff Workspace
+                                                    </SheetDescription>
+                                                </div>
+                                            </SheetHeader>
+                                            <SidebarNavContent
+                                                groups={navGroups}
+                                                hasMemberProfile={
+                                                    hasMemberProfile
+                                                }
+                                                currentPath={currentPath}
+                                                collapsed={false}
+                                                onNavigate={() =>
+                                                    setMobileNavOpen(false)
+                                                }
+                                            />
+                                        </SheetContent>
+                                    </Sheet>
+
+                                    {!isDesktopOrPrint ? (
+                                        <>
+                                            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-white p-px lg:hidden">
+                                                <img
+                                                    src="/images/brand/acms-seal.png"
+                                                    alt=""
+                                                    width={28}
+                                                    height={28}
+                                                    className="size-full rounded-full object-contain"
+                                                />
+                                            </span>
+
+                                            <span
+                                                translate={titleTranslate}
+                                                className="truncate text-[15px] font-semibold text-white lg:hidden"
+                                            >
+                                                {title}
+                                            </span>
+                                        </>
+                                    ) : breadcrumbs &&
+                                      breadcrumbs.length > 0 ? (
+                                        <nav
+                                            aria-label="Breadcrumb"
+                                            className="hidden min-w-0 flex-1 items-center gap-1.5 text-[13px] text-muted-foreground lg:flex"
+                                        >
+                                            {breadcrumbs.map((crumb, index) => (
+                                                <span
+                                                    key={`${crumb.label}-${index}`}
+                                                    className="inline-flex min-w-0 items-center gap-1.5"
+                                                >
+                                                    {index > 0 ? (
+                                                        <ChevronRight
+                                                            className="size-3.5 shrink-0 text-muted-foreground"
+                                                            aria-hidden="true"
+                                                        />
+                                                    ) : null}
+                                                    {crumb.href ? (
+                                                        <Link
+                                                            href={crumb.href}
+                                                            className="truncate rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                        >
+                                                            {crumb.label}
+                                                        </Link>
+                                                    ) : (
+                                                        <span
+                                                            aria-current="page"
+                                                            className="truncate font-medium text-foreground"
+                                                        >
+                                                            {crumb.label}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                            ))}
+                                        </nav>
+                                    ) : (
+                                        <span
+                                            translate={titleTranslate}
+                                            className="hidden min-w-0 flex-1 truncate text-[13px] font-medium text-foreground lg:block"
+                                        >
+                                            {title}
                                         </span>
-                                    ))}
-                                </nav>
-                            ) : (
-                                <span
-                                    translate={titleTranslate}
-                                    className="hidden min-w-0 flex-1 truncate text-[13px] font-medium text-foreground lg:block"
-                                >
-                                    {title}
-                                </span>
+                                    )}
+                                </>
                             )}
                         </div>
 
                         {account ? (
                             <div className="flex shrink-0 items-center gap-2 lg:gap-3">
-                                <div className="hidden items-center gap-2 sm:flex">
+                                <div className="flex items-center gap-2">
                                     <span
                                         aria-hidden="true"
-                                        className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-xs font-semibold text-accent-foreground"
+                                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-xs font-semibold text-accent-foreground lg:size-7"
                                     >
                                         {getInitials(account.email)}
                                     </span>
@@ -796,7 +854,11 @@ export default function StaffWorkspaceLayout({
                                             variant="ghost"
                                             size="sm"
                                             loading={processing}
-                                            className="text-sidebar-foreground hover:bg-sidebar-hover hover:text-white focus-visible:outline-white lg:border lg:border-border-strong lg:bg-card lg:text-foreground lg:shadow-e1 lg:hover:bg-sunken lg:hover:text-foreground lg:focus-visible:outline-ring"
+                                            className={
+                                                isMobileDetailBar
+                                                    ? 'border border-border-strong bg-card text-foreground shadow-e1 hover:bg-sunken hover:text-foreground focus-visible:outline-ring'
+                                                    : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-white focus-visible:outline-white lg:border lg:border-border-strong lg:bg-card lg:text-foreground lg:shadow-e1 lg:hover:bg-sunken lg:hover:text-foreground lg:focus-visible:outline-ring'
+                                            }
                                         >
                                             Sign out
                                         </Button>
@@ -855,6 +917,9 @@ export default function StaffWorkspaceLayout({
                             badges={badges}
                             authority={authority}
                             actions={actions}
+                            mobilePrimaryAction={mobilePrimaryAction}
+                            mobileOverflowActions={mobileOverflowActions}
+                            hideInPrint={hidePageHeaderInPrint}
                             variant="staff"
                         />
 

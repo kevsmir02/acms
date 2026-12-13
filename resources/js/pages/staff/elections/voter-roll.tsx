@@ -721,7 +721,7 @@ export default function StaffElectionVoterRollPage({
 
                             {selectedVersion.changeSummary ? (
                                 <div className="rounded-lg border border-border bg-sunken p-3">
-                                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                    <p className="text-xs font-medium text-muted-foreground">
                                         Effective Changes Summary
                                     </p>
                                     <p className="mt-1 text-sm break-words whitespace-pre-wrap">

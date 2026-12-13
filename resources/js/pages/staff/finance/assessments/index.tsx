@@ -535,10 +535,6 @@ export default function StaffFinanceAssessmentsPage({
             width="wide"
             actions={
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" size="sm" onClick={openAssignDialog}>
-                        <Plus className="size-4" aria-hidden="true" />
-                        Assign dues assessment
-                    </Button>
                     <Button
                         type="button"
                         size="sm"
@@ -547,8 +543,24 @@ export default function StaffFinanceAssessmentsPage({
                     >
                         Encode historical balance
                     </Button>
+                    <Button type="button" size="sm" onClick={openAssignDialog}>
+                        <Plus className="size-4" aria-hidden="true" />
+                        Assign dues assessment
+                    </Button>
                 </div>
             }
+            mobilePrimaryAction={
+                <Button type="button" size="lg" onClick={openAssignDialog}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    Assign dues assessment
+                </Button>
+            }
+            mobileOverflowActions={[
+                {
+                    label: 'Encode historical balance',
+                    onSelect: openBalanceDialog,
+                },
+            ]}
         >
             <Head title="Assessments & Balances" />
 

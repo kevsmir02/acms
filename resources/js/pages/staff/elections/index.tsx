@@ -129,6 +129,13 @@ export default function StaffElectionsIndexPage({
                     </Button>
                 ) : null
             }
+            mobilePrimaryAction={
+                canManageSetup ? (
+                    <Button asChild size="lg">
+                        <Link href={createElection.url()}>Set up election</Link>
+                    </Button>
+                ) : undefined
+            }
         >
             <Head title="Elections" />
 

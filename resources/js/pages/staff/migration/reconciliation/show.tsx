@@ -651,7 +651,7 @@ function DiscrepancyCard({
                     </summary>
                     <div className="mt-3 space-y-3">
                         <div>
-                            <p className="text-xs font-semibold text-muted-foreground uppercase">
+                            <p className="text-xs font-semibold text-muted-foreground">
                                 Raw anomaly details (JSON)
                             </p>
                             <pre className="mt-1 overflow-x-auto rounded bg-background p-2 font-mono text-xs">
@@ -661,7 +661,7 @@ function DiscrepancyCard({
 
                         {discrepancy.stagedRecord ? (
                             <div className="space-y-1">
-                                <p className="text-xs font-semibold text-muted-foreground uppercase">
+                                <p className="text-xs font-semibold text-muted-foreground">
                                     Staged record snapshot (ID{' '}
                                     {discrepancy.stagedRecord.id})
                                 </p>
@@ -697,7 +697,7 @@ function DiscrepancyCard({
 
                 {discrepancy.dispositions.length > 0 ? (
                     <div className="space-y-2">
-                        <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        <h4 className="text-xs font-semibold text-muted-foreground">
                             Attributable disposition history (
                             <span className="tabular-nums">
                                 {discrepancy.dispositions.length}
@@ -2166,7 +2166,7 @@ export default function StaffLegacyReconciliationShowPage({
                                     {conversionRuns.runs[0] &&
                                     conversionRuns.runs[0].units.length > 0 ? (
                                         <div className="space-y-2">
-                                            <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                            <h4 className="text-xs font-semibold text-muted-foreground">
                                                 Latest Run Unit Mapping Ledger (
                                                 <span translate="no">
                                                     Run #

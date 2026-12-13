@@ -300,6 +300,43 @@ export default function StaffMemberDetailPage({
                     ) : null}
                 </div>
             }
+            mobilePrimaryAction={
+                canManageMembers ? (
+                    <Button asChild size="lg">
+                        <Link href={editStaffMember.url(member.id)}>
+                            Edit member
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                ...(canManageFinanceAssessments
+                    ? [
+                          {
+                              label: 'Assessments & Balances',
+                              href: assessmentsShortcutUrl,
+                          },
+                      ]
+                    : []),
+                ...(canViewCogsEligibility
+                    ? [
+                          {
+                              label: 'COGS Eligibility',
+                              href: showMemberCogsEligibility.url(member.id),
+                          },
+                      ]
+                    : []),
+                ...(canSubmitPaymentsOnBehalf
+                    ? [
+                          {
+                              label: 'Submit payment proof on behalf',
+                              href: staffPaymentSubmissionsIndex.url({
+                                  query: { member: member.id },
+                              }),
+                          },
+                      ]
+                    : []),
+            ]}
         >
             <Head title={`${member.fullName} — Member Details`} />
 

@@ -50,6 +50,7 @@ export default function StaffElectionCountsFilingPage({
             title={`Authorized Filing View — ${election.title}`}
             description={`Printable aggregate count filing packet for ${election.electionCode}. Contains aggregate totals and authoritative roll version attribution with zero voter-choice links.`}
             width="wide"
+            hidePageHeaderInPrint
             breadcrumbs={[
                 { label: 'Elections', href: electionsIndex.url() },
                 {

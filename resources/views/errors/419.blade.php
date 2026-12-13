@@ -9,5 +9,4 @@
 
 @section('actions')
     <a href="{{ route('login', [], false) }}" class="btn btn-primary">Sign in</a>
-    <a href="{{ url()->current() }}" class="btn btn-outline">Reload page</a>
 @endsection

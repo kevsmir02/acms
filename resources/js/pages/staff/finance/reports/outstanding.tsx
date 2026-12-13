@@ -151,6 +151,7 @@ export default function StaffOutstandingObligationsReport({
             title="Financial Reports"
             description="Operational monthly financial reports evaluated in Asia/Manila."
             width="wide"
+            hidePageHeaderInPrint
         >
             <Head title={`${reportCode} ${reportTitle} — ${period.label}`} />
 

@@ -46,6 +46,7 @@ export default function StaffElectionParticipationReportPage({
             title={`Participation Report — ${election.title}`}
             description={`Scoped voter participation and turnout summary for ${election.electionCode}. Ballot selections and candidate tallies are strictly excluded under ADR 0002.`}
             width="wide"
+            hidePageHeaderInPrint
             breadcrumbs={[
                 { label: 'Elections', href: electionsIndex.url() },
                 {

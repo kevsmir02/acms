@@ -226,6 +226,28 @@ export default function StaffMemberRosterPage({
                     ) : null}
                 </>
             }
+            mobilePrimaryAction={
+                canManageMembers ? (
+                    <Button asChild size="lg">
+                        <Link href={createStaffMember.url()}>
+                            <Plus className="size-4" aria-hidden="true" />
+                            Enroll member
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                {
+                    label:
+                        viewMode === 'summary'
+                            ? 'Comparison columns'
+                            : 'Summary view',
+                    onSelect: () =>
+                        handleToggleViewMode(
+                            viewMode === 'summary' ? 'comparison' : 'summary',
+                        ),
+                },
+            ]}
         >
             <Head title="Member Roster" />
 

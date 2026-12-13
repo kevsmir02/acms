@@ -1049,7 +1049,7 @@ export default function StaffPmaRemittanceFilingShowPage({
 
                                     {row.transfers.length > 0 ? (
                                         <div className="space-y-2 rounded-md border bg-muted/20 p-3">
-                                            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                            <p className="text-xs font-semibold text-muted-foreground">
                                                 Underlying Confirmed Transfers
                                             </p>
                                             <ul

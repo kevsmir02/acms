@@ -152,6 +152,22 @@ export default function StaffCogsCertificatesIndexPage({
                     ) : null}
                 </>
             }
+            mobilePrimaryAction={
+                canIssue ? (
+                    <Button asChild size="lg">
+                        <Link href={createCogsCertificate.url()}>
+                            <Plus className="size-4" aria-hidden="true" />
+                            Issue COGS
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                {
+                    label: 'Historical COGS',
+                    href: historicalCogsIndex.url(),
+                },
+            ]}
         >
             <Head title="COGS Certificates" />
 

@@ -415,7 +415,7 @@ export default function StaffMigrationRehearsalShowPage({
 
                         {deniedAccessChecks.length > 0 ? (
                             <div className="space-y-2">
-                                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                <h3 className="text-xs font-semibold text-muted-foreground">
                                     Denied Access &amp; Custody Hold Checks
                                 </h3>
                                 <ul className="space-y-1.5 text-xs">

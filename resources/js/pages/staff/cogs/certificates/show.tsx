@@ -257,6 +257,14 @@ export default function StaffCogsCertificateShowPage({
                     </Button>
                 </div>
             }
+            mobilePrimaryAction={
+                <Button asChild size="lg">
+                    <a href={certificate.artifact.downloadUrl}>
+                        <Download className="size-4" aria-hidden="true" />
+                        Download Preserved PDF
+                    </a>
+                </Button>
+            }
         >
             <Head title={`COGS · ${certificate.controlNumberLiteral}`} />
 

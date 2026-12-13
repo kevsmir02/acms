@@ -51,6 +51,7 @@ export default function StaffElectionCertificationHandoffPage({
             title={`Official Certified Result v${certifiedResult.versionNumber} — ${election.title}`}
             description={`Immutable official certification record and external publication handoff packet for ${election.electionCode}. Public posting remains external under GATE-01.`}
             width="wide"
+            hidePageHeaderInPrint
             breadcrumbs={[
                 { label: 'Elections', href: electionsIndex.url() },
                 {

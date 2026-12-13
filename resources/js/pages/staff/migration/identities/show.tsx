@@ -416,7 +416,7 @@ export default function StaffMemberIdentityResolutionShowPage({
                         <Separator />
 
                         <div className="space-y-2">
-                            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                            <p className="text-xs font-semibold text-muted-foreground">
                                 Automated distinction signals
                             </p>
                             <div className="flex flex-wrap gap-1.5">

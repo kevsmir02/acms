@@ -42,6 +42,7 @@ export default function StaffElectionCountsReportPage({
             title={`Aggregate Counts — ${election.title}`}
             description={`Scoped aggregate tally view for ${election.electionCode}. Voter identities and voter-choice links are strictly excluded under ADR 0002.`}
             width="wide"
+            hidePageHeaderInPrint
             breadcrumbs={[
                 { label: 'Elections', href: electionsIndex.url() },
                 {

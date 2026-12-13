@@ -182,6 +182,21 @@ export default function StaffReturnedControlNumbersIndexPage({
                     ) : null}
                 </>
             }
+            mobilePrimaryAction={
+                canRecordControls ? (
+                    <Button asChild size="lg">
+                        <Link href={createReturnedControl.url()}>
+                            Record returned control
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                {
+                    label: 'Returned control batches',
+                    href: returnedControlBatchesIndex.url(),
+                },
+            ]}
         >
             <Head title="Returned PMA Control Numbers" />
 

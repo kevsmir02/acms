@@ -9,7 +9,7 @@
             :root {
                 color-scheme: light;
                 --bg: oklch(0.983 0.005 120);
-                --card: #ffffff;
+                --card: oklch(1 0 0);
                 --fg: oklch(0.205 0.018 160);
                 --muted-fg: oklch(0.47 0.016 155);
                 --border: oklch(0.905 0.009 145);
@@ -17,7 +17,7 @@
                 --sunken: oklch(0.963 0.006 135);
                 --primary: oklch(0.405 0.098 150);
                 --primary-hover: oklch(0.34 0.08 152);
-                --primary-fg: #ffffff;
+                --primary-fg: oklch(1 0 0);
                 --rail: oklch(0.275 0.058 155);
                 --ring: oklch(0.55 0.17 245);
                 --status-neutral-bg: oklch(0.955 0.006 150);

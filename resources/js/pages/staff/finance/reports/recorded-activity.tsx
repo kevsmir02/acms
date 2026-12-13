@@ -49,6 +49,7 @@ export default function StaffRecordedFeeActivityReport({
             title="Financial Reports"
             description="Monthly recorded fee submission activity evaluated in Asia/Manila."
             width="wide"
+            hidePageHeaderInPrint
         >
             <Head title={`${reportCode} ${reportTitle} — ${period.label}`} />
 

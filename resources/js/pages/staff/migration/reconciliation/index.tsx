@@ -128,7 +128,7 @@ export default function StaffLegacyReconciliationIndexPage({
                                     className="space-y-1.5 rounded-md border border-border bg-sunken p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold text-muted-foreground">
                                             1. Staging completeness
                                         </h3>
                                         <StatusBadge
@@ -169,7 +169,7 @@ export default function StaffLegacyReconciliationIndexPage({
                                     className="space-y-1.5 rounded-md border border-border bg-sunken p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold text-muted-foreground">
                                             2. Conversion completeness
                                         </h3>
                                         <StatusBadge role="neutral">
@@ -226,7 +226,7 @@ export default function StaffLegacyReconciliationIndexPage({
                                     className="space-y-1.5 rounded-md border border-border bg-sunken p-3.5"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="text-xs font-semibold text-muted-foreground">
                                             3. Production migration readiness
                                         </h3>
                                         <StatusBadge role="danger">

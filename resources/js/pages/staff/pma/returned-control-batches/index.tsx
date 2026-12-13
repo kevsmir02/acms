@@ -100,6 +100,21 @@ export default function StaffReturnedControlBatchesIndexPage({
                     ) : null}
                 </>
             }
+            mobilePrimaryAction={
+                canRecordControls ? (
+                    <Button asChild size="lg">
+                        <Link href={createBatch.url()}>
+                            Stage control batch
+                        </Link>
+                    </Button>
+                ) : undefined
+            }
+            mobileOverflowActions={[
+                {
+                    label: 'Individual returned controls',
+                    href: returnedControlsIndex.url(),
+                },
+            ]}
         >
             <Head title="Returned Control Batches" />
 
