@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -134,20 +134,21 @@ export default function StaffReturnedControlBatchCreatePage({
             ]}
             actions={
                 canViewControls ? (
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
-                        <Link href={batchesIndex.url()}>Back to batches</Link>
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={batchesIndex.url()}>
+                            <ChevronLeft
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                            Back to batches
+                        </Link>
                     </Button>
                 ) : null
             }
         >
             <Head title="Stage Returned Control Batch" />
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Preview Staging Only — Zero Operational Side Effects
                     (GATE-04)
@@ -332,11 +333,18 @@ export default function StaffReturnedControlBatchCreatePage({
                                 <legend className="text-sm font-medium">
                                     Input method
                                 </legend>
-                                <div className="flex flex-wrap gap-3 pt-1">
-                                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm lg:min-h-9">
+                                <div className="flex flex-wrap gap-2.5 pt-1">
+                                    <label
+                                        className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors lg:min-h-9 ${
+                                            inputMode === 'file'
+                                                ? 'bg-brand-green-50 border-primary text-foreground'
+                                                : 'border-border-strong bg-card text-foreground hover:bg-sunken'
+                                        }`}
+                                    >
                                         <input
                                             type="radio"
                                             name="input_mode"
+                                            className="size-4 accent-primary"
                                             checked={inputMode === 'file'}
                                             onChange={() =>
                                                 handleInputModeChange('file')
@@ -344,10 +352,17 @@ export default function StaffReturnedControlBatchCreatePage({
                                         />
                                         Upload export file
                                     </label>
-                                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm lg:min-h-9">
+                                    <label
+                                        className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors lg:min-h-9 ${
+                                            inputMode === 'paste'
+                                                ? 'bg-brand-green-50 border-primary text-foreground'
+                                                : 'border-border-strong bg-card text-foreground hover:bg-sunken'
+                                        }`}
+                                    >
                                         <input
                                             type="radio"
                                             name="input_mode"
+                                            className="size-4 accent-primary"
                                             checked={inputMode === 'paste'}
                                             onChange={() =>
                                                 handleInputModeChange('paste')
@@ -446,7 +461,7 @@ export default function StaffReturnedControlBatchCreatePage({
                         </div>
 
                         {form.errors.idempotency_key ? (
-                            <Alert variant="destructive">
+                            <Alert variant="danger" showIcon>
                                 <AlertTitle>Submission key conflict</AlertTitle>
                                 <AlertDescription>
                                     {form.errors.idempotency_key}
@@ -454,7 +469,7 @@ export default function StaffReturnedControlBatchCreatePage({
                             </Alert>
                         ) : null}
 
-                        <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+                        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
                             {canViewControls ? (
                                 <Button
                                     asChild
@@ -468,15 +483,9 @@ export default function StaffReturnedControlBatchCreatePage({
                             ) : null}
                             <Button
                                 type="submit"
-                                disabled={form.processing}
+                                loading={form.processing}
                                 className="min-h-11 lg:min-h-9"
                             >
-                                {form.processing ? (
-                                    <Loader2
-                                        className="size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
                                 Stage batch for inspection
                             </Button>
                         </div>

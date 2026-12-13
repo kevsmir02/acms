@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -183,9 +183,12 @@ export default function StaffMemberEditPage({
             }
             actions={
                 canBrowseRoster ? (
-                    <Button asChild variant="outline" size="sm">
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={showStaffMember.url(member.id)}>
-                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            <ChevronLeft
+                                aria-hidden="true"
+                                className="size-4"
+                            />
                             Back to Member Details
                         </Link>
                     </Button>
@@ -213,7 +216,7 @@ export default function StaffMemberEditPage({
                         className="space-y-6"
                     >
                         {member.isClosed ? (
-                            <Alert role="note">
+                            <Alert variant="danger" showIcon role="note">
                                 <AlertDescription>
                                     This membership record is closed (deceased).
                                     Re-entry or reactivation to another standing
@@ -223,7 +226,7 @@ export default function StaffMemberEditPage({
                         ) : null}
 
                         {hasErrors ? (
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="danger" showIcon role="alert">
                                 <AlertDescription>
                                     {errors.member ??
                                         'Please review and correct the highlighted member fields.'}
@@ -237,8 +240,14 @@ export default function StaffMemberEditPage({
                         >
                             <h3
                                 id="edit-identity-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    1
+                                </span>
                                 Identity and Identifiers
                             </h3>
 
@@ -421,8 +430,14 @@ export default function StaffMemberEditPage({
                         >
                             <h3
                                 id="edit-classification-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    2
+                                </span>
                                 Classification, Designations, and Standing
                             </h3>
 
@@ -470,7 +485,7 @@ export default function StaffMemberEditPage({
                                     {classificationChanged ? (
                                         <p
                                             id="membership_classification_id-hint"
-                                            className="text-status-warning-fg text-xs"
+                                            className="text-xs text-status-warning-text"
                                         >
                                             Changing a member&apos;s
                                             classification flags existing unpaid
@@ -539,7 +554,8 @@ export default function StaffMemberEditPage({
                                     </p>
                                     {isClosingToDeceased ? (
                                         <Alert
-                                            variant="destructive"
+                                            variant="danger"
+                                            showIcon
                                             role="note"
                                         >
                                             <AlertDescription className="text-xs">
@@ -593,7 +609,11 @@ export default function StaffMemberEditPage({
                                                 <label
                                                     key={designation}
                                                     htmlFor={checkboxId}
-                                                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-sm text-foreground hover:bg-muted/50 sm:min-h-0 sm:px-0 sm:hover:bg-transparent"
+                                                    className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors sm:min-h-9 ${
+                                                        checked
+                                                            ? 'bg-brand-green-50 border-primary text-foreground'
+                                                            : 'border-border-strong bg-card text-foreground hover:bg-sunken'
+                                                    }`}
                                                 >
                                                     <input
                                                         id={checkboxId}
@@ -647,8 +667,14 @@ export default function StaffMemberEditPage({
                         >
                             <h3
                                 id="edit-contact-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    3
+                                </span>
                                 Contact and Practice Details
                             </h3>
 
@@ -873,8 +899,14 @@ export default function StaffMemberEditPage({
                         >
                             <h3
                                 id="edit-approval-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    4
+                                </span>
                                 Change Control and External Approval Provenance
                             </h3>
 
@@ -1001,14 +1033,8 @@ export default function StaffMemberEditPage({
                             </label>
                         </section>
 
-                        <div className="flex flex-wrap items-center gap-3 pt-2">
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
+                        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+                            <Button type="submit" loading={form.processing}>
                                 Save changes
                             </Button>
                             {canBrowseRoster ? (

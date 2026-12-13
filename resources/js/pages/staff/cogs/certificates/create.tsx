@@ -1,13 +1,8 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import {
-    AlertTriangle,
-    ArrowLeft,
-    CheckCircle2,
-    Loader2,
-    ShieldAlert,
-} from 'lucide-react';
+import { Award, CheckCircle2, ChevronLeft } from 'lucide-react';
 import { type FormEvent, useMemo, useRef } from 'react';
 import { DetailField } from '@/components/detail-field';
+import { EmptyState } from '@/components/empty-state';
 import { CogsOverallStatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -142,14 +137,12 @@ export default function StaffCogsCertificateCreatePage({
             ]}
             actions={
                 canViewCertificates ? (
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={cogsCertificatesIndex.url()}>
-                            <ArrowLeft className="size-4" aria-hidden="true" />
+                            <ChevronLeft
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                             Back to COGS Certificates
                         </Link>
                     </Button>
@@ -158,8 +151,7 @@ export default function StaffCogsCertificateCreatePage({
         >
             <Head title="Issue COGS Certificate" />
 
-            <Alert>
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Synthetic Specimen Notice (ART-03 / GATE-03)
                 </AlertTitle>
@@ -168,16 +160,13 @@ export default function StaffCogsCertificateCreatePage({
 
             {assignableControls.length === 0 ? (
                 <Card>
-                    <CardHeader>
-                        <CardTitle>
-                            No Assignable Staged Controls Available
-                        </CardTitle>
-                        <CardDescription>
-                            All staged returned PMA control numbers have either
-                            already been assigned to an issued COGS certificate
-                            or are currently held pending resolution.
-                        </CardDescription>
-                    </CardHeader>
+                    <CardContent className="p-0">
+                        <EmptyState
+                            icon={Award}
+                            title="No Assignable Staged Controls Available"
+                            description="All staged returned PMA control numbers have either already been assigned to an issued COGS certificate or are currently held pending resolution."
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <Card>
@@ -201,7 +190,7 @@ export default function StaffCogsCertificateCreatePage({
                             noValidate
                         >
                             {errors.idempotency_key ? (
-                                <Alert variant="destructive">
+                                <Alert variant="danger" showIcon>
                                     <AlertDescription>
                                         {errors.idempotency_key}
                                     </AlertDescription>
@@ -248,7 +237,7 @@ export default function StaffCogsCertificateCreatePage({
                             </div>
 
                             {selectedControl ? (
-                                <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                                <div className="space-y-4 rounded-lg border border-border bg-sunken p-4">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <h2 className="text-sm font-semibold text-foreground">
                                             Live Pre-Issuance Summary
@@ -288,7 +277,7 @@ export default function StaffCogsCertificateCreatePage({
                                                 selectedControl.memberPmaNumber ? (
                                                     <span
                                                         translate="no"
-                                                        className="font-mono"
+                                                        data-identifier=""
                                                     >
                                                         {
                                                             selectedControl.memberPmaNumber
@@ -304,7 +293,7 @@ export default function StaffCogsCertificateCreatePage({
                                                 selectedControl.memberPrcNumber ? (
                                                     <span
                                                         translate="no"
-                                                        className="font-mono"
+                                                        data-identifier=""
                                                     >
                                                         {
                                                             selectedControl.memberPrcNumber
@@ -337,7 +326,7 @@ export default function StaffCogsCertificateCreatePage({
                                     </dl>
 
                                     {selectedControl.isEligible ? (
-                                        <p className="flex items-center gap-2 text-xs text-[var(--status-success-text)]">
+                                        <p className="flex items-center gap-2 text-xs text-status-success-text">
                                             <CheckCircle2
                                                 className="size-4 shrink-0"
                                                 aria-hidden="true"
@@ -346,11 +335,7 @@ export default function StaffCogsCertificateCreatePage({
                                             checks are currently satisfied.
                                         </p>
                                     ) : (
-                                        <Alert variant="destructive">
-                                            <AlertTriangle
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
+                                        <Alert variant="danger" showIcon>
                                             <AlertTitle>
                                                 Eligibility Not Cleared
                                             </AlertTitle>
@@ -408,7 +393,7 @@ export default function StaffCogsCertificateCreatePage({
                             </div>
 
                             {canAuthorizeRelease ? (
-                                <div className="space-y-4 rounded-lg border p-4">
+                                <div className="space-y-4 rounded-lg border border-status-authority-border bg-card p-4">
                                     <label className="flex min-h-11 cursor-pointer items-start gap-3 lg:min-h-0">
                                         <input
                                             id="authorize_release"
@@ -509,7 +494,7 @@ export default function StaffCogsCertificateCreatePage({
                                     ) : null}
                                 </div>
                             ) : (
-                                <Alert>
+                                <Alert variant="authority" showIcon>
                                     <AlertTitle>
                                         Issuance Only (Separate Release
                                         Required)
@@ -526,18 +511,12 @@ export default function StaffCogsCertificateCreatePage({
                                 </Alert>
                             )}
 
-                            <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
                                 <Button
                                     type="submit"
-                                    disabled={form.processing}
+                                    loading={form.processing}
                                     className="min-h-11 lg:min-h-9"
                                 >
-                                    {form.processing ? (
-                                        <Loader2
-                                            className="size-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                    ) : null}
                                     {form.data.authorize_release
                                         ? 'Issue & Authorize Release'
                                         : 'Issue Preserved COGS'}

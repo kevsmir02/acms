@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -127,10 +127,18 @@ export default function StaffElectionCreatePage({
                 { label: 'Elections', href: electionsIndex.url() },
                 { label: 'Set up Election' },
             ]}
+            actions={
+                <Button asChild variant="ghost" size="sm">
+                    <Link href={electionsIndex.url()}>
+                        <ChevronLeft className="size-4" aria-hidden="true" />
+                        Back to Elections
+                    </Link>
+                </Button>
+            }
         >
             <Head title="Set up Election" />
 
-            <Alert>
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     {liveVotingClearance.statusLabel} (
                     <span translate="no">
@@ -161,7 +169,7 @@ export default function StaffElectionCreatePage({
                         className="space-y-5"
                     >
                         {hasErrors ? (
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="danger" showIcon role="alert">
                                 <AlertDescription>
                                     Please review and correct the highlighted
                                     election setup fields.
@@ -530,7 +538,13 @@ export default function StaffElectionCreatePage({
                         </div>
 
                         {canConfigureSyntheticRehearsal ? (
-                            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-muted/30 p-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+                            <label
+                                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
+                                    form.data.is_synthetic_rehearsal
+                                        ? 'bg-brand-green-50 border-primary'
+                                        : 'border-border bg-sunken hover:bg-muted/60'
+                                }`}
+                            >
                                 <input
                                     type="checkbox"
                                     id="is_synthetic_rehearsal"
@@ -593,18 +607,12 @@ export default function StaffElectionCreatePage({
                             ) : null}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
                             <Button
                                 type="submit"
                                 className="min-h-11 lg:min-h-9"
-                                disabled={form.processing}
+                                loading={form.processing}
                             >
-                                {form.processing ? (
-                                    <Loader2
-                                        className="size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
                                 Create draft election
                             </Button>
 

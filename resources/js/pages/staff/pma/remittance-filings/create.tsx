@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { FileUploadField } from '@/components/ui/file-upload-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -17,7 +18,6 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
-import { formatFileSizeNbsp } from '@/lib/format';
 import { generateClientIdempotencyKey } from '@/lib/idempotency';
 import {
     index as filingsIndex,
@@ -284,24 +284,21 @@ export default function StaffPmaRemittanceFilingCreatePage({
                       ]
                     : undefined
             }
-        >
-            <Head title="Record PMA Filing" />
-
-            {canViewFilings ? (
-                <div>
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-8"
-                    >
+            actions={
+                canViewFilings ? (
+                    <Button asChild variant="ghost" size="sm">
                         <Link href={filingsIndex.url()}>
-                            <ArrowLeft aria-hidden="true" className="size-4" />
+                            <ChevronLeft
+                                aria-hidden="true"
+                                className="size-4"
+                            />
                             Back to PMA Filings
                         </Link>
                     </Button>
-                </div>
-            ) : null}
+                ) : null
+            }
+        >
+            <Head title="Record PMA Filing" />
 
             <Card>
                 <CardHeader>
@@ -324,7 +321,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                         className="space-y-6"
                     >
                         {hasErrors ? (
-                            <Alert variant="destructive" role="alert">
+                            <Alert variant="danger" showIcon role="alert">
                                 <AlertDescription>
                                     {errors.idempotency_key ??
                                         errors.filing_kind ??
@@ -340,8 +337,14 @@ export default function StaffPmaRemittanceFilingCreatePage({
                         >
                             <h2
                                 id="filing-identity-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    1
+                                </span>
                                 Report Identification and Business Dates
                             </h2>
 
@@ -362,8 +365,8 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                                 htmlFor={radioId}
                                                 className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${
                                                     selected
-                                                        ? 'border-primary bg-accent/50 text-foreground'
-                                                        : 'border-input bg-background text-foreground hover:bg-muted/40'
+                                                        ? 'bg-brand-green-50 border-primary text-foreground'
+                                                        : 'border-border-strong bg-card text-foreground hover:bg-sunken'
                                                 }`}
                                             >
                                                 <input
@@ -435,7 +438,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                             </div>
 
                             {form.data.filing_kind === 'external_adjustment' ? (
-                                <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                                <div className="space-y-4 rounded-lg border border-border bg-sunken p-4">
                                     <p className="text-xs text-muted-foreground">
                                         External adjustments preserve the
                                         original filing untouched. Unproven
@@ -727,8 +730,14 @@ export default function StaffPmaRemittanceFilingCreatePage({
                         >
                             <h2
                                 id="filing-evidence-heading"
-                                className="text-sm font-semibold text-foreground"
+                                className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white tabular-nums"
+                                >
+                                    2
+                                </span>
                                 Filing Evidence Custody
                             </h2>
 
@@ -749,8 +758,8 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                                 htmlFor={radioId}
                                                 className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${
                                                     selected
-                                                        ? 'border-primary bg-accent/50 text-foreground'
-                                                        : 'border-input bg-background text-foreground hover:bg-muted/40'
+                                                        ? 'bg-brand-green-50 border-primary text-foreground'
+                                                        : 'border-border-strong bg-card text-foreground hover:bg-sunken'
                                                 }`}
                                             >
                                                 <input
@@ -774,56 +783,25 @@ export default function StaffPmaRemittanceFilingCreatePage({
                             </fieldset>
 
                             {form.data.evidence_mode === 'private_artifact' ? (
-                                <div className="space-y-2 rounded-lg border bg-muted/20 p-4">
-                                    <Label htmlFor="artifact_file">
-                                        Filed report artifact
-                                    </Label>
-                                    <Input
-                                        ref={fileInputRef}
+                                <div className="rounded-lg border border-border bg-sunken p-4">
+                                    <FileUploadField
+                                        inputRef={fileInputRef}
                                         id="artifact_file"
                                         name="artifact_file"
-                                        type="file"
-                                        className="min-h-11 py-2 lg:min-h-9 lg:py-1"
+                                        label="Filed report artifact"
                                         accept=".pdf,.jpg,.jpeg,.png,.webp,.csv,application/pdf,image/jpeg,image/png,image/webp,text/csv"
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'artifact_file',
-                                                event.target.files?.[0] ?? null,
-                                            )
+                                        file={form.data.artifact_file}
+                                        onFileChange={(file) =>
+                                            form.setData('artifact_file', file)
                                         }
-                                        aria-invalid={Boolean(
-                                            errors.artifact_file,
-                                        )}
-                                        aria-describedby={
-                                            errors.artifact_file
-                                                ? 'artifact_file-hint artifact_file-error'
-                                                : 'artifact_file-hint'
-                                        }
+                                        maxSizeBytes={maxArtifactSizeBytes}
+                                        acceptedFormatsLabel="PDF, JPEG, PNG, WebP, or UTF-8 CSV"
+                                        storageNote="Stored privately outside public web paths with a SHA-256 content checksum."
+                                        error={errors.artifact_file}
                                     />
-                                    <p
-                                        id="artifact_file-hint"
-                                        className="text-xs text-muted-foreground"
-                                    >
-                                        Accepted formats: PDF, JPEG, PNG, WebP,
-                                        or UTF-8 CSV up to{' '}
-                                        {formatFileSizeNbsp(
-                                            maxArtifactSizeBytes,
-                                        )}
-                                        . Stored privately outside public web
-                                        paths with a SHA-256 content checksum.
-                                    </p>
-                                    {errors.artifact_file ? (
-                                        <p
-                                            id="artifact_file-error"
-                                            aria-live="polite"
-                                            className="text-xs text-destructive"
-                                        >
-                                            {errors.artifact_file}
-                                        </p>
-                                    ) : null}
                                 </div>
                             ) : (
-                                <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                                <div className="space-y-4 rounded-lg border border-border bg-sunken p-4">
                                     <p className="text-xs text-muted-foreground">
                                         External references are stored strictly
                                         as plain-text metadata. ACMS never
@@ -1004,18 +982,12 @@ export default function StaffPmaRemittanceFilingCreatePage({
                             ) : null}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
                             <Button
                                 type="submit"
-                                disabled={form.processing}
+                                loading={form.processing}
                                 className="min-h-11 lg:min-h-9"
                             >
-                                {form.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
                                 Record filing
                             </Button>
                             {canViewFilings ? (
