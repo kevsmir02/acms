@@ -1,5 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Archive, Award, Download, Plus, Search, ShieldAlert } from 'lucide-react';
+import {
+    Archive,
+    Award,
+    Download,
+    Plus,
+    Search,
+    ShieldAlert,
+} from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge } from '@/components/status-badge';

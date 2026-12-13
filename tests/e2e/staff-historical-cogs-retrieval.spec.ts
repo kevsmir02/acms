@@ -82,7 +82,9 @@ test.describe('Historical COGS & control evidence retrieval, profile-change immu
             }),
         ).toBeVisible();
         await expect(
-            page.getByText('Member Portal Historical Visibility Hold (GATE-06)'),
+            page.getByText(
+                'Member Portal Historical Visibility Hold (GATE-06)',
+            ),
         ).toBeVisible();
 
         await expect(page.getByText('PMA-HIST-2024-0001')).toBeVisible();
@@ -93,11 +95,13 @@ test.describe('Historical COGS & control evidence retrieval, profile-change immu
             ),
         ).toBeVisible();
         await expect(
-            page.getByText('Held — excluded from operational COGS; no PDF served.').first(),
+            page
+                .getByText(
+                    'Held — excluded from operational COGS; no PDF served.',
+                )
+                .first(),
         ).toBeVisible();
-        await expect(
-            page.getByText('Blank Control Number'),
-        ).toBeVisible();
+        await expect(page.getByText('Blank Control Number')).toBeVisible();
         await expect(
             page.getByText(
                 'Send metadata only — no preserved or fabricated PDF.',
@@ -164,7 +168,9 @@ test.describe('Historical COGS & control evidence retrieval, profile-change immu
         ]);
 
         await page.reload();
-        await expect(page.getByText('Helena Cruz UpdatedProfile')).toBeVisible();
+        await expect(
+            page.getByText('Helena Cruz UpdatedProfile'),
+        ).toBeVisible();
         await expect(page.getByText('Elena Cruz Santos')).toBeVisible();
 
         const secondDownload = await page.request.get(downloadHref!);
@@ -201,7 +207,9 @@ test.describe('Historical COGS & control evidence retrieval, profile-change immu
         await page.getByRole('link', { name: 'COGS Status' }).click();
         await expect(page).toHaveURL(/\/cogs-status$/);
         await expect(
-            page.getByText('Historical Pre-Cutover Certificates (GATE-06 Hold)'),
+            page.getByText(
+                'Historical Pre-Cutover Certificates (GATE-06 Hold)',
+            ),
         ).toBeVisible();
         await expect(page.getByText('PMA-HIST-2024-0001')).toHaveCount(0);
 

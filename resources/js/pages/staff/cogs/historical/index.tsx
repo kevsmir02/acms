@@ -57,11 +57,15 @@ function ClassificationIcon({
     classification: HistoricalCogsClassificationValue;
 }) {
     if (classification === 'issued_original') {
-        return <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />;
+        return (
+            <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+        );
     }
 
     if (classification === 'missing_document') {
-        return <FileQuestion className="size-3.5 shrink-0" aria-hidden="true" />;
+        return (
+            <FileQuestion className="size-3.5 shrink-0" aria-hidden="true" />
+        );
     }
 
     if (classification === 'conflicting_number') {
@@ -298,7 +302,10 @@ export default function StaffHistoricalCogsIndexPage({
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-lg">
-                        <Archive className="size-5 shrink-0" aria-hidden="true" />
+                        <Archive
+                            className="size-5 shrink-0"
+                            aria-hidden="true"
+                        />
                         Preserved Historical Evidence Registry
                     </CardTitle>
                     <CardDescription>
@@ -474,14 +481,8 @@ export default function StaffHistoricalCogsIndexPage({
                     )}
 
                     <PaginationBar
-                        currentPage={pagination.currentPage}
-                        lastPage={pagination.lastPage}
-                        total={pagination.total}
-                        from={pagination.from}
-                        to={pagination.to}
-                        prevPageUrl={pagination.prevPageUrl}
-                        nextPageUrl={pagination.nextPageUrl}
-                        links={pagination.links}
+                        pagination={pagination}
+                        ariaLabel="Historical COGS records pagination"
                     />
                 </CardContent>
             </Card>
