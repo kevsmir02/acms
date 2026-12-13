@@ -32,4 +32,9 @@ class PmaRemittanceFilingPolicy
     {
         return $user->hasPermission(Permission::LinkCogsControlNumberRequests);
     }
+
+    public function recordCoverage(User $user, PmaRemittanceFiling $filing): bool
+    {
+        return $user->hasPermission(Permission::RecordPmaRemittanceFilings);
+    }
 }

@@ -78,12 +78,28 @@ class StaffCogsControlNumberRequestLinkController
 
         Gate::forUser($user)->authorize('view', $requestLinkModel);
 
-        $filingModel->load('recordedBy:id,email');
-        $requestLinkModel->load(['request', 'linkedBy:id,email']);
+        $filingModel->load([
+            'recordedBy:id,email',
+            'amendsFiling:id,report_reference,filing_kind',
+        ]);
+        $requestLinkModel->load([
+            'request.filingLinks' => static function ($query): void {
+                $query->with([
+                    'filing:id,report_reference,filing_kind,evidence_mode',
+                    'linkedBy:id,email',
+                ])
+                    ->orderBy('linked_at')
+                    ->orderBy('id');
+            },
+            'linkedBy:id,email',
+        ]);
+
+        $presentedLink = PmaRemittanceFilingPresenter::cogsRequestLink($requestLinkModel);
 
         return Inertia::render('staff/pma/remittance-filings/cogs-requests/show', [
             'filing' => PmaRemittanceFilingPresenter::detail($filingModel),
-            'requestLink' => PmaRemittanceFilingPresenter::cogsRequestLink($requestLinkModel),
+            'requestLink' => $presentedLink,
+            'allLinkedFilings' => $presentedLink['linkedFilings'],
         ]);
     }
 

@@ -35,6 +35,7 @@ use App\Http\Controllers\StaffObligationController;
 use App\Http\Controllers\StaffPaymentSubmissionController;
 use App\Http\Controllers\StaffPaymentVerificationController;
 use App\Http\Controllers\StaffPmaRemittanceFilingController;
+use App\Http\Controllers\StaffPmaRemittanceFilingCoverageController;
 use App\Http\Controllers\StaffReturnedControlBatchController;
 use App\Http\Controllers\StaffReturnedControlNumberController;
 use Illuminate\Http\RedirectResponse;
@@ -282,6 +283,9 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/staff/pma/remittance-filings/{filing}/artifact', [StaffPmaRemittanceFilingController::class, 'artifact'])
         ->name('staff.pma.remittance-filings.artifact');
+
+    Route::post('/staff/pma/remittance-filings/{filing}/coverages', [StaffPmaRemittanceFilingCoverageController::class, 'store'])
+        ->name('staff.pma.remittance-filings.coverages.store');
 
     Route::post('/staff/pma/remittance-filings/{filing}/cogs-requests', [StaffCogsControlNumberRequestLinkController::class, 'store'])
         ->name('staff.pma.remittance-filings.cogs-requests.store');

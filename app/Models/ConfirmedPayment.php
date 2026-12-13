@@ -87,4 +87,12 @@ class ConfirmedPayment extends Model
             ->orderByDesc('occurred_at')
             ->orderByDesc('id');
     }
+
+    /** @return HasMany<PmaRemittanceFilingCoverage, $this> */
+    public function pmaRemittanceCoverages(): HasMany
+    {
+        return $this->hasMany(PmaRemittanceFilingCoverage::class, 'confirmed_payment_id')
+            ->orderBy('recorded_at')
+            ->orderBy('id');
+    }
 }

@@ -3,8 +3,10 @@
 namespace App\Actions\Pma;
 
 use App\Enums\PmaFilingEvidenceMode;
+use App\Enums\PmaFilingKind;
 use App\Models\PmaRemittanceFiling;
 use App\Models\User;
+use App\Support\Pma\PmaAdjustmentValidator;
 use App\Support\Pma\PmaRemittanceFilingArtifactStorage;
 use App\Support\Pma\PmaStringNormalizer;
 use App\Support\Pma\StoredPmaFilingArtifact;
@@ -37,12 +39,41 @@ class RecordPmaRemittanceFiling
         ?string $externalReferenceAttribution,
         ?string $provenanceNotes,
         ?string $idempotencyKey = null,
+        PmaFilingKind $filingKind = PmaFilingKind::Original,
+        ?int $amendsFilingId = null,
+        ?string $adjustmentReason = null,
+        ?string $adjustmentAuthorityReference = null,
     ): RecordPmaRemittanceFilingResult {
         $normalizedReportReference = trim($reportReference);
 
         if ($normalizedReportReference === '') {
             throw ValidationException::withMessages([
                 'report_reference' => 'Enter the report identifier as evidenced.',
+            ]);
+        }
+
+        $normalizedAdjustmentReason = PmaStringNormalizer::optionalString($adjustmentReason);
+        $normalizedAdjustmentAuthority = PmaStringNormalizer::optionalString($adjustmentAuthorityReference);
+
+        if ($filingKind === PmaFilingKind::ExternalAdjustment) {
+            $adjustmentErrors = PmaAdjustmentValidator::validate(
+                amendsFilingId: $amendsFilingId,
+                adjustmentAuthorityReference: $normalizedAdjustmentAuthority,
+                adjustmentReason: $normalizedAdjustmentReason,
+            );
+
+            if ($adjustmentErrors !== []) {
+                throw ValidationException::withMessages($adjustmentErrors);
+            }
+
+            if ($amendsFilingId === null || ! PmaRemittanceFiling::query()->whereKey($amendsFilingId)->exists()) {
+                throw ValidationException::withMessages([
+                    'amends_filing_id' => 'The referenced parent Filed PMA remittance report could not be found.',
+                ]);
+            }
+        } elseif ($amendsFilingId !== null || $normalizedAdjustmentReason !== null || $normalizedAdjustmentAuthority !== null) {
+            throw ValidationException::withMessages([
+                'filing_kind' => 'Original filings cannot include adjustment parent, reason, or authority fields.',
             ]);
         }
 
@@ -125,6 +156,13 @@ class RecordPmaRemittanceFiling
             ];
         }
 
+        if ($filingKind === PmaFilingKind::ExternalAdjustment) {
+            $fingerprintPayload['filing_kind'] = $filingKind->value;
+            $fingerprintPayload['amends_filing_id'] = $amendsFilingId;
+            $fingerprintPayload['adjustment_reason'] = $normalizedAdjustmentReason;
+            $fingerprintPayload['adjustment_authority_reference'] = $normalizedAdjustmentAuthority;
+        }
+
         $evidenceFingerprint = hash('sha256', json_encode($fingerprintPayload, JSON_THROW_ON_ERROR));
 
         try {
@@ -169,9 +207,17 @@ class RecordPmaRemittanceFiling
                 $normalizedNotes,
                 $normalizedIdempotencyKey,
                 $evidenceFingerprint,
+                $filingKind,
+                $amendsFilingId,
+                $normalizedAdjustmentReason,
+                $normalizedAdjustmentAuthority,
             ): PmaRemittanceFiling {
                 $createdFiling = PmaRemittanceFiling::query()->create([
                     'evidence_mode' => $evidenceMode,
+                    'filing_kind' => $filingKind,
+                    'amends_filing_id' => $filingKind === PmaFilingKind::ExternalAdjustment ? $amendsFilingId : null,
+                    'adjustment_reason' => $filingKind === PmaFilingKind::ExternalAdjustment ? $normalizedAdjustmentReason : null,
+                    'adjustment_authority_reference' => $filingKind === PmaFilingKind::ExternalAdjustment ? $normalizedAdjustmentAuthority : null,
                     'report_reference' => $normalizedReportReference,
                     'remittance_date' => $remittanceDateString,
                     'remittance_date_unknown' => $remittanceDateUnknown,

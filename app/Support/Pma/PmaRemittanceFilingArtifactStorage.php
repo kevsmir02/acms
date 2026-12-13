@@ -344,6 +344,20 @@ class PmaRemittanceFilingArtifactStorage
             abort(404);
         }
 
+        if ($filing->artifact_size_bytes !== null && $filing->artifact_sha256 !== null) {
+            try {
+                $this->verifyStoredArtifact(
+                    $disk,
+                    $filing->artifact_storage_key,
+                    $filing->artifact_size_bytes,
+                    $filing->artifact_sha256,
+                );
+            } catch (Throwable) {
+                Log::error('Private PMA remittance filing artifact failed integrity verification on retrieval.');
+                abort(409, 'Preserved PMA remittance filing artifact failed integrity verification.');
+            }
+        }
+
         $stream = $disk->readStream($filing->artifact_storage_key);
 
         if ($stream === null) {

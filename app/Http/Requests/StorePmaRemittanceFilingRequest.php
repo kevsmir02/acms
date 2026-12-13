@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Enums\PmaFilingEvidenceMode;
+use App\Enums\PmaFilingKind;
 use App\Models\PmaRemittanceFiling;
+use App\Support\Pma\PmaAdjustmentValidator;
 use App\Support\Pma\PmaStringNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,7 +38,17 @@ class StorePmaRemittanceFilingRequest extends FormRequest
             FILTER_VALIDATE_BOOLEAN,
         );
 
+        $rawFilingKind = PmaStringNormalizer::optionalString($this->input('filing_kind'));
+        $rawAmendsFilingId = $this->input('amends_filing_id');
+        $amendsFilingId = is_int($rawAmendsFilingId)
+            ? $rawAmendsFilingId
+            : (is_string($rawAmendsFilingId) && ctype_digit(trim($rawAmendsFilingId)) ? (int) trim($rawAmendsFilingId) : null);
+
         $this->merge([
+            'filing_kind' => $rawFilingKind ?? PmaFilingKind::Original->value,
+            'amends_filing_id' => $amendsFilingId,
+            'adjustment_reason' => PmaStringNormalizer::optionalString($this->input('adjustment_reason')),
+            'adjustment_authority_reference' => PmaStringNormalizer::optionalString($this->input('adjustment_authority_reference')),
             'report_reference' => is_string($this->input('report_reference'))
                 ? trim($this->input('report_reference'))
                 : $this->input('report_reference'),
@@ -58,6 +70,17 @@ class StorePmaRemittanceFilingRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'filing_kind' => [
+                'required',
+                'string',
+                Rule::in(array_map(
+                    static fn (PmaFilingKind $kind): string => $kind->value,
+                    PmaFilingKind::cases(),
+                )),
+            ],
+            'amends_filing_id' => ['nullable', 'integer', 'min:1'],
+            'adjustment_reason' => ['nullable', 'string', 'max:2000'],
+            'adjustment_authority_reference' => ['nullable', 'string', 'max:500'],
             'report_reference' => ['required', 'string', 'max:128'],
             'evidence_mode' => [
                 'required',
@@ -155,7 +178,64 @@ class StorePmaRemittanceFilingRequest extends FormRequest
                     );
                 }
             }
+
+            $filingKind = $this->input('filing_kind');
+
+            if ($filingKind === PmaFilingKind::ExternalAdjustment->value) {
+                $amendsId = $this->input('amends_filing_id');
+                $resolvedAmendsId = is_int($amendsId) ? $amendsId : null;
+                $adjustmentErrors = PmaAdjustmentValidator::validate(
+                    amendsFilingId: $resolvedAmendsId,
+                    adjustmentAuthorityReference: is_string($this->input('adjustment_authority_reference'))
+                        ? $this->input('adjustment_authority_reference')
+                        : null,
+                    adjustmentReason: is_string($this->input('adjustment_reason'))
+                        ? $this->input('adjustment_reason')
+                        : null,
+                );
+
+                foreach ($adjustmentErrors as $field => $message) {
+                    $validator->errors()->add($field, $message);
+                }
+            } elseif ($filingKind === PmaFilingKind::Original->value) {
+                if (
+                    $this->input('amends_filing_id') !== null
+                    || $this->input('adjustment_reason') !== null
+                    || $this->input('adjustment_authority_reference') !== null
+                ) {
+                    $validator->errors()->add(
+                        'filing_kind',
+                        'Clear adjustment fields when recording an original filing.',
+                    );
+                }
+            }
         });
+    }
+
+    public function filingKind(): PmaFilingKind
+    {
+        return PmaFilingKind::from((string) $this->validated('filing_kind'));
+    }
+
+    public function amendsFilingId(): ?int
+    {
+        $value = $this->validated('amends_filing_id');
+
+        return is_int($value) ? $value : null;
+    }
+
+    public function adjustmentReason(): ?string
+    {
+        $value = $this->validated('adjustment_reason');
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    public function adjustmentAuthorityReference(): ?string
+    {
+        $value = $this->validated('adjustment_authority_reference');
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     public function reportReference(): string
