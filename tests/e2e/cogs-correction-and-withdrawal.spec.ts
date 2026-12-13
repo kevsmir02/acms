@@ -293,7 +293,11 @@ test.describe('COGS correction replacement, re-delivery distinction, lineage his
                 'Certificate Availability: Issued — awaiting release authorization',
             ),
         ).toBeVisible();
-        await expect(page.getByText(/GATE-06/)).toBeVisible();
+        await expect(
+            page.getByText(
+                /Prior superseded certificate versions are preserved.*GATE-06/,
+            ),
+        ).toBeVisible();
 
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect(page).toHaveURL(/\/login$/);
