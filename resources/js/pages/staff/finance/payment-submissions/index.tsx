@@ -752,7 +752,7 @@ export default function StaffPaymentSubmissionsPage({
                                                             htmlFor={checkboxId}
                                                             className={`flex cursor-pointer items-start justify-between gap-3 rounded-md border p-3 text-sm transition-colors ${
                                                                 checked
-                                                                    ? 'bg-brand-green-50 border-primary'
+                                                                    ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
                                                                     : 'border-border-strong bg-card hover:bg-sunken'
                                                             }`}
                                                         >

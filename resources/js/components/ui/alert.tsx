@@ -105,7 +105,7 @@ function Alert({
                             type="button"
                             onClick={onDismiss}
                             aria-label="Dismiss"
-                            className="inline-flex size-8 items-center justify-center rounded-md text-ink-2 transition-[color,background-color] duration-[120ms] hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="inline-flex size-11 items-center justify-center rounded-md text-ink-2 transition-[color,background-color] duration-[120ms] hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-8"
                         >
                             <X className="size-4" aria-hidden="true" />
                         </button>

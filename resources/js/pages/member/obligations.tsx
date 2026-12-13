@@ -1047,7 +1047,7 @@ export default function MemberObligationsPage({
                                                         htmlFor={checkboxId}
                                                         className={`flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
                                                             checked
-                                                                ? 'bg-brand-green-50 border-primary'
+                                                                ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
                                                                 : 'border-border-strong bg-card hover:bg-sunken'
                                                         }`}
                                                     >

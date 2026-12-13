@@ -121,18 +121,18 @@ export function FilterToolbar({
             </form>
 
             <div className="flex flex-col gap-2.5 md:hidden">
-                <div className="flex items-center gap-2">
-                    {search ? (
-                        <form
-                            action={action}
-                            method={method}
-                            onSubmit={onSubmit}
-                            className="min-w-0 flex-1"
-                        >
-                            {search}
-                        </form>
-                    ) : null}
-                    {filters || mobileFilters ? (
+                {filters || mobileFilters ? (
+                    <div className="flex items-center gap-2">
+                        {search ? (
+                            <form
+                                action={action}
+                                method={method}
+                                onSubmit={onSubmit}
+                                className="min-w-0 flex-1"
+                            >
+                                {search}
+                            </form>
+                        ) : null}
                         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                             <SheetTrigger asChild>
                                 <Button
@@ -217,7 +217,17 @@ export function FilterToolbar({
                                 </form>
                             </SheetContent>
                         </Sheet>
-                    ) : (
+                    </div>
+                ) : (
+                    <form
+                        action={action}
+                        method={method}
+                        onSubmit={onSubmit}
+                        className="flex items-center gap-2"
+                    >
+                        {search ? (
+                            <div className="min-w-0 flex-1">{search}</div>
+                        ) : null}
                         <Button
                             type="submit"
                             variant="outline"
@@ -226,8 +236,8 @@ export function FilterToolbar({
                         >
                             {applyLabel}
                         </Button>
-                    )}
-                </div>
+                    </form>
+                )}
                 {summary ? (
                     <p className="text-[13px] text-muted-foreground tabular-nums">
                         {summary}

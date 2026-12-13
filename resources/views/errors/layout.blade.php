@@ -105,7 +105,7 @@
                 gap: 0.375rem;
                 width: fit-content;
                 padding: 0.1875rem 0.625rem;
-                border-radius: 9999px;
+                border-radius: 0.25rem;
                 border: 1px solid var(--status-neutral-border);
                 background: var(--status-neutral-bg);
                 color: var(--status-neutral-text);

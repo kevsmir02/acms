@@ -4,7 +4,7 @@ import type * as React from 'react';
 
 function TooltipProvider({
     delayDuration = 500,
-    skipDelayDuration = 0,
+    skipDelayDuration = 300,
     ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
     return (

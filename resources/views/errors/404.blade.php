@@ -7,6 +7,6 @@
 @section('message', 'We couldn’t find that page. The link may have moved or the record may no longer be available. Nothing on your account was changed.')
 
 @section('actions')
-    <a href="{{ url('/') }}" class="btn btn-primary">Go to your workspace</a>
+    <a href="{{ route('home', [], false) }}" class="btn btn-primary">Go to your workspace</a>
     <a href="{{ route('login', [], false) }}" class="btn btn-outline">Sign in</a>
 @endsection

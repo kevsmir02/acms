@@ -282,9 +282,9 @@ export default function AggregateCountsBody({
                                                                 className="h-2 w-24 flex-none overflow-hidden rounded-sm bg-muted print:border print:border-black/20"
                                                             >
                                                                 <div
-                                                                    className="h-full rounded-sm bg-brand-green-600 transition-[width] print:bg-black"
+                                                                    className="h-full w-full origin-left rounded-sm bg-brand-green-600 transition-transform duration-150 print:bg-black"
                                                                     style={{
-                                                                        width: `${Math.min(100, Math.max(0, candidate.shareOfAcceptedBallotsPercent))}%`,
+                                                                        transform: `scaleX(${Math.min(100, Math.max(0, candidate.shareOfAcceptedBallotsPercent)) / 100})`,
                                                                     }}
                                                                 />
                                                             </div>

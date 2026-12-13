@@ -1388,7 +1388,7 @@ function VerificationDetailWorkbench({
                                                                 }
                                                                 className={`flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
                                                                     checked
-                                                                        ? 'bg-brand-green-50 border-primary'
+                                                                        ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
                                                                         : 'border-border bg-card hover:bg-sunken'
                                                                 }`}
                                                             >
@@ -1494,7 +1494,7 @@ function VerificationDetailWorkbench({
                                                                     }
                                                                     className={`flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
                                                                         checked
-                                                                            ? 'bg-brand-green-50 border-primary'
+                                                                            ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
                                                                             : 'border-border bg-card hover:bg-sunken'
                                                                     }`}
                                                                 >
@@ -1833,7 +1833,7 @@ function VerificationDetailWorkbench({
 
                                         <Button
                                             type="submit"
-                                            variant="destructive"
+                                            variant="destructive-outline"
                                             loading={declineForm.processing}
                                             className="w-full"
                                         >

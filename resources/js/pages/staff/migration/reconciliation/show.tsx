@@ -167,7 +167,7 @@ function classificationStatusRole(value: string): StatusRole {
         case 'conversion_defect':
             return 'danger';
         case 'source_gap':
-            return 'warning';
+            return 'information';
         default:
             return 'neutral';
     }
@@ -178,10 +178,11 @@ function dispositionStatusRole(value: string): StatusRole {
         case 'resolved':
             return 'success';
         case 'accepted_source_gap':
-            return 'information';
         case 'explicitly_excluded':
-            return 'information';
+            return 'neutral';
         case 'requires_external_adjudication':
+            return 'authority';
+        case 'open':
             return 'warning';
         default:
             return 'neutral';

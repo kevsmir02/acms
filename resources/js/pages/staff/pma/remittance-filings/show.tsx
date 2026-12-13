@@ -811,7 +811,10 @@ export default function StaffPmaRemittanceFilingShowPage({
                     {heldCoverages.length > 0 ? (
                         <div className="space-y-3">
                             <Alert variant="destructive">
-                                <AlertTriangle className="size-4" />
+                                <AlertTriangle
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
                                 <AlertTitle>
                                     Held for PMA/Finance Review (GATE-04)
                                 </AlertTitle>

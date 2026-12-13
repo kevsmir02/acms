@@ -9,5 +9,5 @@
 
 @section('actions')
     <a href="{{ url()->current() }}" class="btn btn-primary">Try again</a>
-    <a href="{{ url('/') }}" class="btn btn-outline">Go to your workspace</a>
+    <a href="{{ route('home', [], false) }}" class="btn btn-outline">Go to your workspace</a>
 @endsection

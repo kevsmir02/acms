@@ -365,7 +365,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                                 htmlFor={radioId}
                                                 className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${
                                                     selected
-                                                        ? 'bg-brand-green-50 border-primary text-foreground'
+                                                        ? 'border-primary bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--primary)]'
                                                         : 'border-border-strong bg-card text-foreground hover:bg-sunken'
                                                 }`}
                                             >
@@ -758,7 +758,7 @@ export default function StaffPmaRemittanceFilingCreatePage({
                                                 htmlFor={radioId}
                                                 className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm font-medium transition-colors ${
                                                     selected
-                                                        ? 'bg-brand-green-50 border-primary text-foreground'
+                                                        ? 'border-primary bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--primary)]'
                                                         : 'border-border-strong bg-card text-foreground hover:bg-sunken'
                                                 }`}
                                             >

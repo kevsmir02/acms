@@ -541,7 +541,7 @@ export default function StaffElectionCreatePage({
                             <label
                                 className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
                                     form.data.is_synthetic_rehearsal
-                                        ? 'bg-brand-green-50 border-primary'
+                                        ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
                                         : 'border-border bg-sunken hover:bg-muted/60'
                                 }`}
                             >

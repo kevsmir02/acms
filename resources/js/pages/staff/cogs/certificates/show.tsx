@@ -289,35 +289,26 @@ export default function StaffCogsCertificateShowPage({
                               )
                             : 'Awaiting authorization',
                     },
-                    ...(certificate.lifecycleStatus === 'replaced'
-                        ? [
-                              {
-                                  label: 'Replaced',
-                                  state: 'held' as const,
-                                  subline: certificate.disposition
-                                      ? formatManilaDateTime(
-                                            certificate.disposition
-                                                .recordedAtUtc,
-                                        )
-                                      : undefined,
-                              },
-                          ]
-                        : certificate.lifecycleStatus === 'withdrawn'
-                          ? [
-                                {
-                                    label: 'Withdrawn',
-                                    state: 'held' as const,
-                                    subline: certificate.disposition
-                                        ? formatManilaDateTime(
-                                              certificate.disposition
-                                                  .recordedAtUtc,
-                                          )
-                                        : undefined,
-                                },
-                            ]
-                          : []),
                 ]}
             />
+
+            {certificate.lifecycleStatus === 'replaced' ||
+            certificate.lifecycleStatus === 'withdrawn' ? (
+                <Alert variant="neutral" showIcon>
+                    <AlertTitle>
+                        {certificate.lifecycleStatus === 'replaced'
+                            ? 'Superseded by Evidenced Replacement'
+                            : 'Withdrawn from Active Use'}
+                    </AlertTitle>
+                    <AlertDescription>
+                        {certificate.disposition
+                            ? `Recorded ${formatManilaDateTime(certificate.disposition.recordedAtUtc)}. `
+                            : ''}
+                        This preserved certificate record and its private PDF
+                        remain intact in staff custody.
+                    </AlertDescription>
+                </Alert>
+            ) : null}
 
             <Card>
                 <CardHeader>
@@ -473,7 +464,7 @@ export default function StaffCogsCertificateShowPage({
                 data-acms-specimen
                 className="overflow-hidden border-2 border-dashed border-seal-bronze-border bg-seal-bronze-surface"
             >
-                <div className="border-b border-seal-bronze-border bg-[repeating-linear-gradient(-30deg,transparent_0_10px,rgba(133,86,33,0.06)_10px_20px)] px-4 py-1.5 text-[11px] font-semibold tracking-wider text-seal-bronze uppercase">
+                <div className="border-b border-seal-bronze-border bg-[repeating-linear-gradient(-30deg,transparent_0_10px,color-mix(in_oklch,var(--seal-bronze-border)_18%,transparent)_10px_20px)] px-4 py-1.5 text-[11px] font-semibold tracking-wider text-seal-bronze uppercase">
                     Synthetic Specimen Document — Not an Official Certificate
                     (ART-03 / GATE-03)
                 </div>
@@ -967,25 +958,18 @@ export default function StaffCogsCertificateShowPage({
                                     {certificate.disposition.dispositionType ===
                                     'withdrawn' ? (
                                         <XCircle
-                                            className="size-4 text-[var(--status-danger-text)]"
+                                            className="size-4 text-muted-foreground"
                                             aria-hidden="true"
                                         />
                                     ) : (
                                         <GitBranch
-                                            className="size-4 text-[var(--status-warning-text)]"
+                                            className="size-4 text-muted-foreground"
                                             aria-hidden="true"
                                         />
                                     )}
                                     Recorded Immutable Disposition
                                 </h2>
-                                <StatusBadge
-                                    role={
-                                        certificate.disposition
-                                            .dispositionType === 'withdrawn'
-                                            ? 'danger'
-                                            : 'warning'
-                                    }
-                                >
+                                <StatusBadge role="neutral">
                                     {
                                         certificate.disposition
                                             .dispositionTypeLabel
@@ -1804,7 +1788,7 @@ export default function StaffCogsCertificateShowPage({
 
                                         <Button
                                             type="submit"
-                                            variant="destructive"
+                                            variant="destructive-outline"
                                             loading={withdrawForm.processing}
                                         >
                                             Record Evidenced Withdrawal

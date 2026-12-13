@@ -631,7 +631,7 @@ export default function MemberElectionBallotPage({
                                                                 }
                                                                 className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 transition-[background-color,border-color] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
                                                                     checked
-                                                                        ? 'bg-brand-green-50 border-primary'
+                                                                        ? 'border-primary bg-accent shadow-[inset_0_0_0_1px_var(--primary)]'
                                                                         : disabled
                                                                           ? 'cursor-not-allowed border-border bg-muted text-subtle-foreground opacity-60'
                                                                           : 'border-border-strong bg-card hover:bg-sunken'

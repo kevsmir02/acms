@@ -466,7 +466,7 @@ export default function StaffMemberCreatePage({
                                                     htmlFor={checkboxId}
                                                     className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors sm:min-h-9 ${
                                                         checked
-                                                            ? 'bg-brand-green-50 border-primary text-foreground'
+                                                            ? 'border-primary bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--primary)]'
                                                             : 'border-border-strong bg-card text-foreground hover:bg-sunken'
                                                     }`}
                                                 >
