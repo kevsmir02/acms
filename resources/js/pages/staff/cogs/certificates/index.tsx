@@ -1,5 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Award, Download, Plus, Search, ShieldAlert } from 'lucide-react';
+import {
+    Archive,
+    Award,
+    Download,
+    Plus,
+    Search,
+    ShieldAlert,
+} from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge } from '@/components/status-badge';
@@ -21,6 +28,7 @@ import {
     create as createCogsCertificate,
     index as cogsCertificatesIndex,
 } from '@/routes/staff/cogs/certificates';
+import { index as historicalCogsIndex } from '@/routes/staff/cogs/historical';
 import type { StaffCogsCertificateIndexProps } from '@/types/cogs';
 
 export default function StaffCogsCertificatesIndexPage({
@@ -87,14 +95,31 @@ export default function StaffCogsCertificatesIndexPage({
             description="Preserved Certificate of Good Standing issuances, verified synthetic specimen PDFs, and explicit Member Portal release authorizations."
             width="wide"
             actions={
-                canIssue ? (
-                    <Button asChild size="sm" className="min-h-11 lg:min-h-9">
-                        <Link href={createCogsCertificate.url()}>
-                            <Plus className="size-4" aria-hidden="true" />
-                            Issue COGS
+                <>
+                    <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 lg:min-h-9"
+                    >
+                        <Link href={historicalCogsIndex.url()}>
+                            <Archive className="size-4" aria-hidden="true" />
+                            Historical COGS
                         </Link>
                     </Button>
-                ) : null
+                    {canIssue ? (
+                        <Button
+                            asChild
+                            size="sm"
+                            className="min-h-11 lg:min-h-9"
+                        >
+                            <Link href={createCogsCertificate.url()}>
+                                <Plus className="size-4" aria-hidden="true" />
+                                Issue COGS
+                            </Link>
+                        </Button>
+                    ) : null}
+                </>
             }
         >
             <Head title="COGS Certificates" />

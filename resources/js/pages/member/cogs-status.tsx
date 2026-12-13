@@ -70,6 +70,7 @@ export default function MemberCogsStatusPage({
     fiscalYearOptions,
     selectedFiscalYear,
     evaluation,
+    historicalVisibilityHoldNotice,
 }: MemberCogsStatusPageProps) {
     function handleFiscalYearChange(nextFiscalYearId: string) {
         router.get(
@@ -406,6 +407,18 @@ export default function MemberCogsStatusPage({
                     </Card>
                 </>
             )}
+
+            {historicalVisibilityHoldNotice ? (
+                <Alert>
+                    <Lock className="size-4" aria-hidden="true" />
+                    <AlertTitle>
+                        Historical Pre-Cutover Certificates (GATE-06 Hold)
+                    </AlertTitle>
+                    <AlertDescription>
+                        {historicalVisibilityHoldNotice}
+                    </AlertDescription>
+                </Alert>
+            ) : null}
         </MemberPortalLayout>
     );
 }

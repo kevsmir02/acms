@@ -40,6 +40,13 @@ return [
             'throw' => true,
             'report' => false,
         ],
+        'historical_cogs_artifacts' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/historical-cogs-artifacts'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
         'legacy_media' => [
             'driver' => 'local',
             'root' => storage_path('app/private/legacy-media'),

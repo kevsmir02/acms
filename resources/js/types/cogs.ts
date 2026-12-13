@@ -201,6 +201,7 @@ export interface MemberCogsStatusPageProps {
     fiscalYearOptions: CogsFiscalYearOption[];
     selectedFiscalYear: CogsFiscalYearOption | null;
     evaluation: MemberCogsEvaluation | null;
+    historicalVisibilityHoldNotice?: string;
 }
 
 export type CogsCertificateLifecycleStatusValue =
@@ -432,4 +433,179 @@ export interface StaffCogsCertificateShowProps {
     withdrawalCategoryOptions: CogsCertificateDispositionCategoryOption[];
     authorityLimitsNotice: string;
     dispositionHoldNotice: string;
+}
+
+export type HistoricalCogsClassificationValue =
+    | 'issued_original'
+    | 'missing_document'
+    | 'conflicting_number'
+    | 'communication_only';
+
+export interface HistoricalCogsSummaryRow {
+    id: string;
+    evidenceClassification: HistoricalCogsClassificationValue;
+    evidenceClassificationLabel: string;
+    isHeld: boolean;
+    conflictReason: string | null;
+    conflictReasonLabel: string | null;
+    controlNumberLiteral: string | null;
+    coveredPeriodLabel: string;
+    member: {
+        id: string | null;
+        currentFullName: string | null;
+        historicalMemberName: string;
+        historicalPmaNumber: string | null;
+        historicalPrcNumber: string | null;
+        profileNameChanged: boolean;
+    };
+    returnSourceReference: string | null;
+    returnDate: string | null;
+    returnDateUnknown: boolean;
+    issuedDate: string | null;
+    issuedDateUnknown: boolean;
+    sendChannel: string | null;
+    sendReference: string | null;
+    sentAtManila: string | null;
+    sendDateUnknown: boolean;
+    artifactSha256: string | null;
+    artifactFilename: string | null;
+    legacySourceDataset: string;
+    legacySourceCollection: string;
+    legacySourceRecordRef: string;
+    detailUrl: string;
+    downloadUrl: string | null;
+}
+
+export interface HistoricalCogsImportRunSummary {
+    id: string;
+    datasetId: string;
+    sourceLabel: string;
+    manifestSha256: string;
+    mappingVersion: string;
+    status: string;
+    statusLabel: string;
+    totalRecordsCount: number;
+    importedCount: number;
+    unchangedCount: number;
+    issuedOriginalCount: number;
+    missingDocumentCount: number;
+    conflictingNumberCount: number;
+    communicationOnlyCount: number;
+    startedAtManila: string;
+    initiatedByEmail: string | null;
+}
+
+export interface StaffHistoricalCogsIndexProps {
+    records: HistoricalCogsSummaryRow[];
+    summaryCounts: {
+        total: number;
+        issuedOriginal: number;
+        missingDocument: number;
+        conflictingNumber: number;
+        communicationOnly: number;
+    };
+    pagination: {
+        currentPage: number;
+        lastPage: number;
+        perPage: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+        prevPageUrl: string | null;
+        nextPageUrl: string | null;
+        links: {
+            url: string | null;
+            label: string;
+            active: boolean;
+        }[];
+    };
+    filters: {
+        search: string;
+        classification: string;
+        period: string;
+    };
+    classificationOptions: {
+        value: HistoricalCogsClassificationValue;
+        label: string;
+    }[];
+    periodOptions: string[];
+    recentImportRuns: HistoricalCogsImportRunSummary[];
+    gate06HoldNotice: string;
+}
+
+export interface HistoricalCogsDetail {
+    id: string;
+    evidenceClassification: HistoricalCogsClassificationValue;
+    evidenceClassificationLabel: string;
+    evidenceClassificationDescription: string;
+    isHeld: boolean;
+    conflictReason: string | null;
+    conflictReasonLabel: string | null;
+    conflictDetails: Record<string, unknown>;
+    controlNumberLiteral: string | null;
+    controlNumberNormalized: string | null;
+    coveredPeriodLabel: string;
+    fiscalYear: {
+        id: string;
+        label: string;
+    } | null;
+    member: {
+        id: string | null;
+        currentFullName: string | null;
+        currentPmaNumber: string | null;
+        currentPrcNumber: string | null;
+        historicalMemberName: string;
+        historicalPmaNumber: string | null;
+        historicalPrcNumber: string | null;
+        profileNameChanged: boolean;
+        rosterUrl: string | null;
+    };
+    returnMetadata: {
+        returnSourceReference: string | null;
+        returnDate: string | null;
+        returnDateUnknown: boolean;
+        issuedDate: string | null;
+        issuedDateUnknown: boolean;
+    };
+    communicationMetadata: {
+        sendChannel: string | null;
+        sendRecipientSummary: string | null;
+        sendReference: string | null;
+        sentAtUtc: string | null;
+        sentAtManila: string | null;
+        sendDateUnknown: boolean;
+        communicationNotes: string | null;
+    };
+    artifact: {
+        filename: string | null;
+        mimeType: string | null;
+        sizeBytes: number | null;
+        sha256: string | null;
+        verifiedAtUtc: string | null;
+        verifiedAtManila: string | null;
+        storageStatus:
+            | 'verified'
+            | 'missing_on_storage'
+            | 'integrity_mismatch'
+            | 'not_applicable';
+        downloadUrl: string;
+    } | null;
+    provenance: {
+        legacySourceDataset: string;
+        legacySourceCollection: string;
+        legacySourceRecordRef: string;
+        recordFingerprint: string;
+        isSynthetic: boolean;
+        provenanceNotes: string | null;
+        importRunId: string;
+        mappingVersion: string | null;
+        authorizationReference: string | null;
+        importedByEmail: string | null;
+        importedAtManila: string | null;
+    };
+}
+
+export interface StaffHistoricalCogsShowProps {
+    record: HistoricalCogsDetail;
+    gate06HoldNotice: string;
 }

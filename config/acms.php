@@ -61,6 +61,13 @@ return [
         'disk' => env('ACMS_COGS_CERTIFICATES_DISK', 'cogs_certificates'),
         'max_size_bytes' => (int) env('ACMS_COGS_CERTIFICATE_MAX_SIZE_BYTES', 5 * 1024 * 1024),
     ],
+    'historical_cogs' => [
+        'disk' => env('ACMS_HISTORICAL_COGS_DISK', 'historical_cogs_artifacts'),
+        'max_size_bytes' => (int) env('ACMS_HISTORICAL_COGS_MAX_SIZE_BYTES', 10 * 1024 * 1024),
+        'approved_synthetic_root' => database_path('fixtures/legacy/historical-cogs'),
+        'default_synthetic_manifest' => database_path('fixtures/legacy/historical-cogs/synthetic-historical-cogs-v1.json'),
+        'member_portal_visibility_gate_06_approved' => false,
+    ],
     'account_activation' => [
         'token_ttl_minutes' => max(5, (int) env('ACMS_ACCOUNT_ACTIVATION_TTL_MINUTES', 60)),
         'live_delivery_authorized' => filter_var(env('ACMS_GATE_05_LIVE_ACTIVATION_AUTHORIZED', false), FILTER_VALIDATE_BOOLEAN),
