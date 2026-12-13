@@ -24,6 +24,12 @@ return [
         'approved_synthetic_root' => database_path('fixtures/legacy'),
         'default_synthetic_manifest' => database_path('fixtures/legacy/synthetic-legacy-v1.json'),
     ],
+    'legacy_media' => [
+        'disk' => env('ACMS_LEGACY_MEDIA_DISK', 'legacy_media'),
+        'max_size_bytes' => (int) env('ACMS_LEGACY_MEDIA_MAX_SIZE_BYTES', 10 * 1024 * 1024),
+        'approved_synthetic_root' => database_path('fixtures/legacy/media'),
+        'default_synthetic_manifest' => database_path('fixtures/legacy/media/synthetic-legacy-media-v1.json'),
+    ],
     'test_database' => [
         'allow_destructive' => filter_var(env('ACMS_ALLOW_DESTRUCTIVE_TEST_DB', false), FILTER_VALIDATE_BOOLEAN),
         'allowed_environments' => ['testing'],

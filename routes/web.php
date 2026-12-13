@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountActivationController;
 use App\Http\Controllers\AccountRecoveryController;
 use App\Http\Controllers\CogsCertificateDownloadController;
 use App\Http\Controllers\HistoricalCogsDownloadController;
+use App\Http\Controllers\LegacyMediaDownloadController;
 use App\Http\Controllers\MemberCogsStatusController;
 use App\Http\Controllers\MemberElectionBallotController;
 use App\Http\Controllers\MemberObligationController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\StaffFeeScheduleController;
 use App\Http\Controllers\StaffFinancialReportController;
 use App\Http\Controllers\StaffFiscalYearController;
 use App\Http\Controllers\StaffHistoricalCogsController;
+use App\Http\Controllers\StaffLegacyMediaController;
 use App\Http\Controllers\StaffLegacyReconciliationController;
 use App\Http\Controllers\StaffMemberAccountActivationController;
 use App\Http\Controllers\StaffMemberAccountRecoveryController;
@@ -120,6 +122,10 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/historical-cogs/{historicalRecord}/download', [HistoricalCogsDownloadController::class, 'show'])
         ->whereNumber('historicalRecord')
         ->name('historical-cogs.download');
+
+    Route::get('/legacy-media/{artifact}', [LegacyMediaDownloadController::class, 'show'])
+        ->whereNumber('artifact')
+        ->name('legacy-media.show');
 
     Route::get('/staff/members', [StaffMemberRosterController::class, 'index'])
         ->name('staff.members.index');
@@ -289,6 +295,13 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/staff/migration/reconciliation/identities/{candidate}/apply', [StaffMemberIdentityResolutionController::class, 'applyMapping'])
         ->whereNumber('candidate')
         ->name('staff.migration.reconciliation.identities.apply');
+
+    Route::get('/staff/migration/reconciliation/media', [StaffLegacyMediaController::class, 'index'])
+        ->name('staff.migration.reconciliation.media.index');
+
+    Route::get('/staff/migration/reconciliation/media/{artifact}', [StaffLegacyMediaController::class, 'show'])
+        ->whereNumber('artifact')
+        ->name('staff.migration.reconciliation.media.show');
 
     Route::get('/staff/migration/reconciliation/{batch}', [StaffLegacyReconciliationController::class, 'show'])
         ->whereNumber('batch')

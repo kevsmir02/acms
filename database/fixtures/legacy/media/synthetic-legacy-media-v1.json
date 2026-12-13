@@ -1,0 +1,108 @@
+{
+    "dataset_id": "synthetic-legacy-rehearsal-v1",
+    "source_label": "Synthetic Legacy Media Recovery Fixture v1 (H5 Provenance Coverage)",
+    "source_version": "synthetic-media-snapshot-v1",
+    "is_synthetic": true,
+    "entries": [
+        {
+            "entry_key": "proof-5001-receipt-v1",
+            "category": "proof",
+            "source_collection": "user_payments",
+            "source_record_ref": "5001",
+            "source_relative_path": "proofs/2025/receipt.png",
+            "claimed_owner_legacy_ref": "101",
+            "expected_sha256": "f7ef4ca282f662a361b99236661b522cd6b980b5f45ea0643e6d55507f3cd7b5"
+        },
+        {
+            "entry_key": "proof-5001-receipt-same-basename-v2",
+            "category": "proof",
+            "source_collection": "user_payments",
+            "source_record_ref": "5001",
+            "source_relative_path": "proofs/archive/receipt.png",
+            "claimed_owner_legacy_ref": "101",
+            "expected_sha256": "229906229e481bab94adce06e5a6049c721d13a7f0da187f8bfae616b0a8dad7"
+        },
+        {
+            "entry_key": "proof-5001-historical-gif",
+            "category": "proof",
+            "source_collection": "user_payments",
+            "source_record_ref": "5001",
+            "source_relative_path": "proofs/legacy-gif/slip-5001-legacy.gif",
+            "claimed_owner_legacy_ref": "101",
+            "expected_sha256": "5eca0656d172c469c682b0f8fb11ba80def71f10cad1602e23765ee7596ee0ee"
+        },
+        {
+            "entry_key": "portrait-101-alpha",
+            "category": "portrait",
+            "source_collection": "users",
+            "source_record_ref": "101",
+            "source_relative_path": "portraits/member-101.jpg",
+            "claimed_owner_legacy_ref": "101",
+            "expected_sha256": "b3b1b0755a01e558c20b6b3840aef2f41d35e8602c3e0a2a80ffb27e99e714cc"
+        },
+        {
+            "entry_key": "portrait-107-historical-gif",
+            "category": "portrait",
+            "source_collection": "users",
+            "source_record_ref": "107",
+            "source_relative_path": "portraits/member-107.gif",
+            "claimed_owner_legacy_ref": "107",
+            "expected_sha256": "405b37ccd95c6c90d84d5f4e4a8635fa08a92f565c505cec65c42636e78a986b"
+        },
+        {
+            "entry_key": "candidate-media-101-unbound",
+            "category": "candidate_media",
+            "source_collection": "election_candidates",
+            "source_record_ref": "SYN-CAND-2024-101",
+            "source_relative_path": "candidates/cand-101.png",
+            "claimed_owner_legacy_ref": "101",
+            "candidate_code": "SYN-CAND-2024-101",
+            "expected_sha256": "9afb40d6afcc665aa8618e983d0e3d5f5895347328a9dd63db7eee4d161d0395"
+        },
+        {
+            "entry_key": "proof-5002-unbound-no-payment",
+            "category": "proof",
+            "source_collection": "user_payments",
+            "source_record_ref": "5002",
+            "source_relative_path": "proofs/unmatched/slip-5002.pdf",
+            "claimed_owner_legacy_ref": "101",
+            "expected_sha256": "a70789a8a5d58e19a03fe76d3f51305f620a279757e61bfe44be10db9639eb76"
+        },
+        {
+            "entry_key": "proof-5003-absent-original",
+            "category": "proof",
+            "source_collection": "user_payments",
+            "source_record_ref": "5003",
+            "source_relative_path": "proofs/missing/5003-absent.jpg",
+            "claimed_owner_legacy_ref": "106",
+            "expected_sha256": null
+        },
+        {
+            "entry_key": "proof-5001-wrong-owner",
+            "category": "proof",
+            "source_collection": "user_payments",
+            "source_record_ref": "5001",
+            "source_relative_path": "proofs/wrong-owner/slip-5001-claimed-107.png",
+            "claimed_owner_legacy_ref": "107",
+            "expected_sha256": "dbb5d2fa04f19870af3723b17c63c8b9fa0fbba49a40d31de38ea9dc1f2b9be0"
+        },
+        {
+            "entry_key": "portrait-104-conflicting-owner",
+            "category": "portrait",
+            "source_collection": "users",
+            "source_record_ref": "104",
+            "source_relative_path": "portraits/member-104-conflict.png",
+            "claimed_owner_legacy_ref": "104",
+            "expected_sha256": "f78b01284e02dafb1498fa5c50d0f6faa58576014e360e58a5ed9290b05449c9"
+        },
+        {
+            "entry_key": "proof-5005-corrupt-payload",
+            "category": "proof",
+            "source_collection": "user_payments",
+            "source_record_ref": "5005",
+            "source_relative_path": "proofs/corrupt/corrupt-slip.jpg",
+            "claimed_owner_legacy_ref": "107",
+            "expected_sha256": "2291c8373f9617a85f8a7e8c90f2bdf1f3459eb1f6da2c17b23d95b61ed38302"
+        }
+    ]
+}

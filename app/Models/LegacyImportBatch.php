@@ -191,4 +191,13 @@ class LegacyImportBatch extends Model
             ->orderByDesc('started_at')
             ->orderByDesc('id');
     }
+
+    /** @return HasMany<LegacyMediaArtifact, $this> */
+    public function mediaArtifacts(): HasMany
+    {
+        return $this->hasMany(LegacyMediaArtifact::class, 'batch_id')
+            ->orderBy('media_category')
+            ->orderBy('manifest_entry_key')
+            ->orderBy('id');
+    }
 }

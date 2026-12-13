@@ -88,4 +88,13 @@ class LegacyConversionRun extends Model
             ->orderBy('legacy_source_record_ref')
             ->orderBy('id');
     }
+
+    /** @return HasMany<LegacyMediaRecoveryItem, $this> */
+    public function mediaRecoveryItems(): HasMany
+    {
+        return $this->hasMany(LegacyMediaRecoveryItem::class, 'conversion_run_id')
+            ->orderBy('media_category')
+            ->orderBy('manifest_entry_key')
+            ->orderBy('id');
+    }
 }
