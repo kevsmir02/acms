@@ -1,24 +1,14 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    Archive,
-    Award,
-    Download,
-    Plus,
-    Search,
-    ShieldAlert,
-} from 'lucide-react';
+import { Archive, Award, Download, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { MetricStrip } from '@/components/metric-strip';
 import { PaginationBar } from '@/components/pagination-bar';
-import { StatusBadge } from '@/components/status-badge';
+import { CertificateLifecycleBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -96,23 +86,14 @@ export default function StaffCogsCertificatesIndexPage({
             width="wide"
             actions={
                 <>
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 lg:min-h-9"
-                    >
+                    <Button asChild variant="outline" size="sm">
                         <Link href={historicalCogsIndex.url()}>
                             <Archive className="size-4" aria-hidden="true" />
                             Historical COGS
                         </Link>
                     </Button>
                     {canIssue ? (
-                        <Button
-                            asChild
-                            size="sm"
-                            className="min-h-11 lg:min-h-9"
-                        >
+                        <Button asChild size="sm">
                             <Link href={createCogsCertificate.url()}>
                                 <Plus className="size-4" aria-hidden="true" />
                                 Issue COGS
@@ -124,8 +105,7 @@ export default function StaffCogsCertificatesIndexPage({
         >
             <Head title="COGS Certificates" />
 
-            <Alert>
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Synthetic Specimen &amp; Policy Holds (ART-03 / GATE-03 /
                     GATE-06)
@@ -133,313 +113,254 @@ export default function StaffCogsCertificatesIndexPage({
                 <AlertDescription>{authorityLimitsNotice}</AlertDescription>
             </Alert>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Total Preserved</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.totalIssued}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Awaiting Release Authorization
-                        </CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.awaitingRelease}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Released to Member Portal
-                        </CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.released}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Superseded / Withdrawn
-                        </CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.superseded + summaryCounts.withdrawn}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-            </div>
+            <MetricStrip
+                items={[
+                    {
+                        label: 'Total Preserved',
+                        value: summaryCounts.totalIssued,
+                    },
+                    {
+                        label: 'Awaiting Release Authorization',
+                        value: summaryCounts.awaitingRelease,
+                    },
+                    {
+                        label: 'Released to Member Portal',
+                        value: summaryCounts.released,
+                    },
+                    {
+                        label: 'Superseded / Withdrawn',
+                        value:
+                            summaryCounts.superseded + summaryCounts.withdrawn,
+                    },
+                ]}
+            />
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg">
-                        Filter Issued Certificates
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <form
-                        onSubmit={handleSearchSubmit}
-                        className="grid grid-cols-1 gap-4 md:grid-cols-5"
-                    >
-                        <div className="space-y-1.5 md:col-span-2">
-                            <Label htmlFor="cogs-certificates-search">
-                                Search control number, member, PMA, or PRC
-                            </Label>
-                            <div className="flex gap-2">
-                                <Input
-                                    id="cogs-certificates-search"
-                                    name="search"
-                                    type="search"
-                                    value={search}
-                                    onChange={(event) =>
-                                        setSearch(event.target.value)
-                                    }
-                                    placeholder="PMA-CN-2026-… or Santos…"
-                                    className="min-h-11 lg:min-h-9"
-                                />
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    className="min-h-11 shrink-0 lg:min-h-9"
-                                >
-                                    <Search
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    Search
-                                </Button>
-                            </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="cogs-certificates-release-status">
-                                Release status
-                            </Label>
-                            <NativeSelect
-                                id="cogs-certificates-release-status"
-                                name="release_status"
-                                value={releaseStatus}
-                                onChange={(event) => {
-                                    const nextStatus = event.target.value;
-                                    setReleaseStatus(nextStatus);
-                                    applyFilters({
-                                        search,
-                                        releaseStatus: nextStatus,
-                                        lifecycleStatus,
-                                        fiscalYearId,
-                                    });
-                                }}
-                                className="min-h-11 lg:min-h-9"
+            <Card className="overflow-hidden">
+                <form
+                    onSubmit={handleSearchSubmit}
+                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-5 md:items-end"
+                >
+                    <div className="space-y-1 md:col-span-2">
+                        <Label htmlFor="cogs-certificates-search">
+                            Search control number, member, PMA, or PRC
+                        </Label>
+                        <div className="flex gap-2">
+                            <Input
+                                id="cogs-certificates-search"
+                                name="search"
+                                type="search"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="PMA-CN-2026-… or Santos…"
+                            />
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                size="sm"
+                                className="shrink-0"
                             >
-                                <option value="all">All statuses</option>
-                                <option value="unreleased">
-                                    Awaiting release
+                                <Search className="size-4" aria-hidden="true" />
+                                Search
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div className="space-y-1">
+                        <Label htmlFor="cogs-certificates-release-status">
+                            Release status
+                        </Label>
+                        <NativeSelect
+                            id="cogs-certificates-release-status"
+                            name="release_status"
+                            value={releaseStatus}
+                            onChange={(event) => {
+                                const nextStatus = event.target.value;
+                                setReleaseStatus(nextStatus);
+                                applyFilters({
+                                    search,
+                                    releaseStatus: nextStatus,
+                                    lifecycleStatus,
+                                    fiscalYearId,
+                                });
+                            }}
+                        >
+                            <option value="all">All statuses</option>
+                            <option value="unreleased">Awaiting release</option>
+                            <option value="released">Released</option>
+                        </NativeSelect>
+                    </div>
+
+                    <div className="space-y-1">
+                        <Label htmlFor="cogs-certificates-lifecycle-status">
+                            Lifecycle status
+                        </Label>
+                        <NativeSelect
+                            id="cogs-certificates-lifecycle-status"
+                            name="lifecycle_status"
+                            value={lifecycleStatus}
+                            onChange={(event) => {
+                                const nextLifecycle = event.target.value;
+                                setLifecycleStatus(nextLifecycle);
+                                applyFilters({
+                                    search,
+                                    releaseStatus,
+                                    lifecycleStatus: nextLifecycle,
+                                    fiscalYearId,
+                                });
+                            }}
+                        >
+                            <option value="all">All versions</option>
+                            <option value="current">Current active</option>
+                            <option value="replaced">
+                                Superseded (Replaced)
+                            </option>
+                            <option value="withdrawn">Withdrawn</option>
+                        </NativeSelect>
+                    </div>
+
+                    <div className="space-y-1">
+                        <Label htmlFor="cogs-certificates-fiscal-year">
+                            Fiscal year
+                        </Label>
+                        <NativeSelect
+                            id="cogs-certificates-fiscal-year"
+                            name="fiscal_year_id"
+                            value={fiscalYearId}
+                            onChange={(event) => {
+                                const nextFy = event.target.value;
+                                setFiscalYearId(nextFy);
+                                applyFilters({
+                                    search,
+                                    releaseStatus,
+                                    lifecycleStatus,
+                                    fiscalYearId: nextFy,
+                                });
+                            }}
+                        >
+                            <option value="all">All fiscal years</option>
+                            {fiscalYearOptions.map((fy) => (
+                                <option key={fy.id} value={fy.id}>
+                                    {fy.label}
                                 </option>
-                                <option value="released">Released</option>
-                            </NativeSelect>
-                        </div>
+                            ))}
+                        </NativeSelect>
+                    </div>
+                </form>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="cogs-certificates-lifecycle-status">
-                                Lifecycle status
-                            </Label>
-                            <NativeSelect
-                                id="cogs-certificates-lifecycle-status"
-                                name="lifecycle_status"
-                                value={lifecycleStatus}
-                                onChange={(event) => {
-                                    const nextLifecycle = event.target.value;
-                                    setLifecycleStatus(nextLifecycle);
-                                    applyFilters({
-                                        search,
-                                        releaseStatus,
-                                        lifecycleStatus: nextLifecycle,
-                                        fiscalYearId,
-                                    });
-                                }}
-                                className="min-h-11 lg:min-h-9"
+                {certificates.length === 0 ? (
+                    <EmptyState
+                        icon={Award}
+                        title="No issued COGS certificates match the current filters"
+                        description="Every issued certificate preserves its verified private PDF and Q19 eligibility basis immutably."
+                    />
+                ) : (
+                    <ul className="divide-y divide-border">
+                        {certificates.map((certificate) => (
+                            <li
+                                key={certificate.id}
+                                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-sunken/60 lg:flex-row lg:items-center lg:justify-between"
                             >
-                                <option value="all">All versions</option>
-                                <option value="current">Current active</option>
-                                <option value="replaced">
-                                    Superseded (Replaced)
-                                </option>
-                                <option value="withdrawn">Withdrawn</option>
-                            </NativeSelect>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="cogs-certificates-fiscal-year">
-                                Fiscal year
-                            </Label>
-                            <NativeSelect
-                                id="cogs-certificates-fiscal-year"
-                                name="fiscal_year_id"
-                                value={fiscalYearId}
-                                onChange={(event) => {
-                                    const nextFy = event.target.value;
-                                    setFiscalYearId(nextFy);
-                                    applyFilters({
-                                        search,
-                                        releaseStatus,
-                                        lifecycleStatus,
-                                        fiscalYearId: nextFy,
-                                    });
-                                }}
-                                className="min-h-11 lg:min-h-9"
-                            >
-                                <option value="all">All fiscal years</option>
-                                {fiscalYearOptions.map((fy) => (
-                                    <option key={fy.id} value={fy.id}>
-                                        {fy.label}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-                    </form>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                        <Award className="size-5 shrink-0" aria-hidden="true" />
-                        Preserved COGS Registry
-                    </CardTitle>
-                    <CardDescription>
-                        Every issued certificate preserves its verified private
-                        PDF and Q19 eligibility basis immutably.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {certificates.length === 0 ? (
-                        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-                            No issued COGS certificates match the current
-                            filters.
-                        </div>
-                    ) : (
-                        <ul className="divide-y divide-border">
-                            {certificates.map((certificate) => (
-                                <li
-                                    key={certificate.id}
-                                    className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 lg:flex-row lg:items-center lg:justify-between"
-                                >
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <Link
-                                                href={certificate.detailUrl}
-                                                translate="no"
-                                                className="font-mono text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                            >
-                                                {
-                                                    certificate.controlNumberLiteral
+                                <div className="min-w-0 space-y-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <Link
+                                            href={certificate.detailUrl}
+                                            data-identifier=""
+                                            translate="no"
+                                            className="text-sm font-semibold text-foreground underline-offset-[3px] hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                        >
+                                            {certificate.controlNumberLiteral}
+                                        </Link>
+                                        <Badge variant="outline">
+                                            v{certificate.versionNumber}
+                                        </Badge>
+                                        {certificate.lifecycleStatus ===
+                                        'replaced' ? (
+                                            <CertificateLifecycleBadge
+                                                status="replaced"
+                                                label={
+                                                    certificate.lifecycleStatusLabel
                                                 }
-                                            </Link>
-                                            <StatusBadge role="neutral">
-                                                v{certificate.versionNumber}
-                                            </StatusBadge>
-                                            {certificate.lifecycleStatus ===
-                                            'replaced' ? (
-                                                <StatusBadge role="warning">
-                                                    {
-                                                        certificate.lifecycleStatusLabel
-                                                    }
-                                                </StatusBadge>
-                                            ) : certificate.lifecycleStatus ===
-                                              'withdrawn' ? (
-                                                <StatusBadge role="danger">
-                                                    {
-                                                        certificate.lifecycleStatusLabel
-                                                    }
-                                                </StatusBadge>
-                                            ) : (
-                                                <StatusBadge
-                                                    role={
-                                                        certificate.isReleased
-                                                            ? 'success'
-                                                            : 'warning'
-                                                    }
+                                            />
+                                        ) : certificate.lifecycleStatus ===
+                                          'withdrawn' ? (
+                                            <CertificateLifecycleBadge
+                                                status="withdrawn"
+                                                label={
+                                                    certificate.lifecycleStatusLabel
+                                                }
+                                            />
+                                        ) : (
+                                            <CertificateLifecycleBadge
+                                                status={
+                                                    certificate.isReleased
+                                                        ? 'released'
+                                                        : 'awaiting_release'
+                                                }
+                                                label={
+                                                    certificate.releaseStatusLabel
+                                                }
+                                            />
+                                        )}
+                                    </div>
+
+                                    <p className="text-sm font-medium text-foreground">
+                                        {certificate.member.fullName} ·{' '}
+                                        {certificate.fiscalYear.label}
+                                        {certificate.replacesControlNumberLiteral ? (
+                                            <span className="ml-2 text-xs font-normal text-muted-foreground">
+                                                Replaces{' '}
+                                                <span
+                                                    data-identifier=""
+                                                    translate="no"
                                                 >
                                                     {
-                                                        certificate.releaseStatusLabel
+                                                        certificate.replacesControlNumberLiteral
                                                     }
-                                                </StatusBadge>
-                                            )}
-                                        </div>
-
-                                        <p className="text-sm font-medium text-foreground">
-                                            {certificate.member.fullName} ·{' '}
-                                            {certificate.fiscalYear.label}
-                                            {certificate.replacesControlNumberLiteral ? (
-                                                <span className="ml-2 text-xs font-normal text-muted-foreground">
-                                                    Replaces{' '}
-                                                    <span
-                                                        translate="no"
-                                                        className="font-mono"
-                                                    >
-                                                        {
-                                                            certificate.replacesControlNumberLiteral
-                                                        }
-                                                    </span>
                                                 </span>
-                                            ) : null}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground tabular-nums">
-                                            Certificate date:{' '}
-                                            {formatDateOnly(
-                                                certificate.certificateDate,
-                                            )}{' '}
-                                            · Valid until:{' '}
-                                            {formatDateOnly(
-                                                certificate.expiresOn,
-                                            )}{' '}
-                                            · Issued:{' '}
-                                            {formatManilaDateTime(
-                                                certificate.issuedAtUtc,
-                                            )}
-                                        </p>
-                                    </div>
+                                            </span>
+                                        ) : null}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground tabular-nums">
+                                        Certificate date:{' '}
+                                        {formatDateOnly(
+                                            certificate.certificateDate,
+                                        )}{' '}
+                                        · Valid until:{' '}
+                                        {formatDateOnly(certificate.expiresOn)}{' '}
+                                        · Issued:{' '}
+                                        {formatManilaDateTime(
+                                            certificate.issuedAtUtc,
+                                        )}
+                                    </p>
+                                </div>
 
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            size="sm"
-                                            className="min-h-11 lg:min-h-9"
-                                        >
-                                            <Link href={certificate.detailUrl}>
-                                                View details
-                                            </Link>
-                                        </Button>
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            size="sm"
-                                            className="min-h-11 lg:min-h-9"
-                                        >
-                                            <a href={certificate.downloadUrl}>
-                                                <Download
-                                                    className="size-4"
-                                                    aria-hidden="true"
-                                                />
-                                                Preserved PDF
-                                            </a>
-                                        </Button>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button asChild variant="outline" size="sm">
+                                        <Link href={certificate.detailUrl}>
+                                            View details
+                                        </Link>
+                                    </Button>
+                                    <Button asChild variant="outline" size="sm">
+                                        <a href={certificate.downloadUrl}>
+                                            <Download
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                            Preserved PDF
+                                        </a>
+                                    </Button>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
 
-                    <PaginationBar
-                        pagination={pagination}
-                        ariaLabel="COGS certificates pagination"
-                    />
-                </CardContent>
+                <PaginationBar
+                    pagination={pagination}
+                    ariaLabel="COGS certificates pagination"
+                />
             </Card>
         </StaffWorkspaceLayout>
     );

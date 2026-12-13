@@ -1,7 +1,9 @@
 import { Head, Link, router, useForm, useHttp } from '@inertiajs/react';
-import { Loader2, Plus, Search } from 'lucide-react';
+import { ClipboardList, Loader2, Plus, Search } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import { MemberCombobox } from '@/components/member-combobox';
+import { MetricStrip } from '@/components/metric-strip';
 import { ObligationList } from '@/components/obligation-list';
 import { PaginationBar } from '@/components/pagination-bar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -545,191 +547,173 @@ export default function StaffFinanceAssessmentsPage({
         >
             <Head title="Assessments & Balances" />
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Matching obligations</CardDescription>
-                        <p className="text-xl font-semibold text-foreground tabular-nums">
-                            {summary.totalCount}
-                        </p>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Active obligations</CardDescription>
-                        <p className="text-xl font-semibold text-foreground tabular-nums">
-                            {summary.activeCount}
-                        </p>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Needs review</CardDescription>
-                        <p className="text-xl font-semibold text-foreground tabular-nums">
-                            {summary.needsReviewCount}
-                        </p>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Active amount owed</CardDescription>
-                        <p className="text-xl font-semibold break-words text-foreground tabular-nums">
-                            {formatCurrencyNbsp(summary.totalActiveAmountOwed)}
-                        </p>
-                    </CardHeader>
-                </Card>
-            </div>
+            <MetricStrip
+                items={[
+                    {
+                        label: 'Matching obligations',
+                        value: summary.totalCount,
+                    },
+                    {
+                        label: 'Active obligations',
+                        value: summary.activeCount,
+                    },
+                    {
+                        label: 'Needs review',
+                        value: summary.needsReviewCount,
+                        tone:
+                            summary.needsReviewCount > 0
+                                ? 'warning'
+                                : 'default',
+                    },
+                    {
+                        label: 'Active amount owed',
+                        value: formatCurrencyNbsp(
+                            summary.totalActiveAmountOwed,
+                        ),
+                    },
+                ]}
+            />
 
-            <Card>
-                <CardHeader className="space-y-4">
-                    <div className="space-y-1">
-                        <CardTitle className="text-lg">
-                            Obligations Register
-                        </CardTitle>
-                        <CardDescription>
-                            Authoritative obligation records with immutable
-                            original snapshots, classification-change review
-                            flags, and attributable revision history.
-                        </CardDescription>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border px-4 py-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <CardTitle as="h2">Obligations Register</CardTitle>
+                        {pagination.total > 0 ? (
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                                Showing {pagination.from ?? 0}–
+                                {pagination.to ?? 0} of {pagination.total}{' '}
+                                {pagination.total === 1
+                                    ? 'obligation'
+                                    : 'obligations'}
+                            </p>
+                        ) : null}
+                    </div>
+                    <CardDescription>
+                        Authoritative obligation records with immutable original
+                        snapshots, classification-change review flags, and
+                        attributable revision history.
+                    </CardDescription>
+                </CardHeader>
+
+                <form
+                    onSubmit={handleFilterSubmit}
+                    role="search"
+                    aria-label="Search and filter obligations register"
+                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-12 md:items-end"
+                >
+                    <div className="space-y-1.5 md:col-span-4">
+                        <Label htmlFor="assessments-search">
+                            Search obligations
+                        </Label>
+                        <Input
+                            id="assessments-search"
+                            name="search"
+                            type="search"
+                            placeholder="Member, PMA number, schedule, or period…"
+                            value={filterSearch}
+                            onChange={(event) =>
+                                setFilterSearch(event.target.value)
+                            }
+                        />
                     </div>
 
-                    <form
-                        onSubmit={handleFilterSubmit}
-                        role="search"
-                        aria-label="Search and filter obligations register"
-                        className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-4 md:grid-cols-12 md:items-end"
-                    >
-                        <div className="space-y-1.5 md:col-span-4">
-                            <Label htmlFor="assessments-search">
-                                Search obligations
-                            </Label>
-                            <Input
-                                id="assessments-search"
-                                name="search"
-                                type="search"
-                                placeholder="Member, PMA number, schedule, or period…"
-                                value={filterSearch}
-                                onChange={(event) =>
-                                    setFilterSearch(event.target.value)
-                                }
-                            />
-                        </div>
+                    <div className="space-y-1.5 md:col-span-2">
+                        <Label htmlFor="assessments-status-filter">
+                            Status
+                        </Label>
+                        <NativeSelect
+                            id="assessments-status-filter"
+                            name="status"
+                            aria-label="Filter by status"
+                            value={filterStatus}
+                            onChange={(event) => {
+                                setFilterStatus(event.target.value);
+                                applyFilter({
+                                    search: filterSearch,
+                                    status: event.target.value || null,
+                                    kind: filterKind || null,
+                                });
+                            }}
+                        >
+                            <option value="">All statuses</option>
+                            <option value="active">Active</option>
+                            <option value="voided">Voided</option>
+                        </NativeSelect>
+                    </div>
 
-                        <div className="space-y-1.5 md:col-span-2">
-                            <Label htmlFor="assessments-status-filter">
-                                Status
-                            </Label>
-                            <NativeSelect
-                                id="assessments-status-filter"
-                                name="status"
-                                aria-label="Filter by status"
-                                value={filterStatus}
-                                onChange={(event) => {
-                                    setFilterStatus(event.target.value);
-                                    applyFilter({
-                                        search: filterSearch,
-                                        status: event.target.value || null,
-                                        kind: filterKind || null,
-                                    });
-                                }}
-                            >
-                                <option value="">All statuses</option>
-                                <option value="active">Active</option>
-                                <option value="voided">Voided</option>
-                            </NativeSelect>
-                        </div>
+                    <div className="space-y-1.5 md:col-span-3">
+                        <Label htmlFor="assessments-kind-filter">
+                            Obligation kind
+                        </Label>
+                        <NativeSelect
+                            id="assessments-kind-filter"
+                            name="kind"
+                            aria-label="Filter by obligation kind"
+                            value={filterKind}
+                            onChange={(event) => {
+                                setFilterKind(event.target.value);
+                                applyFilter({
+                                    search: filterSearch,
+                                    status: filterStatus || null,
+                                    kind: event.target.value || null,
+                                });
+                            }}
+                        >
+                            <option value="">All kinds</option>
+                            <option value="annual_dues">Annual Dues</option>
+                            <option value="new_member">New Member</option>
+                            <option value="special_assessment">
+                                Special Assessment
+                            </option>
+                            <option value="historical_balance">
+                                Historical Balance
+                            </option>
+                        </NativeSelect>
+                    </div>
 
-                        <div className="space-y-1.5 md:col-span-3">
-                            <Label htmlFor="assessments-kind-filter">
-                                Obligation kind
-                            </Label>
-                            <NativeSelect
-                                id="assessments-kind-filter"
-                                name="kind"
-                                aria-label="Filter by obligation kind"
-                                value={filterKind}
-                                onChange={(event) => {
-                                    setFilterKind(event.target.value);
-                                    applyFilter({
-                                        search: filterSearch,
-                                        status: filterStatus || null,
-                                        kind: event.target.value || null,
-                                    });
-                                }}
-                            >
-                                <option value="">All kinds</option>
-                                <option value="annual_dues">Annual Dues</option>
-                                <option value="new_member">New Member</option>
-                                <option value="special_assessment">
-                                    Special Assessment
-                                </option>
-                                <option value="historical_balance">
-                                    Historical Balance
-                                </option>
-                            </NativeSelect>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 md:col-span-3">
-                            <Button type="submit" size="sm">
-                                Apply
-                            </Button>
+                    <div className="flex flex-wrap items-center gap-2 md:col-span-3">
+                        <Button type="submit" size="sm">
+                            Apply
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={
+                                filters.needsReview ? 'default' : 'outline'
+                            }
+                            onClick={() =>
+                                applyFilter({
+                                    search: filterSearch,
+                                    status: filterStatus || null,
+                                    kind: filterKind || null,
+                                    needsReview: !filters.needsReview,
+                                })
+                            }
+                        >
+                            {filters.needsReview
+                                ? 'Needs Review Only'
+                                : 'Needs Review'}
+                        </Button>
+                        {hasActiveFilters ? (
                             <Button
                                 type="button"
                                 size="sm"
-                                variant={
-                                    filters.needsReview ? 'default' : 'outline'
-                                }
-                                onClick={() =>
-                                    applyFilter({
-                                        search: filterSearch,
-                                        status: filterStatus || null,
-                                        kind: filterKind || null,
-                                        needsReview: !filters.needsReview,
-                                    })
-                                }
+                                variant="outline"
+                                onClick={handleClearFilters}
                             >
-                                {filters.needsReview
-                                    ? 'Needs Review Only'
-                                    : 'Needs Review'}
+                                Clear filters
                             </Button>
-                            {hasActiveFilters ? (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={handleClearFilters}
-                                >
-                                    Clear filters
-                                </Button>
-                            ) : null}
-                        </div>
-                    </form>
-                </CardHeader>
+                        ) : null}
+                    </div>
+                </form>
 
-                <CardContent className="space-y-5">
-                    {pagination.total > 0 ? (
-                        <p className="text-sm text-muted-foreground tabular-nums">
-                            Showing {pagination.from ?? 0}–{pagination.to ?? 0}{' '}
-                            of {pagination.total}{' '}
-                            {pagination.total === 1
-                                ? 'obligation'
-                                : 'obligations'}
-                        </p>
-                    ) : null}
-
+                <CardContent className="space-y-4 p-4">
                     {obligations.length === 0 && pagination.total > 0 ? (
-                        <div
-                            role="status"
-                            className="rounded-lg border border-dashed px-6 py-10 text-center"
-                        >
-                            <h3 className="text-base font-semibold text-foreground">
-                                No obligations on this page
-                            </h3>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                This page exceeds the available obligation
-                                results.
-                            </p>
-                            <div className="mt-4">
+                        <EmptyState
+                            icon={ClipboardList}
+                            title="No obligations on this page"
+                            description="This page exceeds the available obligation results."
+                            actions={
                                 <Button asChild variant="outline" size="sm">
                                     <Link
                                         href={assessmentsIndex.url({
@@ -739,8 +723,8 @@ export default function StaffFinanceAssessmentsPage({
                                         Return to first page
                                     </Link>
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : (
                         <ObligationList
                             obligations={obligations}

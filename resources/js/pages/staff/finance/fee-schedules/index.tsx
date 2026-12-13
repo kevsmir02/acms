@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus, ReceiptText } from 'lucide-react';
 import { type FormEvent, useMemo, useRef, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import FinanceSetupNav from '@/components/finance-setup-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -1207,10 +1208,9 @@ export default function StaffFeeSchedulesPage({
                 {schedule.isActive ? (
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="destructive-outline"
                         size="sm"
                         aria-label={`Deactivate ${schedule.name}`}
-                        className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => setDeactivatingId(schedule.id)}
                     >
                         Deactivate
@@ -1244,11 +1244,11 @@ export default function StaffFeeSchedulesPage({
 
             <FinanceSetupNav />
 
-            <Card>
-                <CardHeader className="space-y-3">
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border px-4 py-3.5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <CardTitle as="h2" className="text-base">
+                            <CardTitle as="h2">
                                 Fee Schedule Catalogue
                             </CardTitle>
                             <CardDescription>
@@ -1263,127 +1263,110 @@ export default function StaffFeeSchedulesPage({
                             {feeSchedules.length}
                         </span>
                     </div>
-
-                    {feeSchedules.length > 0 ? (
-                        <div className="grid grid-cols-1 gap-3 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <div className="space-y-1">
-                                <Label htmlFor="filter-fee-schedule-fy">
-                                    Fiscal year
-                                </Label>
-                                <NativeSelect
-                                    id="filter-fee-schedule-fy"
-                                    value={fiscalYearFilter}
-                                    onChange={(event) =>
-                                        setFiscalYearFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">
-                                        All fiscal years
-                                    </option>
-                                    <option value="unspecified">
-                                        None / Unspecified
-                                    </option>
-                                    {fiscalYearOptions.map((fy) => (
-                                        <option key={fy.id} value={fy.id}>
-                                            {fy.label}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1">
-                                <Label htmlFor="filter-fee-schedule-kind">
-                                    Schedule kind
-                                </Label>
-                                <NativeSelect
-                                    id="filter-fee-schedule-kind"
-                                    value={kindFilter}
-                                    onChange={(event) =>
-                                        setKindFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">All kinds</option>
-                                    <option value="annual_dues">
-                                        Annual Dues
-                                    </option>
-                                    <option value="new_member">
-                                        New Member
-                                    </option>
-                                    <option value="special_assessment">
-                                        Special Assessment
-                                    </option>
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-1">
-                                <Label htmlFor="filter-fee-schedule-status">
-                                    Status
-                                </Label>
-                                <NativeSelect
-                                    id="filter-fee-schedule-status"
-                                    value={statusFilter}
-                                    onChange={(event) =>
-                                        setStatusFilter(event.target.value)
-                                    }
-                                >
-                                    <option value="all">All statuses</option>
-                                    <option value="active">Active only</option>
-                                    <option value="inactive">
-                                        Inactive only
-                                    </option>
-                                </NativeSelect>
-                            </div>
-
-                            <div className="flex items-end">
-                                {hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={clearFilters}
-                                    >
-                                        Clear filters
-                                    </Button>
-                                ) : null}
-                            </div>
-                        </div>
-                    ) : null}
                 </CardHeader>
 
-                <CardContent>
-                    {feeSchedules.length === 0 ? (
-                        <div className="rounded-lg border border-dashed px-6 py-10 text-center">
-                            <h3 className="text-base font-semibold text-foreground">
-                                No fee schedules recorded
-                            </h3>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Add a Fee schedule to define annual dues,
-                                new-member fees, or special assessments.
-                            </p>
-                        </div>
-                    ) : filteredSchedules.length === 0 ? (
-                        <div
-                            role="status"
-                            className="space-y-3 rounded-lg border border-dashed px-6 py-10 text-center"
-                        >
-                            <h3 className="text-base font-semibold text-foreground">
-                                No matching fee schedules
-                            </h3>
-                            <p className="text-sm text-muted-foreground">
-                                Adjust or clear the catalogue filters to view
-                                recorded schedules.
-                            </p>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={clearFilters}
+                {feeSchedules.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="space-y-1">
+                            <Label htmlFor="filter-fee-schedule-fy">
+                                Fiscal year
+                            </Label>
+                            <NativeSelect
+                                id="filter-fee-schedule-fy"
+                                value={fiscalYearFilter}
+                                onChange={(event) =>
+                                    setFiscalYearFilter(event.target.value)
+                                }
                             >
-                                Reset filters
-                            </Button>
+                                <option value="all">All fiscal years</option>
+                                <option value="unspecified">
+                                    None / Unspecified
+                                </option>
+                                {fiscalYearOptions.map((fy) => (
+                                    <option key={fy.id} value={fy.id}>
+                                        {fy.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
                         </div>
+
+                        <div className="space-y-1">
+                            <Label htmlFor="filter-fee-schedule-kind">
+                                Schedule kind
+                            </Label>
+                            <NativeSelect
+                                id="filter-fee-schedule-kind"
+                                value={kindFilter}
+                                onChange={(event) =>
+                                    setKindFilter(event.target.value)
+                                }
+                            >
+                                <option value="all">All kinds</option>
+                                <option value="annual_dues">Annual Dues</option>
+                                <option value="new_member">New Member</option>
+                                <option value="special_assessment">
+                                    Special Assessment
+                                </option>
+                            </NativeSelect>
+                        </div>
+
+                        <div className="space-y-1">
+                            <Label htmlFor="filter-fee-schedule-status">
+                                Status
+                            </Label>
+                            <NativeSelect
+                                id="filter-fee-schedule-status"
+                                value={statusFilter}
+                                onChange={(event) =>
+                                    setStatusFilter(event.target.value)
+                                }
+                            >
+                                <option value="all">All statuses</option>
+                                <option value="active">Active only</option>
+                                <option value="inactive">Inactive only</option>
+                            </NativeSelect>
+                        </div>
+
+                        <div className="flex items-end">
+                            {hasActiveFilters ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={clearFilters}
+                                >
+                                    Clear filters
+                                </Button>
+                            ) : null}
+                        </div>
+                    </div>
+                ) : null}
+
+                <CardContent className="p-0">
+                    {feeSchedules.length === 0 ? (
+                        <EmptyState
+                            icon={ReceiptText}
+                            title="No fee schedules recorded"
+                            description="Add a Fee schedule to define annual dues, new-member fees, or special assessments."
+                        />
+                    ) : filteredSchedules.length === 0 ? (
+                        <EmptyState
+                            icon={ReceiptText}
+                            title="No matching fee schedules"
+                            description="Adjust or clear the catalogue filters to view recorded schedules."
+                            actions={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={clearFilters}
+                                >
+                                    Reset filters
+                                </Button>
+                            }
+                        />
                     ) : isDesktopOrPrint ? (
-                        <Table>
+                        <Table compact>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead scope="col">Schedule</TableHead>
@@ -1524,11 +1507,11 @@ export default function StaffFeeSchedulesPage({
                             </TableBody>
                         </Table>
                     ) : (
-                        <div className="space-y-3">
+                        <div className="divide-y divide-border">
                             {filteredSchedules.map((schedule) => (
                                 <article
                                     key={schedule.id}
-                                    className="space-y-3 rounded-lg border border-border bg-card p-3.5"
+                                    className="space-y-3 p-4"
                                 >
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <div className="min-w-0 space-y-1">
@@ -1581,7 +1564,7 @@ export default function StaffFeeSchedulesPage({
                                         </p>
                                     ) : null}
 
-                                    <ul className="space-y-1 border-t border-border/70 pt-2.5 text-xs">
+                                    <ul className="space-y-1 border-t border-border pt-2.5 text-xs">
                                         {schedule.components.map(
                                             (component) => (
                                                 <li
@@ -1604,7 +1587,7 @@ export default function StaffFeeSchedulesPage({
                                         )}
                                     </ul>
 
-                                    <div className="flex items-center justify-between border-t border-border/70 pt-2 text-sm font-semibold">
+                                    <div className="flex items-center justify-between border-t border-border pt-2 text-sm font-semibold">
                                         <span>Nominal Total</span>
                                         <span className="tabular-nums">
                                             {formatCurrencyNbsp(
@@ -1613,7 +1596,7 @@ export default function StaffFeeSchedulesPage({
                                         </span>
                                     </div>
 
-                                    <div className="border-t border-border/70 pt-2.5">
+                                    <div className="border-t border-border pt-2.5">
                                         {renderScheduleActions(schedule)}
                                     </div>
                                 </article>

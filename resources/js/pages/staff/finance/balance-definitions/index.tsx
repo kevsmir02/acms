@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Loader2, Plus } from 'lucide-react';
+import { FolderOpen, Plus } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import FinanceSetupNav from '@/components/finance-setup-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -127,7 +128,7 @@ function CreateBalanceDefinitionDialog({
                     className="space-y-4"
                 >
                     {form.hasErrors ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 Please review and correct the highlighted fields
                                 before adding the balance definition.
@@ -207,13 +208,7 @@ function CreateBalanceDefinitionDialog({
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
-                            {form.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
+                        <Button type="submit" loading={form.processing}>
                             Add balance definition
                         </Button>
                     </DialogFooter>
@@ -291,7 +286,7 @@ function EditBalanceDefinitionDialog({
                     className="space-y-4"
                 >
                     {form.hasErrors ? (
-                        <Alert variant="destructive" role="alert">
+                        <Alert variant="danger" showIcon role="alert">
                             <AlertDescription>
                                 Please review and correct the highlighted
                                 balance definition fields.
@@ -369,13 +364,7 @@ function EditBalanceDefinitionDialog({
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
-                            {form.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
+                        <Button type="submit" loading={form.processing}>
                             Save changes
                         </Button>
                     </DialogFooter>
@@ -434,10 +423,9 @@ export default function StaffBalanceDefinitionsPage({
                 {definition.isActive ? (
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="destructive-outline"
                         size="sm"
                         aria-label={`Deactivate ${definition.title}`}
-                        className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => setDeactivatingId(definition.id)}
                     >
                         Deactivate
@@ -471,30 +459,24 @@ export default function StaffBalanceDefinitionsPage({
 
             <FinanceSetupNav />
 
-            <Card>
-                <CardHeader>
-                    <CardTitle as="h2" className="text-base">
-                        Balance Definition Catalogue
-                    </CardTitle>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border px-4 py-3.5">
+                    <CardTitle as="h2">Balance Definition Catalogue</CardTitle>
                     <CardDescription>
                         Active definitions are available when encoding new
                         historical balances. Deactivating a definition is
                         non-destructive and preserves existing member records.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {balanceDefinitions.length === 0 ? (
-                        <div className="rounded-lg border border-dashed px-6 py-10 text-center">
-                            <h3 className="text-base font-semibold text-foreground">
-                                No balance definitions recorded
-                            </h3>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Add a Balance definition to start the historical
-                                balance catalogue.
-                            </p>
-                        </div>
+                        <EmptyState
+                            icon={FolderOpen}
+                            title="No balance definitions recorded"
+                            description="Add a Balance definition to start the historical balance catalogue."
+                        />
                     ) : isDesktopOrPrint ? (
-                        <Table>
+                        <Table compact>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead scope="col">Title</TableHead>
@@ -535,11 +517,11 @@ export default function StaffBalanceDefinitionsPage({
                             </TableBody>
                         </Table>
                     ) : (
-                        <div className="space-y-3">
+                        <div className="divide-y divide-border">
                             {balanceDefinitions.map((definition) => (
                                 <article
                                     key={definition.id}
-                                    className="space-y-3 rounded-lg border border-border bg-card p-3.5"
+                                    className="space-y-3 p-4"
                                 >
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <div className="min-w-0 space-y-0.5">
@@ -563,7 +545,7 @@ export default function StaffBalanceDefinitionsPage({
                                                 : 'Inactive'}
                                         </StatusBadge>
                                     </div>
-                                    <div className="border-t border-border/70 pt-2.5">
+                                    <div className="border-t border-border pt-2.5">
                                         {renderActions(definition)}
                                     </div>
                                 </article>
@@ -625,15 +607,9 @@ export default function StaffBalanceDefinitionsPage({
                         <Button
                             type="button"
                             variant="destructive"
-                            disabled={deactivateForm.processing}
+                            loading={deactivateForm.processing}
                             onClick={handleConfirmDeactivate}
                         >
-                            {deactivateForm.processing ? (
-                                <Loader2
-                                    className="mr-1.5 size-4 animate-spin"
-                                    aria-hidden="true"
-                                />
-                            ) : null}
                             Confirm deactivate
                         </Button>
                     </AlertDialogFooter>

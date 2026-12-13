@@ -1,6 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ShieldAlert } from 'lucide-react';
+import { ClipboardCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { MetricStrip } from '@/components/metric-strip';
 import {
     CogsFindingStateBadge,
     CogsOverallStatusBadge,
@@ -124,168 +126,50 @@ export default function StaffCogsEligibilityIndexPage({
         >
             <Head title="COGS Eligibility" />
 
-            <Alert>
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>Authority Limits (GATE-03)</AlertTitle>
                 <AlertDescription>{authorityLimitsNotice}</AlertDescription>
             </Alert>
 
             {selectedFiscalYear === null ? (
                 <Card>
-                    <CardHeader>
-                        <CardTitle>No Fiscal Years Configured</CardTitle>
-                        <CardDescription>
-                            Create a fiscal year under Finance Setup before
-                            evaluating member COGS eligibility.
-                        </CardDescription>
-                    </CardHeader>
+                    <CardContent className="p-0">
+                        <EmptyState
+                            icon={ClipboardCheck}
+                            title="No Fiscal Years Configured"
+                            description="Create a fiscal year under Finance Setup before evaluating member COGS eligibility."
+                        />
+                    </CardContent>
                 </Card>
             ) : (
                 <>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <Card>
-                            <CardHeader className="pb-2">
-                                <CardDescription>Evaluated</CardDescription>
-                                <CardTitle className="text-2xl tabular-nums">
-                                    {summary.total}
-                                </CardTitle>
-                            </CardHeader>
-                        </Card>
-                        <Card>
-                            <CardHeader className="pb-2">
-                                <CardDescription>
-                                    Eligible (All satisfied)
-                                </CardDescription>
-                                <CardTitle className="text-2xl text-[var(--status-success-text)] tabular-nums">
-                                    {summary.cleared}
-                                </CardTitle>
-                            </CardHeader>
-                        </Card>
-                        <Card>
-                            <CardHeader className="pb-2">
-                                <CardDescription>
-                                    Requires review
-                                </CardDescription>
-                                <CardTitle className="text-2xl text-[var(--status-warning-text)] tabular-nums">
-                                    {summary.requiresReview}
-                                </CardTitle>
-                            </CardHeader>
-                        </Card>
-                        <Card>
-                            <CardHeader className="pb-2">
-                                <CardDescription>Not eligible</CardDescription>
-                                <CardTitle className="text-2xl text-[var(--status-danger-text)] tabular-nums">
-                                    {summary.notEligible}
-                                </CardTitle>
-                            </CardHeader>
-                        </Card>
-                    </div>
+                    <MetricStrip
+                        items={[
+                            {
+                                label: 'Evaluated',
+                                value: summary.total,
+                            },
+                            {
+                                label: 'Eligible (All satisfied)',
+                                value: summary.cleared,
+                                tone: 'success',
+                            },
+                            {
+                                label: 'Requires review',
+                                value: summary.requiresReview,
+                                tone: 'warning',
+                            },
+                            {
+                                label: 'Not eligible',
+                                value: summary.notEligible,
+                                tone: 'danger',
+                            },
+                        ]}
+                    />
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">
-                                Filter Eligibility Evaluation
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <form
-                                onSubmit={handleSubmit}
-                                className="grid grid-cols-1 gap-4 md:grid-cols-4 md:items-end"
-                            >
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="cogs-filter-fiscal-year">
-                                        Fiscal year
-                                    </Label>
-                                    <NativeSelect
-                                        id="cogs-filter-fiscal-year"
-                                        name="fiscal_year"
-                                        value={fiscalYear}
-                                        onChange={(event) =>
-                                            setFiscalYear(event.target.value)
-                                        }
-                                        className="min-h-11 lg:min-h-9"
-                                    >
-                                        {fiscalYearOptions.map((option) => (
-                                            <option
-                                                key={option.id}
-                                                value={option.id}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </NativeSelect>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="cogs-filter-search">
-                                        Search member
-                                    </Label>
-                                    <Input
-                                        id="cogs-filter-search"
-                                        name="search"
-                                        type="search"
-                                        value={search}
-                                        onChange={(event) =>
-                                            setSearch(event.target.value)
-                                        }
-                                        placeholder="Name, PMA #, or PRC #…"
-                                        className="min-h-11 lg:min-h-9"
-                                    />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="cogs-filter-status">
-                                        Eligibility status
-                                    </Label>
-                                    <NativeSelect
-                                        id="cogs-filter-status"
-                                        name="status"
-                                        value={status}
-                                        onChange={(event) =>
-                                            setStatus(event.target.value)
-                                        }
-                                        className="min-h-11 lg:min-h-9"
-                                    >
-                                        <option value="all">
-                                            All statuses
-                                        </option>
-                                        <option value="cleared">
-                                            Eligible (All checks satisfied)
-                                        </option>
-                                        <option value="requires_review">
-                                            Requires staff review
-                                        </option>
-                                        <option value="not_eligible">
-                                            Not eligible
-                                        </option>
-                                    </NativeSelect>
-                                </div>
-
-                                <div className="flex flex-wrap gap-2">
-                                    <Button
-                                        type="submit"
-                                        className="min-h-11 flex-1 lg:min-h-9"
-                                    >
-                                        Apply filters
-                                    </Button>
-                                    {hasActiveFilters ? (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            onClick={handleResetFilters}
-                                            className="min-h-11 lg:min-h-9"
-                                        >
-                                            Clear
-                                        </Button>
-                                    ) : null}
-                                </div>
-                            </form>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">
+                    <Card className="overflow-hidden">
+                        <CardHeader className="border-b border-border px-4 py-3.5">
+                            <CardTitle as="h2">
                                 Member Findings for {selectedFiscalYear.label}
                             </CardTitle>
                             <CardDescription>
@@ -293,14 +177,117 @@ export default function StaffCogsEligibilityIndexPage({
                                 findings and PRC licence verification history.
                             </CardDescription>
                         </CardHeader>
-                        <CardContent>
+
+                        <form
+                            onSubmit={handleSubmit}
+                            className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-12 md:items-end"
+                        >
+                            <div className="space-y-1.5 md:col-span-3">
+                                <Label htmlFor="cogs-filter-fiscal-year">
+                                    Fiscal year
+                                </Label>
+                                <NativeSelect
+                                    id="cogs-filter-fiscal-year"
+                                    name="fiscal_year"
+                                    value={fiscalYear}
+                                    onChange={(event) =>
+                                        setFiscalYear(event.target.value)
+                                    }
+                                >
+                                    {fiscalYearOptions.map((option) => (
+                                        <option
+                                            key={option.id}
+                                            value={option.id}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+
+                            <div className="space-y-1.5 md:col-span-4">
+                                <Label htmlFor="cogs-filter-search">
+                                    Search member
+                                </Label>
+                                <Input
+                                    id="cogs-filter-search"
+                                    name="search"
+                                    type="search"
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                    placeholder="Name, PMA #, or PRC #…"
+                                />
+                            </div>
+
+                            <div className="space-y-1.5 md:col-span-3">
+                                <Label htmlFor="cogs-filter-status">
+                                    Eligibility status
+                                </Label>
+                                <NativeSelect
+                                    id="cogs-filter-status"
+                                    name="status"
+                                    value={status}
+                                    onChange={(event) =>
+                                        setStatus(event.target.value)
+                                    }
+                                >
+                                    <option value="all">All statuses</option>
+                                    <option value="cleared">
+                                        Eligible (All checks satisfied)
+                                    </option>
+                                    <option value="requires_review">
+                                        Requires staff review
+                                    </option>
+                                    <option value="not_eligible">
+                                        Not eligible
+                                    </option>
+                                </NativeSelect>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 md:col-span-2">
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    className="flex-1"
+                                >
+                                    Apply filters
+                                </Button>
+                                {hasActiveFilters ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={handleResetFilters}
+                                    >
+                                        Clear
+                                    </Button>
+                                ) : null}
+                            </div>
+                        </form>
+
+                        <CardContent className="p-0">
                             {rows.length === 0 ? (
-                                <p className="py-6 text-center text-sm text-muted-foreground">
-                                    No members match the current filter
-                                    selection.
-                                </p>
+                                <EmptyState
+                                    icon={ClipboardCheck}
+                                    title="No matching members"
+                                    description="No members match the current filter selection."
+                                    actions={
+                                        hasActiveFilters ? (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleResetFilters}
+                                            >
+                                                Clear filters
+                                            </Button>
+                                        ) : undefined
+                                    }
+                                />
                             ) : isDesktopOrPrint ? (
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>Member</TableHead>
@@ -335,7 +322,7 @@ export default function StaffCogsEligibilityIndexPage({
                                                                     row.member
                                                                         .id,
                                                                 )}
-                                                                className="font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                                className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                                             >
                                                                 {
                                                                     row.member
@@ -352,7 +339,10 @@ export default function StaffCogsEligibilityIndexPage({
                                                                 </span>
                                                                 {row.member
                                                                     .pmaNumber ? (
-                                                                    <span translate="no">
+                                                                    <span
+                                                                        translate="no"
+                                                                        data-identifier
+                                                                    >
                                                                         ·{' '}
                                                                         {
                                                                             row
@@ -430,11 +420,11 @@ export default function StaffCogsEligibilityIndexPage({
                                     </TableBody>
                                 </Table>
                             ) : (
-                                <div className="space-y-3">
+                                <div className="divide-y divide-border">
                                     {rows.map((row) => (
                                         <div
                                             key={row.member.id}
-                                            className="space-y-3 rounded-lg border border-border p-4"
+                                            className="space-y-3 p-4"
                                         >
                                             <div className="flex flex-wrap items-start justify-between gap-2">
                                                 <div className="min-w-0 space-y-1">
@@ -442,7 +432,7 @@ export default function StaffCogsEligibilityIndexPage({
                                                         href={detailUrl(
                                                             row.member.id,
                                                         )}
-                                                        className="inline-flex min-h-11 items-center font-medium text-foreground hover:underline"
+                                                        className="inline-flex min-h-11 items-center font-medium text-foreground hover:text-primary hover:underline"
                                                     >
                                                         {row.member.fullName}
                                                     </Link>
@@ -496,7 +486,7 @@ export default function StaffCogsEligibilityIndexPage({
                                             <Button
                                                 asChild
                                                 variant="outline"
-                                                className="min-h-11 w-full"
+                                                className="w-full"
                                             >
                                                 <Link
                                                     href={detailUrl(

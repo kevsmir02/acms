@@ -1,17 +1,14 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    AlertTriangle,
-    Archive,
-    CheckCircle2,
-    Download,
-    FileQuestion,
-    Lock,
-    Mail,
-    Search,
-} from 'lucide-react';
+import { Archive, Download, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { MetricStrip } from '@/components/metric-strip';
 import { PaginationBar } from '@/components/pagination-bar';
-import { StatusBadge, type StatusRole } from '@/components/status-badge';
+import {
+    HistoricalCogsEvidenceBadge,
+    ImportRunStatusBadge,
+    StatusBadge,
+} from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,54 +25,7 @@ import StaffWorkspaceLayout from '@/layouts/staff-workspace-layout';
 import { formatDateOnly } from '@/lib/format';
 import { index as cogsCertificatesIndex } from '@/routes/staff/cogs/certificates';
 import { index as historicalCogsIndex } from '@/routes/staff/cogs/historical';
-import type {
-    HistoricalCogsClassificationValue,
-    StaffHistoricalCogsIndexProps,
-} from '@/types/cogs';
-
-function classificationBadgeRole(
-    classification: HistoricalCogsClassificationValue,
-): StatusRole {
-    if (classification === 'issued_original') {
-        return 'success';
-    }
-
-    if (classification === 'missing_document') {
-        return 'warning';
-    }
-
-    if (classification === 'conflicting_number') {
-        return 'danger';
-    }
-
-    return 'information';
-}
-
-function ClassificationIcon({
-    classification,
-}: {
-    classification: HistoricalCogsClassificationValue;
-}) {
-    if (classification === 'issued_original') {
-        return (
-            <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-        );
-    }
-
-    if (classification === 'missing_document') {
-        return (
-            <FileQuestion className="size-3.5 shrink-0" aria-hidden="true" />
-        );
-    }
-
-    if (classification === 'conflicting_number') {
-        return (
-            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-        );
-    }
-
-    return <Mail className="size-3.5 shrink-0" aria-hidden="true" />;
-}
+import type { StaffHistoricalCogsIndexProps } from '@/types/cogs';
 
 export default function StaffHistoricalCogsIndexPage({
     records,
@@ -142,168 +92,46 @@ export default function StaffHistoricalCogsIndexPage({
         >
             <Head title="Historical COGS & Control Evidence" />
 
-            <Alert>
-                <Lock className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Member Portal Historical Visibility Hold (GATE-06)
                 </AlertTitle>
                 <AlertDescription>{gate06HoldNotice}</AlertDescription>
             </Alert>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Total Historical</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.total}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Issued Originals</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.issuedOriginal}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Missing Documents</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.missingDocument}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Conflicting Controls (Held)
-                        </CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.conflictingNumber}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Communication-Only</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {summaryCounts.communicationOnly}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-            </div>
+            <MetricStrip
+                items={[
+                    {
+                        label: 'Total Historical',
+                        value: summaryCounts.total,
+                    },
+                    {
+                        label: 'Issued Originals',
+                        value: summaryCounts.issuedOriginal,
+                        tone: 'success',
+                    },
+                    {
+                        label: 'Missing Documents',
+                        value: summaryCounts.missingDocument,
+                        tone: 'warning',
+                    },
+                    {
+                        label: 'Conflicting Controls (Held)',
+                        value: summaryCounts.conflictingNumber,
+                        tone: 'danger',
+                    },
+                    {
+                        label: 'Communication-Only',
+                        value: summaryCounts.communicationOnly,
+                    },
+                ]}
+            />
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg">
-                        Filter Historical Evidence
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <form
-                        onSubmit={handleSearchSubmit}
-                        className="grid grid-cols-1 gap-4 md:grid-cols-4"
-                    >
-                        <div className="space-y-1.5 md:col-span-2">
-                            <Label htmlFor="historical-cogs-search">
-                                Search control number, member, PMA/PRC, or
-                                reference
-                            </Label>
-                            <div className="flex gap-2">
-                                <Input
-                                    id="historical-cogs-search"
-                                    name="search"
-                                    type="search"
-                                    value={search}
-                                    onChange={(event) =>
-                                        setSearch(event.target.value)
-                                    }
-                                    placeholder="PMA-HIST-2024-… or Santos…"
-                                    className="min-h-11 lg:min-h-9"
-                                />
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    className="min-h-11 shrink-0 lg:min-h-9"
-                                >
-                                    <Search
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    Search
-                                </Button>
-                            </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="historical-cogs-classification">
-                                Evidence classification
-                            </Label>
-                            <NativeSelect
-                                id="historical-cogs-classification"
-                                name="classification"
-                                value={classification}
-                                onChange={(event) => {
-                                    const nextClass = event.target.value;
-                                    setClassification(nextClass);
-                                    applyFilters({
-                                        search,
-                                        classification: nextClass,
-                                        period,
-                                    });
-                                }}
-                                className="min-h-11 lg:min-h-9"
-                            >
-                                <option value="all">All classifications</option>
-                                {classificationOptions.map((option) => (
-                                    <option
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="historical-cogs-period">
-                                Covered period
-                            </Label>
-                            <NativeSelect
-                                id="historical-cogs-period"
-                                name="period"
-                                value={period}
-                                onChange={(event) => {
-                                    const nextPeriod = event.target.value;
-                                    setPeriod(nextPeriod);
-                                    applyFilters({
-                                        search,
-                                        classification,
-                                        period: nextPeriod,
-                                    });
-                                }}
-                                className="min-h-11 lg:min-h-9"
-                            >
-                                <option value="all">All periods</option>
-                                {periodOptions.map((item) => (
-                                    <option key={item} value={item}>
-                                        {item}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
-                    </form>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border px-4 py-3.5">
+                    <CardTitle as="h2" className="flex items-center gap-2">
                         <Archive
-                            className="size-5 shrink-0"
+                            className="size-4 shrink-0 text-seal-bronze"
                             aria-hidden="true"
                         />
                         Preserved Historical Evidence Registry
@@ -315,43 +143,126 @@ export default function StaffHistoricalCogsIndexPage({
                         PDFs.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    {records.length === 0 ? (
-                        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-                            No historical COGS evidence records match the
-                            current filters.
+
+                <form
+                    onSubmit={handleSearchSubmit}
+                    className="grid grid-cols-1 gap-3 border-b border-border bg-sunken px-4 py-3 md:grid-cols-4 md:items-end"
+                >
+                    <div className="space-y-1.5 md:col-span-2">
+                        <Label htmlFor="historical-cogs-search">
+                            Search control number, member, PMA/PRC, or reference
+                        </Label>
+                        <div className="flex gap-2">
+                            <Input
+                                id="historical-cogs-search"
+                                name="search"
+                                type="search"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="PMA-HIST-2024-… or Santos…"
+                            />
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                size="sm"
+                                className="shrink-0"
+                            >
+                                <Search className="size-4" aria-hidden="true" />
+                                Search
+                            </Button>
                         </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="historical-cogs-classification">
+                            Evidence classification
+                        </Label>
+                        <NativeSelect
+                            id="historical-cogs-classification"
+                            name="classification"
+                            value={classification}
+                            onChange={(event) => {
+                                const nextClass = event.target.value;
+                                setClassification(nextClass);
+                                applyFilters({
+                                    search,
+                                    classification: nextClass,
+                                    period,
+                                });
+                            }}
+                        >
+                            <option value="all">All classifications</option>
+                            {classificationOptions.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="historical-cogs-period">
+                            Covered period
+                        </Label>
+                        <NativeSelect
+                            id="historical-cogs-period"
+                            name="period"
+                            value={period}
+                            onChange={(event) => {
+                                const nextPeriod = event.target.value;
+                                setPeriod(nextPeriod);
+                                applyFilters({
+                                    search,
+                                    classification,
+                                    period: nextPeriod,
+                                });
+                            }}
+                        >
+                            <option value="all">All periods</option>
+                            {periodOptions.map((item) => (
+                                <option key={item} value={item}>
+                                    {item}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    </div>
+                </form>
+
+                <CardContent className="p-0">
+                    {records.length === 0 ? (
+                        <EmptyState
+                            icon={Archive}
+                            title="No matching historical records"
+                            description="No historical COGS evidence records match the current filters."
+                        />
                     ) : (
                         <ul className="divide-y divide-border">
                             {records.map((record) => (
                                 <li
                                     key={record.id}
-                                    className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 lg:flex-row lg:items-center lg:justify-between"
+                                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-sunken/60 lg:flex-row lg:items-center lg:justify-between"
                                 >
-                                    <div className="min-w-0 space-y-1.5">
+                                    <div className="min-w-0 space-y-1">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Link
                                                 href={record.detailUrl}
                                                 translate="no"
-                                                className="font-mono text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                data-identifier
+                                                className="text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 {record.controlNumberLiteral ??
                                                     '(No control number)'}
                                             </Link>
-                                            <StatusBadge
-                                                role={classificationBadgeRole(
-                                                    record.evidenceClassification,
-                                                )}
-                                            >
-                                                <ClassificationIcon
-                                                    classification={
-                                                        record.evidenceClassification
-                                                    }
-                                                />
-                                                {
+                                            <HistoricalCogsEvidenceBadge
+                                                status={
+                                                    record.evidenceClassification
+                                                }
+                                                label={
                                                     record.evidenceClassificationLabel
                                                 }
-                                            </StatusBadge>
+                                            />
                                             {record.conflictReasonLabel ? (
                                                 <StatusBadge role="danger">
                                                     {record.conflictReasonLabel}
@@ -381,7 +292,7 @@ export default function StaffHistoricalCogsIndexPage({
                                             Source{' '}
                                             <span
                                                 translate="no"
-                                                className="font-mono"
+                                                data-identifier
                                             >
                                                 {record.legacySourceCollection}/
                                                 {record.legacySourceRecordRef}
@@ -399,7 +310,7 @@ export default function StaffHistoricalCogsIndexPage({
                                                     {' · Send ref '}
                                                     <span
                                                         translate="no"
-                                                        className="font-mono"
+                                                        data-identifier
                                                     >
                                                         {record.sendReference}
                                                     </span>
@@ -410,7 +321,7 @@ export default function StaffHistoricalCogsIndexPage({
                                                     {' · SHA-256 '}
                                                     <span
                                                         translate="no"
-                                                        className="font-mono"
+                                                        data-identifier
                                                     >
                                                         {record.artifactSha256.slice(
                                                             0,
@@ -424,7 +335,7 @@ export default function StaffHistoricalCogsIndexPage({
 
                                         {record.evidenceClassification ===
                                         'missing_document' ? (
-                                            <p className="text-xs text-[var(--status-warning-text)]">
+                                            <p className="text-xs text-status-warning-text">
                                                 Original PDF missing — no
                                                 fabricated PDF available.
                                             </p>
@@ -432,7 +343,7 @@ export default function StaffHistoricalCogsIndexPage({
 
                                         {record.evidenceClassification ===
                                         'conflicting_number' ? (
-                                            <p className="text-xs text-[var(--status-danger-text)]">
+                                            <p className="text-xs text-status-danger-text">
                                                 Held — excluded from operational
                                                 COGS; no PDF served.
                                             </p>
@@ -440,7 +351,7 @@ export default function StaffHistoricalCogsIndexPage({
 
                                         {record.evidenceClassification ===
                                         'communication_only' ? (
-                                            <p className="text-xs text-[var(--status-info-text)]">
+                                            <p className="text-xs text-status-info-text">
                                                 Send metadata only — no
                                                 preserved or fabricated PDF.
                                             </p>
@@ -452,7 +363,6 @@ export default function StaffHistoricalCogsIndexPage({
                                             asChild
                                             variant="outline"
                                             size="sm"
-                                            className="min-h-11 lg:min-h-9"
                                         >
                                             <Link href={record.detailUrl}>
                                                 View Details
@@ -460,11 +370,7 @@ export default function StaffHistoricalCogsIndexPage({
                                         </Button>
 
                                         {record.downloadUrl ? (
-                                            <Button
-                                                asChild
-                                                size="sm"
-                                                className="min-h-11 lg:min-h-9"
-                                            >
+                                            <Button asChild size="sm">
                                                 <a href={record.downloadUrl}>
                                                     <Download
                                                         className="size-4"
@@ -480,17 +386,21 @@ export default function StaffHistoricalCogsIndexPage({
                         </ul>
                     )}
 
-                    <PaginationBar
-                        pagination={pagination}
-                        ariaLabel="Historical COGS records pagination"
-                    />
+                    {pagination.lastPage > 1 ? (
+                        <div className="px-4 pb-3">
+                            <PaginationBar
+                                pagination={pagination}
+                                ariaLabel="Historical COGS records pagination"
+                            />
+                        </div>
+                    ) : null}
                 </CardContent>
             </Card>
 
             {recentImportRuns.length > 0 ? (
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-lg">
+                <Card className="overflow-hidden">
+                    <CardHeader className="border-b border-border px-4 py-3.5">
+                        <CardTitle as="h2">
                             Recent Replay-Safe Import Runs
                         </CardTitle>
                         <CardDescription>
@@ -498,19 +408,20 @@ export default function StaffHistoricalCogsIndexPage({
                             idempotent replays.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-0">
                         <ul className="divide-y divide-border text-sm">
                             {recentImportRuns.map((run) => (
                                 <li
                                     key={run.id}
-                                    className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                                    className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                                 >
                                     <div className="min-w-0 space-y-0.5">
                                         <p className="font-medium text-foreground">
                                             Run #{run.id} ·{' '}
                                             <span
                                                 translate="no"
-                                                className="font-mono text-xs"
+                                                data-identifier
+                                                className="text-xs"
                                             >
                                                 {run.datasetId}
                                             </span>{' '}
@@ -527,18 +438,13 @@ export default function StaffHistoricalCogsIndexPage({
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                        <StatusBadge
-                                            role={
-                                                run.status === 'completed'
-                                                    ? 'success'
-                                                    : run.status === 'failed'
-                                                      ? 'danger'
-                                                      : 'warning'
-                                            }
-                                        >
-                                            {run.statusLabel}
-                                        </StatusBadge>
-                                        <span>{run.startedAtManila}</span>
+                                        <ImportRunStatusBadge
+                                            status={run.status}
+                                            label={run.statusLabel}
+                                        />
+                                        <span className="tabular-nums">
+                                            {run.startedAtManila}
+                                        </span>
                                     </div>
                                 </li>
                             ))}

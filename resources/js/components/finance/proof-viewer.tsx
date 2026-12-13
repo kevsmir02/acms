@@ -327,6 +327,7 @@ export function ProofViewer({
                     onClick={handleZoomOut}
                     disabled={zoom <= MIN_ZOOM}
                     aria-label="Zoom out"
+                    className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-0"
                 >
                     <ZoomOut className="size-4" aria-hidden="true" />
                     <span className="sr-only sm:not-sr-only">Zoom out</span>
@@ -345,6 +346,7 @@ export function ProofViewer({
                     onClick={handleZoomIn}
                     disabled={zoom >= MAX_ZOOM}
                     aria-label="Zoom in"
+                    className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-0"
                 >
                     <ZoomIn className="size-4" aria-hidden="true" />
                     <span className="sr-only sm:not-sr-only">Zoom in</span>
@@ -355,6 +357,7 @@ export function ProofViewer({
                     size="sm"
                     onClick={handleRotate}
                     aria-label="Rotate 90°"
+                    className="min-h-11 sm:min-h-8"
                 >
                     <RotateCw className="size-4" aria-hidden="true" />
                     <span>Rotate 90°</span>
@@ -365,6 +368,7 @@ export function ProofViewer({
                     size="sm"
                     aria-pressed={fitMode === 'fit'}
                     onClick={() => setFitMode('fit')}
+                    className="min-h-11 sm:min-h-8"
                 >
                     Fit
                 </Button>
@@ -374,6 +378,7 @@ export function ProofViewer({
                     size="sm"
                     aria-pressed={fitMode === 'actual'}
                     onClick={() => setFitMode('actual')}
+                    className="min-h-11 sm:min-h-8"
                 >
                     Actual size
                 </Button>
@@ -384,6 +389,7 @@ export function ProofViewer({
                     onClick={handleReset}
                     disabled={zoom === 1 && rotation === 0 && fitMode === 'fit'}
                     aria-label="Reset"
+                    className="min-h-11 sm:min-h-8"
                 >
                     <RotateCcw className="size-4" aria-hidden="true" />
                     <span>Reset</span>
@@ -405,6 +411,7 @@ export function ProofViewer({
                             variant="ghost"
                             size="sm"
                             aria-label="Expand"
+                            className="min-h-11 sm:min-h-8"
                         >
                             <Maximize2 className="size-4" aria-hidden="true" />
                             <span>Expand</span>
@@ -487,22 +494,6 @@ export function ProofViewer({
                                 <div>
                                     {renderImageToolbar(false)}
                                     {renderImageStage(false)}
-                                    <div className="border-t border-border bg-card p-3 md:hidden">
-                                        <DialogTrigger asChild>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="lg"
-                                                className="w-full"
-                                            >
-                                                <Maximize2
-                                                    className="size-4"
-                                                    aria-hidden="true"
-                                                />
-                                                Expand proof
-                                            </Button>
-                                        </DialogTrigger>
-                                    </div>
                                 </div>
                             ) : null}
 

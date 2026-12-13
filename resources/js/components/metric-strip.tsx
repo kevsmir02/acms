@@ -5,7 +5,7 @@ export interface MetricStripItem {
     label: string;
     value: ReactNode;
     subline?: ReactNode;
-    tone?: 'default' | 'warning' | 'danger';
+    tone?: 'default' | 'success' | 'warning' | 'danger';
     testId?: string;
 }
 
@@ -44,7 +44,7 @@ export function MetricStrip({
                                 ? item.tone
                                 : undefined
                         }
-                        className="mt-0.5 text-xl/7 font-semibold text-foreground tabular-nums print:text-black [&[data-tone=danger]]:text-status-danger-text [&[data-tone=warning]]:text-status-warning-text"
+                        className="mt-0.5 text-xl/7 font-semibold text-foreground tabular-nums print:text-black [&[data-tone=danger]]:text-status-danger-text [&[data-tone=success]]:text-status-success-text [&[data-tone=warning]]:text-status-warning-text"
                     >
                         {item.value}
                     </dd>
