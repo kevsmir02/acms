@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, Lock, ShieldCheck } from 'lucide-react';
 import { DetailField } from '@/components/detail-field';
+import { MetricStrip } from '@/components/metric-strip';
 import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -85,9 +86,9 @@ export default function StaffMigrationRehearsalShowPage({
                 { label: rehearsal.rehearsalKey },
             ]}
             actions={
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="ghost" size="sm">
                     <Link href={rehearsalsIndex.url()}>
-                        <ArrowLeft className="size-4" aria-hidden="true" />
+                        <ChevronLeft className="size-4" aria-hidden="true" />
                         Back to Rehearsals
                     </Link>
                 </Button>
@@ -99,10 +100,10 @@ export default function StaffMigrationRehearsalShowPage({
             <MigrationReconciliationNav />
 
             <Alert
-                variant="destructive"
+                variant="authority"
+                showIcon
                 data-testid="rehearsal-detail-authority-holds"
             >
-                <ShieldAlert className="size-4" aria-hidden="true" />
                 <AlertTitle>
                     No Live Cutover Authorized (GATE-02 &amp; GATE-06 Hold)
                 </AlertTitle>
@@ -114,7 +115,7 @@ export default function StaffMigrationRehearsalShowPage({
                     {rehearsal.statusLabel}
                 </StatusBadge>
                 <Badge variant="outline">{rehearsal.runModeLabel}</Badge>
-                <Badge variant="secondary">Synthetic Rehearsal Only</Badge>
+                <Badge variant="provenance">Synthetic Rehearsal Only</Badge>
                 <Badge variant="outline">
                     <Lock className="mr-1 size-3" aria-hidden="true" />
                     {rehearsal.repairPolicyLabel}
@@ -210,66 +211,53 @@ export default function StaffMigrationRehearsalShowPage({
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div
-                        className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6"
-                        data-testid="reconciliation-bucket-totals"
-                    >
-                        <div className="rounded-md border p-3">
-                            <div className="text-xs text-muted-foreground">
-                                Source Total
-                            </div>
-                            <div className="text-xl font-semibold tabular-nums">
-                                {rehearsal.manifestSourceTotalCount}
-                            </div>
-                        </div>
-                        <div className="rounded-md border p-3">
-                            <div className="text-xs text-muted-foreground">
-                                Operational Targets
-                            </div>
-                            <div className="text-xl font-semibold tabular-nums">
-                                {rehearsal.manifestOperationalTargetsCount}
-                            </div>
-                        </div>
-                        <div className="rounded-md border p-3">
-                            <div className="text-xs text-muted-foreground">
-                                Restricted Archives
-                            </div>
-                            <div className="text-xl font-semibold tabular-nums">
-                                {rehearsal.manifestRestrictedArchivesCount}
-                            </div>
-                        </div>
-                        <div className="rounded-md border p-3">
-                            <div className="text-xs text-muted-foreground">
-                                Approved Exclusions
-                            </div>
-                            <div className="text-xl font-semibold tabular-nums">
-                                {rehearsal.manifestApprovedExclusionsCount}
-                            </div>
-                        </div>
-                        <div className="rounded-md border p-3">
-                            <div className="text-xs text-muted-foreground">
-                                Unresolved Items
-                            </div>
-                            <div className="text-xl font-semibold tabular-nums">
-                                {rehearsal.manifestUnresolvedItemsCount}
-                            </div>
-                        </div>
-                        <div className="rounded-md border p-3">
-                            <div className="text-xs text-muted-foreground">
-                                Unaccounted
-                            </div>
-                            <div
-                                className="text-xl font-semibold tabular-nums"
-                                data-testid="rehearsal-unaccounted-count"
-                            >
-                                {rehearsal.manifestUnaccountedCount}
-                            </div>
-                        </div>
+                    <div data-testid="reconciliation-bucket-totals">
+                        <MetricStrip
+                            items={[
+                                {
+                                    label: 'Source Total',
+                                    value: rehearsal.manifestSourceTotalCount,
+                                },
+                                {
+                                    label: 'Operational Targets',
+                                    value: rehearsal.manifestOperationalTargetsCount,
+                                },
+                                {
+                                    label: 'Restricted Archives',
+                                    value: rehearsal.manifestRestrictedArchivesCount,
+                                },
+                                {
+                                    label: 'Approved Exclusions',
+                                    value: rehearsal.manifestApprovedExclusionsCount,
+                                },
+                                {
+                                    label: 'Unresolved Items',
+                                    value: rehearsal.manifestUnresolvedItemsCount,
+                                    tone:
+                                        rehearsal.manifestUnresolvedItemsCount >
+                                        0
+                                            ? 'warning'
+                                            : 'default',
+                                },
+                                {
+                                    label: 'Unaccounted',
+                                    value: (
+                                        <span data-testid="rehearsal-unaccounted-count">
+                                            {rehearsal.manifestUnaccountedCount}
+                                        </span>
+                                    ),
+                                    tone:
+                                        rehearsal.manifestUnaccountedCount > 0
+                                            ? 'danger'
+                                            : 'success',
+                                },
+                            ]}
+                        />
                     </div>
 
                     {bucketRows.length > 0 ? (
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Source Group</TableHead>
@@ -324,16 +312,16 @@ export default function StaffMigrationRehearsalShowPage({
             </Card>
 
             <div className="grid gap-4 lg:grid-cols-2">
-                <Card>
-                    <CardHeader>
+                <Card className="min-w-0 overflow-hidden">
+                    <CardHeader className="border-b border-border">
                         <CardTitle as="h2" className="text-base">
                             Signed Monetary Totals (Exact Minor Units)
                         </CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-0">
                         {signedTotals ? (
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>Category</TableHead>
@@ -399,7 +387,7 @@ export default function StaffMigrationRehearsalShowPage({
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle as="h2" className="text-base">
                             Target Counts &amp; Denied Access Verification
@@ -457,8 +445,8 @@ export default function StaffMigrationRehearsalShowPage({
                 </Card>
             </div>
 
-            <Card>
-                <CardHeader>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
                     <CardTitle as="h2" className="text-base">
                         Private Artifact SHA-256 Hashes &amp; Ownership Links
                     </CardTitle>
@@ -467,15 +455,15 @@ export default function StaffMigrationRehearsalShowPage({
                         COGS originals, and sealed election ballot custody.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {artifactHashes.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="px-6 py-8 text-center text-sm text-muted-foreground">
                             No private artifacts recorded for this rehearsal
                             run.
                         </p>
                     ) : (
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Domain / Entry</TableHead>
@@ -562,7 +550,7 @@ export default function StaffMigrationRehearsalShowPage({
             </Card>
 
             <div className="grid gap-4 lg:grid-cols-2">
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle as="h2" className="text-base">
                             Approved Exclusions ({approvedExclusions.length})
@@ -594,7 +582,7 @@ export default function StaffMigrationRehearsalShowPage({
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle as="h2" className="text-base">
                             Unresolved Items Held Separately (

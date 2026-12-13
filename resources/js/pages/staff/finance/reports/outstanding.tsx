@@ -1,6 +1,9 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import { Receipt } from 'lucide-react';
 import { useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import FinancialReportShell from '@/components/financial-report-shell';
+import { MetricStrip } from '@/components/metric-strip';
 import { ObligationDisplayStatusBadge } from '@/components/status-badge';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -165,120 +168,99 @@ export default function StaffOutstandingObligationsReport({
                 printFooterNotice={printFooterScopeNotice}
                 extraFilters={statusFilterControl}
             >
-                <div
-                    data-print-avoid-break=""
-                    className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
-                >
-                    <Card className="print:border-black print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="print:text-black">
-                                Unpaid / Declined (No Pending Proof)
-                            </CardDescription>
-                            <p className="text-xl font-semibold text-foreground tabular-nums print:text-black">
-                                {formatCurrencyNbsp(
-                                    summary.unpaidWithoutPendingProofAmountTotal,
-                                )}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
-                            {summary.unpaidWithoutPendingProofCount}{' '}
-                            {summary.unpaidWithoutPendingProofCount === 1
-                                ? 'obligation'
-                                : 'obligations'}{' '}
-                            ({summary.unpaidCount} Unpaid ·{' '}
-                            {summary.declinedCount} Declined)
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:border-black print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="print:text-black">
-                                Proof Awaiting Review (Non-Collections)
-                            </CardDescription>
-                            <p className="text-xl font-semibold text-foreground tabular-nums print:text-black">
-                                {formatCurrencyNbsp(
-                                    summary.awaitingReviewAmountTotal,
-                                )}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
-                            {summary.awaitingReviewCount}{' '}
-                            {summary.awaitingReviewCount === 1
-                                ? 'obligation'
-                                : 'obligations'}{' '}
-                            pending verification
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:border-black print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="print:text-black">
-                                Combined Unsettled Total ({filters.statusLabel})
-                            </CardDescription>
-                            <p className="text-xl font-semibold text-foreground tabular-nums print:text-black">
-                                {formatCurrencyNbsp(
-                                    summary.totalUnsettledAmountTotal,
-                                )}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
-                            {summary.totalUnsettledCount} active unsettled{' '}
-                            {summary.totalUnsettledCount === 1
-                                ? 'obligation'
-                                : 'obligations'}{' '}
-                            assigned in {period.label}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:border-black print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="print:text-black">
-                                Dues Assessments vs. Historical Balances
-                            </CardDescription>
-                            <div className="space-y-0.5 text-sm leading-snug font-semibold text-foreground tabular-nums print:text-black">
-                                <div>
-                                    Dues:{' '}
-                                    {formatCurrencyNbsp(
-                                        summary.duesAssessmentsAmountTotal,
-                                    )}{' '}
-                                    ({summary.duesAssessmentsCount})
+                <MetricStrip
+                    items={[
+                        {
+                            label: 'Unpaid / Declined (No Pending Proof)',
+                            value: formatCurrencyNbsp(
+                                summary.unpaidWithoutPendingProofAmountTotal,
+                            ),
+                            subline: `${summary.unpaidWithoutPendingProofCount} ${
+                                summary.unpaidWithoutPendingProofCount === 1
+                                    ? 'obligation'
+                                    : 'obligations'
+                            } (${summary.unpaidCount} Unpaid · ${summary.declinedCount} Declined)`,
+                            tone:
+                                summary.unpaidWithoutPendingProofCount > 0
+                                    ? 'warning'
+                                    : 'default',
+                        },
+                        {
+                            label: 'Proof Awaiting Review (Non-Collections)',
+                            value: formatCurrencyNbsp(
+                                summary.awaitingReviewAmountTotal,
+                            ),
+                            subline: `${summary.awaitingReviewCount} ${
+                                summary.awaitingReviewCount === 1
+                                    ? 'obligation'
+                                    : 'obligations'
+                            } pending verification`,
+                        },
+                        {
+                            label: `Combined Unsettled Total (${filters.statusLabel})`,
+                            value: formatCurrencyNbsp(
+                                summary.totalUnsettledAmountTotal,
+                            ),
+                            subline: `${summary.totalUnsettledCount} active unsettled ${
+                                summary.totalUnsettledCount === 1
+                                    ? 'obligation'
+                                    : 'obligations'
+                            } assigned in ${period.label}`,
+                        },
+                        {
+                            label: 'Dues Assessments vs. Historical Balances',
+                            value: (
+                                <div className="space-y-0.5 text-sm leading-snug font-semibold">
+                                    <div>
+                                        Dues:{' '}
+                                        {formatCurrencyNbsp(
+                                            summary.duesAssessmentsAmountTotal,
+                                        )}{' '}
+                                        ({summary.duesAssessmentsCount})
+                                    </div>
+                                    <div>
+                                        Balances:{' '}
+                                        {formatCurrencyNbsp(
+                                            summary.historicalBalancesAmountTotal,
+                                        )}{' '}
+                                        ({summary.historicalBalancesCount})
+                                    </div>
                                 </div>
-                                <div>
-                                    Balances:{' '}
-                                    {formatCurrencyNbsp(
-                                        summary.historicalBalancesAmountTotal,
-                                    )}{' '}
-                                    ({summary.historicalBalancesCount})
-                                </div>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="space-y-1 text-xs text-muted-foreground print:text-black">
-                            <div>Snapshotted obligation amounts owed</div>
-                            {summary.provenanceSubtotals &&
-                            summary.provenanceSubtotals.some(
-                                (item) => item.count > 0,
-                            ) ? (
-                                <div
-                                    data-testid="fr03-provenance-subtotals"
-                                    className="space-y-0.5 pt-1 tabular-nums"
-                                >
-                                    {summary.provenanceSubtotals.map((item) => (
-                                        <div key={item.source}>
-                                            {item.label}:{' '}
-                                            {formatCurrencyNbsp(
-                                                item.amountTotal,
-                                            )}{' '}
-                                            ({item.count})
+                            ),
+                            subline: (
+                                <div className="space-y-1">
+                                    <div>
+                                        Snapshotted obligation amounts owed
+                                    </div>
+                                    {summary.provenanceSubtotals &&
+                                    summary.provenanceSubtotals.some(
+                                        (item) => item.count > 0,
+                                    ) ? (
+                                        <div
+                                            data-testid="fr03-provenance-subtotals"
+                                            className="space-y-0.5 pt-0.5 tabular-nums"
+                                        >
+                                            {summary.provenanceSubtotals.map(
+                                                (item) => (
+                                                    <div key={item.source}>
+                                                        {item.label}:{' '}
+                                                        {formatCurrencyNbsp(
+                                                            item.amountTotal,
+                                                        )}{' '}
+                                                        ({item.count})
+                                                    </div>
+                                                ),
+                                            )}
                                         </div>
-                                    ))}
+                                    ) : null}
                                 </div>
-                            ) : null}
-                        </CardContent>
-                    </Card>
-                </div>
+                            ),
+                        },
+                    ]}
+                />
 
-                <Card className="print:border-0 print:shadow-none">
-                    <CardHeader className="print:px-0">
+                <Card className="overflow-hidden print:border-0 print:shadow-none">
+                    <CardHeader className="border-b border-border print:px-0">
                         <CardTitle as="h3" className="text-lg print:text-black">
                             Current Unsettled Obligations —{' '}
                             {filters.statusLabel} ({rows.length})
@@ -290,19 +272,18 @@ export default function StaffOutstandingObligationsReport({
                             are excluded.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="print:px-0">
+                    <CardContent className="p-0 print:px-0">
                         {rows.length === 0 ? (
-                            <div
-                                role="status"
-                                className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground print:border-black print:text-black"
-                            >
-                                No currently unsettled obligations matching{' '}
-                                <strong>{filters.statusLabel}</strong> were
-                                assigned in {period.label} ({period.timezone}).
+                            <div role="status">
+                                <EmptyState
+                                    icon={Receipt}
+                                    title={`No unsettled obligations for ${period.label}`}
+                                    description={`No currently unsettled obligations matching ${filters.statusLabel} were assigned in ${period.label} (${period.timezone}).`}
+                                />
                             </div>
                         ) : (
                             <div className="overflow-x-auto print:overflow-visible">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">

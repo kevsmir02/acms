@@ -1,5 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
+import { FileText } from 'lucide-react';
+import { EmptyState } from '@/components/empty-state';
 import FinancialReportShell from '@/components/financial-report-shell';
+import { MetricStrip } from '@/components/metric-strip';
 import { ReviewAttemptDecisionBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +63,8 @@ export default function StaffRecordedFeeActivityReport({
                 printFooterTotals={printFooterTotals}
             >
                 <Alert
+                    variant="info"
+                    showIcon
                     data-print-avoid-break=""
                     className="print:border-black print:bg-white"
                 >
@@ -85,95 +90,64 @@ export default function StaffRecordedFeeActivityReport({
                     </AlertDescription>
                 </Alert>
 
-                <div
-                    data-print-avoid-break=""
-                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
-                >
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Distinct Submissions
-                            </CardDescription>
-                            <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {summary.distinctSubmissionsCount}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            Unique payment submissions with activity in{' '}
-                            {period.label}
-                        </CardContent>
-                    </Card>
+                <MetricStrip
+                    items={[
+                        {
+                            label: 'Distinct Submissions',
+                            value: summary.distinctSubmissionsCount,
+                            subline: `Unique payment submissions with activity in ${period.label}`,
+                        },
+                        {
+                            label: 'Total Review Attempts',
+                            value: summary.totalAttemptsCount,
+                            subline: `Includes ${summary.replacementAttemptsCount} replacement ${
+                                summary.replacementAttemptsCount === 1
+                                    ? 'attempt'
+                                    : 'attempts'
+                            }`,
+                        },
+                        {
+                            label: 'Attempt Decisions',
+                            value: (
+                                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm leading-6 font-semibold">
+                                    <span className="whitespace-nowrap">
+                                        {summary.approvedAttemptsCount} Approved
+                                    </span>
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-muted-foreground"
+                                    >
+                                        ·
+                                    </span>
+                                    <span className="whitespace-nowrap">
+                                        {summary.pendingAttemptsCount} Pending
+                                    </span>
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-muted-foreground"
+                                    >
+                                        ·
+                                    </span>
+                                    <span className="whitespace-nowrap">
+                                        {summary.declinedAttemptsCount} Declined
+                                    </span>
+                                </span>
+                            ),
+                            subline: 'Decision status per recorded attempt',
+                        },
+                        {
+                            label: 'Recorded Attempt Activity Total',
+                            value: formatCurrencyNbsp(
+                                summary.recordedAttemptAmountTotal,
+                            ),
+                            subline:
+                                'Sum of attempt submitted amounts (not recognized collections)',
+                        },
+                    ]}
+                />
 
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Total Review Attempts
-                            </CardDescription>
-                            <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {summary.totalAttemptsCount}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            Includes {summary.replacementAttemptsCount}{' '}
-                            replacement{' '}
-                            {summary.replacementAttemptsCount === 1
-                                ? 'attempt'
-                                : 'attempts'}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>Attempt Decisions</CardDescription>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground tabular-nums">
-                                <span className="whitespace-nowrap">
-                                    {summary.approvedAttemptsCount} Approved
-                                </span>
-                                <span
-                                    aria-hidden="true"
-                                    className="text-muted-foreground"
-                                >
-                                    ·
-                                </span>
-                                <span className="whitespace-nowrap">
-                                    {summary.pendingAttemptsCount} Pending
-                                </span>
-                                <span
-                                    aria-hidden="true"
-                                    className="text-muted-foreground"
-                                >
-                                    ·
-                                </span>
-                                <span className="whitespace-nowrap">
-                                    {summary.declinedAttemptsCount} Declined
-                                </span>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            Decision status per recorded attempt
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Recorded Attempt Activity Total
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {formatCurrencyNbsp(
-                                    summary.recordedAttemptAmountTotal,
-                                )}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            Sum of attempt submitted amounts (not recognized
-                            collections)
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <Card className="print:border-0 print:shadow-none">
-                    <CardHeader className="print:px-0">
+                <Card className="overflow-hidden print:border-0 print:shadow-none">
+                    <CardHeader className="border-b border-border print:px-0">
                         <CardTitle as="h3" className="text-base">
                             Recorded Fee Submission Attempts ({rows.length})
                         </CardTitle>
@@ -182,15 +156,16 @@ export default function StaffRecordedFeeActivityReport({
                             {period.timezone}.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="print:px-0">
+                    <CardContent className="p-0 print:px-0">
                         {rows.length === 0 ? (
-                            <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground print:border-black print:text-black">
-                                No payment review attempts were submitted in{' '}
-                                {period.label} ({period.timezone}).
-                            </div>
+                            <EmptyState
+                                icon={FileText}
+                                title={`No payment review attempts in ${period.label}`}
+                                description={`No payment review attempts were submitted in ${period.label} (${period.timezone}).`}
+                            />
                         ) : (
                             <div className="overflow-x-auto print:overflow-visible">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">

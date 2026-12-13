@@ -1,7 +1,9 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { FileImage, Lock, ShieldCheck } from 'lucide-react';
+import { FileImage, Lock } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { MetricStrip } from '@/components/metric-strip';
 import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
@@ -140,8 +142,7 @@ export default function StaffLegacyMediaIndexPage({
 
             <MigrationReconciliationNav />
 
-            <Alert>
-                <ShieldCheck className="size-4" aria-hidden="true" />
+            <Alert variant="authority" showIcon>
                 <AlertTitle>
                     Private Custody, Read-Only Historical GIFs, and Unmatched
                     Restrictions
@@ -160,82 +161,63 @@ export default function StaffLegacyMediaIndexPage({
             <section
                 aria-label="Legacy media disposition summary"
                 data-testid="legacy-media-summary"
-                className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
             >
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Recovered Originals</CardDescription>
-                        <CardTitle
-                            as="h2"
-                            className="text-2xl tabular-nums"
-                            data-testid="media-summary-recovered"
-                        >
-                            {summary.recovered}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground tabular-nums">
-                        Historical GIFs: {summary.historicalGifs} · Versioned
-                        basenames (v2+): {summary.versionedCollisions}
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Archived Unbound (Restricted)
-                        </CardDescription>
-                        <CardTitle
-                            as="h2"
-                            className="text-2xl tabular-nums"
-                            data-testid="media-summary-unbound"
-                        >
-                            {summary.unbound}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground">
-                        Archived privately without fabricating payments or
-                        candidates.
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>Absent Originals</CardDescription>
-                        <CardTitle
-                            as="h2"
-                            className="text-2xl tabular-nums"
-                            data-testid="media-summary-absent"
-                        >
-                            {summary.absentOriginal}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground">
-                        Missing source binaries tracked separately from
-                        recovered files.
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardDescription>
-                            Owner / Integrity Holds
-                        </CardDescription>
-                        <CardTitle
-                            as="h2"
-                            className="text-2xl tabular-nums"
-                            data-testid="media-summary-holds"
-                        >
-                            {summary.wrongOwner +
-                                summary.conflictingOwner +
-                                summary.corruptPayload}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-xs text-muted-foreground tabular-nums">
-                        Wrong owner: {summary.wrongOwner} · Conflicting:{' '}
-                        {summary.conflictingOwner} · Corrupt:{' '}
-                        {summary.corruptPayload}
-                    </CardContent>
-                </Card>
+                <MetricStrip
+                    items={[
+                        {
+                            label: 'Recovered Originals',
+                            value: (
+                                <span data-testid="media-summary-recovered">
+                                    {summary.recovered}
+                                </span>
+                            ),
+                            subline: `Historical GIFs: ${summary.historicalGifs} · Versioned basenames (v2+): ${summary.versionedCollisions}`,
+                            tone: 'success',
+                        },
+                        {
+                            label: 'Archived Unbound (Restricted)',
+                            value: (
+                                <span data-testid="media-summary-unbound">
+                                    {summary.unbound}
+                                </span>
+                            ),
+                            subline:
+                                'Archived privately without fabricating payments or candidates.',
+                        },
+                        {
+                            label: 'Absent Originals',
+                            value: (
+                                <span data-testid="media-summary-absent">
+                                    {summary.absentOriginal}
+                                </span>
+                            ),
+                            subline:
+                                'Missing source binaries tracked separately from recovered files.',
+                            tone:
+                                summary.absentOriginal > 0
+                                    ? 'warning'
+                                    : 'default',
+                        },
+                        {
+                            label: 'Owner / Integrity Holds',
+                            value: (
+                                <span data-testid="media-summary-holds">
+                                    {summary.wrongOwner +
+                                        summary.conflictingOwner +
+                                        summary.corruptPayload}
+                                </span>
+                            ),
+                            subline: `Wrong owner: ${summary.wrongOwner} · Conflicting: ${summary.conflictingOwner} · Corrupt: ${summary.corruptPayload}`,
+                            tone:
+                                summary.wrongOwner +
+                                    summary.conflictingOwner +
+                                    summary.corruptPayload >
+                                0
+                                    ? 'danger'
+                                    : 'default',
+                        },
+                    ]}
+                />
             </section>
 
             <Card>
@@ -354,8 +336,8 @@ export default function StaffLegacyMediaIndexPage({
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
                     <CardTitle as="h2" className="text-base">
                         Media Provenance Records ({pagination.total})
                     </CardTitle>
@@ -365,20 +347,16 @@ export default function StaffLegacyMediaIndexPage({
                         private retrieval eligibility.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="p-0">
                     {artifacts.length === 0 ? (
-                        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-                            No legacy media provenance records match the current
-                            filters. Run the guarded{' '}
-                            <code translate="no">
-                                acms:recover-legacy-media
-                            </code>{' '}
-                            CLI with an authorized synthetic manifest to
-                            populate recovery records.
-                        </div>
+                        <EmptyState
+                            icon={FileImage}
+                            title="No matching legacy media records"
+                            description="No legacy media provenance records match the current filters. Run the guarded acms:recover-legacy-media CLI with an authorized synthetic manifest to populate recovery records."
+                        />
                     ) : (
                         <div className="overflow-x-auto">
-                            <Table data-testid="legacy-media-table">
+                            <Table compact data-testid="legacy-media-table">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>
@@ -429,7 +407,7 @@ export default function StaffLegacyMediaIndexPage({
                                                             }
                                                         </Badge>
                                                         {artifact.isHistoricalGif ? (
-                                                            <Badge variant="secondary">
+                                                            <Badge variant="provenance">
                                                                 Historical GIF
                                                                 (Read-Only)
                                                             </Badge>

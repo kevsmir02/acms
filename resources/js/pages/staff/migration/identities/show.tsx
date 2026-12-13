@@ -1,11 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import {
-    AlertTriangle,
-    ArrowLeft,
-    CheckCircle2,
-    Loader2,
-    ShieldAlert,
-} from 'lucide-react';
+import { AlertTriangle, ChevronLeft } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useMemo } from 'react';
 import { DetailField } from '@/components/detail-field';
@@ -314,36 +308,46 @@ export default function StaffMemberIdentityResolutionShowPage({
             title={`Identity Candidate: ${candidate.fullName}`}
             description="Review competing identifier signals, record an attributable resolution decision, and enforce independent review and GATE-05 merge holds."
             width="wide"
+            breadcrumbs={[
+                {
+                    label: 'Migration Reconciliation',
+                    href: identitiesIndex.url(),
+                },
+                {
+                    label: 'Competing Member Identities',
+                    href: identitiesIndex.url(),
+                },
+                { label: candidate.fullName },
+            ]}
+            actions={
+                <Button asChild variant="ghost" size="sm">
+                    <Link href={identitiesIndex.url()}>
+                        <ChevronLeft className="size-4" aria-hidden="true" />
+                        Back to Competing Member Identities
+                    </Link>
+                </Button>
+            }
         >
             <Head title={`Identity Candidate — ${candidate.fullName}`} />
 
             <MigrationReconciliationNav />
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button asChild variant="outline" size="sm">
-                    <Link href={identitiesIndex.url()}>
-                        <ArrowLeft
-                            className="mr-1.5 size-4"
-                            aria-hidden="true"
-                        />
-                        Back to Competing Member Identities
-                    </Link>
-                </Button>
-
-                <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge role={statusRole(candidate.resolutionStatus)}>
-                        {candidate.resolutionStatusLabel}
-                    </StatusBadge>
-                    <Badge variant="outline">
-                        {candidate.identityClassification === 'unclassified'
-                            ? `Suggested: ${assessment.suggestedClassificationLabel}`
-                            : candidate.identityClassificationLabel}
-                    </Badge>
-                </div>
+            <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge role={statusRole(candidate.resolutionStatus)}>
+                    {candidate.resolutionStatusLabel}
+                </StatusBadge>
+                <Badge variant="outline">
+                    {candidate.identityClassification === 'unclassified'
+                        ? `Suggested: ${assessment.suggestedClassificationLabel}`
+                        : candidate.identityClassificationLabel}
+                </Badge>
             </div>
 
-            <Alert data-testid="gate-05-detail-hold-banner">
-                <ShieldAlert className="size-4" aria-hidden="true" />
+            <Alert
+                variant="authority"
+                showIcon
+                data-testid="gate-05-detail-hold-banner"
+            >
                 <AlertTitle>{gate05Notice.title}</AlertTitle>
                 <AlertDescription className="space-y-2">
                     <p>{gate05Notice.description}</p>
@@ -354,6 +358,7 @@ export default function StaffMemberIdentityResolutionShowPage({
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="h-auto max-w-full py-1.5 text-left whitespace-normal"
                         disabled
                         aria-disabled="true"
                     >
@@ -363,7 +368,7 @@ export default function StaffMemberIdentityResolutionShowPage({
             </Alert>
 
             <div className="grid gap-6 lg:grid-cols-3">
-                <Card className="lg:col-span-2">
+                <Card className="min-w-0 overflow-hidden lg:col-span-2">
                     <CardHeader>
                         <CardTitle as="h2" className="text-base">
                             Candidate Provenance &amp; Automated Distinction
@@ -382,12 +387,12 @@ export default function StaffMemberIdentityResolutionShowPage({
                             <DetailField
                                 label="Source Dataset"
                                 value={candidate.dataset}
-                                valueClassName="font-mono"
+                                valueClassName="font-mono break-all"
                             />
                             <DetailField
                                 label="Source Collection & Ref"
                                 value={`${candidate.collection} · ${candidate.recordRef}`}
-                                valueClassName="font-mono"
+                                valueClassName="font-mono break-all"
                             />
                             <DetailField
                                 label="Recorded PMA Number"
@@ -428,11 +433,12 @@ export default function StaffMemberIdentityResolutionShowPage({
                         </div>
 
                         {candidate.resolvedMember ? (
-                            <Alert data-testid="applied-mapping-summary">
-                                <CheckCircle2
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
+                            <Alert
+                                variant="success"
+                                showIcon
+                                role="note"
+                                data-testid="applied-mapping-summary"
+                            >
                                 <AlertTitle>
                                     Applied Operational Mapping
                                 </AlertTitle>
@@ -624,16 +630,16 @@ export default function StaffMemberIdentityResolutionShowPage({
                     </CardContent>
                 </Card>
 
-                <div className="space-y-6">
+                <div className="min-w-0 space-y-6">
                     {pendingReviewDecision ? (
                         <Card
                             data-testid="pending-decision-review-card"
-                            className="border-amber-500/50"
+                            className="min-w-0 overflow-hidden border-status-warning-border"
                         >
                             <CardHeader>
                                 <div className="flex items-center gap-2">
                                     <AlertTriangle
-                                        className="size-4 text-amber-600"
+                                        className="size-4 text-status-warning-text"
                                         aria-hidden="true"
                                     />
                                     <CardTitle as="h2" className="text-base">
@@ -649,7 +655,7 @@ export default function StaffMemberIdentityResolutionShowPage({
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-3 text-sm">
-                                <div className="space-y-1 rounded-md border bg-muted/30 p-3 text-xs">
+                                <div className="space-y-1 rounded-md border border-border bg-sunken p-3 text-xs">
                                     <p>
                                         <span className="font-medium">
                                             Proposed classification:
@@ -690,7 +696,7 @@ export default function StaffMemberIdentityResolutionShowPage({
                                 </div>
 
                                 {permissions.isPendingReviewerSameAsProposer ? (
-                                    <Alert>
+                                    <Alert variant="authority" showIcon>
                                         <AlertTitle>
                                             Independent Reviewer Required
                                         </AlertTitle>
@@ -804,14 +810,8 @@ export default function StaffMemberIdentityResolutionShowPage({
                                         <Button
                                             type="submit"
                                             className="w-full"
-                                            disabled={reviewForm.processing}
+                                            loading={reviewForm.processing}
                                         >
-                                            {reviewForm.processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Record independent review
                                         </Button>
                                     </form>
@@ -897,14 +897,8 @@ export default function StaffMemberIdentityResolutionShowPage({
                                         <Button
                                             type="submit"
                                             className="w-full"
-                                            disabled={applyForm.processing}
+                                            loading={applyForm.processing}
                                         >
-                                            {applyForm.processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             Apply approved nonconflicting
                                             mapping
                                         </Button>
@@ -1240,14 +1234,8 @@ export default function StaffMemberIdentityResolutionShowPage({
                                         <Button
                                             type="submit"
                                             className="w-full"
-                                            disabled={decisionForm.processing}
+                                            loading={decisionForm.processing}
                                         >
-                                            {decisionForm.processing ? (
-                                                <Loader2
-                                                    className="mr-1.5 size-4 animate-spin"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : null}
                                             {candidate.hasActiveDecision
                                                 ? 'Submit changed decision for review'
                                                 : 'Record identity decision'}
@@ -1257,7 +1245,7 @@ export default function StaffMemberIdentityResolutionShowPage({
                             </CardContent>
                         </Card>
                     ) : (
-                        <Alert>
+                        <Alert variant="info" showIcon>
                             <AlertTitle>
                                 Read-only reconciliation view
                             </AlertTitle>
@@ -1400,10 +1388,10 @@ export default function StaffMemberIdentityResolutionShowPage({
 
                                     {decision.reviewedByEmail &&
                                     decision.reviewedAt ? (
-                                        <div className="rounded bg-muted/40 p-2.5">
+                                        <div className="rounded border border-border bg-sunken p-2.5">
                                             <p>
                                                 Reviewed by{' '}
-                                                <strong className="font-mono">
+                                                <strong className="font-mono break-all">
                                                     {decision.reviewedByEmail}
                                                 </strong>{' '}
                                                 (
@@ -1425,9 +1413,9 @@ export default function StaffMemberIdentityResolutionShowPage({
 
                                     {decision.appliedAt &&
                                     decision.appliedByEmail ? (
-                                        <div className="rounded bg-muted/40 p-2.5">
+                                        <div className="rounded border border-border bg-sunken p-2.5">
                                             Applied operationally by{' '}
-                                            <strong className="font-mono">
+                                            <strong className="font-mono break-all">
                                                 {decision.appliedByEmail}
                                             </strong>{' '}
                                             (

@@ -1,12 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    Download,
-    ExternalLink,
-    Lock,
-    ShieldAlert,
-    ShieldCheck,
-} from 'lucide-react';
+import { ChevronLeft, Download, ExternalLink, Lock } from 'lucide-react';
 import { DetailField } from '@/components/detail-field';
 import MigrationReconciliationNav from '@/components/migration-reconciliation-nav';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
@@ -85,9 +78,9 @@ export default function StaffLegacyMediaShowPage({
                 { label: artifact.manifestEntryKey },
             ]}
             actions={
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="ghost" size="sm">
                     <Link href={mediaIndex.url()}>
-                        <ArrowLeft className="size-4" aria-hidden="true" />
+                        <ChevronLeft className="size-4" aria-hidden="true" />
                         Back to Legacy Media
                     </Link>
                 </Button>
@@ -107,21 +100,19 @@ export default function StaffLegacyMediaShowPage({
                     Version v{artifact.contentVersion}
                 </Badge>
                 {artifact.isHistoricalGif ? (
-                    <Badge variant="secondary">
+                    <Badge variant="provenance">
                         Historical GIF (Read-Only)
                     </Badge>
                 ) : null}
                 {artifact.isRestricted ? (
-                    <Badge variant="destructive">
-                        <Lock className="mr-1 size-3" aria-hidden="true" />
+                    <StatusBadge role="authority" icon={Lock}>
                         Restricted Custody
-                    </Badge>
+                    </StatusBadge>
                 ) : null}
             </div>
 
             {artifact.isHistoricalGif ? (
-                <Alert>
-                    <ShieldCheck className="size-4" aria-hidden="true" />
+                <Alert variant="authority" showIcon>
                     <AlertTitle>
                         Historical Read-Only GIF Preservation (ADR 0004 §1)
                     </AlertTitle>
@@ -135,7 +126,7 @@ export default function StaffLegacyMediaShowPage({
             ) : null}
 
             <div className="grid gap-6 lg:grid-cols-2">
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle as="h2" className="text-base">
                             Source &amp; Version Provenance
@@ -199,7 +190,11 @@ export default function StaffLegacyMediaShowPage({
                             <DetailField
                                 label="Declared relative path"
                                 value={
-                                    <span translate="no">
+                                    <span
+                                        translate="no"
+                                        data-identifier=""
+                                        className="break-all"
+                                    >
                                         {artifact.sourceRelativePath}
                                     </span>
                                 }
@@ -226,7 +221,7 @@ export default function StaffLegacyMediaShowPage({
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle as="h2" className="text-base">
                             Owner &amp; Operational Linkage
@@ -295,7 +290,7 @@ export default function StaffLegacyMediaShowPage({
                         </dl>
 
                         {artifact.linkedPaymentSubmission ? (
-                            <div className="rounded-md border bg-muted/30 p-3 text-xs">
+                            <div className="rounded-md border border-border bg-sunken p-3 text-xs">
                                 <p className="font-medium text-foreground">
                                     Linked Operational Payment Submission #
                                     {artifact.linkedPaymentSubmission.id}
@@ -316,7 +311,7 @@ export default function StaffLegacyMediaShowPage({
                         ) : null}
 
                         {artifact.linkedElectionCandidate ? (
-                            <div className="rounded-md border bg-muted/30 p-3 text-xs">
+                            <div className="rounded-md border border-border bg-sunken p-3 text-xs">
                                 <p className="font-medium text-foreground">
                                     Linked Operational Election Candidate #
                                     {artifact.linkedElectionCandidate.id}
@@ -340,8 +335,7 @@ export default function StaffLegacyMediaShowPage({
                         ) : null}
 
                         {artifact.disposition === 'unbound' ? (
-                            <Alert>
-                                <Lock className="size-4" aria-hidden="true" />
+                            <Alert variant="authority" showIcon>
                                 <AlertTitle>
                                     Archived Without Fabricated Target
                                 </AlertTitle>
@@ -354,7 +348,7 @@ export default function StaffLegacyMediaShowPage({
                             </Alert>
                         ) : null}
 
-                        <div className="rounded-md border p-3 text-xs">
+                        <div className="rounded-md border border-border bg-sunken p-3 text-xs">
                             <p className="font-medium text-foreground">
                                 Disposition explanation
                             </p>
@@ -363,7 +357,8 @@ export default function StaffLegacyMediaShowPage({
                             </p>
                             {artifact.dispositionReasonCode ? (
                                 <p
-                                    className="mt-1 font-mono text-muted-foreground"
+                                    data-identifier=""
+                                    className="mt-1 break-all text-muted-foreground"
                                     translate="no"
                                 >
                                     Code: {artifact.dispositionReasonCode}
@@ -375,7 +370,7 @@ export default function StaffLegacyMediaShowPage({
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                     <CardHeader>
                         <CardTitle as="h2" className="text-base">
                             Integrity &amp; Storage Verification
@@ -412,7 +407,8 @@ export default function StaffLegacyMediaShowPage({
                                 value={
                                     artifact.expectedSha256 ? (
                                         <span
-                                            className="font-mono text-xs"
+                                            data-identifier=""
+                                            className="text-xs break-all"
                                             translate="no"
                                         >
                                             {artifact.expectedSha256}
@@ -427,7 +423,8 @@ export default function StaffLegacyMediaShowPage({
                                 value={
                                     artifact.actualSha256 ? (
                                         <span
-                                            className="font-mono text-xs"
+                                            data-identifier=""
+                                            className="text-xs break-all"
                                             translate="no"
                                         >
                                             {artifact.actualSha256}
@@ -451,7 +448,10 @@ export default function StaffLegacyMediaShowPage({
                     </CardContent>
                 </Card>
 
-                <Card data-testid="private-retrieval-card">
+                <Card
+                    data-testid="private-retrieval-card"
+                    className="min-w-0 overflow-hidden"
+                >
                     <CardHeader>
                         <CardTitle as="h2" className="text-base">
                             Authorized Private Retrieval
@@ -468,7 +468,7 @@ export default function StaffLegacyMediaShowPage({
                         artifact.downloadUrl ? (
                             <>
                                 {isImage ? (
-                                    <div className="flex max-h-80 items-center justify-center overflow-hidden rounded-md border bg-muted/20 p-4">
+                                    <div className="flex max-h-80 items-center justify-center overflow-hidden rounded-md border border-border bg-sunken p-4">
                                         <img
                                             src={artifact.inlineUrl}
                                             alt={`Recovered private ${artifact.mediaCategoryLabel.toLowerCase()} ${artifact.originalBasename} v${artifact.contentVersion}`}
@@ -478,12 +478,12 @@ export default function StaffLegacyMediaShowPage({
                                 ) : null}
 
                                 {isPdf ? (
-                                    <div className="overflow-hidden rounded-md border bg-muted/20 p-2">
+                                    <div className="overflow-hidden rounded-md border border-border bg-sunken p-2">
                                         <object
                                             data={artifact.inlineUrl}
                                             type="application/pdf"
                                             aria-label={`Recovered PDF ${artifact.originalBasename} v${artifact.contentVersion}`}
-                                            className="h-72 w-full rounded border bg-background"
+                                            className="h-72 w-full rounded border border-border bg-card"
                                         >
                                             <p className="p-4 text-center text-xs text-muted-foreground">
                                                 Inline PDF preview is
@@ -526,13 +526,10 @@ export default function StaffLegacyMediaShowPage({
                             </>
                         ) : (
                             <Alert
-                                variant="destructive"
+                                variant="danger"
+                                showIcon
                                 data-testid="restricted-media-alert"
                             >
-                                <ShieldAlert
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
                                 <AlertTitle>
                                     Direct Private Retrieval Blocked
                                 </AlertTitle>
@@ -547,8 +544,8 @@ export default function StaffLegacyMediaShowPage({
                 </Card>
             </div>
 
-            <Card>
-                <CardHeader>
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
                     <CardTitle as="h2" className="text-base">
                         Recovery Run Audit History
                     </CardTitle>
@@ -557,9 +554,9 @@ export default function StaffLegacyMediaShowPage({
                         this manifest entry.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     <div className="overflow-x-auto">
-                        <Table>
+                        <Table compact>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Run</TableHead>

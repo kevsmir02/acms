@@ -1,5 +1,8 @@
 import { Head } from '@inertiajs/react';
+import { Receipt } from 'lucide-react';
+import { EmptyState } from '@/components/empty-state';
 import FinancialReportShell from '@/components/financial-report-shell';
+import { MetricStrip } from '@/components/metric-strip';
 import { Badge } from '@/components/ui/badge';
 import {
     Card,
@@ -155,92 +158,58 @@ export default function StaffVerifiedCollectionsReport({
                 buildReportUrl={buildReportUrl}
                 printFooterTotals={printFooterTotals}
             >
-                <div
-                    data-print-avoid-break=""
-                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4"
-                >
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Verified Collections Total
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {formatCurrencyNbsp(
-                                    summary.confirmedAmountTotal,
-                                )}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            {summary.confirmedPaymentsCount} confirmed{' '}
-                            {summary.confirmedPaymentsCount === 1
-                                ? 'payment'
-                                : 'payments'}{' '}
-                            in {period.label}
-                        </CardContent>
-                    </Card>
+                <MetricStrip
+                    items={[
+                        {
+                            label: 'Verified Collections Total',
+                            value: formatCurrencyNbsp(
+                                summary.confirmedAmountTotal,
+                            ),
+                            subline: `${summary.confirmedPaymentsCount} confirmed ${
+                                summary.confirmedPaymentsCount === 1
+                                    ? 'payment'
+                                    : 'payments'
+                            } in ${period.label}`,
+                            tone: 'success',
+                        },
+                        {
+                            label: 'Verified Allocations Total',
+                            value: formatCurrencyNbsp(
+                                summary.allocatedAmountTotal,
+                            ),
+                            subline: `${summary.allocationsCount} ${
+                                summary.allocationsCount === 1
+                                    ? 'allocation'
+                                    : 'allocations'
+                            } · Assessed: ${formatCurrencyNbsp(summary.assessedAmountTotal)}`,
+                        },
+                        {
+                            label: 'Dues Assessments Collected',
+                            value: formatCurrencyNbsp(
+                                summary.duesAssessmentsAllocatedTotal,
+                            ),
+                            subline: `${summary.duesAssessmentsCount} ${
+                                summary.duesAssessmentsCount === 1
+                                    ? 'obligation'
+                                    : 'obligations'
+                            }`,
+                        },
+                        {
+                            label: 'Historical Balances Collected',
+                            value: formatCurrencyNbsp(
+                                summary.historicalBalancesAllocatedTotal,
+                            ),
+                            subline: `${summary.historicalBalancesCount} ${
+                                summary.historicalBalancesCount === 1
+                                    ? 'obligation'
+                                    : 'obligations'
+                            }`,
+                        },
+                    ]}
+                />
 
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Verified Allocations Total
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {formatCurrencyNbsp(
-                                    summary.allocatedAmountTotal,
-                                )}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground tabular-nums print:text-black">
-                            {summary.allocationsCount}{' '}
-                            {summary.allocationsCount === 1
-                                ? 'allocation'
-                                : 'allocations'}{' '}
-                            · Assessed:{' '}
-                            {formatCurrencyNbsp(summary.assessedAmountTotal)}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Dues Assessments Collected
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {formatCurrencyNbsp(
-                                    summary.duesAssessmentsAllocatedTotal,
-                                )}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            {summary.duesAssessmentsCount}{' '}
-                            {summary.duesAssessmentsCount === 1
-                                ? 'obligation'
-                                : 'obligations'}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="print:shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription>
-                                Historical Balances Collected
-                            </CardDescription>
-                            <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                                {formatCurrencyNbsp(
-                                    summary.historicalBalancesAllocatedTotal,
-                                )}
-                            </p>
-                        </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground print:text-black">
-                            {summary.historicalBalancesCount}{' '}
-                            {summary.historicalBalancesCount === 1
-                                ? 'obligation'
-                                : 'obligations'}
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <Card className="print:border-0 print:shadow-none">
-                    <CardHeader className="print:px-0">
+                <Card className="overflow-hidden print:border-0 print:shadow-none">
+                    <CardHeader className="border-b border-border print:px-0">
                         <CardTitle as="h3" className="text-base">
                             Confirmed Payments &amp; Allocations ({rows.length})
                         </CardTitle>
@@ -251,15 +220,16 @@ export default function StaffVerifiedCollectionsReport({
                             snapshotted obligation values at assignment.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="print:px-0">
+                    <CardContent className="p-0 print:px-0">
                         {rows.length === 0 ? (
-                            <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground print:border-black print:text-black">
-                                No confirmed payments were approved in{' '}
-                                {period.label} ({period.timezone}).
-                            </div>
+                            <EmptyState
+                                icon={Receipt}
+                                title={`No confirmed payments in ${period.label}`}
+                                description={`No confirmed payments were approved in ${period.label} (${period.timezone}).`}
+                            />
                         ) : (
                             <div className="overflow-x-auto print:overflow-visible">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">

@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { PaginationBar } from '@/components/pagination-bar';
 import { StatusBadge, type StatusRole } from '@/components/status-badge';
@@ -360,7 +360,8 @@ function DiscrepancyDispositionDialog({
                     >
                         {form.hasErrors ? (
                             <Alert
-                                variant="destructive"
+                                variant="danger"
+                                showIcon
                                 role="alert"
                                 aria-live="polite"
                             >
@@ -547,13 +548,7 @@ function DiscrepancyDispositionDialog({
                             >
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <Loader2
-                                        className="mr-1.5 size-4 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                ) : null}
+                            <Button type="submit" loading={form.processing}>
                                 Save disposition
                             </Button>
                         </DialogFooter>
@@ -633,7 +628,7 @@ function DiscrepancyCard({
 
             <CardContent className="space-y-4">
                 {detailEntries.length > 0 ? (
-                    <dl className="grid gap-2 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                    <dl className="grid gap-2 rounded-md border border-border bg-sunken p-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
                         {detailEntries.map(([key, value]) => (
                             <div key={key} className="min-w-0">
                                 <dt className="font-medium text-muted-foreground">
@@ -647,7 +642,7 @@ function DiscrepancyCard({
                     </dl>
                 ) : null}
 
-                <details className="rounded-md border bg-muted/15 p-3 text-sm">
+                <details className="rounded-md border border-border bg-sunken p-3 text-sm">
                     <summary className="cursor-pointer rounded font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                         Inspect raw sanitized staging payload (credentials
                         redacted)
@@ -876,9 +871,9 @@ export default function StaffLegacyReconciliationShowPage({
                 { label: batch.datasetId },
             ]}
             actions={
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="ghost" size="sm">
                     <Link href={index.url()}>
-                        <ArrowLeft className="size-4" aria-hidden="true" />
+                        <ChevronLeft className="size-4" aria-hidden="true" />
                         Back to Reconciliation Dashboard
                     </Link>
                 </Button>
@@ -1039,7 +1034,7 @@ export default function StaffLegacyReconciliationShowPage({
                                 Collection Totals (Separated Namespaces)
                             </h3>
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
@@ -1189,7 +1184,7 @@ export default function StaffLegacyReconciliationShowPage({
                                 Control Totals by Collection and Recorded Status
                             </h3>
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
@@ -1459,7 +1454,7 @@ export default function StaffLegacyReconciliationShowPage({
                         </div>
 
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead scope="col">
@@ -1639,7 +1634,7 @@ export default function StaffLegacyReconciliationShowPage({
                                 Converted Obligations by Provenance Source
                             </h3>
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
@@ -1762,7 +1757,7 @@ export default function StaffLegacyReconciliationShowPage({
                                 </p>
                             </div>
                             <div className="overflow-x-auto">
-                                <Table>
+                                <Table compact>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead scope="col">
@@ -1959,7 +1954,7 @@ export default function StaffLegacyReconciliationShowPage({
                             ) : (
                                 <div className="space-y-4">
                                     <div className="overflow-x-auto">
-                                        <Table>
+                                        <Table compact>
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead scope="col">
@@ -2170,7 +2165,7 @@ export default function StaffLegacyReconciliationShowPage({
                                                 )
                                             </h4>
                                             <div className="overflow-x-auto">
-                                                <Table>
+                                                <Table compact>
                                                     <TableHeader>
                                                         <TableRow>
                                                             <TableHead scope="col">
@@ -2433,7 +2428,7 @@ export default function StaffLegacyReconciliationShowPage({
                         </p>
 
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead scope="col">
@@ -2654,7 +2649,7 @@ export default function StaffLegacyReconciliationShowPage({
                         </div>
 
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table compact>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead scope="col">
